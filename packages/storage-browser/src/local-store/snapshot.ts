@@ -332,11 +332,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 await deleted.forget(change.purgedFileId);
                 continue;
               }
-              const { text: acceptedText, document } = await acceptWork(
-                ctx,
-                partition,
-                file,
-              );
+              const accepted = await acceptWork(ctx, partition, file);
               const known: unknown = await tables.acceptedFiles.get([
                 serverOrigin,
                 accountId,
@@ -360,7 +356,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 path: file.path,
                 deleted: file.deleted,
                 text:
-                  acceptedText ??
+                  accepted.text ??
                   (await bodyOfDigest(
                     ctx,
                     accountId,
@@ -379,7 +375,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                     file.fileId,
                     heads,
                   )));
-              const accepted = {
+              const head = {
                 acceptedHeadRevisionId: file.revisionId,
                 acceptedHeadDigest: file.digest,
                 // A free name avoids this path while the local work waits.
@@ -394,7 +390,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   path: file.path,
                   deleted: file.deleted,
                   localHeadRevisionId: file.revisionId,
-                  ...accepted,
+                  ...head,
                 });
                 // Every working copy of this file that holds no unsent work
                 // goes with the head it described. A tombstone draft of a note
@@ -406,9 +402,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   file.fileId,
                   heads,
                 );
-              } else
-                await tables.acceptedFiles.put({ ...current, ...accepted });
-              await trash.follow(file, current, dirty, document);
+              } else await tables.acceptedFiles.put({ ...current, ...head });
+              await trash.follow(file, current, dirty, accepted.document);
             }
             await deleted.finish();
             const matched = await confirmTaskFeed(
