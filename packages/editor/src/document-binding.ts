@@ -405,11 +405,13 @@ export function openBoundNote(
       applyAwarenessUpdate(awareness, update, remoteAwareness);
     },
     clearRemoteAwareness: () => {
-      removeAwarenessStates(
-        awareness,
-        [...awareness.getStates().keys()].filter((id) => id !== clientId()),
-        remoteAwareness,
+      const others = [...awareness.getStates().keys()].filter(
+        (id) => id !== clientId(),
       );
+      removeAwarenessStates(awareness, others, remoteAwareness);
+      // The server sends the same state again after the next join, and the
+      // awareness refuses a state whose clock it knows.
+      for (const id of others) awareness.meta.delete(id);
     },
 
     join(document: Uint8Array): void {
