@@ -925,7 +925,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 326
+      "size": 318
     },
     {
       "rule": "max-lines-per-function",
@@ -1051,7 +1051,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 170
+      "size": 169
     },
     {
       "rule": "max-lines-per-function",

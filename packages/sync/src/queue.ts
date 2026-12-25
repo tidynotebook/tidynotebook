@@ -70,6 +70,8 @@ export type Problem = {
   readonly fileIds: readonly string[];
   /** The limit of the grammar that refused a note. */
   readonly noteRefusal?: NoteRefusal;
+  /** How long the server asks the device to wait, in milliseconds. */
+  readonly retryAfterMs?: number;
 };
 
 /** The outcome of one service call: a value or a stable problem. */
@@ -201,8 +203,13 @@ export type ServerHistory = {
    * while the server did not take all of them.
    */
   lostTasks?: 'found' | 'waits' | 'none';
-  /** Whether the person can write in the workspace. Yes when it is absent. */
-  readonly mayWrite?: (() => boolean) | undefined;
+  /** When a busy server can be asked again to take to-dos back. */
+  returnsAt?: number;
+  /**
+   * Whether the person can write in the workspace, or `undefined` while that
+   * is not known. Yes when it is absent.
+   */
+  readonly mayWrite?: (() => boolean | undefined) | undefined;
 };
 
 /** What submission and download need from their environment. */

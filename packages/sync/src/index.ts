@@ -177,6 +177,7 @@ export { base64, bytesOfBase64 } from './bytes.ts';
 export { taskCommandDigest } from './task-digest.ts';
 export type {
   QueuedTaskCommand,
+  SettledAnswer,
   TaskQueueEntry,
   TaskQueueStore,
   TaskDirectoryMember,

@@ -503,20 +503,15 @@ await test('the engine asks nothing until both sides follow the history', async 
   }
 });
 
-await test('a restored server gets the to-dos back in the next pass, without a new wake', async () => {
-  const store = storeAt('9');
-  store.marks.set(key, '1-old');
-  const { network } = serverAt('4', (cursor, mark) =>
-    mark === '1-old' ? refused(410, 'history_replaced') : emptyPage(cursor),
-  );
-  const activate = store.activateSnapshot.bind(store);
-  store.activateSnapshot = async (...args) => {
-    const sentBack = await activate(...args);
-    store.lostTasks = [lostTask];
-    return sentBack;
-  };
+/** An engine that gives to-dos back, and the ones that its server got. */
+function returningEngine(
+  store: FakeStore,
+  network: SnapshotNetwork,
+  options: Partial<Parameters<typeof createSyncEngine>[3]> = {},
+) {
   const returned: string[] = [];
   const { promise: isBack, resolve } = Promise.withResolvers<void>();
+  const unexpected = () => Promise.reject(new Error('unexpected'));
   const engine = createSyncEngine(store, ...place, {
     followsHistory: true,
     sleep: (ms, signal) =>
@@ -530,10 +525,10 @@ await test('a restored server gets the to-dos back in the next pass, without a n
     },
     operations: {
       ...network,
-      prepareCommit: () => Promise.reject(new Error('unexpected')),
-      commit: () => Promise.reject(new Error('unexpected')),
-      mutationReceipt: () => Promise.reject(new Error('unexpected')),
-      sendTask: () => Promise.reject(new Error('unexpected')),
+      prepareCommit: unexpected,
+      commit: unexpected,
+      mutationReceipt: unexpected,
+      sendTask: unexpected,
       returnTasks: ({ tasks }) => {
         returned.push(...tasks.map(({ id }) => id));
         return Promise.resolve({
@@ -554,12 +549,62 @@ await test('a restored server gets the to-dos back in the next pass, without a n
           },
         }),
     },
+    ...options,
   });
+  return { engine, returned, isBack };
+}
+
+await test('a restored server gets the to-dos back in the next pass, without a new wake', async () => {
+  const store = storeAt('9');
+  store.marks.set(key, '1-old');
+  const { network } = serverAt('4', (cursor, mark) =>
+    mark === '1-old' ? refused(410, 'history_replaced') : emptyPage(cursor),
+  );
+  const activate = store.activateSnapshot.bind(store);
+  store.activateSnapshot = async (...args) => {
+    const sentBack = await activate(...args);
+    store.lostTasks = [lostTask];
+    return sentBack;
+  };
+  const { engine, returned, isBack } = returningEngine(store, network);
   const running = engine.run(new AbortController().signal);
   await isBack;
   engine.stop();
   await running;
   assert.deepEqual(returned, ['call']);
+});
+
+await test('a tab gives back the to-dos whose loss another tab found', async () => {
+  for (const isPaused of [false, true]) {
+    const store = storeAt('5');
+    const { network } = serverAt('5', (cursor) => emptyPage(cursor, '1-5'));
+    let time = 0;
+    let holds = 0;
+    const { engine, returned, isBack } = returningEngine(store, network, {
+      clock: () => time,
+      leaseTtlMs: 30_000,
+      sleep: () => {
+        if (holds === 2) {
+          // Another tab had the lease and ended before it gave them back.
+          store.lostTasks = [lostTask];
+          if (isPaused) time += 60_000;
+        }
+        return new Promise((done) => setTimeout(done));
+      },
+      lease: {
+        hold: () => {
+          holds += 1;
+          return Promise.resolve(isPaused || holds !== 3);
+        },
+        release: () => Promise.resolve(),
+      },
+    });
+    const running = engine.run(new AbortController().signal);
+    await isBack;
+    engine.stop();
+    await running;
+    assert.deepEqual(returned, ['call']);
+  }
 });
 
 await test('only an accepted command that the feed left out makes the engine look for lost to-dos', async () => {

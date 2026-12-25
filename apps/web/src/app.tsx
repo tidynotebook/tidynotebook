@@ -52,7 +52,7 @@ import {
 import { useAccountNotices } from './app/account-notices.ts';
 import { useTabNotices } from './app/tab-notices.ts';
 import { useBackgroundSync } from './app/background-sync.ts';
-import { mayWriteIn } from './app/workspace.ts';
+import { writeAccessIn } from './app/workspace.ts';
 
 const TaskNotifications = lazy(() =>
   import('./pwa/task-notifications.tsx').catch(() => ({ default: () => null })),
@@ -168,7 +168,7 @@ export function AppProviders({
     syncSession,
     notices,
     session.recheck,
-    (workspaceId) => mayWriteIn(workspaceState, workspaceId),
+    (workspaceId) => writeAccessIn(workspaceState, workspaceId),
   );
   useIdleAccountReset(storeValue.store, session);
 

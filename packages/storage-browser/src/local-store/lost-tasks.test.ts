@@ -342,6 +342,18 @@ await test('an accepted change that the feed does not bring is kept', async (t) 
   assert.deepEqual(await store.tasks.list(...place), []);
 });
 
+await test('a server that does not know returns any more leaves the lost to-dos on the device', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [
+    itemOf(taskOf('a', { revision: 4 })),
+    itemOf(taskOf('b')),
+  ]);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  await takeSnapshot(store, '4', [itemOf(taskOf('c'))]);
+  assert.deepEqual((await shownOf(store)).titles, ['a', 'b', 'c']);
+  assert.equal((await store.tasks.lost(...place)).length, 2);
+});
+
 await test('with the option off, the snapshot replaces the to-dos', async (t) => {
   const { store } = await openDevice(t);
   await takeSnapshot(store, '9', [itemOf(taskOf('a', { revision: 4 }))]);
@@ -559,4 +571,112 @@ await test('the device names the completions that were taken back before the los
     { isRestored: false },
   );
   assert.deepEqual(await reopened(), [['wrong']]);
+});
+
+await test('each completion goes to the server, also when there are more than 100', async (t) => {
+  const { store } = await openDevice(t);
+  const run = taskOf('run', { revision: 9 });
+  const rows = Array.from({ length: 350 }, (_, index) => ({
+    ...completionOf(`c${index}`, 'run'),
+    completedAt: at(index),
+  }));
+  await takeSnapshot(store, '9', [itemOf(run, ...rows)]);
+  const older = itemOf(taskOf('run', { revision: 2 }), ...rows.slice(0, 220));
+  await takeSnapshot(store, '3', [older], { isRestored: true });
+  const got = new Set<string>();
+  const news: number[] = [];
+  for (;;) {
+    const [lost] = await store.tasks.lost(...place);
+    if (!lost) break;
+    const completions = lost.completions.slice(0, 100);
+    const ids = completions.map(({ id }) => id);
+    news.push(ids.filter((id) => !got.has(id)).length);
+    for (const id of ids) got.add(id);
+    await store.tasks.settleLost(
+      ...place,
+      [{ ...lost, completions }],
+      [{ taskId: 'run', result: 'returned', task: run, completionIds: ids }],
+    );
+  }
+  assert.deepEqual(news, [100, 100, 100, 50]);
+  assert.equal((await shownOf(store)).completions.length, 350);
+});
+
+await test('a person who can only read sees the state of the server', async (t) => {
+  const { store } = await openDevice(t);
+  const [first, second] = ['one', 'two'].map((id) => completionOf(id, 'water'));
+  assert.ok(first && second);
+  const water = taskOf('water', { title: 'Water later', revision: 5 });
+  await takeSnapshot(store, '9', [
+    itemOf(water, first, second),
+    itemOf(taskOf('made')),
+  ]);
+  const older = taskOf('water', { title: 'Water', revision: 2 });
+  await takeSnapshot(store, '4', [itemOf(older, first)], { isRestored: true });
+  await store.tasks.showServed(...place);
+  const served = { titles: ['Water'], completions: ['one'] };
+  assert.deepEqual(await shownOf(store), served);
+  await takeSnapshot(store, '4', [itemOf(older, first)], { isRestored: false });
+  assert.deepEqual(await shownOf(store), served);
+  await readPage(store, '5', [
+    { kind: 'task', task: { ...older, title: 'Theirs', revision: 3 } },
+  ]);
+  assert.deepEqual((await shownOf(store)).titles, ['Theirs']);
+
+  // The device keeps what it had, for a person who can write later.
+  const lost = await store.tasks.lost(...place);
+  assert.deepEqual(
+    lost.map(({ task, completions }) => [
+      task.title,
+      completions.map(({ id }) => id),
+    ]),
+    [
+      ['made', []],
+      ['Water later', ['two', 'one']],
+    ],
+  );
+  await settle(
+    store,
+    { taskId: 'made', result: 'returned', task: taskOf('made') },
+    { taskId: 'water', result: 'returned', task: { ...water, revision: 6 } },
+  );
+  assert.deepEqual((await shownOf(store)).titles, ['Water later', 'made']);
+});
+
+await test('a command gets a new request when the answer can come from a loss', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [itemOf(taskOf('call', { revision: 7 }))]);
+  await store.tasks.enqueue(...place, edit('name', 'call', 7, { title: 'A' }));
+  await store.tasks.enqueue(...place, edit('undo', 'call', 8, {}), 'name');
+  const read = async () => {
+    const [entry, undo] = await store.tasks.list(...place);
+    assert.ok(entry && undo);
+    return { entry, undo };
+  };
+  const { entry } = await read();
+  const unchanged = (revision: number) => ({
+    kind: 'unchanged' as const,
+    task: taskOf('call', { revision }),
+    conflicts: [],
+  });
+  const asks = (answer: Parameters<typeof store.tasks.askAgain>[3]) =>
+    store.tasks.askAgain(...place, entry, answer);
+  assert.equal(await asks(unchanged(7)), false);
+  assert.equal(await asks({ ...unchanged(5), kind: 'applied' }), false);
+  assert.deepEqual((await read()).entry, entry);
+  assert.equal(await asks(unchanged(5)), true);
+  const { entry: next, undo } = await read();
+  assert.equal(next.mutationId, 'name');
+  assert.equal(undo.follows, 'name');
+  assert.notEqual(next.command.body.mutationId, 'name');
+  assert.notEqual(next.digest, entry.digest);
+  // The answer to the first request comes too late for the new one.
+  assert.equal(await asks({ kind: 'refused', reason: 'invalid' }), false);
+  assert.equal(
+    await store.tasks.askAgain(...place, next, {
+      kind: 'refused',
+      reason: 'invalid',
+    }),
+    true,
+  );
 });

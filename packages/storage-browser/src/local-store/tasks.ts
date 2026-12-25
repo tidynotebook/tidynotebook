@@ -2,16 +2,21 @@ import {
   LocalStorageError,
   taskCommandDigest,
   type QueuedTaskCommand,
+  type SettledAnswer,
   type TaskQueueEntry,
   type TaskQueueStore,
 } from '@tidynotebook/sync';
 import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
-import { guard, type Tables } from '../database.ts';
+import { guard, type TaskRow, type Tables } from '../database.ts';
 import type { keepLostAnswers } from './lost-tasks.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { createTaskEnqueue } from './task-enqueue.ts';
-import { appliedRevision, releaseFollowing } from './task-follow.ts';
+import {
+  appliedRevision,
+  askTaskAgain,
+  releaseFollowing,
+} from './task-follow.ts';
 import {
   closeGap,
   countSeen,
@@ -37,6 +42,10 @@ function queuedTasks(tables: Tables, partition: TaskPartition) {
     .where(partitionIndex)
     .equals([serverOrigin, accountId, workspaceId]);
 }
+
+/** Whether the list shows a to-do. The server can have lost a hidden one. */
+const isShown = ({ lost }: TaskRow): boolean =>
+  lost?.hidden === undefined || lost.served !== undefined;
 
 /** The command at the end of the queue of one partition. */
 const lastCommand = (tables: Tables, key: readonly string[]) =>
@@ -261,7 +270,7 @@ const resolveInTurn = (
 async function storeAnswer(
   { tables, nowIso }: Pick<LocalStoreContext, 'tables' | 'nowIso'>,
   row: TaskQueueEntry & TaskPartition,
-  answer: Parameters<TaskQueueStore['settle']>[3],
+  answer: SettledAnswer,
 ): Promise<void> {
   const refusal =
     'kind' in answer && answer.kind === 'refused'
@@ -309,17 +318,22 @@ async function storeAnswer(
   else if (result) await followAnswer(tables, row, result);
 }
 
-function lostTasksOnDemand(
+/** What the queue does for a server that lost to-dos. */
+function lossesOnDemand(
   ctx: LocalStoreContext,
-): Pick<TaskQueueStore, 'lost' | 'settleLost'> {
+): Pick<TaskQueueStore, 'lost' | 'settleLost' | 'showServed' | 'askAgain'> {
   const load = () =>
     guard('loading the code for lost tasks', () => import('./lost-tasks.ts'));
   return {
+    askAgain: askTaskAgain.bind(null, ctx),
     async lost(...args) {
       return (await load()).readLostTasks(ctx, ...args);
     },
     async settleLost(...args) {
       await (await load()).settleLostTasks(ctx, ...args);
+    },
+    async showServed(...args) {
+      await (await load()).showServedTasks(ctx, ...args);
     },
   };
 }
@@ -344,7 +358,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     const tasks = await tables.tasks.bulkGet(
       row.ids.map((id) => [serverOrigin, accountId, workspaceId, id]),
     );
-    return tasks.flatMap((row) => (row ? [row.task] : []));
+    return tasks.flatMap((row) => (row && isShown(row) ? [row.task] : []));
   }
   async function readTasks(key: [string, string, string]) {
     const [tasks, completions] = await Promise.all([
@@ -352,12 +366,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       tables.completions.where(partitionIndex).equals(key).toArray(),
     ]);
     return {
-      tasks: tasks.map((row) => row.task),
+      tasks: tasks.filter(isShown).map((row) => row.task),
       completions: completions.map((row) => row.completion),
     };
   }
   return {
-    ...lostTasksOnDemand(ctx),
+    ...lossesOnDemand(ctx),
     readMembers(accountId, workspaceId) {
       return guard(
         'reading task members',

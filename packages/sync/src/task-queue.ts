@@ -108,6 +108,22 @@ export type TaskDirectoryMember = TaskMember & {
 export type TaskAnswer =
   TaskWriteResult | { readonly taskIds: readonly string[] };
 type AcceptedTaskAnswer = Exclude<TaskAnswer, { kind: 'refused' }>;
+
+/** What the queue stores of an answer. */
+export type SettledAnswer =
+  | TaskAnswer
+  | {
+      kind: 'refused';
+      reason: string;
+      /** Tells that a command used up its tries and got no answer. */
+      failed?: FailedTries;
+    };
+
+/** Whether a command stays in the queue and goes again after this answer. */
+export type AskAgain = (
+  entry: TaskQueueEntry,
+  answer: SettledAnswer,
+) => Promise<boolean>;
 export type TaskQueueStore = {
   readMembers(
     accountId: string,
@@ -125,6 +141,11 @@ export type TaskQueueStore = {
     sent: readonly LostTask[],
     results: readonly TaskReturnResult[],
   ): Promise<void>;
+  /**
+   * Shows the state of the server in place of the one that it lost, because
+   * this person cannot give it back. The device keeps the lost state.
+   */
+  showServed(accountId: string, workspaceId: string): Promise<void>;
   cacheMembers(
     accountId: string,
     workspaceId: string,
@@ -203,10 +224,19 @@ export type TaskQueueStore = {
     accountId: string,
     workspaceId: string,
     entry: TaskQueueEntry,
-    /** `failed` tells that a command used up its tries and got no answer. */
-    answer:
-      TaskAnswer | { kind: 'refused'; reason: string; failed?: FailedTries },
+    answer: SettledAnswer,
   ): Promise<void>;
+  /**
+   * Makes a new request of a command that changed nothing, when the answer can
+   * come from a server that lost the newer state of the to-do. The server
+   * answers the old request the same way again. Answers whether it did that.
+   */
+  askAgain(
+    accountId: string,
+    workspaceId: string,
+    entry: TaskQueueEntry,
+    answer: SettledAnswer,
+  ): Promise<boolean>;
   /** Records that the server failed to process one command. */
   noteFailedTry(
     accountId: string,
@@ -331,14 +361,18 @@ export async function pushTaskQueue(
   confirmRead: () => Promise<PushOutcome>,
   failures: PassFailures = createPassFailures(),
   isCut: () => Promise<boolean> = () => Promise.resolve(false),
+  asksAgain: AskAgain = () => Promise.resolve(false),
 ): Promise<PushOutcome> {
   const clock = ctx.clock ?? Date.now;
   const divide = async (): Promise<DividedQueue<TaskQueueEntry>> =>
     divideCommands(await store.list(accountId, workspaceId), failures, clock());
-  /** Sends one command. Answers `stop` when the account is locked. */
+  /**
+   * Sends one command. Answers `stop` when the account is locked, and `again`
+   * when the server first needs the to-do of the command.
+   */
   const submit = async (
     listed: TaskQueueEntry,
-  ): Promise<PushOutcome | 'stop'> => {
+  ): Promise<PushOutcome | 'stop' | 'again'> => {
     const entry =
       listed.follows === undefined
         ? listed
@@ -364,6 +398,7 @@ export async function pushTaskQueue(
     const outcome = sent.answer;
     if (outcome.ok) {
       await failures.accepted();
+      if (await asksAgain(entry, outcome.value)) return 'again';
       await store.settle(accountId, workspaceId, entry, outcome.value);
       return 'done';
     }
@@ -377,10 +412,9 @@ export async function pushTaskQueue(
       ctx.announce({ kind: 'account-locked' });
       return 'stop';
     }
-    await store.settle(accountId, workspaceId, entry, {
-      kind: 'refused',
-      reason: code,
-    });
+    const refusal = { kind: 'refused' as const, reason: code };
+    if (status !== 403 && (await asksAgain(entry, refusal))) return 'again';
+    await store.settle(accountId, workspaceId, entry, refusal);
     return 'done';
   };
   let pushed: PushOutcome = 'done';
@@ -403,6 +437,7 @@ export async function pushTaskQueue(
       const sent = await submit(entry);
       if (sent === 'done') continue;
       if (sent === 'stop') return 'done';
+      if (sent === 'again') return pushed;
       if (sent !== 'held') return sent;
       pushed = 'held';
       break;

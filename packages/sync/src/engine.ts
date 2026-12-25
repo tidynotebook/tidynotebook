@@ -223,8 +223,11 @@ export type EngineOptions = {
    * and lost accepted work. The device then sends that work again.
    */
   readonly followsHistory?: boolean;
-  /** Whether the person can write in the workspace. Yes by default. */
-  readonly mayWrite?: () => boolean;
+  /**
+   * Whether the person can write in the workspace, or `undefined` while that
+   * is not known. Yes by default.
+   */
+  readonly mayWrite?: () => boolean | undefined;
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -269,6 +272,37 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }
+
+/** Follows the lease, because another tab can find a loss while it has it. */
+function createTurn(
+  history: ServerHistory,
+  clock: () => number,
+  leaseTtlMs: number,
+) {
+  let isLost = false;
+  let heldAt = clock();
+  return {
+    begin(): void {
+      // A page that the browser paused can miss that another tab held it.
+      if (isLost || clock() - heldAt > leaseTtlMs) {
+        history.isUnchecked = true;
+        delete history.lostTasks;
+      }
+      isLost = false;
+      heldAt = clock();
+    },
+    /** Answers whether this tab had the lease until now. */
+    end(): boolean {
+      const isNew = !isLost;
+      isLost = true;
+      return isNew;
+    },
+  };
+}
+
+/** The time until a busy server takes to-dos back, when it named one. */
+const untilReturn = ({ returnsAt = 0 }: ServerHistory, now: number): number =>
+  returnsAt > now ? returnsAt - now : Infinity;
 
 const newHistory = ({ mayWrite }: EngineOptions): ServerHistory => ({
   isUnchecked: true,
@@ -397,7 +431,8 @@ export function createSyncEngine(
 
   /** A failed pass uses the polling rest even with a live notice stream. */
   function retryRest(signal: AbortSignal): Promise<boolean> {
-    return rest(Math.min(interval(), pollIntervalMs), signal);
+    const longest = Math.min(pollIntervalMs, untilReturn(history, clock()));
+    return rest(Math.min(interval(), longest), signal);
   }
 
   /**
@@ -464,13 +499,12 @@ export function createSyncEngine(
       };
       // The changes that the last pass left in the queue.
       let left: string | null = null;
-      let lost = false;
+      const turn = createTurn(history, clock, leaseTtlMs);
       for (;;) {
         if (signal.aborted) return;
         const renewed = await lease.hold();
         if (!renewed) {
-          if (!lost) announce({ kind: 'lease-lost' });
-          lost = true;
+          if (turn.end()) announce({ kind: 'lease-lost' });
           sessionNews.leaseLost();
           // Another tab took a lease that this engine took itself, so the run
           // ends as it always did. The keeper of a gate can take the lease
@@ -479,7 +513,7 @@ export function createSyncEngine(
           if (!(await rest(Math.min(interval(), leaseTtlMs), signal))) return;
           continue;
         }
-        lost = false;
+        turn.begin();
         // The protocol read of this pass ends with the pass when the session
         // check stops it early.
         const pass = startPass(signal, lease, operations);

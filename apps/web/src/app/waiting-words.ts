@@ -7,7 +7,7 @@ import { saveWaitingWords } from '../lib/waiting-words.ts';
 import type { WordsPlace } from '../lib/write-waiting-words.ts';
 import type { TabNotices } from '../pwa/notices.ts';
 import { NoticesContext } from './sync-context.ts';
-import { mayWriteIn, useWorkspace } from './workspace.ts';
+import { mayWriteIn, useWorkspace, writeAccessIn } from './workspace.ts';
 
 type Announce = (notice: SyncNotice) => void;
 
@@ -112,10 +112,13 @@ export function useWaitingWords(
 ): (
   announce: Announce,
   signal: AbortSignal,
-) => { readonly announce: Announce; readonly mayWrite: () => boolean } {
+) => {
+  readonly announce: Announce;
+  readonly mayWrite: () => boolean | undefined;
+} {
   const notices = useContext(NoticesContext);
-  const mayWrite = useRef(false);
-  mayWrite.current = useMayWrite(workspaceId);
+  const mayWrite = useRef<boolean | undefined>(undefined);
+  mayWrite.current = writeAccessIn(useWorkspace().state, workspaceId);
   return useCallback(
     (announce, signal) => {
       const mayWriteNow = () => mayWrite.current;
@@ -129,7 +132,12 @@ export function useWaitingWords(
       const saving = savesWaitingWords(
         store,
         { accountId, workspaceId },
-        { gate: notices.gate, mayWrite: mayWriteNow, signal, isOpen: true },
+        {
+          gate: notices.gate,
+          mayWrite: () => mayWriteNow() === true,
+          signal,
+          isOpen: true,
+        },
       );
       return { announce: saving(announce), mayWrite: mayWriteNow };
     },

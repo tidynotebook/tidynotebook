@@ -6,12 +6,11 @@
  * gave to this device, until the server answers its return. The list shows the
  * state with the higher revision.
  */
-import {
-  returnedCompletionLimit,
-  type FrozenTaskItem,
-  type Task,
-  type TaskCompletion,
-  type TaskReturnResult,
+import type {
+  FrozenTaskItem,
+  Task,
+  TaskCompletion,
+  TaskReturnResult,
 } from '@tidynotebook/core';
 import type {
   LostTask,
@@ -62,11 +61,8 @@ const without = (
 const newestFirst = (rows: readonly TaskCompletion[]) =>
   rows.toSorted((a, b) => (a.completedAt < b.completedAt ? 1 : -1));
 
-/** The IDs of as many completions as one request can hold. */
 const sharedOf = (rows: readonly TaskCompletion[]) => ({
-  sharedIds: newestFirst(rows)
-    .slice(0, returnedCompletionLimit)
-    .map(({ id }) => id),
+  sharedIds: rows.map(({ id }) => id),
 });
 
 const newest = (task: Task, served: Task | undefined): Task =>
@@ -108,26 +104,24 @@ class DeviceTasks {
 /**
  * Keeps the state that the server lost when a snapshot replaces the rows.
  * `answers` holds the accepted commands that the feed did not bring. When the
- * server lost nothing now, only the to-dos that already wait stay. An engine
- * that does not follow the history keeps none.
+ * server lost nothing now, only the to-dos that already wait stay.
  */
-export const lostTaskKeeper = (
-  tables: Tables,
-  partition: TaskPartition,
-  { isRestored }: SnapshotFacts,
-  answers: readonly TaskQueueEntry[],
-): LostTaskKeeper | undefined =>
-  isRestored === undefined
-    ? undefined
-    : (served) =>
-        keepLostTasks(tables, partition, served, isRestored ? answers : null);
+export const lostTaskKeeper =
+  (
+    tables: Tables,
+    partition: TaskPartition,
+    { isRestored }: SnapshotFacts,
+    answers: readonly TaskQueueEntry[],
+  ): LostTaskKeeper =>
+  (served) =>
+    keepLostTasks(tables, partition, served, isRestored ? answers : null);
 
-async function keepLostTasks(
+/** What this device holds now, with the accepted `answers`. */
+async function readDevice(
   tables: Tables,
   partition: TaskPartition,
-  served: readonly FrozenTaskItem[],
-  answers: readonly TaskQueueEntry[] | null,
-): Promise<() => Promise<void>> {
+  answers: readonly TaskQueueEntry[],
+): Promise<DeviceTasks> {
   const key = [
     partition.serverOrigin,
     partition.accountId,
@@ -148,8 +142,17 @@ async function keepLostTasks(
     .equals(key)
     .toArray())
     device.completions.set(completion.id, completion);
-  for (const entry of answers ?? []) device.addAnswer(entry, at);
+  for (const entry of answers) device.addAnswer(entry, at);
+  return device;
+}
 
+async function keepLostTasks(
+  tables: Tables,
+  partition: TaskPartition,
+  served: readonly FrozenTaskItem[],
+  answers: readonly TaskQueueEntry[] | null,
+): Promise<() => Promise<void>> {
+  const device = await readDevice(tables, partition, answers ?? []);
   const servedTasks = new Map(served.map(({ task }) => [task.id, task]));
   const servedCompletions = Map.groupBy(
     served.flatMap((item) => item.completions),
@@ -158,12 +161,20 @@ async function keepLostTasks(
   const completionsOf = device.completionsOf();
   const rows: TaskRow[] = [];
   const kept: TaskCompletion[] = [];
-  for (const { waits, served: _older, ...lost } of device.tasks.values()) {
+  for (const {
+    waits,
+    served: _older,
+    sentIds: _sent,
+    ...lost
+  } of device.tasks.values()) {
     const { task } = lost;
     // A to-do in Trash is not sent again.
     if ((answers === null && !waits) || task.trashedAt !== null) continue;
     const now = servedTasks.get(task.id);
-    const ours = completionsOf.get(task.id) ?? [];
+    const ours = [
+      ...(completionsOf.get(task.id) ?? []),
+      ...(lost.hidden ?? []),
+    ];
     const theirs = servedCompletions.get(task.id) ?? [];
     const completions = without(ours, theirs);
     // Later snapshots can hold completions that this device did not see.
@@ -182,15 +193,16 @@ async function keepLostTasks(
       JSON.stringify(now) === JSON.stringify(task)
     )
       continue;
-    kept.push(...completions);
+    if (!lost.hidden) kept.push(...completions);
     rows.push({
       ...partition,
-      task: newest(task, now),
+      task: lost.hidden ? (now ?? task) : newest(task, now),
       lost: {
         ...lost,
         completionIds: completions.map(({ id }) => id),
         ...sharedOf(theirs.filter(({ id }) => had.has(id))),
         ...(reopenedIds.size > 0 && { reopenedIds: [...reopenedIds] }),
+        ...(lost.hidden && { hidden: completions }),
         ...(now && { served: now }),
       },
     });
@@ -278,17 +290,66 @@ export async function keepLostAnswers(
       row?.lost,
     );
     if (task.trashedAt !== null) continue;
+    const hidden = row?.lost?.hidden;
     await tables.tasks.put({
       ...partition,
-      task: newest(task, row?.task),
+      task: hidden ? (served ?? task) : newest(task, row?.task),
       lost: {
         task,
         ...completions,
+        ...(hidden && { hidden }),
         knownAt: later(at, acceptedAt ?? null),
         ...(served && { served }),
       },
     });
   }
+}
+
+/** The completions with these IDs that this device still has. */
+const completionsOfIds = async (
+  tables: Tables,
+  partition: TaskPartition,
+  ids: readonly string[],
+  { hidden = [] }: LostTaskState,
+): Promise<readonly TaskCompletion[]> => {
+  const rows = await tables.completions.bulkGet(
+    ids.map((id) => keyOf(partition, id)),
+  );
+  return rows.flatMap(
+    (row, index) =>
+      row?.completion ?? hidden.find(({ id }) => id === ids[index]) ?? [],
+  );
+};
+
+/** Shows what the server has in place of each to-do that it lost. */
+export async function showServedTasks(
+  { serverOrigin, db, tables, publish }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<void> {
+  const partition = { serverOrigin, accountId, workspaceId };
+  const isChanged = await guard('showing the tasks of the server', () =>
+    db.transaction('rw', tables.tasks, tables.completions, async () => {
+      const rows = (
+        await lostTaskRows(tables, serverOrigin, accountId, workspaceId)
+      ).filter(({ lost }) => lost.hidden === undefined);
+      for (const { lost, ...row } of rows) {
+        const ids = lost.completionIds;
+        const hidden = await completionsOfIds(tables, partition, ids, lost);
+        await tables.completions.bulkDelete(
+          ids.map((id) => keyOf(partition, id)),
+        );
+        await tables.tasks.put({
+          ...row,
+          task: lost.served ?? row.task,
+          lost: { ...lost, hidden },
+        });
+      }
+      return rows.length > 0;
+    }),
+  );
+  if (isChanged)
+    publish({ accountId, workspaceId, fileId: null, kind: 'task' });
 }
 
 export function readLostTasks(
@@ -306,21 +367,18 @@ export function readLostTasks(
         accountId,
         workspaceId,
       )) {
-        const read = async (ids: readonly string[] = []) =>
-          newestFirst(
-            (
-              await tables.completions.bulkGet(
-                ids.map((id) => keyOf(partition, id)),
-              )
-            ).flatMap((row) => row?.completion ?? []),
-          );
+        const read = async (ids: readonly string[]) =>
+          newestFirst(await completionsOfIds(tables, partition, ids, lost));
+        const { sharedIds = [], sentIds = [] } = lost;
+        const sent = new Set(sentIds);
         found.push({
           task: lost.task,
           knownAt: lost.knownAt,
           reopened: lost.reopenedIds ?? [],
           completions: [
             ...(await read(lost.completionIds)),
-            ...(await read(lost.sharedIds)),
+            ...(await read(sharedIds.filter((id) => !sent.has(id)))),
+            ...(await read(sentIds)),
           ],
         });
       }
@@ -356,27 +414,30 @@ async function settleOne(
   await tables.completions.bulkDelete(
     gone.map((each) => keyOf(partition, each)),
   );
-  const unsent = await tables.completions.bulkGet(
-    lost.completionIds
-      .filter((each) => !answered.has(each))
-      .map((each) => keyOf(partition, each)),
-  );
   // The feed can have removed a completion that was reopened since.
-  const completionIds = unsent.flatMap((each) => each?.completion.id ?? []);
+  const unsent = await completionsOfIds(
+    tables,
+    partition,
+    [...lost.completionIds, ...(lost.sharedIds ?? [])].filter(
+      (each) => !answered.has(each) && !lost.sentIds?.includes(each),
+    ),
+    lost,
+  );
+  const sentIds = [...new Set([...(lost.sentIds ?? []), ...taken])];
+  const unsentIn = (ids: readonly string[] = []) =>
+    unsent.flatMap(({ id: each }) => (ids.includes(each) ? [each] : []));
   const isNewer =
     row.task.revision > lost.task.revision && row.task.revision > task.revision;
   await tables.tasks.put({
     ...rest,
     task: isNewer ? row.task : task,
     // The next request names the same revision, or its completions look old.
-    ...(completionIds.length > 0 && {
+    ...(unsent.length > 0 && {
       lost: {
         ...lost,
-        completionIds,
-        sharedIds: [...taken, ...(lost.sharedIds ?? [])].slice(
-          0,
-          returnedCompletionLimit,
-        ),
+        completionIds: unsentIn(lost.completionIds),
+        sharedIds: [...unsentIn(lost.sharedIds), ...sentIds],
+        sentIds,
         stored: task,
       },
     }),

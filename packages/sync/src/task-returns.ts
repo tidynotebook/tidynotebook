@@ -20,6 +20,7 @@ import { toProblem } from './problem.ts';
 import { routeNotFoundCode } from './protocol.ts';
 import type {
   PullChanges,
+  Problem,
   PushOutcome,
   ServiceOutcome,
   SyncContext,
@@ -53,6 +54,10 @@ export const lostTaskRefusal = 'task_not_returned';
 
 /** The longest `knownFor` of the contract, in milliseconds. */
 const longestTime = 1_000_000_000_000;
+
+/** The wait after a busy answer that names none, and the longest one. */
+const busyWaitMs = 5000;
+const longestBusyWaitMs = 60_000;
 
 /** How many to-dos may fail alone before the rest waits for the next pass. */
 const failureLimit = 2;
@@ -126,6 +131,21 @@ function bodyOf(
   };
 }
 
+/**
+ * Whether the server has no time now. A smaller group would only give it more
+ * requests, so the same group waits.
+ */
+const isBusy = ({ status }: Problem): boolean =>
+  status === 503 || status === 429;
+
+/** When to ask a busy server again. Many devices must not come together. */
+const afterBusy = (
+  { retryAfterMs = busyWaitMs }: Problem,
+  ctx: SyncContext,
+): number =>
+  (ctx.clock ?? Date.now)() +
+  Math.min(retryAfterMs, longestBusyWaitMs) * (1 + ctx.random());
+
 type Sent =
   | {
       readonly kind: 'settled';
@@ -158,7 +178,14 @@ export async function returnLostTasks(
   history.lostTasks = waiting.length === 0 ? 'none' : 'waits';
   if (waiting.length === 0) return none;
   const held = new Set(waiting.map(({ task }) => task.id));
-  if (history.mayWrite?.() === false) return { outcome: 'done', held };
+  const mayWrite = history.mayWrite === undefined || history.mayWrite();
+  if (mayWrite !== true) {
+    if (mayWrite === false)
+      await local.tasks.showServed(accountId, workspaceId);
+    return { outcome: 'done', held };
+  }
+  if ((ctx.clock ?? Date.now)() < (history.returnsAt ?? 0))
+    return { outcome: 'held', held };
 
   const submit = async (group: readonly LostTask[]): Promise<Sent> => {
     const tasks = group.map((item) => ({
@@ -170,13 +197,25 @@ export async function returnLostTasks(
       deviceId: local.deviceId,
       tasks: tasks.map((item) => bodyOf(item, now)),
     };
-    const sent = await sendUntilAnswer(ctx, (signal) => send(body, signal));
+    const sent = await sendUntilAnswer<Problem | readonly TaskReturnResult[]>(
+      ctx,
+      async (signal) => {
+        const answer = await send(body, signal);
+        return answer.ok || !isBusy(answer.problem)
+          ? answer
+          : { ok: true, value: answer.problem };
+      },
+    );
     if (sent.answer === null)
       return isServerFailure(sent.problem)
         ? { kind: 'failed' }
         : { kind: 'ended', outcome: 'deferred' };
     if (sent.answer.ok) {
       const results = sent.answer.value;
+      if ('status' in results) {
+        history.returnsAt = afterBusy(results, ctx);
+        return { kind: 'ended', outcome: 'held' };
+      }
       await local.tasks.settleLost(accountId, workspaceId, tasks, results);
       for (const { taskId } of results) held.delete(taskId);
       return {

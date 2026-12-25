@@ -50,6 +50,8 @@ export class FakeStore implements LocalStore {
       );
       return Promise.resolve();
     },
+    showServed: () => Promise.resolve(),
+    askAgain: () => Promise.resolve(false),
     readMembers: () => Promise.resolve([]),
     cacheMembers: () => Promise.resolve(),
     readList: () => Promise.resolve([]),

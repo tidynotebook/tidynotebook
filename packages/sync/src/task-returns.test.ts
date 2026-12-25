@@ -107,12 +107,21 @@ async function push(
     readonly answer?: (body: Body) => Answer;
     /** What the server answers when the device reads the feed. */
     readonly feed?: Awaited<ReturnType<SnapshotNetwork['changes']>>;
-    readonly mayWrite?: boolean;
+    readonly mayWrite?: boolean | undefined;
+    /** The to-dos whose loss the device sees when it reads the feed. */
+    readonly found?: readonly LostTask[];
+    /** Whether the answer to a command can come from the loss of its to-do. */
+    readonly isDoubtful?: boolean;
   } = {},
 ) {
   const store = new FakeStore();
   store.cursors.set(place.join('/'), '5');
   store.lostTasks = facts.lost ?? [];
+  store.tasks.askAgain = () => Promise.resolve(facts.isDoubtful ?? false);
+  store.tasks.showServed = () => {
+    steps.push('show served');
+    return Promise.resolve();
+  };
   const steps: string[] = [];
   const settled = new Set<string>();
   store.tasks.list = () =>
@@ -133,7 +142,10 @@ async function push(
     id: () => 'id',
     clock: () => now,
     announce: (notice) => notices.push(notice),
-    history: history && { mayWrite: () => facts.mayWrite ?? true, ...history },
+    history: history && {
+      mayWrite: () => ('mayWrite' in facts ? facts.mayWrite : true),
+      ...history,
+    },
   };
   const unexpected = () => Promise.reject(new Error('unexpected'));
   const operations: Parameters<typeof pushChanges>[3] = {
@@ -143,6 +155,10 @@ async function push(
     checkVersions: unexpected,
     changes: () => {
       steps.push('check');
+      if (facts.found && ctx.history) {
+        store.lostTasks = facts.found;
+        ctx.history.lostTasks = 'found';
+      }
       return Promise.resolve(
         facts.feed ?? { ok: true, value: { changes: [], nextCursor: '5' } },
       );
@@ -272,8 +288,10 @@ await test('a member who can only read keeps the to-dos and sends nothing', asyn
     commands: [commandOn('a')],
     mayWrite: false,
   });
-  assert.deepEqual(known.steps, []);
+  assert.deepEqual(known.steps, ['show served']);
   assert.deepEqual(known.left, ['a']);
+  const early = await push({ lost: [lostOf('a')], mayWrite: undefined });
+  assert.deepEqual(early.steps, []);
   // The role can change before this tab knows it.
   const late = await push({
     lost: [lostOf('a')],
@@ -289,7 +307,6 @@ await test('no connection, an ended session and a locked account keep the to-dos
   for (const [answer, outcome] of [
     [refused(401), 'paused'],
     [refused(404, 'route_not_found'), 'deferred'],
-    [refused(429), 'deferred'],
     [refused(423, 'account_locked'), 'done'],
   ] as const) {
     const run = await push({
@@ -301,6 +318,58 @@ await test('no connection, an ended session and a locked account keep the to-dos
     assert.deepEqual(run.left, ['a']);
     assert.equal(run.steps.includes('edit-a'), false);
   }
+});
+
+await test('a busy server gets the same group later, after the time that it names', async () => {
+  const busy = (status: number, retryAfterMs?: number): Answer => ({
+    ok: false,
+    problem: {
+      status,
+      code: 'x',
+      fileIds: [],
+      ...(retryAfterMs && { retryAfterMs }),
+    },
+  });
+  for (const [answer, wait] of [
+    [busy(503, 9000), 9000],
+    [busy(429), 5000],
+    [busy(429, 3_600_000), 60_000],
+  ] as const) {
+    const run = await push({
+      lost: [lostOf('a'), lostOf('b')],
+      commands: [commandOn('a'), commandOn('c')],
+      answer: () => answer,
+    });
+    assert.equal(run.outcome, 'held');
+    assert.deepEqual(run.steps, ['return a b', 'edit-c']);
+    assert.deepEqual(run.left, ['a', 'b']);
+    assert.equal(run.history?.returnsAt, now + wait);
+  }
+  const waits = await push({
+    lost: [lostOf('a')],
+    commands: [commandOn('a'), commandOn('c')],
+    history: { isUnchecked: false, returnsAt: now + 1 },
+  });
+  assert.deepEqual(waits.steps, ['edit-c']);
+  assert.equal(waits.outcome, 'held');
+});
+
+await test('a command that changed nothing goes again after the server has the to-do back', async () => {
+  const run = await push({
+    commands: [commandOn('a')],
+    found: [lostOf('a')],
+    isDoubtful: true,
+  });
+  assert.deepEqual(run.steps, ['edit-a', 'check', 'return a', 'edit-a']);
+  assert.equal(run.outcome, 'done');
+  const quiet = await push({ commands: [commandOn('a')], isDoubtful: true });
+  assert.deepEqual(quiet.steps, ['edit-a', 'check', 'edit-a']);
+  const off = await push({
+    commands: [commandOn('a')],
+    history: undefined,
+    isDoubtful: true,
+  });
+  assert.deepEqual(off.steps, ['edit-a']);
 });
 
 await test('after a new connection, a waiting command goes when the feed was read', async () => {

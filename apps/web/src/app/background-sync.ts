@@ -35,7 +35,7 @@ export function useBackgroundSync(
   syncSession: SyncSession,
   notices: TabNotices | null,
   recheckAccount: () => void,
-  mayWrite: (workspaceId: string) => boolean,
+  mayWrite: (workspaceId: string) => boolean | undefined,
 ): void {
   const mayWriteNow = useRef(mayWrite);
   mayWriteNow.current = mayWrite;
@@ -129,7 +129,7 @@ export function useBackgroundSync(
         { accountId, workspaceId },
         {
           gate: notices.gate,
-          mayWrite: () => mayWriteNow.current(workspaceId),
+          mayWrite: () => mayWriteNow.current(workspaceId) === true,
           signal: controller.signal,
           isOpen: false,
         },

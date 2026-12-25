@@ -13,6 +13,7 @@ import { readHistory, type SnapshotNetwork } from './snapshot.ts';
 import {
   pushTaskQueue,
   tasksOf,
+  type AskAgain,
   type TaskQueueStore,
   type TaskSender,
 } from './task-queue.ts';
@@ -104,6 +105,27 @@ export async function pushChanges(
     );
     return (clear[0] ?? again[0])?.input.mutationId;
   };
+  const asked = new Set<string>();
+  let isAskedAgain = false;
+  /**
+   * Whether a command must go again, because a server that lost the to-do can
+   * have given its answer. The feed is read before that, so the server first
+   * gets the to-do back. Each command goes again one time in a pass.
+   */
+  const asksAgain: AskAgain = async (entry, answer) => {
+    const { history } = ctx;
+    if (
+      history === undefined ||
+      operations.returnTasks === undefined ||
+      asked.has(entry.mutationId) ||
+      !(await local.tasks.askAgain(accountId, workspaceId, entry, answer))
+    )
+      return false;
+    asked.add(entry.mutationId);
+    history.isUnchecked = true;
+    isAskedAgain = true;
+    return true;
+  };
   let pushed: PushOutcome = 'done';
   for (;;) {
     const first = await nextSave();
@@ -157,9 +179,11 @@ export async function pushChanges(
         isCut = next !== undefined && (next !== left || next !== first);
         return isCut;
       },
+      asksAgain,
     );
     if (tasks !== 'done') pushed = tasks;
-    if (!isCut) return pushed;
+    if (!isCut && !isAskedAgain) return pushed;
+    isAskedAgain = false;
     failures.nextQueue();
   }
 }

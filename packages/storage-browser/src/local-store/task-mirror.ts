@@ -99,7 +99,7 @@ export async function applyTaskRecord(
         await tables.tasks.put({
           ...previous,
           ...partition,
-          task: isNewer ? record.task : previous.task,
+          task: isNewer || previous.lost?.hidden ? record.task : previous.task,
           ...(previous?.lost && {
             lost: { ...previous.lost, served: record.task },
           }),
