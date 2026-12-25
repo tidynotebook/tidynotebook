@@ -79,6 +79,18 @@ the filters, search for `filter` and select **Filter notes**.
 Filters look at the notes on your device. Only `in:` also asks the server. Search
 tells you when some notes are not on your device yet.
 
+## See all the results
+
+The search list shows the best notes only. To see every note, select **Show all
+notes and places** under the notes.
+
+- Each note lists the places that match. Select a place to open the note there.
+  The words have a mark until you type or move the cursor.
+- Select **Best match**, **Last changed** or **Name** to sort the notes.
+- Type in the field of the page to change the search. The same filters work, and
+  the page offers your folders and tags as buttons.
+- The address keeps your search, so you can bookmark it or go back to it.
+
 ## Get better results
 
 - Type the start of a word. `plan` also finds `planning`.

@@ -45,13 +45,7 @@ export function TaskScheduling({ page }: { page: TaskListModel }) {
           zone={view.zoneOf(asked.tasks[0])}
           close={changes.closeDate}
           choose={(date) =>
-            void changes.reschedule(
-              // Another person can take a picked task out of the list.
-              asked.tasks.length > 1
-                ? asked.tasks.filter(picks.has)
-                : asked.tasks,
-              date,
-            )
+            void changes.reschedule(picks.still(asked.tasks), date)
           }
         />
       )}
