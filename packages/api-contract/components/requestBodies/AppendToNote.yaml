@@ -1,0 +1,6 @@
+description: The lines to add.
+required: true
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/AppendToNoteInput.yaml'

@@ -51,6 +51,7 @@ export function TaskAddLine({ page }: { page: TaskListModel }) {
       }
       close={add.close}
       save={page.create}
+      keep={page.commands.create}
     />
   );
 }
@@ -83,6 +84,7 @@ export function TaskRowEditor({
       task={page.known.tasks.get(key) ?? task}
       taskZone={view.zoneOf(task)}
       drafts={editor.drafts}
+      draftDescription={editor.description}
       write={async (seen, command) => {
         if (!(await page.update(seen, command))) return false;
         // The row shows the edit when the editor closes.
@@ -92,7 +94,7 @@ export function TaskRowEditor({
       destinationOf={page.destinationOf}
       moved={(label) => page.change.show(`Moved to ${label}.`)}
       openPanel={(field, opener) =>
-        side.open?.(opener, field ? taskPanelFieldId(field) : undefined)
+        side.open?.(opener, field ? taskPanelFieldId(field, task) : undefined)
       }
       moreDetails={!side.visible || side.overlay}
       focusTitle={editor.edit.focusTitle}

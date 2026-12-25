@@ -18,3 +18,23 @@ await test('the hourly job removes old records and then settles the words', asyn
   assert.deepEqual(await run(), removed);
   assert.deepEqual(calls, ['records', 'words']);
 });
+
+await test('the settling of the words learns that the server stops', async () => {
+  let stopped = false;
+  const seen: (boolean | undefined)[] = [];
+  const run = createSyncCleanup(
+    {
+      cleanupSync: () =>
+        Promise.resolve({ expiredSnapshots: 0, oldChanges: 0 }),
+      settleSearchWords: (ends) => {
+        seen.push(ends?.());
+        stopped = true;
+        seen.push(ends?.());
+        return Promise.resolve();
+      },
+    },
+    () => stopped,
+  );
+  await run();
+  assert.deepEqual(seen, [false, true]);
+});

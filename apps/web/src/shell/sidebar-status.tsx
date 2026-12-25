@@ -11,7 +11,6 @@ import {
 import {
   lazy,
   Suspense,
-  useEffect,
   useId,
   useState,
   type ReactNode,
@@ -25,6 +24,7 @@ import { useNoteSaveFact } from '../features/editor/note-save-context.ts';
 import { useLiveConnection } from '../features/editor/note-save-hooks.ts';
 import { useOnline } from '../features/editor/use-online.ts';
 import { useCalmSyncView } from './use-calm-sync.ts';
+import { useWaitingSaves } from './use-waiting-saves.ts';
 import { syncDotClassName } from '../lib/sync-state.ts';
 
 const SidebarAttention = lazy(async () => ({
@@ -53,36 +53,13 @@ export function SidebarStatus({
     pending,
     editing,
   });
-  const [waiting, setWaiting] = useState(0),
-    [open, setOpen] = useState(false);
+  const waiting = useWaitingSaves(
+    store.store,
+    session.account?.accountId ?? null,
+    workspaceId,
+  );
+  const [open, setOpen] = useState(false);
   const titleId = useId();
-  useEffect(() => {
-    const local = store.store,
-      accountId = session.account?.accountId;
-    if (!local || !accountId) return;
-    let stopped = false;
-    const read = () => {
-      void local
-        .pending(accountId, workspaceId)
-        .then((entries) => {
-          if (!stopped) setWaiting(entries.length);
-        })
-        .catch(() => {});
-    };
-    read();
-    const stop = local.subscribe((change) => {
-      if (
-        change.accountId === accountId &&
-        change.workspaceId === workspaceId &&
-        ['queue', 'reset'].includes(change.kind)
-      )
-        read();
-    });
-    return () => {
-      stopped = true;
-      stop();
-    };
-  }, [store.store, session.account?.accountId, workspaceId]);
   const connection =
     live === 'Offline'
       ? 'Offline. Your edits merge when you reconnect.'

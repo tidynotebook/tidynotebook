@@ -90,6 +90,12 @@ notes and places** under the notes.
 - Type in the field of the page to change the search. The same filters work, and
   the page offers your folders and tags as buttons.
 - The address keeps your search, so you can bookmark it or go back to it.
+- Select **Save this search** to keep a search that you use often.
+
+A saved search shows under **Favourites** at the top of the sidebar, on all your
+devices. Select it to run the search again on the notes that you have now. To
+give it a name of your own, open its menu and select **Rename**. See
+[Keep favourites at the top](notes-and-folders.md#keep-favourites-at-the-top).
 
 ## Get better results
 

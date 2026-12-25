@@ -36,6 +36,7 @@ import type { ServerConfig } from '../config.ts';
 import type { ServiceLifecycle } from '../lifecycle.ts';
 import { runningLifecycle } from '../lifecycle.ts';
 import { createAccountHandlers } from './accounts.ts';
+import { createAppendHandlers } from './append.ts';
 import { createOperatorHandlers } from './operator.ts';
 import { createExportHandlers } from './export.ts';
 import { createFileHandlers, missingWorkspaceStore } from './files.ts';
@@ -331,7 +332,6 @@ export function createHandlers(
   // The address names the published origin when there is one.
   const seal = createAddressSeal(config.authSecret);
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
-  const attempts = dependencies.attempts ?? new AttemptCounters();
   return {
     ...accountHandlers,
     ...createIngestHandlers({
@@ -346,7 +346,7 @@ export function createHandlers(
                 ? {}
                 : { debugIds: dependencies.webDebugIds }),
             })),
-      attempts,
+      attempts: dependencies.attempts ?? new AttemptCounters(),
       windowMs: config.rateLimit.windowSeconds * 1000,
       addressMax: config.rateLimit.ingestMax,
       accountMax: config.rateLimit.ingestMax,
@@ -385,6 +385,7 @@ export function createHandlers(
     ...createBacklinkHandlers(content),
     ...createTagHandlers(content),
     ...createDailyNoteHandlers(content),
+    ...createAppendHandlers(content, store),
     ...createTemplateHandlers(content),
     ...createFavoriteHandlers(content),
     ...createReadOnlyFolderHandlers(content),

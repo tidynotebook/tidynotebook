@@ -12,6 +12,11 @@ note.
 The new note goes in the folder that is selected in the sidebar. To put it
 outside all folders, select **All notes** first.
 
+When you open a note again, it shows the place where you stopped. The app keeps
+this only on this device, for the last 100 notes, and forgets it when you sign
+out. A link to a heading and a search result go to their own place, and the daily
+note of today opens at its start.
+
 ## Change the name of a note
 
 Change the heading, and the name changes too.
@@ -35,7 +40,9 @@ instead.
 3. Drag your notes onto the folder.
 
 You can also use the menu of the note. Point at the note in the sidebar, select
-the button with three dots, and then select **Move to folder**.
+the button with three dots, and then select **Move to folder**. When you have
+more than eight folders, the last three folders that you moved something to show
+at the top, under **Recent**.
 
 An empty folder shows only on the device where you made it. When you put a
 note in it, it shows on all your devices.
@@ -44,13 +51,15 @@ note in it, it shows on all your devices.
 
 Put the notes and folders that you use most at the top of the sidebar. Open the
 menu of a note or a folder and select **Add to favourites**. You can also drag
-it onto **Favourites** when that section has something in it.
+it onto **Favourites** when that section has something in it. To put a search
+there, see [See all the results](search.md#see-all-the-results).
 
 - **Change the order:** drag a favourite up or down. You can also use **Move
   up** and **Move down** in its menu. With the keyboard, go to a favourite and
   press <kbd>Alt</kbd> and an arrow key.
 - **Remove a favourite:** open its menu and select **Remove from favourites**.
   The note or the folder stays where it is.
+- **Rename a saved search:** open its menu and select **Rename**.
 
 Your favourites are the same on all your devices, and you can change them
 without a connection. Other members of the workspace do not see them. Each
@@ -94,6 +103,10 @@ offline, with the notes that are on your device.
 The tags below the tag move along, so `#recipe/dinner` becomes `#food/dinner`.
 When the new tag exists already, the two tags become one. You need a connection,
 and a role that can change notes. Notes in Trash do not change.
+
+Your saved searches do not change alone. When one of them looks for the old tag,
+the page says so below the rename. Select **Change it** or **Change them** to put
+the new name into your saved searches. The searches of other people stay.
 
 A note that has the tag in its properties stays as it is when the old or the new
 name has only one character, for example `#a` or `#本`. The preview and the page
@@ -164,7 +177,8 @@ Open the note and select **Note actions** at the top of the page:
 - **Make a copy** makes a second note with the same text.
 - **Copy link** copies a link for you and the members of the workspace.
 - **Copy as Markdown** copies the text.
-- **Export as Markdown** downloads the note as a file.
+- **Share…** gives the text or a file of the note to another app of your device.
+- **Export as Markdown** and **Export as HTML** download the note as a file.
 - **Print note** prints it, or saves it as a PDF.
 - **Version history** shows [older versions](saving-and-history.md).
 - **Publish** makes a [link for other people](published-links.md).

@@ -15,10 +15,10 @@ import { headingLinkPrefix, headingLinks } from '@tidynotebook/markdown';
 import { foldSpec, foldsOf, sections } from './heading-fold.ts';
 import { outlineOf } from './outline.ts';
 
-/** Where the application keeps the closed sections of one note. */
-export type FoldMemory = {
+/** Where the application keeps what this device knows of one note. */
+export type NoteMemory = {
   readonly read: () => readonly string[];
-  readonly keep: (closed: readonly string[]) => void;
+  readonly keep: (keys: readonly string[]) => void;
 };
 
 /** The headings of a note, each with its key. */
@@ -66,7 +66,7 @@ export function closeSectionsSpec(
  * changed nothing writes nothing: a note that this device has only in part does
  * not lose its memory.
  */
-export function foldMemory(memory: FoldMemory): Extension {
+export function foldMemory(memory: NoteMemory): Extension {
   return ViewPlugin.define((view) => {
     const page = view.dom.ownerDocument;
     let last = closedSections(view.state).join();

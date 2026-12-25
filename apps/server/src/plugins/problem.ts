@@ -35,6 +35,7 @@ import {
   planAnswer,
 } from './database-refusal.ts';
 import { importNoteRefusals } from './import-note-refusals.ts';
+import { noteStatus, noteTitles } from './note-problems.ts';
 import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
 import { workspaceStatus, workspaceTitles } from './workspace-refusal.ts';
 
@@ -372,6 +373,7 @@ const domainStatus: Readonly<
 > = {
   ...workspaceStatus,
   ...tagRenameStatus,
+  ...noteStatus,
   forbidden: { status: 403, code: 'forbidden' },
   not_found: { status: 404, code: 'not_found' },
   stale_head: { status: 412, code: 'stale_head' },
@@ -387,10 +389,6 @@ const domainStatus: Readonly<
   invalid_graph: { status: 422, code: 'invalid_graph' },
   invalid_content: { status: 422, code: 'invalid_content' },
   too_many_files: { status: 422, code: 'too_many_files' },
-  note_too_large: { status: 422, code: 'unrenderable_note' },
-  note_too_deep: { status: 422, code: 'unrenderable_note' },
-  note_too_many_marks: { status: 422, code: 'unrenderable_note' },
-  note_too_many_cells: { status: 422, code: 'unrenderable_note' },
   // The refusals of one document. Each of them leaves the accepted state as
   // it was, so the device keeps its work and acts on the answer.
   epoch_mismatch: { status: 409, code: 'epoch_mismatch' },
@@ -467,6 +465,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'The account keeps 25 API keys. Revoke one before you create another.',
   ...workspaceTitles,
   ...tagRenameTitles,
+  ...noteTitles,
   forbidden: 'The actor may not perform this operation.',
   not_found: 'The requested resource does not exist.',
   stale_head:
@@ -502,16 +501,6 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   invalid_content: 'Submitted content does not match its declared digest.',
   too_many_files:
     'The change rewrites more files than one request may hold. Move fewer files at a time.',
-  // The web names the same causes in the same words when it keeps a refused
-  // save (`apps/web/src/lib/parked-saves.ts`).
-  note_too_large:
-    'This note is too large. Move some of its text to another note.',
-  note_too_deep:
-    'This note nests too deeply. Remove some levels of lists, quotes or HTML.',
-  note_too_many_marks:
-    'A paragraph of this note has too many formatting marks. Divide the paragraph.',
-  note_too_many_cells:
-    'The tables of this note have too many cells. Move some rows to another note.',
   // The one refusal of the reader path. The word is the word of
   // `problemTitles.published_link_unavailable` and of `PublishedRefusal` in the
   // contract, so a refusal that arrives as a domain failure and a refusal that

@@ -9,10 +9,10 @@ import {
   foldText,
   indexTerms,
   wordsOf,
+  type RankedNote,
   type TextWord,
 } from '@tidynotebook/core';
 import type { Tag } from '@tidynotebook/markdown';
-import type { RankedNote } from './note-ranking.ts';
 import type { TermLists } from './term-lists.ts';
 
 /** One note as this module reads it. */

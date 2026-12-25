@@ -10,6 +10,8 @@ import {
   editsChangedField,
   keptRanges,
   rollPastWeekday,
+  keptFields,
+  keptWords,
   taskEditFields,
   typedParts,
   type TaskRowFields,
@@ -222,4 +224,31 @@ await test('words kept as text stay so until an edit changes them', () => {
     { start: 8, end: 14 },
   ]);
   assert.deepEqual(keptRanges(kept, line, 'Watch Frida Night Lights'), []);
+});
+
+await test('the words of an open editor stay as typed', () => {
+  assert.equal(keptFields(task, task.title, undefined), undefined);
+  assert.equal(keptFields(task, '  ', undefined), undefined);
+  assert.deepEqual(keptFields(task, task.title, { description: 'Bring it' }), {
+    description: 'Bring it',
+  });
+  assert.deepEqual(
+    keptFields(task, 'Take a walk tomorrow ', {
+      title: 'Take a walk',
+      due: { date: '2026-08-02' },
+    }),
+    { title: 'Take a walk tomorrow', due: { date: '2026-08-02' } },
+  );
+});
+
+await test('the words of an open new task stay, also with no name', () => {
+  assert.equal(keptWords(' ', '\n'), undefined);
+  assert.deepEqual(keptWords('Buy milk today', ''), {
+    title: 'Buy milk today',
+    description: '',
+  });
+  assert.deepEqual(keptWords('', 'Two litres'), {
+    title: 'New task',
+    description: 'Two litres',
+  });
 });
