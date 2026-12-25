@@ -80,8 +80,8 @@ export function FilesProvider({
   } = useServerList(store.store, accountId, workspaceId);
   const local = useWorkspaceFiles(store.store, accountId, workspaceId);
 
-  // A purge removes the local row that could mask an old server list. Read
-  // the server list again when the store reports that exact transition. A
+  // A purge removes the local row that could mask an old server list, and a
+  // reset replaces the rows. Read the server list again after each of them. A
   // focus or reconnect is the safety path when another tab missed the event.
   useEffect(() => {
     const activeStore = store.store;
@@ -89,7 +89,7 @@ export function FilesProvider({
       if (
         change.accountId === accountId &&
         change.workspaceId === workspaceId &&
-        change.kind === 'purge'
+        (change.kind === 'purge' || change.kind === 'reset')
       )
         reload();
     });

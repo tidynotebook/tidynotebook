@@ -4091,6 +4091,14 @@ export type SyncProtocolReport = {
      */
     readonly workspaceRecovery?: boolean;
     /**
+     * Whether this server answers which versions of files it has.
+     */
+    readonly versionChecks?: boolean;
+    /**
+     * Whether this server takes back the tasks that a device kept when the server lost their newer state.
+     */
+    readonly taskReturns?: boolean;
+    /**
      * The subprotocol of the current sync stream when it is available. The ready frame states if this connection can also open note rooms.
      */
     readonly liveNotificationProtocol?: LiveSyncNoticeProtocol;
@@ -12203,7 +12211,7 @@ export type UploadAttachmentErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12302,7 +12310,7 @@ export type FinalizeAttachmentErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12459,7 +12467,7 @@ export type ListWorkspaceChangesErrors = {
      */
     410: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12565,7 +12573,7 @@ export type CommitChangesetErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12700,7 +12708,7 @@ export type UpdateDailyNoteSettingsErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12783,7 +12791,7 @@ export type AppendToDailyNoteErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12856,7 +12864,7 @@ export type ExportWorkspaceErrors = {
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12929,7 +12937,7 @@ export type InspectWorkspaceExportErrors = {
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13072,7 +13080,7 @@ export type ChangeFavoritesErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13244,7 +13252,7 @@ export type CreateFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13339,7 +13347,7 @@ export type DeleteFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13515,7 +13523,7 @@ export type UpdateFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13606,7 +13614,7 @@ export type AppendToNoteErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13919,7 +13927,7 @@ export type RestoreRevisionErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -14209,7 +14217,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     413: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -14978,7 +14986,7 @@ export type GetMutationReceiptErrors = {
      */
     404: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15113,7 +15121,7 @@ export type CreatePublishedLinkErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15256,7 +15264,7 @@ export type PurgeFilesErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15331,7 +15339,7 @@ export type PreviewPurgeErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15535,7 +15543,7 @@ export type AddReadOnlyFolderErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15758,7 +15766,7 @@ export type GetChangesErrors = {
      */
     410: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15902,7 +15910,7 @@ export type StartSnapshotErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16015,6 +16023,81 @@ export type GetSnapshotPageResponses = {
 
 export type GetSnapshotPageResponse = GetSnapshotPageResponses[keyof GetSnapshotPageResponses];
 
+export type CheckVersionsData = {
+    body: {
+        versions: Array<{
+            fileId: Uuid;
+            revisionId: Uuid;
+        }>;
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/sync/versions';
+};
+
+export type CheckVersionsErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type CheckVersionsError = CheckVersionsErrors[keyof CheckVersionsErrors];
+
+export type CheckVersionsResponses = {
+    /**
+     * The state of each version.
+     */
+    200: {
+        states: Array<'known' | 'purged' | 'unknown'>;
+    };
+};
+
+export type CheckVersionsResponse = CheckVersionsResponses[keyof CheckVersionsResponses];
+
 export type ListTagRenamesData = {
     body?: never;
     headers?: {
@@ -16126,7 +16209,7 @@ export type StartTagRenameErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16278,7 +16361,7 @@ export type StepTagRenameErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16610,7 +16693,7 @@ export type ListTasksErrors = {
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16689,7 +16772,7 @@ export type CreateTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16928,7 +17011,7 @@ export type ListCompletionsErrors = {
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17001,7 +17084,7 @@ export type CountTasksErrors = {
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17028,6 +17111,134 @@ export type CountTasksResponses = {
 };
 
 export type CountTasksResponse = CountTasksResponses[keyof CountTasksResponses];
+
+export type ReturnTasksData = {
+    body: {
+        deviceId: DeviceId;
+        tasks: Array<{
+            id: Uuid;
+            title: string;
+            description: string;
+            due: TaskDue | null;
+            priority: 1 | 2 | 3 | 4;
+            assigneeId: Uuid | null;
+            repeat: TaskRepeat | null;
+            occurrenceId: Uuid;
+            position: string;
+            revision: number;
+            state: 'open' | 'completed';
+            source: {
+                url: string | null;
+                key: string | null;
+                clientId: string | null;
+            } | null;
+            reminders: Array<TaskReminder>;
+            createdAt?: string;
+            /**
+             * All completions of this task that the device had, also the ones that the server has. When there are more than 100, the ones that the server does not have go first.
+             */
+            completions: Array<{
+                id: Uuid;
+                occurrenceId: Uuid;
+                due: TaskDue | null;
+                completedAt: string;
+                /**
+                 * The numbers of the steps that the completion unchecked.
+                 */
+                checkedSteps?: Array<number>;
+            }>;
+            /**
+             * Completions that the server has, and that somebody took back before the server lost its newer state.
+             */
+            reopened: Array<Uuid>;
+            /**
+             * How many milliseconds ago the device last knew that this state was the newest one.
+             */
+            knownFor: number;
+        }>;
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/return';
+};
+
+export type ReturnTasksErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ReturnTasksError = ReturnTasksErrors[keyof ReturnTasksErrors];
+
+export type ReturnTasksResponses = {
+    /**
+     * One result for each task.
+     */
+    200: {
+        results: Array<{
+            taskId: Uuid;
+            /**
+             * `purged` means that somebody deleted the task for good. `expired` means that the server does not have the task, and that the device read it too long ago to know if somebody deleted it. `refused` means that the server cannot store the task. The device keeps the task in these two cases.
+             */
+            result: 'returned' | 'unchanged' | 'purged' | 'expired' | 'refused';
+            task?: WorkspaceTask;
+            /**
+             * The sent texts that the task did not get, because somebody wrote a later text on the server.
+             */
+            conflicts?: Array<'title' | 'description'>;
+            /**
+             * The sent completions that the server has now.
+             */
+            completionIds?: Array<Uuid>;
+        }>;
+    };
+};
+
+export type ReturnTasksResponse = ReturnTasksResponses[keyof ReturnTasksResponses];
 
 export type EmptyTaskTrashData = {
     /**
@@ -17080,7 +17291,7 @@ export type EmptyTaskTrashErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17152,7 +17363,7 @@ export type GetTaskErrors = {
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17235,7 +17446,7 @@ export type UpdateTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17318,7 +17529,7 @@ export type CompleteTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17401,7 +17612,7 @@ export type PurgeTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17484,7 +17695,7 @@ export type ReopenTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17567,7 +17778,7 @@ export type RestoreTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17650,7 +17861,7 @@ export type TrashTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17785,7 +17996,7 @@ export type UpdateTemplateSettingsErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17957,7 +18168,7 @@ export type RestoreFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
