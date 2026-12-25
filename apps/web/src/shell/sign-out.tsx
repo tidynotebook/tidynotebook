@@ -16,8 +16,7 @@ import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
 import { noteWordsWait } from '../lib/note-typing.ts';
-import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
-import { findWaitingWork, type WaitingWork } from '../lib/waiting-words.ts';
+import type { SignOutCheck } from './sign-out-check.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
 /**
@@ -32,8 +31,7 @@ export function useSignOut(workspaceId: string): {
 } {
   const session = useSession();
   const store = useLocalStore();
-  const [waiting, setWaiting] = useState<WaitingWork>('none');
-  const [sharedToo, setSharedToo] = useState(false);
+  const [check, setCheck] = useState<SignOutCheck | null>(null);
   const checking = useRef(false);
   const [busy, setBusy] = useState(false);
   const mayWrite = useMayWrite(workspaceId);
@@ -49,22 +47,20 @@ export function useSignOut(workspaceId: string): {
     checking.current = true;
     setBusy(true);
     const signOut = async (): Promise<void> => {
-      const found = await findWaitingWork(
-        activeStore,
-        { accountId, workspaceId },
-        mayWrite && navigator.onLine,
-        {
-          save: saveOpenNotes,
-          unwritten: () => hasUnwrittenWords() || noteWordsWait(),
-        },
+      const found = await import('./sign-out-check.ts').then(
+        ({ checkSignOut }) =>
+          checkSignOut(
+            activeStore,
+            { accountId, workspaceId },
+            mayWrite && navigator.onLine,
+          ),
+        (): SignOutCheck => ({
+          waiting: noteWordsWait() ? 'unwritten' : 'unknown',
+          sharedToo: false,
+        }),
       );
-      const shared = await import('../pwa/shared-items.ts')
-        .then((items) => items.sharedItemWaits(accountId))
-        .catch(() => false);
-      setSharedToo(shared);
-      if (found !== 'none') setWaiting(found);
-      else if (shared) setWaiting('shared');
-      else await session.signOut();
+      if (found.waiting === 'none') await session.signOut();
+      else setCheck(found);
     };
     void signOut().finally(() => {
       checking.current = false;
@@ -73,14 +69,14 @@ export function useSignOut(workspaceId: string): {
   }, [store.store, accountId, workspaceId, session, mayWrite]);
 
   const dialog =
-    waiting === 'none' ? null : (
+    check === null || check.waiting === 'none' ? null : (
       <Suspense fallback={null}>
         <SignOutDialog
           workspaceId={workspaceId}
-          waiting={waiting}
-          sharedToo={sharedToo}
+          waiting={check.waiting}
+          sharedToo={check.sharedToo}
           onClose={() => {
-            setWaiting('none');
+            setCheck(null);
           }}
         />
       </Suspense>

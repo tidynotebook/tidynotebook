@@ -1,7 +1,5 @@
 import { useCallback, useContext, useRef } from 'react';
 import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
-import { askNoteFate, forgetDeletedNotes } from '../lib/deleted-notes.ts';
-import { saveWaitingWords } from '../lib/waiting-words.ts';
 import { NoticesContext } from './sync-context.ts';
 import { useWorkspaceRole } from './workspace.ts';
 
@@ -36,27 +34,21 @@ export function useWaitingWords(
         if (store === null || accountId === null || workspaceId === null)
           return;
         saved = true;
-        const place = { accountId, workspaceId };
         const mayRun = async (): Promise<boolean> =>
           !signal.aborted &&
           (await notices?.gate.hold()) === true &&
           !signal.aborted;
-        const tidy = async (): Promise<void> => {
-          // Work that fails here stays as it is, and the next start tries again.
-          await saveWaitingWords(
-            store,
-            place,
-            async () =>
-              mayWrite.current && (await mayRun()) && mayWrite.current,
-          ).catch(() => {});
-          await forgetDeletedNotes(
-            store,
-            place,
-            (fileId) => askNoteFate(workspaceId, fileId, signal),
-            mayRun,
-          ).catch(() => {});
-        };
-        void tidy();
+        void import('../lib/tidy-closed-notes.ts').then(
+          ({ tidyClosedNotes }) =>
+            tidyClosedNotes(
+              store,
+              { accountId, workspaceId },
+              () => mayWrite.current,
+              mayRun,
+              signal,
+            ),
+          () => {},
+        );
       };
     },
     [store, accountId, workspaceId, notices],
