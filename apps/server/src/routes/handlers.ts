@@ -53,6 +53,7 @@ import {
   type WorkspaceStoreHandle,
 } from '@tidynotebook/storage-server';
 import { createAttachmentHandlers } from './attachments.ts';
+import type { PictureFault } from './cleaned-picture.ts';
 import { createHistoryHandlers } from './history.ts';
 import {
   createNotificationChannelHandlers,
@@ -200,6 +201,7 @@ export type PublicationDependencies = {
   readonly render?: typeof renderMarkdown;
   /** Where the cause of a reader refusal goes, for the operator only. */
   readonly recordRefusal: (cause: ReaderRefusalCause) => void;
+  readonly recordPictureFault: (fault: PictureFault) => void;
 };
 
 /** What the handlers need from the composition. */
@@ -287,6 +289,9 @@ export type HandlerDependencies = {
   /** The debug IDs of the served browser scripts, for the sink above. */
   readonly webDebugIds?: DebugIds;
 };
+
+const publishedAddress = (origin: string, token: string): string =>
+  `${origin}/published/${encodeURIComponent(token)}`;
 
 /**
  * Builds the handler map for the operations in the contract.
@@ -443,9 +448,7 @@ export function createHandlers(
             unlock: (attempt) => published.store.unlockPublication(attempt),
             report: (report) => published.store.reportPublication(report),
             sealLink: (token) =>
-              seal.seal(
-                `${readerOrigin}/published/${encodeURIComponent(token)}`,
-              ),
+              seal.seal(publishedAddress(readerOrigin, token)),
             attachments: published.attachments,
             secrets: secretDigest,
             hasher: published.hasher,
@@ -460,6 +463,7 @@ export function createHandlers(
               : { render: published.render }),
             clock: Date.now,
             recordRefusal: published.recordRefusal,
+            recordPictureFault: published.recordPictureFault,
             usage: {
               state: (workspaceId) => usage.publishedState(workspaceId),
               charge: chargeReader,
