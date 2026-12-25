@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Switch } from '@tidynotebook/ui';
 import { readingTimeShown } from '../../lib/reading-time.ts';
-import { useViewSwitch } from '../../lib/view-switch.ts';
+import { useViewSwitch } from '../../app/use-view-switch.ts';
 
 /** This device keeps the choice, so it needs no answer of the server. */
 export function ReadingTimeSwitch(): ReactNode {

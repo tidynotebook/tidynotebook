@@ -47,7 +47,6 @@ export type PaletteCommands = {
   readonly toggleFavourite: (fileId: string) => void;
   readonly toggleSidePanel: () => void;
   readonly toggleSidebar: () => void;
-  readonly dismissSidePanel: () => void;
   readonly cycleTheme: () => void;
   readonly openShortcuts: () => void;
   readonly openSettings: () => void;
@@ -276,10 +275,7 @@ function viewActions({
       label: focusMode.read() ? 'Turn off focus mode' : 'Turn on focus mode',
       keywords: 'zen distraction free writing typewriter hide panels quiet',
       icon: 'sidebar',
-      run: () => {
-        commands.current.dismissSidePanel();
-        focusMode.set(!focusMode.read());
-      },
+      run: () => focusMode.set(!focusMode.read()),
     });
   actions.push({
     id: 'toggle-theme',

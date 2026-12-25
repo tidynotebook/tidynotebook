@@ -188,7 +188,6 @@ export function useShellFrame(workspaceId: string) {
     toggleFavourite: useToggleFavouriteNote(),
     toggleSidePanel: () => side.toggle(),
     toggleSidebar: sidebar.toggle,
-    dismissSidePanel: side.dismiss,
     cycleTheme: () => theme.setChoice(nextThemeChoice(theme.choice)),
     openShortcuts: shortcuts.request,
     openSettings: () => openSettings(),

@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useViewSwitch } from '../app/use-view-switch.ts';
 import { focusMode } from '../lib/view-switch.ts';
 import {
@@ -90,5 +84,5 @@ export function useFrameSize(onNote: boolean) {
     right.saved.width,
     left.saved.collapsed,
   );
-  return { frame, measure, left, right, bounds, ...placement };
+  return { frame, measure, left, right, bounds, panelsHidden, ...placement };
 }

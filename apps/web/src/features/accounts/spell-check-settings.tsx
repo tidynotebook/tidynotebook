@@ -1,8 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Notice, Switch } from '@tidynotebook/ui';
+import { Notice, Switch, type PageSection } from '@tidynotebook/ui';
 import { useSession, useSpellCheck } from '../../app/session.ts';
 import { changePreferences } from '../../app/shown-account.ts';
-import type { PageSection } from '../../lib/page-sections.ts';
 import { track } from '../../lib/product-analytics.ts';
 import { ReadingTimeSwitch } from './reading-time-switch.tsx';
 import { SettingsSection } from './settings-section.tsx';

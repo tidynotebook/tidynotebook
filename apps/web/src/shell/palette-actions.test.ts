@@ -35,7 +35,6 @@ const frame: PaletteFrame = {
       toggleFavourite: call('toggleFavourite'),
       toggleSidePanel: call('toggleSidePanel'),
       toggleSidebar: call('toggleSidebar'),
-      dismissSidePanel: call('dismissSidePanel'),
       cycleTheme: call('cycleTheme'),
       openShortcuts: call('openShortcuts'),
       openSettings: call('openSettings'),
@@ -104,8 +103,13 @@ await test('a note gives only the actions that it offers', () => {
   const none = idsOf({});
   assert.deepEqual(
     idsOf({ note }).filter((id) => !none.includes(id)),
-    ['toggle-focus-mode',
-    'history', 'favourite-note', 'heading-link', 'print-note'],
+    [
+      'toggle-focus-mode',
+      'history',
+      'favourite-note',
+      'heading-link',
+      'print-note',
+    ],
   );
   assert.equal(
     idsOf({ note: { ...note, publish: () => {} } }).includes('publish-note'),
