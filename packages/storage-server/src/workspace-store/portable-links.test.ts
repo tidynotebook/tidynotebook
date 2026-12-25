@@ -327,7 +327,9 @@ async function textsAfter(
     const applied = service.apply(heldBytes(fileId), update);
     assert.ok(applied.ok);
     assert.deepEqual(applied.value.state, state);
-    server[fileId] = service.readText(bytes);
+    const read = service.readText(bytes);
+    assert.ok(read.ok);
+    server[fileId] = read.value;
     device[fileId] = applied.value.text;
   }
   return { server, device };

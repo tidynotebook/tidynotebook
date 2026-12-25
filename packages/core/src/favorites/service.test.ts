@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ok } from '../files/model.ts';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
@@ -127,7 +128,7 @@ function fakeStore(): WorkspaceStore & {
       observe: () => new Uint8Array(),
       stateVector: () => new Uint8Array(),
       delta: () => new Uint8Array(),
-      readText: () => '',
+      readText: () => ok(''),
       covers: () => {
         throw new Error('unused');
       },

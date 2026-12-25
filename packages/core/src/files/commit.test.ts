@@ -474,7 +474,7 @@ const documentService: DocumentService = {
   observe: (document: Uint8Array) => document,
   stateVector: (document: Uint8Array) => document,
   delta: (document: Uint8Array) => document,
-  readText: (document: Uint8Array) => textOf(document),
+  readText: (document: Uint8Array) => ok(textOf(document)),
   covers: (observed: Uint8Array, document: Uint8Array) =>
     ok(
       observed.byteLength === document.byteLength &&

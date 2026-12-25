@@ -108,9 +108,11 @@ function documentAfter(
   // A save with no text work, which is how a deletion states what the device
   // had seen, leaves the document exactly as it is. A deletion stores no text,
   // so it does not read the document.
+  const text = deleted ? ok('') : service.readText(before, tally);
+  if (!text.ok) return text;
   return ok({
     bytes: before,
-    text: deleted ? '' : service.readText(before, tally),
+    text: text.value,
     state: service.observe(before),
   });
 }
@@ -236,6 +238,7 @@ export async function acceptDocumentWork(
     }
     if (tally.spent >= maxChangesetWork)
       return fail('document_too_complex', [revision.fileId]);
+    tally.fileId = revision.fileId;
     const save = revision.content.document;
     const before =
       working.get(revision.fileId) ??

@@ -19,7 +19,6 @@ import {
   replaceDocumentText,
   saveUpdateWithin,
   startDocument,
-  WorkLimitError,
   type AppliedDocument as WrittenDocument,
   type DocumentRefusal,
   type DocumentResult,
@@ -33,6 +32,7 @@ import {
   type DomainErrorCode,
   type Result,
 } from '@tidynotebook/core';
+import { tellLargeLoad } from './large-document-loads.ts';
 
 /** The domain code of one refusal of the document package. */
 function domainCode(refusal: DocumentRefusal): DomainErrorCode {
@@ -64,10 +64,17 @@ export const documentWorkLimits: WorkLimits = {
  */
 const writtenWork = 2 * documentWorkLimits.stored + documentWorkLimits.update;
 
+type Tally = { spent: number; readonly fileId?: string };
+
+function tellLoad(tally: Tally | undefined, work: number): void {
+  if (tally?.fileId !== undefined && work > documentWorkLimits.update)
+    tellLargeLoad({ fileId: tally.fileId, work }, Date.now());
+}
+
 /** Runs one operation within `limit`, and adds what it needed to the tally. */
 function within<T>(
   limit: number,
-  tally: { spent: number } | undefined,
+  tally: Tally | undefined,
   run: () => T,
 ): T | null {
   const counted = countWork(limit, run);
@@ -92,7 +99,12 @@ export function createDocumentService(): DocumentService {
     apply: (document, update, tally) =>
       answered(
         within(Infinity, tally, () =>
-          saveUpdateWithin(document, update, documentWorkLimits),
+          saveUpdateWithin(document, update, {
+            ...documentWorkLimits,
+            onLoad: (work) => {
+              tellLoad(tally, work);
+            },
+          }),
         ),
       ),
     replaceText: (document, text, tally) =>
@@ -116,11 +128,12 @@ export function createDocumentService(): DocumentService {
     delta: (document: Uint8Array, stateVector: Uint8Array) =>
       encodeDocumentDelta(document, stateVector),
     readText: (document, tally) => {
-      const text = within(documentWorkLimits.stored, tally, () =>
+      const read = countWork(documentWorkLimits.stored, () =>
         readDocumentText(document),
       );
-      if (text === null) throw new WorkLimitError();
-      return text;
+      if (tally !== undefined) tally.spent += read.work;
+      tellLoad(tally, read.work);
+      return read.done ? ok(read.value) : fail('document_too_complex');
     },
     covers: (observed: Uint8Array, document: Uint8Array): Result<boolean> => {
       // The epoch of both sides is the same by construction here: the caller

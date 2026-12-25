@@ -46,7 +46,7 @@ const documentService: DocumentService = {
   observe: () => new Uint8Array(),
   stateVector: () => new Uint8Array(),
   delta: () => new Uint8Array(),
-  readText: () => '',
+  readText: () => ok(''),
   covers: () => ok(true),
 };
 

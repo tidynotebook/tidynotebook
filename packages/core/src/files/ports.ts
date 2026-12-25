@@ -63,7 +63,11 @@ export type AppliedDocument = {
 };
 
 /** The work that the document operations of one request needed until now. */
-export type WorkTally = { spent: number };
+export type WorkTally = {
+  spent: number;
+  /** The file of the operation, for the log of the server. */
+  fileId?: string;
+};
 
 /**
  * The work after which one changeset takes no further text work. The save that
@@ -139,7 +143,7 @@ export type DocumentService = {
   /** The work of a document that a reader with one state vector lacks. */
   delta(document: Uint8Array, stateVector: Uint8Array): Uint8Array;
   /** The text that a document derives. */
-  readText(document: Uint8Array, tally?: WorkTally): string;
+  readText(document: Uint8Array, tally?: WorkTally): Result<string>;
   /**
    * Whether an observed state covers every insertion and deletion of a
    * document of the same generation.

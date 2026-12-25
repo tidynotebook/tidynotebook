@@ -189,6 +189,14 @@ export type LogEventFields = {
    */
   readonly 'note_parser.failed': { readonly reason: string };
   /**
+   * A document needs much work to load, because it holds an unusual history.
+   * The record comes at most one time in an hour for each document.
+   */
+  readonly 'document.large_load': {
+    readonly fileId: string;
+    readonly work: number;
+  };
+  /**
    * The process that checks an image ended with no answer. The detail is the
    * start of its error output, with no path of the image.
    */
@@ -386,6 +394,7 @@ export const logEventCatalog = {
     fields: ['errorClass', 'attempts'],
   },
   'note_parser.failed': { level: 'error', fields: ['reason'] },
+  'document.large_load': { level: 'warn', fields: ['fileId', 'work'] },
   'image_check.failed': {
     level: 'error',
     fields: ['exitCode', 'signal', 'detail'],

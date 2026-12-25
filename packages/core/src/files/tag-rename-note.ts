@@ -95,7 +95,9 @@ export async function planRename(
   chain: readonly EarlierNote[],
 ): Promise<NotePlan> {
   const service = store.documents;
-  const source = service.readText(document.bytes);
+  const text = service.readText(document.bytes);
+  if (!text.ok) return stays('kept', 'refused');
+  const source = text.value;
   const renamed = await store.renameTag(source, from, to);
   const problem = renameProblem(renamed);
   if (problem !== null) return stays('kept', problem);
@@ -153,7 +155,9 @@ async function readUndo(
   const applied = service.apply(document.bytes, undoWork);
   if (!applied.ok) return null;
   const after = applied.value;
-  const source = service.readText(document.bytes);
+  const text = service.readText(document.bytes);
+  if (!text.ok) return null;
+  const source = text.value;
   if (after.text === source) return null;
   const renamed = await renameTag(after.text, from, to);
   const edits = undoEdits(source, after.text, renamed.edits);

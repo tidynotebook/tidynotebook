@@ -23,6 +23,7 @@ import { AttemptCounters, attemptStoreFor } from './plugins/attempt-store.ts';
 import { answerFailures } from './plugins/error-handler.ts';
 import { createInstance } from './plugins/instance.ts';
 import { reportImageChecks } from './plugins/image-check.ts';
+import { recordLargeDocuments } from './plugins/large-documents.ts';
 import { runNoteParser } from './plugins/note-parser.ts';
 import { recordPoolFaults } from './plugins/pool-records.ts';
 import {
@@ -74,6 +75,7 @@ export async function createAppWithHandlers(
   attachRequestLogging(app, options.metrics);
   recordPoolFaults(app, logger);
   runNoteParser(app, logger);
+  recordLargeDocuments(app, logger);
   reportImageChecks(app, logger);
   writeCommonHeaders(app, config);
 

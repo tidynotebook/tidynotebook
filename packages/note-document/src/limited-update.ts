@@ -24,6 +24,8 @@ export type WorkLimits = {
   readonly stored: number;
   /** The work of an update that a document past `update` still accepts. */
   readonly small: number;
+  /** Takes the work of each load of the document. */
+  readonly onLoad?: (work: number) => void;
 };
 
 const refused = { ok: false, refusal: 'too-much-work' } as const;
@@ -35,12 +37,13 @@ const refused = { ok: false, refusal: 'too-much-work' } as const;
 export function applyUpdateWithin(
   document: Uint8Array,
   update: Uint8Array,
-  limits: Pick<WorkLimits, 'update' | 'stored'>,
+  limits: Pick<WorkLimits, 'update' | 'stored' | 'onLoad'>,
   bounds: DocumentBounds = documentBounds,
 ): DocumentResult<AppliedDocument & { readonly joined: number }> {
   const refusal = updateRefusal(update, bounds);
   if (refusal !== null) return { ok: false, refusal };
   const loaded = countWork(limits.stored, () => loadDocument(document));
+  limits.onLoad?.(loaded.work);
   if (!loaded.done) return refused;
   const doc = loaded.value;
   try {
@@ -79,6 +82,7 @@ export function saveUpdateWithin(
   const again = countWork(limits.stored, () => {
     loadDocument(next).destroy();
   });
+  limits.onLoad?.(again.work);
   if (!again.done) return refused;
   if (again.work > limits.update && joined > limits.small) return refused;
   return { ok: true, value: { document: next, text } };

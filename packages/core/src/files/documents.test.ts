@@ -48,7 +48,7 @@ const service: DocumentService = {
   observe: (document) => document,
   stateVector: (document) => document,
   delta: (document) => document,
-  readText: (document) => textOf(document),
+  readText: (document) => ok(textOf(document)),
   covers: (observed, document) => ok(textOf(observed) === textOf(document)),
 };
 
@@ -160,4 +160,26 @@ await test('a changeset takes no further text work after its limit', async () =>
     await accept(first, save('one two three', 'one two')),
     fail('document_too_complex', [fileId]),
   );
+});
+
+await test('a move of a note that needs too much work is refused', async () => {
+  const refusing: DocumentService = {
+    ...service,
+    readText: () => fail('document_too_complex'),
+  };
+  const stored = new Map<string, StoredDocument>([
+    [fileId, { bytes: bytesOf('one'), epoch: 1 }],
+  ]);
+  const work = { kind: 'none' } as const;
+  const move: RevisionInput = {
+    ...save('one', 'one'),
+    content: {
+      kind: 'markdown',
+      document: { work, epoch: 1, observed: bytesOf('one') },
+    },
+  };
+  const accept = (revision: RevisionInput) =>
+    acceptDocumentWork(refusing, stored, new Map(), [revision]);
+  assert.deepEqual(await accept(move), fail('document_too_complex'));
+  assert.ok((await accept({ ...move, deleted: true })).ok);
 });

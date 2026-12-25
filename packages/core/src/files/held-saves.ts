@@ -117,6 +117,7 @@ export async function separateHeldSaves(
     const { fileId } = revision;
     if (tally.spent >= maxChangesetWork)
       return fail('document_too_complex', [fileId]);
+    tally.fileId = fileId;
     const before = lastHeld.get(fileId);
     if (before !== undefined && !filesWithNewWork.has(fileId))
       if (!revision.parents.includes(before))

@@ -97,7 +97,11 @@ function openRooms() {
       emit: ({ kind, reason, payload }) => {
         if (kind === 'noteSync' && typeof payload === 'string') {
           const frame = decodeNoteSync(Buffer.from(payload, 'base64'));
-          if (frame?.kind === 'state') text = documents.readText(frame.bytes);
+          if (frame?.kind === 'state') {
+            const read = documents.readText(frame.bytes);
+            assert.ok(read.ok);
+            text = read.value;
+          }
           return;
         }
         sent.push([kind, reason].filter(Boolean).join(' '));

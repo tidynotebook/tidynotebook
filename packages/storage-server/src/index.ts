@@ -10,6 +10,7 @@ export {
   createDocumentService,
   documentWorkLimits,
 } from './document-service.ts';
+export { setLargeDocumentObserver } from './large-document-loads.ts';
 export {
   openPool,
   poolSizes,
