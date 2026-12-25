@@ -475,8 +475,7 @@ function ProfileSettings({
     setAttempted(true);
     setSaved(false);
     setProblem('');
-    const fieldProblem = profileNameProblem(draft);
-    if (fieldProblem !== null) return;
+    if (profileNameProblem(draft) !== null) return;
     const nextName = draft.trim();
     if (nextName === name) {
       setEditing(false);

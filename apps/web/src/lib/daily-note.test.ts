@@ -21,6 +21,9 @@ import {
   templateChoices,
   templateOfChoice,
   launchedOnNoteList,
+  opensStartView,
+  startPath,
+  effectiveStartView,
 } from './daily-note.ts';
 import {
   dailyNotePreview,
@@ -28,7 +31,6 @@ import {
   layoutProblemSentences,
   layoutToStore,
 } from './daily-note-settings.ts';
-import { opensStartView, startPath, effectiveStartView } from './daily-note.ts';
 import { memberSettingsKey } from './member-settings.ts';
 
 const notes = [

@@ -36,8 +36,7 @@ import {
   tagTextOfHash,
   tagsBelow,
 } from '../../lib/tags.ts';
-import { tagsAddress } from '../../lib/tags-title.ts';
-import { tagsTitle } from '../../lib/tags-title.ts';
+import { tagsAddress, tagsTitle } from '../../lib/tags-title.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import { useNow } from '../../shell/now.ts';

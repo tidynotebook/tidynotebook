@@ -21,8 +21,8 @@ import {
   type SyncQueue,
   type SyncState,
 } from './sync-state.ts';
-import { syncFooter } from './sync-state-words.ts';
 import {
+  syncFooter,
   syncDot,
   syncNeedsAttention,
   syncStateMessage,
