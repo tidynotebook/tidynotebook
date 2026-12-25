@@ -55,6 +55,7 @@ import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts
 import { favoritesRepository } from './favorites-repository.ts';
 import { createTagFill } from '../tag-fill.ts';
 import { tagsRepository } from './tags-repository.ts';
+import { tagRenamesRepository } from './tag-renames-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
 import { notesRepository } from './notes-repository.ts';
 import { historyRepository } from './history-repository.ts';
@@ -142,6 +143,9 @@ export type WorkspaceStoreOptions = {
   /** The limits of the parse of a large move before its transaction. */
   readonly preparation?: Partial<PreparationLimits>;
 };
+
+/** The most rows of a rename that one statement of the cleanup deletes. */
+const renameCleanupBatch = 1000;
 
 /** The pool bounds both checkout and connection startup. */
 export const defaultConnectionTimeoutMs = 1000;
@@ -237,6 +241,11 @@ export type WorkspaceStoreHandle = WorkspaceStore &
       oldChanges: number;
     }>;
     /**
+     * Deletes the renames of a tag that can no longer be undone, with the
+     * undo work of their notes. Returns the number of deleted rows.
+     */
+    cleanupTagRenames(): Promise<number>;
+    /**
      * The identity setting of one pooled connection outside a transaction.
      *
      * The value must be `null`. The transaction identity is set with the local
@@ -292,6 +301,7 @@ function createTransaction(
     ...templateSettingsRepository(context),
     ...favoritesRepository(context),
     ...tagsRepository(context),
+    tagRenames: () => tagRenamesRepository(context),
     ...notesRepository(context),
     ...historyRepository(context),
     ...trashRepository(context),
@@ -587,6 +597,21 @@ export function openWorkspaceStore(
       now: Date,
     ): Promise<{ expiredSnapshots: number; oldChanges: number }> {
       return withClient((client) => runSyncCleanup(client, now));
+    },
+
+    async cleanupTagRenames(): Promise<number> {
+      let total = 0;
+      for (;;) {
+        const removed = await withClient((client) =>
+          client.query(
+            'select public.notesapp_cleanup_tag_renames($1) as removed /* not null: removed */',
+            [renameCleanupBatch],
+          ),
+        );
+        const count = removed.rows[0]?.removed ?? 0;
+        if (count === 0) return total;
+        total += count;
+      }
     },
 
     async readPooledIdentity(): Promise<string | null> {

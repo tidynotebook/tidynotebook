@@ -52,6 +52,7 @@ export type MaintenanceJob =
   | 'attachments'
   | 'objects'
   | 'publications'
+  | 'tag-renames'
   | 'attempts'
   | 'pending'
   | 'streams'

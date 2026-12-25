@@ -275,6 +275,19 @@ The account keeps as many API keys as it may.
 
 Revoke a key that you do not use.
 
+### `tag_rename_open`
+
+Another rename of a tag is not complete in this workspace.
+
+Go on with that rename or undo it. Then start the new one.
+
+### `tags_unread`
+
+The server did not read the tags of each note yet. This is normal after an
+update of the server.
+
+Wait some seconds, and send the request again.
+
 ### `theme_limit`
 
 The account keeps as many imported themes as it may.

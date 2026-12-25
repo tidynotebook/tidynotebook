@@ -1,0 +1,14 @@
+type: object
+description: The next step of a rename.
+additionalProperties: false
+required:
+  - action
+properties:
+  action:
+    type: string
+    enum:
+      - rename
+      - undo
+    description: >-
+      rename goes on with the rename. undo puts the old name back, and the
+      rename then cannot go on.

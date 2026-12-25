@@ -323,6 +323,10 @@ export type HeldSaves = {
  * or the mail service does not take the message. `consent_required` refuses a sign-up or a consent that does not name
  * the current versions of the legal documents.
  *
+ * `tag_rename_open` refuses a rename of a tag while another one of the workspace
+ * is not complete. `tags_unread` refuses it while the server did not read the
+ * tags of each note yet.
+ *
  * `account_locked` refuses an operation of a locked account that is not on its
  * list, and a write to a workspace whose owner is locked. `controls_changed`
  * refuses a write of the controls of an account whose revision is not the one
@@ -396,7 +400,9 @@ export type DomainErrorCode =
   | 'account_locked'
   | 'controls_changed'
   | 'hosted_plan_writer_fenced'
-  | 'scheduled_removal_disabled';
+  | 'scheduled_removal_disabled'
+  | 'tag_rename_open'
+  | 'tags_unread';
 
 /**
  * A domain failure and the files it refers to.

@@ -47,6 +47,7 @@ import type { PublishedPageAssets } from '../plugins/security-headers.ts';
 import type { renderMarkdown } from '@tidynotebook/markdown';
 
 import {
+  renameTagInText,
   type AttachmentStore,
   type NotePreparation,
   type WorkspaceStoreHandle,
@@ -71,6 +72,7 @@ import type { ArchiveJobs } from './archive-jobs.ts';
 import { createBacklinkHandlers } from './backlinks.ts';
 import { createDailyNoteHandlers } from './daily-notes.ts';
 import { createFavoriteHandlers } from './favorites.ts';
+import { createTagRenameHandlers } from './tag-renames.ts';
 import { createTagHandlers } from './tags.ts';
 import { createTemplateHandlers } from './templates.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
@@ -381,6 +383,7 @@ export function createHandlers(
     ...createSearchHandlers(content),
     ...createBacklinkHandlers(content),
     ...createTagHandlers(content),
+    ...createTagRenameHandlers({ ...content, renameTag: renameTagInText }),
     ...createDailyNoteHandlers(content),
     ...createTemplateHandlers(content),
     ...createFavoriteHandlers(content),

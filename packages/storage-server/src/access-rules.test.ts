@@ -146,6 +146,8 @@ const rules: Readonly<Record<string, Access>> = {
   },
   stream_reservations: closed,
   sync_changes: content('read insert'),
+  tag_rename_notes: content('read update'),
+  tag_renames: content('read update'),
   task_completions: content('read insert delete'),
   task_events: content('read insert'),
   task_reminders: content('read insert update delete'),

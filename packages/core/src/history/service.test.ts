@@ -131,6 +131,9 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     archiveImports: () => {
       throw new Error('No archive import is expected.');
     },
+    tagRenames: () => {
+      throw new Error('No archive import is expected.');
+    },
     receipt: (mutationId: string, id: string) =>
       Promise.resolve(state.receipts.get(`${id}:${mutationId}`) ?? null),
     heads: (fileIds: readonly string[]) =>

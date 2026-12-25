@@ -19,8 +19,11 @@ import {
   type ReferenceRewrite,
   type RelativeReference,
   relativeReferences,
+  renameTag,
   rewriteRelativeReferences,
   type Tag,
+  tagKey,
+  type TagRename as TagTextRename,
 } from '@tidynotebook/markdown';
 import { indexedTags } from './note-tags.ts';
 import { searchableNote } from './search-text.ts';
@@ -48,6 +51,12 @@ type SearchableNote = ReturnType<typeof searchableNote>;
 type NoteRequest =
   | { readonly kind: 'check'; readonly text: string }
   | { readonly kind: 'tags'; readonly text: string }
+  | {
+      readonly kind: 'rename';
+      readonly text: string;
+      readonly from: string;
+      readonly to: string;
+    }
   | { readonly kind: 'search'; readonly text: string; readonly path: string }
   | {
       readonly kind: 'references';
@@ -65,6 +74,7 @@ type NoteRequest =
 type NoteResult = {
   readonly searchable?: SearchableNote;
   readonly tags?: readonly Tag[];
+  readonly renamed?: TagTextRename;
   readonly rewrite?: ReferenceRewrite;
   readonly references?: readonly RelativeReference[];
 };
@@ -103,6 +113,14 @@ function parse(request: NoteRequest): NoteResult {
       return {};
     case 'tags':
       return { tags: indexedTags(extractTags(request.text)) };
+    case 'rename':
+      return {
+        renamed: renameTag(
+          request.text,
+          { name: request.from, key: tagKey(request.from) },
+          { name: request.to, key: tagKey(request.to) },
+        ),
+      };
     case 'search':
       return { searchable: searchableNote(request.text, request.path) };
     case 'references':
@@ -300,6 +318,21 @@ export async function readNoteTags(text: string): Promise<readonly Tag[]> {
   if (tags === undefined)
     throw new Error('Tidy Notebook: the note parser gave no tags.');
   return tags;
+}
+
+/** `renameTag` by the names, in the worker for a note of any length. */
+export async function renameTagInText(
+  text: string,
+  from: string,
+  to: string,
+): Promise<TagTextRename> {
+  const { renamed } = await parseNote(
+    { kind: 'rename', text, from, to },
+    'worker',
+  );
+  if (renamed === undefined)
+    throw new Error('Tidy Notebook: the note parser gave no renamed text.');
+  return renamed;
 }
 
 /** `relativeReferences`, in the worker for a note of any length. */

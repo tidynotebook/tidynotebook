@@ -36,6 +36,7 @@ import type {
   TaggedNoteBoundary,
   UnreadNote,
 } from './tags.ts';
+import type { TagRenameRepository } from './tag-rename.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -440,6 +441,8 @@ export type WorkspaceTransaction = {
     limit: number,
     after?: TaggedNoteBoundary,
   ): Promise<readonly TaggedNote[]>;
+  /** The renames of a tag in all notes. */
+  tagRenames(): TagRenameRepository;
   /** True when the revision is in the current accepted history of the file. */
   isAcceptedRevision(fileId: string, revisionId: string): Promise<boolean>;
   /**

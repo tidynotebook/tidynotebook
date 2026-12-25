@@ -680,6 +680,13 @@
       "when": 1798165443374,
       "tag": "0096_note_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798167965337,
+      "tag": "0097_tag_renames",
+      "breakpoints": true
     }
   ]
 }

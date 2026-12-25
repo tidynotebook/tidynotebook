@@ -444,6 +444,12 @@ export type TagRename = {
   readonly text: string;
   /** The number of places that changed. */
   readonly count: number;
+  /** The places that changed, as ranges of the source in their order. */
+  readonly edits: readonly {
+    readonly offset: number;
+    readonly length: number;
+    readonly text: string;
+  }[];
   /**
    * Why the note stays as it is: a tag below the renamed one gets too long, or
    * the new text would not read as the new tags or an address would change. A
@@ -465,7 +471,13 @@ export type TagRename = {
 export function renameTag(source: string, from: Tag, to: Tag): TagRename {
   const read = readInLimits(source);
   if (read === null)
-    return { text: source, count: 0, problem: 'unclear', unread: [] };
+    return {
+      text: source,
+      count: 0,
+      edits: [],
+      problem: 'unclear',
+      unread: [],
+    };
   const { tags, unread: values, addresses } = read;
   // An escape or an alias can name each tag.
   const unread = values.filter((range) => {
@@ -475,6 +487,7 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
   const stays = (problem: TagRename['problem']): TagRename => ({
     text: source,
     count: 0,
+    edits: [],
     problem,
     unread,
   });
@@ -482,7 +495,7 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
   const keys: string[] = [];
   let text = '';
   let at = 0;
-  let count = 0;
+  const edits: { offset: number; length: number; text: string }[] = [];
   for (const tag of tags) {
     const { range } = tag;
     const name = tagWithin(tag.key, from.key)
@@ -493,15 +506,19 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
     if (name.normalize('NFC').length > tagMaxLength) return stays('too-long');
     text += source.slice(at, range.from) + name;
     at = range.to;
-    count += 1;
+    edits.push({
+      offset: range.from,
+      length: range.to - range.from,
+      text: name,
+    });
   }
-  if (count === 0) return stays(null);
+  if (edits.length === 0) return stays(null);
   text += source.slice(at);
   const now = readInLimits(text);
   return now?.tags.length === keys.length &&
     now.tags.every((tag, index) => tag.key === keys[index]) &&
     now.addresses.length === addresses.length &&
     now.addresses.every((address, index) => address === addresses[index])
-    ? { text, count, problem: null, unread }
+    ? { text, count: edits.length, edits, problem: null, unread }
     : stays('unclear');
 }

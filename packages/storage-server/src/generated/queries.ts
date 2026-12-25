@@ -532,6 +532,10 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, number | null];
     row: { fileId: string; path: string; revisionId: string; };
   };
+  "select file_id as \"fileId\", remaining\n         from public.notesapp_tag_rename_candidates($1, $2, $3, $4, $5)\n         /* not null: fileId, remaining */": {
+    values: readonly [string | null, string | null, number | null, string | null, number | null];
+    row: { fileId: string; remaining: number; };
+  };
   "select file_id as \"fileId\", revision_id as \"revisionId\", markdown as text\n         from public.notesapp_unread_notes($1, $2, $3, $4)\n         /* not null: fileId, revisionId, text */": {
     values: readonly [string | null, string | null, number | null, number | null];
     row: { fileId: string; revisionId: string; text: string; };
@@ -547,6 +551,10 @@ export type Queries = {
   "select hosted_plan->'plan' as plan from accounts\n            where id = $1 and controls_revision = $2\n              and hosted_plan->>'controlsRevision' = controls_revision::text\n              and removed_at is null and state = 'enabled' and installation_role = 'member'": {
     values: readonly [string | null, string | number | bigint | null];
     row: { plan: unknown; };
+  };
+  "select id as \"renameId\", from_name as \"from\", to_name as \"to\", state,\n                started_at as \"startedAt\", expires_at as \"undoUntil\",\n                waiting, renamed, kept, undone, not_undone as \"notUndone\"\n         from public.notesapp_tag_renames($1, $2, $3)\n         /* not null: renameId, from, to, state, startedAt, undoUntil, waiting, renamed, kept, undone, notUndone */": {
+    values: readonly [string | null, string | null, number | null];
+    row: { renameId: string; from: string; to: string; state: string; startedAt: Date; undoUntil: Date; waiting: number; renamed: number; kept: number; undone: number; notUndone: number; };
   };
   "select id from auth_oauth_refresh_token\n    where token = $1 and revoked is not null and rotated_at is null": {
     values: readonly [string | null];
@@ -599,6 +607,10 @@ export type Queries = {
   "select n.completed_at, a.standing,\n           (exists (select 1 from files where workspace_id = n.workspace_id and path = any($3::text[]))\n            or exists (select 1 from revisions where workspace_id = n.workspace_id and path = any($3::text[]))) as existing,\n           (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes') as retry_ready\n         from workspace_welcome_notes n\n         join workspaces w on w.id = n.workspace_id and w.personal\n         join memberships m on m.workspace_id = w.id and m.role = 'owner'\n         join accounts a on a.id = m.account_id\n         where n.workspace_id = $1 and a.id = $2 /* not null: existing, retry_ready */": {
     values: readonly [string | null, string | null, readonly (string | null)[] | null];
     row: { completed_at: Date | null; standing: "active" | "locked"; existing: boolean; retry_ready: boolean; };
+  };
+  "select n.file_id\n         from tag_rename_notes n\n         join tag_renames r on r.workspace_id = n.workspace_id and r.id = n.rename_id\n         where n.workspace_id = $1 and n.rename_id = $2 and n.file_id = $3\n           and n.state = $4 and r.state = $5\n         for update of n": {
+    values: readonly [string | null, string | null, string | null, string | null, string | null];
+    row: { file_id: string; };
   };
   "select name from pg_catalog.pg_timezone_names order by name /* not null: name */": {
     values: readonly [];
@@ -1028,6 +1040,10 @@ export type Queries = {
     values: readonly [];
     row: { epoch: string | null; };
   };
+  "select public.notesapp_cleanup_tag_renames($1) as removed /* not null: removed */": {
+    values: readonly [number | null];
+    row: { removed: number; };
+  };
   "select public.notesapp_confirm_archive_upload($1, $2, $3, $4) as confirmed": {
     values: readonly [string | null, string | null, string | null, string | null];
     row: { confirmed: boolean | null; };
@@ -1103,6 +1119,10 @@ export type Queries = {
   "select public.notesapp_schema_version() as version": {
     values: readonly [];
     row: { version: number | null; };
+  };
+  "select public.notesapp_start_tag_rename($1, $2, $3, $4, $5, $6, $7)": {
+    values: readonly [string | null, string | null, string | null, string | null, string | null, number | null, number | null];
+    row: { notesapp_start_tag_rename: string | null; };
   };
   "select public.notesapp_unlock_task_archive_job($1) as released": {
     values: readonly [string | null];
