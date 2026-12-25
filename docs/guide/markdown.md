@@ -106,8 +106,10 @@ start time, the video starts there. If you write no title, the card has the name
 of the site.
 
 This works for YouTube and Vimeo. The app loads nothing from the site, and the
-site knows nothing of you until you open the link. To change the card, select
-its title or move the cursor to its line.
+site knows nothing of you until you open the link.
+
+To change the card, select its title. With the keyboard, put the cursor at the
+end of the line above it and press <kbd>→</kbd>.
 
 An address without the exclamation mark stays a usual link.
 
