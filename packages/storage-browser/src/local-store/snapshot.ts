@@ -31,6 +31,7 @@ import {
   workspaceChangeFile,
 } from './remote-heads.ts';
 import type { RestoredServerChecks } from './restored-server.ts';
+import { savesToCheck } from './saves-to-check.ts';
 import {
   bodyOfDigest,
   byteLength,
@@ -42,6 +43,7 @@ import {
 export type SnapshotSlice = RestoredServerChecks &
   Pick<
     LocalStore,
+    | 'savesToCheck'
     | 'stageSnapshot'
     | 'storeSnapshotRevision'
     | 'storeSnapshotRevisions'
@@ -117,14 +119,13 @@ const answerKeeper = async (isNeeded: boolean) =>
       ).catch(() => undefined)
     : undefined;
 
-/** The checks after a restore of the server, whose code loads on demand. */
-function checksOnDemand(
+/** The checks of the history. After a restore, their code loads on demand. */
+function historyChecks(
+  ctx: LocalStoreContext,
   load: () => Promise<RestoredServerChecks>,
-): RestoredServerChecks {
+): RestoredServerChecks & Pick<LocalStore, 'savesToCheck'> {
   return {
-    async savesToCheck(...args) {
-      return (await load()).savesToCheck(...args);
-    },
+    savesToCheck: (...args) => savesToCheck(ctx, ...args),
     async versionsToCheck(...args) {
       return (await load()).versionsToCheck(...args);
     },
@@ -161,7 +162,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     async activateSnapshot(...args) {
       return (await download()).activateSnapshot(...args);
     },
-    ...checksOnDemand(download),
+    ...historyChecks(ctx, download),
 
     async cacheServerNote(
       accountId: string,
