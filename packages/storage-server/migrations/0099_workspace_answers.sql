@@ -178,6 +178,26 @@ create policy workspace_delete on note_links for delete to notesapp_app
   using (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
     or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
 --> statement-breakpoint
+alter policy workspace_read on note_terms
+  using (workspace_id = (select notesapp_named_workspace_member())
+    or notesapp_is_member(workspace_id));
+--> statement-breakpoint
+drop policy workspace_write on note_terms;
+--> statement-breakpoint
+create policy workspace_insert on note_terms for insert to notesapp_app
+  with check (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
+    or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
+--> statement-breakpoint
+create policy workspace_update on note_terms for update to notesapp_app
+  using (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
+    or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']))
+  with check (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
+    or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
+--> statement-breakpoint
+create policy workspace_delete on note_terms for delete to notesapp_app
+  using (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
+    or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
+--> statement-breakpoint
 alter policy workspace_read on note_tags
   using (workspace_id = (select notesapp_named_workspace_member())
     or notesapp_is_member(workspace_id));
@@ -387,7 +407,7 @@ CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$ SELECT 99; $function$;
+AS $function$ SELECT 100; $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint

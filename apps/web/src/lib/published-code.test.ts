@@ -10,6 +10,7 @@ import {
   publishedCodeLabel,
   publishedCodeLabelSelector,
   publishedCodeSelector,
+  wrapSwitchShown,
 } from './published-code.ts';
 
 await test('the script reads the figure that the renderer writes', async () => {
@@ -41,4 +42,12 @@ await test('a copy control names its block by the label of the figure', async ()
   assert.equal(publishedCodeLabel(figure('Python')), 'Python');
   assert.equal(publishedCodeLabel(figure(' ')), null);
   assert.equal(publishedCodeLabel(figure(null)), null);
+});
+
+await test('only a block with a long line has a Wrap switch, and it stays on', () => {
+  const long = { scrollWidth: 900, clientWidth: 600 };
+  const short = { scrollWidth: 600, clientWidth: 600 };
+  assert.equal(wrapSwitchShown(long, false), true);
+  assert.equal(wrapSwitchShown(short, false), false);
+  assert.equal(wrapSwitchShown(short, true), true);
 });

@@ -56,6 +56,10 @@ import {
 } from './format-context.ts';
 import { tableGridView } from './table-grid.ts';
 import { textMetrics } from './text-metrics.ts';
+import {
+  codeLanguageOpener,
+  type CodeLanguageOpener,
+} from './code-language.ts';
 import { tableMenuOpener, type TableMenuOpener } from './table-menu-request.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
 import { linkPreview, type LinkPreviewOpener } from './link-preview.ts';
@@ -132,6 +136,11 @@ export type CreateEditorOptions = {
    * application renders the menu, and runs its actions with `runTableAction`.
    */
   readonly onTableMenu?: TableMenuOpener | undefined;
+  /**
+   * Opens the languages of a code block. The application renders the menu and
+   * sets the language with `setCodeLanguage`. No control shows when absent.
+   */
+  readonly onCodeLanguage?: CodeLanguageOpener | undefined;
   /**
    * The slash menu (issue 259), with the rows that the application gives.
    * No slash menu opens when absent.
@@ -281,6 +290,9 @@ export function createEditor(
       ...(options.onTableMenu === undefined
         ? []
         : [tableMenuOpener.of(options.onTableMenu)]),
+      ...(options.onCodeLanguage === undefined
+        ? []
+        : [codeLanguageOpener.of(options.onCodeLanguage)]),
       keymap.of([
         ...defaultKeymap,
         ...(bound === undefined ? historyKeymap : []),

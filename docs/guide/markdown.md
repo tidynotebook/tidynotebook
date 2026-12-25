@@ -126,6 +126,12 @@ The app shows colours for JavaScript, TypeScript, JSON, CSS, HTML, XML, Python,
 shell, SQL, Go, Rust, YAML, TOML, Java, Kotlin, Swift, Ruby, PHP, C, C++, C#,
 Dockerfile and Diff.
 
+To change the language, put the cursor in the code and select the name of the
+language at the top right. Choose **Plain text** for code with no language.
+
+In a note, long lines of code wrap. On a published page, a reader can move the
+code to the side or select **Wrap**.
+
 ## Add a diagram, a formula or a note box
 
 **Diagram:** write [Mermaid](https://mermaid.js.org) text in a code block with
