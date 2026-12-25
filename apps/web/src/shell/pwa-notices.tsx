@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Button, Notice, Toast } from '@tidynotebook/ui';
+import { taskWordsWait } from '../features/tasks/coming-task.ts';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
 import {
   pageInput,
@@ -102,7 +103,7 @@ const reload = (): void => {
 
 /** The page input for one update, which also states that the page is held. */
 function inputWith(setHeld: (held: boolean) => void): PageInput {
-  const input = pageInput();
+  const input = pageInput(taskWordsWait);
   return {
     openWords: input.openWords,
     hold: () => {

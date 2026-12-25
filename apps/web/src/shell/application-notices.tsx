@@ -14,6 +14,7 @@ import {
   useNoteSaveFact,
 } from '../features/editor/note-save-context.ts';
 import { useOnline } from '../features/editor/use-online.ts';
+import { taskWordsWait } from '../features/tasks/coming-task.ts';
 import { planActionPath } from '../lib/hosted-plan.ts';
 import { syncStateIsQuiet } from '../lib/sync-state.ts';
 import { pageInput } from '../pwa/input-hold.ts';
@@ -73,7 +74,10 @@ function SyncNotLoadedNotice({
   const [problem, setProblem] = useState<string | null>(null);
   const reload = async (): Promise<void> => {
     try {
-      await storeAndHold({ input: pageInput(), flushDrafts: onFlushDrafts });
+      await storeAndHold({
+        input: pageInput(taskWordsWait),
+        flushDrafts: onFlushDrafts,
+      });
       window.location.reload();
     } catch (failure) {
       setProblem(
