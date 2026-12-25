@@ -5,8 +5,9 @@ get:
     Lists each tag of the accepted live notes with the number of notes that
     have it. A note with the tag area/topic also counts for area, so each
     level of a tag is a tag of the list. The case of a letter makes no
-    difference between two tags. To read more than one page, pass nextCursor
-    as cursor.
+    difference between two tags. The index keeps at most 200 tags of one note,
+    with the levels above them, and the list leaves out the others. To read
+    more than one page, pass nextCursor as cursor.
   tags:
     - files
   parameters:

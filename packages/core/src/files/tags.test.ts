@@ -27,6 +27,7 @@ const notes = ['a.md', 'b.md', 'c.md'].map((path) => ({
 function open(role: Role | null, unread = 0) {
   const limits: number[] = [];
   const fills: string[] = [];
+  const workloads: (string | undefined)[] = [];
   let left = unread;
   const reads: TagReads = {
     role: () => Promise.resolve(role),
@@ -45,14 +46,17 @@ function open(role: Role | null, unread = 0) {
     },
   };
   const store: TagStore = {
-    transact: (_actor, _workspaceId, run) => run(reads),
+    transact: (_actor, _workspaceId, run, options) => {
+      workloads.push(options?.workload);
+      return run(reads);
+    },
     fillTags: (_actor, id) => {
       fills.push(id);
       left = Math.max(0, left - 10);
       return Promise.resolve();
     },
   };
-  return { store, limits, fills };
+  return { store, limits, fills, workloads };
 }
 
 await test('the pages of the tags and of the notes give each row one time', async () => {
@@ -87,6 +91,13 @@ await test('a page never holds more than its largest size', async () => {
   for (const limit of [undefined, 1_000_000, 0])
     await listTags(store, actor, workspaceId, { limit });
   assert.deepEqual(limits, [maxTagPageSize + 1, maxTagPageSize + 1, 2]);
+});
+
+await test('the list of all tags has the time of a large read', async () => {
+  const { store, workloads } = open('viewer');
+  await listTags(store, actor, workspaceId);
+  await listTaggedNotes(store, actor, workspaceId, 'a');
+  assert.deepEqual(workloads, ['bulkRead', undefined]);
 });
 
 await test('an account with no role reads no tag', async () => {

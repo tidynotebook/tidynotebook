@@ -83,6 +83,7 @@ async function readPage<Row>(
   workspaceId: string,
   size: { readonly asked: number | undefined; readonly most: number },
   read: (tx: TagReads, limit: number) => Promise<readonly Row[]>,
+  options: TransactOptions = stableRead,
 ): Promise<Result<Page<Row>>> {
   const limit = Math.max(
     1,
@@ -101,7 +102,7 @@ async function readPage<Row>(
         const last = found.length > limit ? (rows.at(-1) ?? null) : null;
         return ok({ rows, last, notesToRead });
       },
-      stableRead,
+      options,
     );
   const page = await once();
   if (!page.ok || page.value.notesToRead === 0 || store.fillTags === undefined)
@@ -125,6 +126,8 @@ export async function listTags(
     workspaceId,
     { asked: limit, most: maxTagPageSize },
     (tx, count) => tx.tags(count, after),
+    // The list counts the tags of all notes for each page.
+    { ...stableRead, workload: 'bulkRead' },
   );
   if (!page.ok) return page;
   const { rows, last, notesToRead } = page.value;
