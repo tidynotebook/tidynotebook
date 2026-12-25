@@ -106,8 +106,8 @@ function queueOnDemand(ctx: LocalStoreContext): QueueSlice {
     async discardQueueEntry(...args) {
       return (await load()).discardQueueEntry(...args);
     },
-    async parkedWork(...args) {
-      return (await load()).parkedWork(...args);
+    async takeParked(...args) {
+      return (await load()).takeParked(...args);
     },
     async reparentQueueEntry(...args) {
       return (await load()).reparentQueueEntry(...args);

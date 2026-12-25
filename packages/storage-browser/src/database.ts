@@ -357,6 +357,11 @@ export type Tables = {
       result: string;
       /** The revision that the command gave its task. */
       revision?: number;
+      /**
+       * Whether no answer of the server gave the revision. The device found the
+       * change in its task, and another device can have made the same change.
+       */
+      isAssumed?: true;
     },
     [string, string, string, string]
   >;

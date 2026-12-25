@@ -205,6 +205,7 @@ async function resolveRefused(
     digest: row.digest,
     result: row.command.operation === 'completeTask' ? 'completed' : 'applied',
     revision,
+    isAssumed: true,
   });
   // No later command counted this one while it waited in Needs attention.
   const uncounted = { ...row, uncountedTo: pausedTo };

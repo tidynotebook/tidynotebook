@@ -409,6 +409,34 @@ await test('an open editor counts a change that still waits or that came through
   }
 });
 
+await test('an open editor does not count the same change of another device as its own', async (t) => {
+  const app = await setUp(t);
+  await app.edit('one', { title: 'one' });
+  const open = await app.seen();
+  await app.park('one');
+  app.server.write({ title: 'one', description: 'other device' });
+  await app.feed();
+  await app.discard('one');
+  await app.edit('two', { description: 'two' }, undefined, open);
+  await app.push();
+  assert.equal(app.server.task.description, 'other device');
+  assert.deepEqual(await app.refusals(), [['two', 'field_conflict']]);
+});
+
+await test('an open editor does not count the undo of a parked change', async (t) => {
+  const app = await setUp(t);
+  await app.edit('one', { title: 'one' });
+  await app.edit('undo', { title: 'Old title' }, 'one', first);
+  const open = await app.seen();
+  await app.park('one');
+  app.server.write({ description: 'other device' });
+  await app.edit('two', { description: 'two' }, undefined, open);
+  await app.applyAgain('one');
+  await app.push();
+  assert.equal(app.server.task.description, 'other device');
+  assert.deepEqual(await app.refusals(), [['two', 'field_conflict']]);
+});
+
 /** The mulberry32 generator, so a failing case repeats from its seed. */
 function randomOf(seed: number) {
   let state = seed >>> 0;

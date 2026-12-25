@@ -39,7 +39,6 @@ import {
   dropSupersededSaves,
   moveChildrenOffParked,
   queueRowsOf,
-  readParkedWork,
 } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
@@ -49,6 +48,7 @@ import {
   writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
+import { takeParked } from './parked-retry.ts';
 
 export type QueueSlice = Pick<
   LocalStore,
@@ -58,7 +58,7 @@ export type QueueSlice = Pick<
   | 'noteFailedTry'
   | 'markConflict'
   | 'discardQueueEntry'
-  | 'parkedWork'
+  | 'takeParked'
   | 'reparentQueueEntry'
   | 'acknowledge'
   | 'listLocalConflicts'
@@ -558,7 +558,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       for (const change of changes) publish(change);
     },
 
-    parkedWork: (...args) => readParkedWork(ctx, ...args),
+    takeParked: (...args) => takeParked(ctx, ...args),
 
     async reparentQueueEntry(
       accountId: string,
