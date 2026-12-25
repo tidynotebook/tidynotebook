@@ -272,7 +272,20 @@ function SessionsSettings(): ReactNode {
         <Notice tone={notice.tone} message={notice.message} />
       )}
       {state.kind === 'failed' ? (
-        <Notice tone="problem" message={state.message} />
+        <>
+          <Notice tone="problem" message={state.message} />
+          <SettingRow label={null}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setState({ kind: 'loading' });
+                setGeneration((value) => value + 1);
+              }}
+            >
+              Try again
+            </Button>
+          </SettingRow>
+        </>
       ) : state.kind === 'loading' ? (
         <LoadingState shape="list" rows={2} label="Loading signed in devices" />
       ) : (

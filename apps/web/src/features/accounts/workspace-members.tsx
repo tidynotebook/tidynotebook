@@ -3,13 +3,11 @@ import { createPortal } from 'react-dom';
 import {
   createWorkspaceInvites,
   getSetupStatus,
-  listWorkspaceInvites,
   listWorkspaceMembers,
   previewWorkspaceInvites,
   removeWorkspaceMember,
   revokeWorkspaceInvite,
   updateWorkspaceMemberRole,
-  type PendingWorkspaceInvite,
   type Role,
   type WorkspaceInviteResult,
   type WorkspaceInviteRole,
@@ -71,6 +69,7 @@ import {
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingRow } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
+import { useWorkspacePeople } from './use-workspace-people.ts';
 import {
   CopyInviteButton,
   InviteCopyProblem,
@@ -118,19 +117,19 @@ export function WorkspaceMembers({
   const ownerCanSeePro =
     role === 'owner' && (hosted?.id === 'free' || hosted?.id === 'standard');
   const workspace = useWorkspace();
-  const [members, setMembers] = useState<WorkspaceMember[] | null>(null);
-  const [invites, setInvites] = useState<PendingWorkspaceInvite[]>([]);
-  const [collaborationEnabled, setCollaborationEnabled] = useState<
-    boolean | null
-  >(null);
-  const [seats, setSeats] = useState<WorkspaceSeats | null>(null);
+  const {
+    people,
+    setPeople,
+    invites,
+    problem: loadProblem,
+    refresh,
+  } = useWorkspacePeople(workspaceId, manage);
+  const collaborationEnabled = people?.collaborationEnabled;
+  const seats = people?.seats ?? null;
   const collaborationOff = collaborationEnabled === false;
   const inviteDisabled = collaborationEnabled !== true;
   const hostedCollaborationGate =
     manage && collaborationOff && hosted !== undefined;
-  const [count, setCount] = useState<number>();
-  const [after, setAfter] = useState<string | null>(null);
-  const [revision, setRevision] = useState(0);
   const [problem, setProblem] = useState('');
   const { copy, problem: copyProblem } = useWorkspaceInviteCopy(workspaceId);
   const [phoneCopies, setPhoneCopies] = useState(0);
@@ -138,37 +137,10 @@ export function WorkspaceMembers({
   const [rolePicker, setRolePicker] = useState<WorkspaceMember | null>(null);
   const [removal, setRemoval] = useState<WorkspaceMember | null>(null);
   const [busy, setBusy] = useState(false);
-  const refresh = () => setRevision((value) => value + 1);
 
   useEffect(() => {
-    let active = true;
-    const run = async (): Promise<void> => {
-      const [people, pending] = await Promise.all([
-        listWorkspaceMembers({ path: { workspaceId } }),
-        manage ? listWorkspaceInvites({ path: { workspaceId } }) : null,
-      ]);
-      if (!active) return;
-      if (people.data === undefined) {
-        setProblem(problemMessage(people.error));
-        return;
-      }
-      setMembers(people.data.members);
-      setCollaborationEnabled(people.data.collaborationEnabled);
-      setSeats(people.data.seats);
-      if (!people.data.collaborationEnabled) setInviteOpen(false);
-      setCount(people.data.memberCount);
-      setAfter(people.data.nextAfterAccountId);
-      setInvites(pending?.data?.invitations ?? []);
-      if (pending !== null && pending.data === undefined)
-        setProblem(problemMessage(pending.error));
-    };
-    void run().catch(() => {
-      if (active) setProblem('Members could not load.');
-    });
-    return () => {
-      active = false;
-    };
-  }, [manage, revision, workspaceId, workspace.state]);
+    if (collaborationOff) setInviteOpen(false);
+  }, [collaborationOff]);
 
   useEffect(() => {
     if (phoneCopies === 0) return;
@@ -217,6 +189,16 @@ export function WorkspaceMembers({
   return (
     <Stack gap={6}>
       {problem === '' ? null : <Notice tone="problem" message={problem} />}
+      {loadProblem === '' ? null : (
+        <Stack gap={2}>
+          <Notice tone="problem" message={loadProblem} />
+          <SettingRow label={null}>
+            <Button variant="secondary" onClick={refresh}>
+              Try again
+            </Button>
+          </SettingRow>
+        </Stack>
+      )}
       {copyProblem === null ? null : (
         <InviteCopyProblem problem={copyProblem} />
       )}
@@ -268,7 +250,7 @@ export function WorkspaceMembers({
           </div>
         </Inline>
       ) : null}
-      {manage ? (
+      {manage && invites !== null ? (
         <Stack gap={2}>
           <SectionHeading
             label="Pending invitations"
@@ -360,12 +342,14 @@ export function WorkspaceMembers({
         </Stack>
       ) : null}
       <Stack gap={2}>
-        <SectionHeading label="Members" count={count} divider />
-        {members === null ? (
-          <LoadingState label="Loading members" />
+        <SectionHeading label="Members" count={people?.count} divider />
+        {people === null ? (
+          loadProblem === '' ? (
+            <LoadingState label="Loading members" />
+          ) : null
         ) : (
           <Card responsive>
-            {members.map((member) => {
+            {people.members.map((member) => {
               const slot = member.colorSlot ?? 0;
               return (
                 <ListRow
@@ -429,21 +413,27 @@ export function WorkspaceMembers({
             })}
           </Card>
         )}
-        {after === null ? null : (
+        {people === null || people.after === null ? null : (
           <SettingRow label={null}>
             <Button
               variant="secondary"
               onClick={() => {
                 void listWorkspaceMembers({
                   path: { workspaceId },
-                  query: { afterAccountId: after },
+                  query: { afterAccountId: people.after },
                 }).then((result) => {
                   if (result.data === undefined)
                     setProblem(problemMessage(result.error));
                   else {
                     const page = result.data;
-                    setMembers((items) => [...(items ?? []), ...page.members]);
-                    setAfter(page.nextAfterAccountId);
+                    setPeople(
+                      (current) =>
+                        current && {
+                          ...current,
+                          members: [...current.members, ...page.members],
+                          after: page.nextAfterAccountId,
+                        },
+                    );
                   }
                 });
               }}
