@@ -9,17 +9,16 @@
  * transaction of the caller: `markConflict` and `acknowledge` of `queue.ts`.
  */
 import type { RevisionInput } from '@tidynotebook/core';
-import type { LocalChange, ObservedSave, ParkedWork } from '@tidynotebook/sync';
-import { observedOf, supersededSaves } from '@tidynotebook/sync';
-import { observeDocument, observedCovers } from '@tidynotebook/note-document';
-import { guard, partitionRange, type QueueRow } from '../database.ts';
+import type { LocalChange } from '@tidynotebook/sync';
+import { supersededSaves } from '@tidynotebook/sync';
+import { observedCovers } from '@tidynotebook/note-document';
+import { partitionRange, type QueueRow } from '../database.ts';
 import {
   validateCheckpoint,
   validateQueueRow,
   validateRecovery,
 } from '../migrations.ts';
-import { readDocumentRow } from './documents.ts';
-import { forgetReviews } from './reviews.ts';
+import { forgetKeptText } from './reviews.ts';
 import {
   forgetMutationWork,
   parentOfNextSave,
@@ -175,69 +174,7 @@ export async function dropSupersededSaves(
     const record = validateRecovery(value);
     if (record.mutationId === null || !superseded.has(record.mutationId))
       continue;
-    await tables.recovery.delete([
-      serverOrigin,
-      accountId,
-      workspaceId,
-      record.recoveryId,
-    ]);
-    await forgetReviews(
-      ctx,
-      accountId,
-      workspaceId,
-      record.fileId,
-      record.recoveryId,
-    );
-    changes.push(
-      { accountId, workspaceId, fileId: record.fileId, kind: 'conflict' },
-      { accountId, workspaceId, fileId: record.fileId, kind: 'review' },
-    );
+    changes.push(...(await forgetKeptText(ctx, record)));
   }
   return changes;
-}
-
-/** What a Retry of one parked save of one note sends again. */
-export function readParkedWork(
-  { serverOrigin, db, tables }: LocalStoreContext,
-  accountId: string,
-  workspaceId: string,
-  mutationId: string,
-  fileId: string,
-): Promise<ParkedWork> {
-  const partition = [serverOrigin, accountId, workspaceId] as const;
-  const read = async (): Promise<ParkedWork> => {
-    const stored: unknown = await tables.queue.get([...partition, mutationId]);
-    const entry = stored === undefined ? null : validateQueueRow(stored);
-    if (entry?.state !== 'conflict') return { kind: 'text' };
-    const revisions = entry.input.revisions.filter(
-      (revision) => revision.fileId === fileId,
-    );
-    if (revisions.at(-1)?.deleted === true) return { kind: 'deletion' };
-    const row = await readDocumentRow(tables, {
-      serverOrigin,
-      accountId,
-      workspaceId,
-      fileId,
-    });
-    if (row === null || revisions.length === 0) return { kind: 'text' };
-    const { epoch } = row;
-    const isName = revisions.every(
-      ({ content }) =>
-        content.kind === 'markdown' && content.document.work.kind === 'none',
-    );
-    if (isName) return { kind: 'name', epoch };
-    const held: ObservedSave = { epoch, state: observeDocument(row.bytes) };
-    const isHeld = revisions.every((revision) => {
-      const saved = observedOf(revision);
-      return saved !== null && observedCovers(held, saved);
-    });
-    return isHeld ? { kind: 'document', epoch } : { kind: 'text' };
-  };
-  return guard('reading the work of a parked save', () =>
-    db.transaction(
-      'r',
-      [tables.queue, tables.documents, tables.documentUpdates],
-      async () => read(),
-    ),
-  );
 }

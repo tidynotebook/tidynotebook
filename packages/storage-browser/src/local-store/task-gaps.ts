@@ -113,10 +113,10 @@ export async function countSeen(
       if ((change.uncountedTo ?? 0) < row.sequence) waiting += 1;
       continue;
     }
-    const revision = (await tables.taskReceipts.get(key))?.revision;
-    // Without this limit, the command would state that the person saw a change
-    // of another device that came before the counted one.
-    if (revision !== undefined && revision <= read + 1)
+    const { revision, isAssumed } = (await tables.taskReceipts.get(key)) ?? {};
+    // Without these limits, the command would state that the person saw a
+    // change of another device that came before the counted one, or in its place.
+    if (revision !== undefined && !isAssumed && revision <= read + 1)
       read = Math.max(read, revision);
   }
   const next = Math.max(read + waiting, 1);
