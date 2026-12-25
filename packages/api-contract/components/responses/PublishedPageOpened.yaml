@@ -1,0 +1,12 @@
+description: The password is right. The address of the page is in the header.
+headers:
+  location:
+    description: The address of the page, with its reading ticket.
+    schema:
+      type: string
+      maxLength: 2048
+  cache-control:
+    description: States that no cache keeps the address.
+    schema:
+      type: string
+      maxLength: 256
