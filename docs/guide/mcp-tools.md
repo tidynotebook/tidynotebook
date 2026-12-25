@@ -11,8 +11,9 @@ example:
 
 ## Tools
 
-The tools that an agent gets depend on the access that you chose for it. An agent
-with **Read and write** also has all the tools of **Read**.
+An agent sees all the tools. Which of them it can use depends on the access that
+you chose for it. An agent with **Read and write** can also use all the tools of
+**Read**.
 
 <!-- generated:mcp-tools:start -->
 
