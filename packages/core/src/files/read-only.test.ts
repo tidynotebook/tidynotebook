@@ -1,0 +1,268 @@
+/** The rules of the folders that apps can only read, without a database. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { verifyActor, type Actor } from '../identity/actor.ts';
+import type { HeadState } from './ports.ts';
+import {
+  changedPaths,
+  guardReadOnlyFolders,
+  readOnlyFolderIn,
+  readOnlyFor,
+  type ReadOnlyFolder,
+  type ReadOnlyFolderRepository,
+} from './read-only.ts';
+
+function actor(writer: Pick<Actor, 'appGrantId' | 'actsAs'>): Actor {
+  const made = verifyActor('account', [], writer);
+  if (!made.ok) throw new Error('the test actor was rejected');
+  return made.value;
+}
+
+const person = actor({ actsAs: 'person' });
+const server = actor({ actsAs: 'server' });
+/** An API key and any later way in state nobody. */
+const key = actor({});
+const app = actor({ appGrantId: 'grant' });
+
+const mark = (path: string): ReadOnlyFolder => ({ path, movedFrom: null });
+
+const headAt = (path: string, deleted = false): HeadState => ({
+  revisionId: path,
+  path,
+  deleted,
+});
+
+type StoredFile = { readonly path: string; readonly deleted: boolean };
+
+/** A workspace of file paths with the moves of the clients. */
+class Folders implements ReadOnlyFolderRepository {
+  readonly #marks = new Map<string, ReadOnlyFolder>();
+  readonly #files = new Map<string, StoredFile>();
+
+  constructor(marks: readonly string[], files: readonly string[]) {
+    for (const path of marks) this.#marks.set(path, mark(path));
+    for (const path of files) this.#files.set(path, { path, deleted: false });
+  }
+
+  get marked(): readonly string[] {
+    return [...this.#marks.keys()].toSorted();
+  }
+
+  readOnlyFolders() {
+    return Promise.resolve([...this.#marks.values()]);
+  }
+
+  addReadOnlyFolder(folder: ReadOnlyFolder) {
+    this.#marks.set(folder.path, folder);
+    return Promise.resolve();
+  }
+
+  removeReadOnlyFolder(path: string) {
+    this.#marks.delete(path);
+    return Promise.resolve();
+  }
+
+  filesBelow(folders: readonly string[]) {
+    const files = [...this.#files.values()];
+    return Promise.resolve(
+      new Map(
+        folders.map((folder) => {
+          const held = files.filter(({ path }) =>
+            path.startsWith(`${folder}/`),
+          );
+          const live = held.filter(({ deleted }) => !deleted).length;
+          return [folder, { live, all: held.length }] as const;
+        }),
+      ),
+    );
+  }
+
+  /** Runs one changeset. A file keeps its first path as its identifier. */
+  async change(
+    writer: Actor,
+    moves: Readonly<Record<string, string | null>>,
+  ): Promise<string | undefined> {
+    const heads = new Map<string, HeadState>();
+    const revisions = Object.entries(moves).map(([fileId, to]) => {
+      const held = this.#files.get(fileId);
+      if (held !== undefined)
+        heads.set(fileId, headAt(held.path, held.deleted));
+      return {
+        fileId,
+        path: to ?? held?.path ?? fileId,
+        deleted: to === null,
+      };
+    });
+    const guard = await guardReadOnlyFolders(this, writer, heads, revisions);
+    if (!guard.ok) return guard.error.code;
+    for (const { fileId, path, deleted } of revisions)
+      this.#files.set(fileId, { path, deleted });
+    await guard.value.follow();
+    return undefined;
+  }
+}
+
+void test('only a person and the server change a marked folder', () => {
+  const files = [{ fileId: 'one', paths: ['Work/a.md'] }];
+  const refused = (writer: Actor) => readOnlyFor(writer, [mark('Work')], files);
+  assert.deepEqual(refused(app), ['one']);
+  assert.deepEqual(refused(key), ['one']);
+  assert.deepEqual(refused(actor({ appGrantId: 'grant', actsAs: 'person' })), [
+    'one',
+  ]);
+  assert.deepEqual(refused(person), []);
+  assert.deepEqual(refused(server), []);
+});
+
+void test('a mark holds for its folder and below, with the path rule of files', () => {
+  const holds = (folder: string, path: string) =>
+    readOnlyFor(app, [mark(folder)], [{ fileId: 'one', paths: [path] }])
+      .length === 1;
+  assert.ok(holds('Work', 'Work/a.md'));
+  assert.ok(holds('Work', 'Work/deep/er/a.md'));
+  assert.ok(holds('Work/deep', 'Work/deep/a.md'));
+  assert.ok(!holds('Work', 'Workshop/a.md'));
+  assert.ok(!holds('Work', 'Work'));
+  assert.ok(!holds('Work', 'Work.md'));
+  assert.ok(!holds('Work', 'Old/Work/a.md'));
+  assert.ok(!holds('Work/deep', 'Work/a.md'));
+  // Two files can differ only in case, so two folders can too.
+  assert.ok(!holds('Work', 'work/a.md'));
+});
+
+void test('a file is refused for its present path and for each new one', () => {
+  const heads = new Map([
+    ['in', headAt('Work/a.md')],
+    ['out', headAt('b.md')],
+    ['free', headAt('c.md')],
+  ]);
+  const to = (fileId: string, path: string) => ({
+    fileId,
+    path,
+    deleted: false,
+  });
+  const files = changedPaths(heads, [
+    to('in', 'a.md'),
+    to('out', 'Work/b.md'),
+    to('free', 'Work/c.md'),
+    to('free', 'c.md'),
+    to('new', 'Work/d.md'),
+    to('other', 'd.md'),
+  ]);
+  assert.deepEqual(readOnlyFor(app, [mark('Work')], files), [
+    'in',
+    'out',
+    'free',
+    'new',
+  ]);
+});
+
+void test('an app cannot publish a folder that holds a mark or is below one', () => {
+  const refused = (folder: string, writer = app) =>
+    readOnlyFolderIn(writer, [mark('Work/private')], folder);
+  assert.ok(refused('Work/private'));
+  assert.ok(refused('Work/private/2026'));
+  assert.ok(refused('Work'));
+  assert.ok(!refused('Work/public'));
+  assert.ok(!refused('Work/private', person));
+});
+
+void test('one protected file refuses the changeset of an app', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'b.md']);
+  assert.equal(
+    await folders.change(app, { 'b.md': 'c.md', 'Work/a.md': 'Work/z.md' }),
+    'read_only_folder',
+  );
+  assert.equal(await folders.change(app, { 'b.md': 'c.md' }), undefined);
+});
+
+void test('the mark follows a renamed folder', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Work/deep/b.md']);
+  await folders.change(person, {
+    'Work/a.md': 'Job/a.md',
+    'Work/deep/b.md': 'Job/deep/b.md',
+  });
+  assert.deepEqual(folders.marked, ['Job']);
+});
+
+void test('both folders have the mark between the parts of a rename', async () => {
+  const folders = new Folders(
+    ['Work'],
+    ['Work/a.md', 'Work/b.md', 'Work/c.md'],
+  );
+  await folders.change(person, {
+    'Work/a.md': 'Job/a.md',
+    'Work/b.md': 'Job/b.md',
+  });
+  assert.deepEqual(folders.marked, ['Job', 'Work']);
+  assert.equal(
+    await folders.change(app, { 'Work/a.md': 'a.md' }),
+    'read_only_folder',
+  );
+  await folders.change(person, { 'Work/c.md': 'Job/c.md' });
+  assert.deepEqual(folders.marked, ['Job']);
+});
+
+void test('the mark follows two renames in a row', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Work/b.md']);
+  for (const name of ['Job', 'Office'])
+    await folders.change(person, {
+      'Work/a.md': `${name}/a.md`,
+      'Work/b.md': `${name}/b.md`,
+    });
+  assert.deepEqual(folders.marked, ['Office']);
+});
+
+void test('the marks in a folder follow the rename of the folder above', async () => {
+  const folders = new Folders(
+    ['Work/private', 'Work'],
+    ['Work/private/a.md', 'Work/private/b.md', 'Work/c.md'],
+  );
+  await folders.change(person, {
+    'Work/private/a.md': 'Job/private/a.md',
+    'Work/private/b.md': 'Job/private/b.md',
+    'Work/c.md': 'Job/c.md',
+  });
+  assert.deepEqual(folders.marked, ['Job', 'Job/private']);
+});
+
+void test('one note that goes to a new folder marks it and leaves the old mark', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md']);
+  await folders.change(person, { 'Work/a.md': 'Job/a.md' });
+  assert.deepEqual(folders.marked, ['Job', 'Work']);
+});
+
+void test('a folder that holds other notes gets no mark', async () => {
+  const folders = new Folders(
+    ['Work'],
+    ['Work/a.md', 'Work/b.md', 'Shared/c.md'],
+  );
+  await folders.change(person, {
+    'Work/a.md': 'Shared/a.md',
+    'Work/b.md': 'Shared/b.md',
+  });
+  assert.deepEqual(folders.marked, ['Work']);
+});
+
+void test('notes that scatter leave the mark in its place', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Work/b.md']);
+  await folders.change(person, { 'Work/a.md': 'a.md', 'Work/b.md': 'new.md' });
+  assert.deepEqual(folders.marked, ['Work']);
+});
+
+void test('a note in Trash keeps the mark of the old folder', async () => {
+  const folders = new Folders(
+    ['Work'],
+    ['Work/a.md', 'Work/b.md', 'Work/gone.md'],
+  );
+  await folders.change(person, { 'Work/gone.md': null });
+  await folders.change(person, {
+    'Work/a.md': 'Job/a.md',
+    'Work/b.md': 'Job/b.md',
+  });
+  assert.deepEqual(folders.marked, ['Job', 'Work']);
+  assert.equal(
+    await folders.change(app, { 'Work/gone.md': 'Work/gone.md' }),
+    'read_only_folder',
+  );
+});

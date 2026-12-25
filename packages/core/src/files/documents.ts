@@ -42,6 +42,7 @@ import type {
   WorkspaceTransaction,
 } from './ports.ts';
 import type { Actor } from '../identity/actor.ts';
+import { guardReadOnlyFolders } from './read-only.ts';
 import { doubledTaskBoxes } from './task-boxes.ts';
 
 /** What the acceptance of one changeset produced for its documents. */
@@ -276,14 +277,17 @@ export async function acceptWithDocuments(
   const fileIds = [
     ...new Set(input.revisions.map((revision) => revision.fileId)),
   ];
+  const heads = await tx.headStates(fileIds);
+  const folders = await guardReadOnlyFolders(tx, actor, heads, input.revisions);
+  if (!folders.ok) return folders;
   const work = await acceptDocumentWork(
     service,
     await tx.documents(noteIds),
-    await tx.headStates(fileIds),
+    heads,
     input.revisions,
   );
   if (!work.ok) return work;
-  return tx.accept(
+  const outcome = await tx.accept(
     actor,
     {
       ...input,
@@ -293,4 +297,6 @@ export async function acceptWithDocuments(
     digest,
     superseded,
   );
+  if (outcome.ok) await folders.value.follow();
+  return outcome;
 }

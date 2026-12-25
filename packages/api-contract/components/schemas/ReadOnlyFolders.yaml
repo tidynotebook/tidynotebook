@@ -1,0 +1,11 @@
+type: object
+description: The folders of one workspace that apps can only read.
+additionalProperties: false
+required:
+  - folders
+properties:
+  folders:
+    type: array
+    maxItems: 1000
+    items:
+      $ref: './ReadOnlyFolder.yaml'

@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import {
+  addReadOnlyFolder,
+  createWorkspace,
+  deleteWorkspace,
+  listReadOnlyFolders,
+  removeReadOnlyFolder,
+  type Actor,
+} from '@tidynotebook/core';
+import {
+  actorOf,
+  addMember,
+  connectApp,
+  signUp,
+} from '../../testing/accounts.ts';
+import {
+  changeNote,
+  changeNotes,
+  movedNote,
+  refusalOf,
+  restoreNote,
+  rowsOf,
+  textsOf,
+  valueOf,
+  writeNote,
+} from '../../testing/content.ts';
+import { openTestDatabase, type TestDatabase } from '../../testing/database.ts';
+import { createDocumentService } from '../document-service.ts';
+import {
+  openIdentityStore,
+  type IdentityStoreHandle,
+} from '../identity-store.ts';
+import { openWorkspaceStore, type WorkspaceStoreHandle } from './index.ts';
+
+let database: TestDatabase;
+let store: WorkspaceStoreHandle;
+let identities: IdentityStoreHandle;
+let names = 0;
+
+before(async () => {
+  database = await openTestDatabase();
+  store = openWorkspaceStore(database.appUrl, createDocumentService());
+  identities = openIdentityStore(database.appUrl, { poolSize: 1 });
+});
+after(async () => {
+  await identities.close();
+  await store.close();
+  await database[Symbol.asyncDispose]();
+});
+
+async function owner() {
+  names += 1;
+  const account = await signUp(database, `reader${String(names)}`);
+  const actor = actorOf(account, account.workspaceId, 'owner');
+  const appGrantId = await connectApp(database, account, 'Paper Boat');
+  const app: Actor = { ...actor, appGrantId };
+  return { ...account, actor, app };
+}
+
+const mark = async (actor: Actor, workspaceId: string, path: string) =>
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, path));
+
+const marksOf = async (actor: Actor, workspaceId: string) =>
+  valueOf(await listReadOnlyFolders(store, actor, workspaceId)).map(
+    ({ path }) => path,
+  );
+
+void test('a person who can write sets and removes a mark, and each member reads it', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const editor = await signUp(database, `editor${String(names)}`);
+  const viewer = await signUp(database, `viewer${String(names)}`);
+  await addMember(database, workspaceId, editor, 'editor');
+  await addMember(database, workspaceId, viewer, 'viewer');
+  const writer = actorOf(editor, workspaceId, 'editor');
+  const reader = actorOf(viewer, workspaceId, 'viewer');
+
+  await mark(writer, workspaceId, 'Work');
+  await mark(actor, workspaceId, 'Work');
+  assert.deepEqual(await marksOf(reader, workspaceId), ['Work']);
+  assert.deepEqual(await marksOf(app, workspaceId), ['Work']);
+  for (const one of [reader, app]) {
+    assert.equal(
+      refusalOf(await addReadOnlyFolder(store, one, workspaceId, 'Home')),
+      'forbidden',
+    );
+    assert.equal(
+      refusalOf(await removeReadOnlyFolder(store, one, workspaceId, 'Work')),
+      'forbidden',
+    );
+  }
+  valueOf(await removeReadOnlyFolder(store, writer, workspaceId, 'Work'));
+  assert.deepEqual(await marksOf(actor, workspaceId), []);
+});
+
+void test('a mark has the stored spelling of a folder, and a workspace has a limit', async () => {
+  const { actor, workspaceId } = await owner();
+  for (const path of ['', 'Work/', '/Work', 'Cafe\u0301', 'a//b'])
+    assert.equal(
+      refusalOf(await addReadOnlyFolder(store, actor, workspaceId, path)),
+      'invalid_path',
+      path,
+    );
+  await mark(actor, workspaceId, 'Caf\u00e9');
+  await database.admin.query(
+    `insert into read_only_folders (workspace_id, path)
+     select $1, 'n' || n from generate_series(2, 100) n`,
+    [workspaceId],
+  );
+  assert.equal(
+    refusalOf(await addReadOnlyFolder(store, actor, workspaceId, 'More')),
+    'read_only_folder_limit',
+  );
+});
+
+void test('an app keeps its access beside a marked folder, and a person inside it', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const inside = await writeNote(store, actor, workspaceId, 'Work/a.md', 'One');
+  const beside = await writeNote(store, app, workspaceId, 'Workshop/a.md', '1');
+  await mark(actor, workspaceId, 'Work');
+  valueOf(await changeNote(store, app, workspaceId, beside, { text: '2' }));
+  await writeNote(store, app, workspaceId, 'work/b.md', 'Other case');
+  assert.equal(
+    refusalOf(
+      await changeNote(store, app, workspaceId, inside, { text: 'Two' }),
+    ),
+    'read_only_folder',
+  );
+  valueOf(await changeNote(store, actor, workspaceId, inside, { text: 'Two' }));
+  assert.deepEqual(await textsOf(database, workspaceId), {
+    'Work/a.md': 'Two',
+    'Workshop/a.md': '2',
+    'work/b.md': 'Other case',
+  });
+});
+
+void test('a note that a person brings back below a mark has the mark at once', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const note = await writeNote(store, actor, workspaceId, 'Work/a.md', 'One');
+  const gone = movedNote(
+    valueOf(await changeNote(store, actor, workspaceId, note, 'delete'))
+      .revisions,
+    note,
+  );
+  await mark(actor, workspaceId, 'Work');
+  const back = await restoreNote(store, actor, workspaceId, gone, note.head);
+  assert.equal(
+    refusalOf(await changeNote(store, app, workspaceId, back, { text: '2' })),
+    'read_only_folder',
+  );
+});
+
+void test('the mark follows a rename in parts, and no part is open to an app', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const write = (path: string) =>
+    writeNote(store, actor, workspaceId, path, 'Text');
+  const one = await write('Work/a.md');
+  const two = await write('Work/deep/b.md');
+  const last = await write('Work/c.md');
+  await mark(actor, workspaceId, 'Work');
+
+  const first = valueOf(
+    await changeNotes(store, actor, workspaceId, [
+      { note: one, text: 'Text', path: 'Job/a.md' },
+      { note: two, text: 'Text', path: 'Job/deep/b.md' },
+    ]),
+  );
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'Work']);
+  for (const note of [movedNote(first.revisions, one), last])
+    assert.equal(
+      refusalOf(await changeNote(store, app, workspaceId, note, { text: '2' })),
+      'read_only_folder',
+    );
+  valueOf(
+    await changeNote(store, actor, workspaceId, last, {
+      text: 'Text',
+      path: 'Job/c.md',
+    }),
+  );
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job']);
+});
+
+void test('a refused save moves no mark', async () => {
+  const { actor, workspaceId } = await owner();
+  const write = (path: string) =>
+    writeNote(store, actor, workspaceId, path, 'Text');
+  const one = await write('Work/a.md');
+  const two = await write('Work/b.md');
+  await write('taken.md');
+  await mark(actor, workspaceId, 'Work');
+  assert.equal(
+    refusalOf(
+      await changeNotes(store, actor, workspaceId, [
+        { note: one, text: 'Text', path: 'Job/a.md' },
+        { note: two, text: 'Text', path: 'taken.md' },
+      ]),
+    ),
+    'path_conflict',
+  );
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Work']);
+});
+
+void test('an app cannot delete a workspace with a mark, and its deletion by a person removes the marks', async () => {
+  const { actor: home, app, ...account } = await owner();
+  const workspaceId = randomUUID();
+  const actor = actorOf(account, workspaceId, 'owner');
+  valueOf(
+    await createWorkspace(identities, home, { workspaceId, name: 'Old' }),
+  );
+  await mark(actor, workspaceId, 'Work');
+  assert.equal(
+    refusalOf(
+      await deleteWorkspace(
+        identities,
+        { ...actor, appGrantId: app.appGrantId ?? '' },
+        workspaceId,
+      ),
+    ),
+    'read_only_folder',
+  );
+  valueOf(await deleteWorkspace(identities, actor, workspaceId));
+  await database.admin.query('select notesapp_erase_workspace($1)', [
+    workspaceId,
+  ]);
+  assert.equal((await rowsOf(database, workspaceId))['read_only_folders'], 0);
+});

@@ -43,6 +43,10 @@ function fakeStore(): WorkspaceStore & {
   const roles = new Map<string, Role>([[alice, 'owner']]);
   const readOnly: boolean[] = [];
   const transaction = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolder: () => Promise.resolve(),
+    removeReadOnlyFolder: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },

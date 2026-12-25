@@ -687,6 +687,13 @@
       "when": 1798168112336,
       "tag": "0097_note_refresh",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798172484407,
+      "tag": "0098_read_only_folders",
+      "breakpoints": true
     }
   ]
 }

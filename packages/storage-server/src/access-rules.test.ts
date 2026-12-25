@@ -115,6 +115,7 @@ const rules: Readonly<Record<string, Access>> = {
   // A link always belongs to the owner of the workspace.
   publications: { owner: 'read insert update', admin: 'read forge update' },
   purge_markers: content('read insert'),
+  read_only_folders: content('read insert delete'),
   reading_tickets: {
     owner: 'read insert',
     admin: 'read insert',

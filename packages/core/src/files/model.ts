@@ -357,6 +357,8 @@ export type DomainErrorCode =
   | 'forbidden'
   | 'stale_head'
   | 'path_conflict'
+  | 'read_only_folder'
+  | 'read_only_folder_limit'
   | 'invalid_path'
   | 'invalid_graph'
   | 'invalid_content'

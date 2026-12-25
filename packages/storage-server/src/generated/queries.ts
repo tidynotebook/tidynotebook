@@ -336,6 +336,10 @@ export type Queries = {
     values: readonly [];
     row: { "?column?": number | null; };
   };
+  "select 1 as one from read_only_folders where workspace_id = $1 limit 1": {
+    values: readonly [string | null];
+    row: { one: number | null; };
+  };
   "select 1 from public.archive_import_uploads\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and not closed and committed_files = $4 and archive_digest = $5": {
     values: readonly [string | null, string | null, string | null, number | null, string | null];
     row: { "?column?": number | null; };
@@ -515,6 +519,10 @@ export type Queries = {
   "select file_id, revision_id, path, row_rule, markdown\n         from public.notesapp_stale_notes($1, $2, $3, $4, $5)\n         /* not null: file_id, revision_id, path, markdown */": {
     values: readonly [string | null, string | null, number | null, number | null, number | null];
     row: { file_id: string; revision_id: string; path: string; row_rule: number | null; markdown: string; };
+  };
+  "select folder.path,\n                count(f.id) filter (where not f.deleted) as live,\n                count(f.id) as all\n         from unnest($2::text[]) as folder(path)\n         left join files f on f.workspace_id = $1\n           and f.head_revision_id is not null\n           and starts_with(f.path, folder.path || '/')\n         group by folder.path /* not null: path, live, all */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { path: string; live: string; all: string; };
   };
   "select format($1, $2::text) as statement /* not null: statement */": {
     values: readonly [string | null, string | null];

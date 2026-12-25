@@ -70,6 +70,10 @@ function fakeStore(
   seen: { token?: string },
 ): WorkspaceStore {
   const tx = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolder: () => Promise.resolve(),
+    removeReadOnlyFolder: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },

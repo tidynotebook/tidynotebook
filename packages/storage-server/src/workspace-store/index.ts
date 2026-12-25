@@ -43,7 +43,7 @@ import {
   workspaceStoreInTransaction,
   type TransactionBuilder,
 } from './transaction.ts';
-import type { OpeningRole } from './context.ts';
+import type { OpeningReads } from './context.ts';
 import {
   notePreparation,
   type NotePreparation,
@@ -53,6 +53,7 @@ import {
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { favoritesRepository } from './favorites-repository.ts';
+import { readOnlyFoldersRepository } from './read-only-folders-repository.ts';
 import { createNoteRefresh } from '../note-refresh.ts';
 import { createTagFill } from '../tag-fill.ts';
 import { createWorkspaceTurns } from '../workspace-turns.ts';
@@ -275,7 +276,7 @@ function createTransaction(
   workspaceId: string,
   documents: DocumentService,
   recordRevisionContributors: boolean,
-  openingRole: OpeningRole,
+  opening: OpeningReads,
   prepared: PreparedNotes | null = null,
 ): WorkspaceTransaction {
   const context = {
@@ -284,7 +285,7 @@ function createTransaction(
     actor,
     workspaceId,
     documents,
-    openingRole,
+    ...opening,
     prepared,
   };
   return {
@@ -298,6 +299,7 @@ function createTransaction(
     ...dailyNoteSettingsRepository(context),
     ...templateSettingsRepository(context),
     ...favoritesRepository(context),
+    ...readOnlyFoldersRepository(context),
     ...tagsRepository(context),
     ...notesRepository(context),
     ...historyRepository(context),
@@ -325,7 +327,7 @@ export function workspaceTransactions(
           workspaceId,
           run,
           options,
-          (client, db, transactionActor, scope, openingRole) =>
+          (client, db, transactionActor, scope, opening) =>
             createTransaction(
               client,
               db,
@@ -333,7 +335,7 @@ export function workspaceTransactions(
               scope,
               documents,
               recordRevisionContributors,
-              openingRole,
+              opening,
               prepared,
             ),
         );
@@ -371,7 +373,7 @@ function preparingStore(
               ? run(reads)
               : null,
           stableRead,
-          (client, db, transactionActor, scope, openingRole) => ({
+          (client, db, transactionActor, scope, opening) => ({
             client,
             db,
             tx: createTransaction(
@@ -381,7 +383,7 @@ function preparingStore(
               scope,
               documents,
               recordRevisionContributors,
-              openingRole,
+              opening,
             ),
           }),
         ),
@@ -512,7 +514,7 @@ export function openWorkspaceStore(
         db,
         transactionActor,
         scope,
-        openingRole,
+        opening,
       ) => {
         const tx = createTransaction(
           client,
@@ -521,7 +523,7 @@ export function openWorkspaceStore(
           scope,
           documents,
           recordRevisionContributors,
-          openingRole,
+          opening,
         );
         const content = workspaceStoreInTransaction(
           documents,

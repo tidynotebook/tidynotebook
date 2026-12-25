@@ -8206,6 +8206,162 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/read-only-folders": {
+      "get": {
+        "operationId": "listReadOnlyFolders",
+        "summary": "List the folders that apps can only read.",
+        "description": "Gives each marked folder of the workspace, sorted by path. A mark holds for each file in the folder and in the folders below it. A connected app and a request with an API key cannot change, move, delete, restore or publish these files, and get the code read_only_folder.",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ReadOnlyFolders"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addReadOnlyFolder",
+        "summary": "Mark a folder that apps can only read.",
+        "description": "Marks one folder and gives all marks after the change. A folder that has a mark keeps it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
+        "tags": [
+          "workspaces"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ReadOnlyFolderInput"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ReadOnlyFolders"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ReadOnlyFolderLimit"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeReadOnlyFolder",
+        "summary": "Remove the mark of a folder.",
+        "description": "Lets apps change the files of the folder again, and gives all marks after the change. A folder without a mark changes nothing. Each member who can write notes may do this, but only in the application.",
+        "tags": [
+          "workspaces"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ReadOnlyFolderPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ReadOnlyFolders"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/revisions/{revisionId}": {
       "get": {
         "operationId": "getRevision",
@@ -11392,6 +11548,19 @@
           "$ref": "#/components/schemas/Uuid"
         }
       },
+      "ReadOnlyFolderPath": {
+        "name": "path",
+        "in": "query",
+        "required": true,
+        "style": "form",
+        "explode": true,
+        "description": "The stored path of the marked folder.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
       "PublishedNote": {
         "name": "note",
         "in": "query",
@@ -11544,6 +11713,17 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/FavoriteChanges"
+            }
+          }
+        }
+      },
+      "ReadOnlyFolderInput": {
+        "description": "The folder to mark.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ReadOnlyFolderInput"
             }
           }
         }
@@ -12088,7 +12268,7 @@
         }
       },
       "Forbidden": {
-        "description": "The actor may not perform this operation.",
+        "description": "The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -12295,6 +12475,26 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Favorites"
+            }
+          }
+        }
+      },
+      "ReadOnlyFolders": {
+        "description": "The folders of the workspace that apps can only read.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ReadOnlyFolders"
+            }
+          }
+        }
+      },
+      "ReadOnlyFolderLimit": {
+        "description": "The workspace has 100 marked folders. The code is read_only_folder_limit.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
             }
           }
         }
@@ -20608,6 +20808,64 @@
         "required": [
           "publicKey"
         ]
+      },
+      "ReadOnlyFolder": {
+        "type": "object",
+        "description": "One folder that apps can only read.",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "movedFrom"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The stored path of the folder."
+          },
+          "movedFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1024,
+            "description": "The folder that had the mark before its notes moved here, or null when a person set the mark."
+          }
+        }
+      },
+      "ReadOnlyFolderInput": {
+        "type": "object",
+        "description": "One folder that apps can only read.",
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The path of the folder, without a slash at the start or the end. The folder can be empty."
+          }
+        }
+      },
+      "ReadOnlyFolders": {
+        "type": "object",
+        "description": "The folders of one workspace that apps can only read.",
+        "additionalProperties": false,
+        "required": [
+          "folders"
+        ],
+        "properties": {
+          "folders": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/ReadOnlyFolder"
+            }
+          }
+        }
       },
       "ReadinessCheck": {
         "type": "object",

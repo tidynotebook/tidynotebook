@@ -1,0 +1,20 @@
+type: object
+description: One folder that apps can only read.
+additionalProperties: false
+required:
+  - path
+  - movedFrom
+properties:
+  path:
+    type: string
+    minLength: 1
+    maxLength: 1024
+    description: The stored path of the folder.
+  movedFrom:
+    type:
+      - string
+      - 'null'
+    maxLength: 1024
+    description: >-
+      The folder that had the mark before its notes moved here, or null when a
+      person set the mark.
