@@ -14,6 +14,7 @@ import {
   preloadNoteOnFocus,
   preloadNoteOnPointer,
 } from '../../note-modules.ts';
+import { NoteRowName } from './note-row-name.tsx';
 import { PageRows } from './page-rows.tsx';
 
 /**
@@ -63,15 +64,7 @@ function NoteGroupList({
             >
               <FileTextIcon />
             </span>
-            <span className="min-w-0 flex-1 truncate text-body text-strong">
-              {meta.name}
-              {meta.folder === null ? null : (
-                <span className="align-top text-secondary text-muted">
-                  {' '}
-                  · {meta.folder}
-                </span>
-              )}
-            </span>
+            <NoteRowName name={meta.name} folder={meta.folder} />
             <span className="shrink-0 text-secondary text-muted">
               {meta.when}
             </span>

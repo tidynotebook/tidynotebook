@@ -55,6 +55,7 @@ import { useFiles } from '../../shell/files-context.ts';
 import { useNow } from '../../shell/now.ts';
 import { useTagsToType } from '../../shell/use-palette-search.ts';
 import { useKeptOffset } from '../notes/kept-offset.ts';
+import { NoteRowName } from '../notes/note-row-name.tsx';
 import { useNoteSearch } from './use-note-search.ts';
 
 /** How many notes the page lists at first, and with each press for more. */
@@ -210,15 +211,7 @@ function NoteResult({
         >
           <FileTextIcon />
         </span>
-        <span className="min-w-0 flex-1 truncate text-body text-strong">
-          {name}
-          {folder === null ? null : (
-            <span className="align-top text-secondary text-muted">
-              {' '}
-              · {folder}
-            </span>
-          )}
-        </span>
+        <NoteRowName name={name} folder={folder} />
         {updatedAt === null ? null : (
           <span className="shrink-0 text-secondary text-muted">{when}</span>
         )}
