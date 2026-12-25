@@ -263,7 +263,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 174
+      "size": 171
     },
     {
       "rule": "max-lines-per-function",
@@ -907,7 +907,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 377
+      "size": 374
     },
     {
       "rule": "complexity",
