@@ -134,6 +134,8 @@ const actionIcons: Readonly<
   'theme-light': SunIcon,
   'theme-system': ComputerIcon,
   today: CalendarDayIcon,
+  'previous-day': ArrowLeftIcon,
+  'next-day': ArrowRightIcon,
   trash: TrashIcon,
   workspace: WorkspaceIcon,
 };

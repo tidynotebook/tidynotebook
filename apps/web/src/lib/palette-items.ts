@@ -425,6 +425,8 @@ export const actionIconNames = [
   'theme-light',
   'theme-system',
   'today',
+  'previous-day',
+  'next-day',
   'trash',
   'workspace',
 ] as const;

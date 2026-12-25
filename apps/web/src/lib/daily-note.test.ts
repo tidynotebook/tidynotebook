@@ -7,6 +7,7 @@ import { defaultDailyNoteLayout } from '@tidynotebook/core';
 import {
   applicationLaunch,
   isApplicationLaunch,
+  dailyNeighbours,
   dailyNoteOf,
   dailyNoteProblems,
   dailyNoteSettingsName,
@@ -41,6 +42,29 @@ const notes = [
   { fileId: 'e', path: 'Templates/Day.md' },
   { fileId: 'f', path: 'inbox.md' },
 ];
+
+await test('a daily note steps to the nearest daily notes and skips empty days', () => {
+  const step = (fileId: string) =>
+    dailyNeighbours(notes, fileId, defaultDailyNoteLayout);
+  assert.deepEqual(step('a'), { previous: 'b', next: 'c' });
+  assert.deepEqual(step('b'), { previous: null, next: 'a' });
+  assert.deepEqual(step('c'), { previous: 'a', next: null });
+  for (const other of ['d', 'f', 'gone'])
+    assert.deepEqual(step(other), { previous: null, next: null });
+});
+
+await test('a step between daily notes goes by the date and not by the name', () => {
+  const layout = { folder: '', format: 'D MMMM YYYY' };
+  const named = [
+    { fileId: 'sep', path: '30 September 2026.md' },
+    { fileId: 'oct', path: '1 October 2026.md' },
+    { fileId: 'jan', path: '2 January 2027.md' },
+  ];
+  assert.deepEqual(dailyNeighbours(named, 'oct', layout), {
+    previous: 'sep',
+    next: 'jan',
+  });
+});
 
 await test('the note of a date is the note at its dated path', () => {
   assert.equal(
