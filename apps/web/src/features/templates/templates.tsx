@@ -7,7 +7,7 @@
  * hook of member settings, so the palette lists the templates with no
  * connection too. The rules live in `lib/templates.ts` and `@tidynotebook/core`.
  */
-import { type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   getTemplateSettings,
   updateTemplateSettings,
@@ -26,7 +26,7 @@ import {
   parseCachedTemplateSettings,
   templateSettingsName,
   templateSettingsProblem,
-} from '../../lib/templates.ts';
+} from '../../lib/template-settings.ts';
 import { TemplatesContext } from './templates-context.ts';
 
 /** The settings that one answer of the server states. */

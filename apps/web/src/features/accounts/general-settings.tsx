@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import {
-  type PreferencesInput,
-  type StartView,
-} from '@tidynotebook/api-client';
+import type { PreferencesInput, StartView } from '@tidynotebook/api-client';
 import {
   DialogBody,
   Notice,

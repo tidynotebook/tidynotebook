@@ -32,7 +32,7 @@ import {
   type AppChangeList,
   type AppRun,
 } from '../../lib/app-changes.ts';
-import { appChangesTitle } from '../../lib/connected-apps.ts';
+import { appChangesTitle } from '../../lib/app-changes-title.ts';
 import {
   clockOf,
   historyDays,

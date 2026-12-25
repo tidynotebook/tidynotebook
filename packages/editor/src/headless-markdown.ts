@@ -3,11 +3,12 @@
  * A structural read can load this module without bringing in their bundles.
  */
 import { markdown } from '@codemirror/lang-markdown';
-import { yamlFrontmatter } from '@codemirror/lang-yaml';
+import { yamlFrontmatter, yamlLanguage } from '@codemirror/lang-yaml';
 import {
   ensureSyntaxTree,
   Language,
   type LanguageDescription,
+  LRLanguage,
   LanguageSupport,
   syntaxTree,
   syntaxTreeAvailable,
@@ -15,12 +16,16 @@ import {
 import type { EditorState } from '@codemirror/state';
 import { GFM } from '@lezer/markdown';
 import {
+  NodeType,
   Parser,
+  parseMixed,
+  Tree,
   TreeFragment,
   type Input,
+  type ParseWrapper,
   type PartialParse,
-  type Tree,
 } from '@lezer/common';
+import { frontMatterLines } from '@tidynotebook/markdown';
 import { autolinkMarkdownExtension } from './autolink-syntax.ts';
 import { footnoteMarkdownExtension } from './footnote-syntax.ts';
 import { highlightMarkdownExtension } from './highlight-markdown.ts';
@@ -104,6 +109,94 @@ function fragmentBefore(
   ];
 }
 
+/** The front matter at the start of a note, read in parts for a long note. */
+function frontMatterOf(input: Input): ReturnType<typeof frontMatterLines> {
+  for (let size = 4096; ; size *= 8) {
+    const text = input.read(0, Math.min(size, input.length));
+    const front = frontMatterLines(text);
+    if (size >= input.length) return front;
+    if (front !== null && text.includes('\n', front.close)) return front;
+    if (!/^\uFEFF?---[ \t]*\n/.test(text)) return null;
+  }
+}
+
+/**
+ * Divides a note into its front matter and its Markdown body.
+ *
+ * The grammar of `@codemirror/lang-yaml` reads each note that starts with
+ * `---` as front matter, also when no line closes it, and then the note has no
+ * Markdown. This parser makes the same nodes, but it asks the rule that the
+ * published page and the lists of tags use.
+ */
+class NoteParser extends Parser {
+  private readonly types: readonly NodeType[];
+  private readonly nested: ParseWrapper;
+
+  constructor(types: readonly NodeType[], body: Parser) {
+    super();
+    this.types = types;
+    this.nested = parseMixed((node) => {
+      if (node.name === 'FrontmatterContent')
+        return { parser: yamlLanguage.parser };
+      return node.name === 'Body' ? { parser: body } : null;
+    });
+  }
+
+  private node(
+    name: string,
+    length: number,
+    children: readonly (readonly [Tree, number])[] = [],
+  ): Tree {
+    return new Tree(
+      this.types.find((type) => type.name === name) ?? NodeType.none,
+      children.map(([tree]) => tree),
+      children.map(([, at]) => at),
+      length,
+    );
+  }
+
+  /** The body ends at `stop`, so the tree states how far the parse came. */
+  private divided(input: Input, stop: number): Tree {
+    const front = frontMatterOf(input);
+    if (front === null) {
+      const length = Math.min(stop, input.length);
+      return this.node('Document', length, [[this.node('Body', length), 0]]);
+    }
+    const { from, inside, close } = front;
+    const lineEnd = input.read(close, input.length).indexOf('\n');
+    const end = lineEnd < 0 ? input.length : close + lineEnd + 1;
+    const length = Math.max(end, Math.min(stop, input.length));
+    const properties = this.node('Frontmatter', end - from, [
+      [this.node('DashLine', inside - from), 0],
+      [this.node('FrontmatterContent', close - inside), inside - from],
+      [this.node('DashLine', end - close), close - from],
+    ]);
+    return this.node('Document', length, [
+      [properties, from],
+      [this.node('Body', length - end), end],
+    ]);
+  }
+
+  createParse(
+    input: Input,
+    fragments: readonly TreeFragment[],
+    ranges: readonly { from: number; to: number }[],
+  ): PartialParse {
+    let stoppedAt: number | null = null;
+    const outer: PartialParse = {
+      advance: () => this.divided(input, stoppedAt ?? input.length),
+      parsedPos: 0,
+      get stoppedAt() {
+        return stoppedAt;
+      },
+      stopAt(position) {
+        stoppedAt = position;
+      },
+    };
+    return this.nested(outer, input, fragments, ranges);
+  }
+}
+
 /** The shared grammar for a complete outline and other structural reads. */
 export function headlessNoteMarkdown(): LanguageSupport {
   return markdownWithFences(() => null);
@@ -123,17 +216,19 @@ export function markdownWithFences(
     ],
     codeLanguages,
   });
-  return yamlFrontmatter({
-    content: new LanguageSupport(
-      new Language(
-        content.language.data,
-        new PartialMarkdownParser(content.language.parser),
-        [],
-        content.language.name,
-      ),
-      content.support,
+  const front = yamlFrontmatter({ content });
+  const { language } = front;
+  const types =
+    language instanceof LRLanguage ? language.parser.nodeSet.types : [];
+  return new LanguageSupport(
+    new Language(
+      language.data,
+      new NoteParser(types, new PartialMarkdownParser(content.language.parser)),
+      [],
+      language.name,
     ),
-  });
+    content.support,
+  );
 }
 
 /** How many pumps of the parser {@link parsedWhole} allows before it refuses. */

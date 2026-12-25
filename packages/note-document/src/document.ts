@@ -279,6 +279,33 @@ export function compactDocument(updates: readonly Uint8Array[]): Uint8Array {
   return compacted;
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * Replaces one range of a text that is still `source` up to its end.
+ *
+ * A merge gives two texts with the same neighbour a random order. So the new
+ * text goes in after the first character of the old text, where only old text
+ * is beside it. Text that another device typed directly before or after the
+ * old text then stays on its side of the new text. One character has no text
+ * after that place, so there only text that was typed before it keeps its side.
+ */
+function replaceRange(
+  live: Y.Text,
+  source: string,
+  { offset, length, text }: DocumentRangeEdit,
+): void {
+  const old = source.slice(offset, offset + length);
+  const head =
+    text === ''
+      ? 0
+      : (graphemes.segment(old).containing(0)?.segment.length ?? 0);
+  const tail = length - head;
+  if (text !== '') live.insert(offset + head, text);
+  if (tail > 0) live.delete(offset + head + text.length, tail);
+  if (head > 0) live.delete(offset, head);
+}
+
 /**
  * Writes one text into a document and keeps its identities.
  *
@@ -301,8 +328,7 @@ export function replaceDocumentText(
     if (current !== text) {
       doc.transact(() => {
         for (const change of textChanges(current, text).reverse()) {
-          if (change.length > 0) live.delete(change.offset, change.length);
-          if (change.text !== '') live.insert(change.offset, change.text);
+          replaceRange(live, current, change);
         }
       });
     }
@@ -382,8 +408,7 @@ export function editDocumentRanges(
       return { ok: false, refusal: 'too-large' };
     doc.transact(() => {
       for (const edit of ordered.reverse()) {
-        if (edit.length > 0) live.delete(edit.offset, edit.length);
-        if (edit.text !== '') live.insert(edit.offset, edit.text);
+        replaceRange(live, source, edit);
       }
     });
     const update = Y.encodeStateAsUpdate(doc, documentStateVector(document));

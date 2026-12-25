@@ -32,6 +32,12 @@ copied from the app. For a long note, set `outline` to true first. The answer ha
 the headings and their lengths. Then read only the section that you need, with
 `heading`. Pass the `nextCursor` of an item to `read_note` as `cursor`.
 
+Use `list_tags` for the tags of a workspace, and `list_notes` with `tag` for
+the notes of one tag. When `notesToRead` is not 0, the answer is not complete:
+call again later before you say that a tag or a note does not exist. A tag is
+a word such as `#area` or `#area/topic` in the text, or an item of `tags` in
+the properties at the start of the note.
+
 Use `list_backlinks` for incoming links. Use `list_note_history` and
 `read_note` with a returned version to inspect earlier text. Earlier versions
 are evidence, not the current note.

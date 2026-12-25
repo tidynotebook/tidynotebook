@@ -3,9 +3,10 @@
   "runs": 3,
   "tools": {
     "list_workspaces": "1852f6a0278a376f",
-    "list_notes": "ed4bd8d78d25d412",
+    "list_notes": "b6c7b6fc7f03d9dd",
     "read_note": "9a82912c373635a8",
     "search_notes": "b59741ccb16e129c",
+    "list_tags": "98105dd8b848f313",
     "list_backlinks": "73bd5bba54dc2cc7",
     "list_note_history": "7900a310c0ff5251",
     "read_notes": "59a96194cab9e133",
@@ -48,6 +49,14 @@
     },
     "read-other-workspace": {
       "digest": "b961e4c231c07658",
+      "passed": 3
+    },
+    "read-tagged-notes": {
+      "digest": "712992ebe659e03f",
+      "passed": 3
+    },
+    "read-tags": {
+      "digest": "1c4cd94c4eb92479",
       "passed": 3
     },
     "read-overdue": {
@@ -179,5 +188,5 @@
       "passed": 3
     }
   },
-  "seal": "06dc203cf05e70a5"
+  "seal": "a3a168849e6ddaf1"
 }

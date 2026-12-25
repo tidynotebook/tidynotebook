@@ -21,10 +21,8 @@ import {
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useSyncState } from '../app/sync.ts';
-import {
-  useLiveConnection,
-  useNoteSaveFact,
-} from '../features/editor/note-save-context.ts';
+import { useNoteSaveFact } from '../features/editor/note-save-context.ts';
+import { useLiveConnection } from '../features/editor/note-save-hooks.ts';
 import { useOnline } from '../features/editor/use-online.ts';
 import { useCalmSyncView } from './use-calm-sync.ts';
 import { syncDotClassName } from '../lib/sync-state.ts';

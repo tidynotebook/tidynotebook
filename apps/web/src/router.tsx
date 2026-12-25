@@ -44,9 +44,9 @@ import {
   resetPasswordRoute,
   signUpRoute,
   verificationRoute,
-} from './lib/accounts.ts';
-import { portalRoute } from './lib/portal.ts';
-import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-entry.ts';
+} from './lib/account-routes.ts';
+import { portalRoute } from './lib/portal-route.ts';
+import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-routes.ts';
 import { loadSignIn } from './sign-in-module.ts';
 const loadShell = () => import('./shell/shell.tsx');
 const loadNotesHome = () => import('./features/notes/notes-home.tsx');

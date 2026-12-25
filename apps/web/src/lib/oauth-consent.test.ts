@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  oauthSignInQuery,
-  oauthSignInRoute,
-  oauthInvalidMessage,
-} from './oauth-entry.ts';
+import { oauthSignInQuery, oauthInvalidMessage } from './oauth-entry.ts';
+import { oauthSignInRoute } from './oauth-routes.ts';
 import {
   footerSignInAddress,
   oauthAcceptedScope,
