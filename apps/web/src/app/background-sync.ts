@@ -5,7 +5,7 @@ import { onPageReturn } from '../lib/page-return.ts';
 import { noticeNeedsConsent } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
 import type { TabNotices } from '../pwa/notices.ts';
-import { savesWaitingWords } from './waiting-words.ts';
+import { hearWithWords } from './hear-waiting-words.ts';
 
 /**
  * Drains every workspace of the account that still holds queued work.
@@ -124,7 +124,7 @@ export function useBackgroundSync(
       return;
     const controller = new AbortController();
     const runs = backgroundKey.split(' ').map((workspaceId) => {
-      const savingWords = savesWaitingWords(
+      const hearWords = hearWithWords(
         store,
         { accountId, workspaceId },
         {
@@ -139,13 +139,14 @@ export function useBackgroundSync(
         // workspace, and a sentence about this one would name a note they
         // cannot see. A missing consent stops every workspace, and this tab
         // can be the only one that sends, so the account is read again.
-        announce: savingWords((notice) => {
+        announce: (notice) => {
           if (noticeNeedsConsent(notice)) recheckAccount();
           // Another tab can have the session of another account, and it waits
           // for the lease. With a shell, its engine tells the person first.
           else if (notice.kind === 'paused' && notices.opened() === null)
             void notices.suspend();
-        }),
+          hearWords(notice);
+        },
         ownerId: syncSession.ownerId,
         lease: notices.gate,
         interval: notices.interval,

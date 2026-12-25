@@ -6,7 +6,8 @@ import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { NoticesContext } from './sync-context.ts';
 import { noteReturn, returnedWordsWait } from '../lib/returned-notes.ts';
-import { savesWaitingWords, useWaitingWords } from './waiting-words.ts';
+import { savesWaitingWords } from './saves-waiting-words.ts';
+import { useWaitingWords } from './waiting-words.ts';
 import { WorkspaceContext, type WorkspaceState } from './workspace-context.ts';
 
 const page = new Window({ url: 'https://notes.example.test' });
@@ -90,7 +91,7 @@ async function openTab(
       signal: engine.signal,
       isOpen: false,
     },
-  )(() => {});
+  );
   const root = createRoot(document.createElement('div'));
   t.after(() => act(async () => root.unmount()));
   const none = (): void => {};
