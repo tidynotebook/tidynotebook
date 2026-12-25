@@ -234,6 +234,20 @@ create policy workspace_delete on purge_markers for delete to notesapp_app
   using (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
     or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
 --> statement-breakpoint
+alter policy workspace_read on read_only_folders
+  using (workspace_id = (select notesapp_named_workspace_member())
+    or notesapp_is_member(workspace_id));
+--> statement-breakpoint
+drop policy workspace_write on read_only_folders;
+--> statement-breakpoint
+create policy workspace_insert on read_only_folders for insert to notesapp_app
+  with check (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
+    or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
+--> statement-breakpoint
+create policy workspace_delete on read_only_folders for delete to notesapp_app
+  using (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
+    or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
+--> statement-breakpoint
 alter policy record_revision_contributor on revision_contributors
   with check ((workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
     or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor'])) AND (EXISTS ( SELECT 1
@@ -407,7 +421,7 @@ CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$ SELECT 100; $function$;
+AS $function$ SELECT 102; $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint

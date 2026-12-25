@@ -77,22 +77,24 @@ export async function writeContract(
         ? readAgain
         : answer.status === 423
           ? 'This account is locked. Open the application to unlock it.'
-          : answer.status === 401 || answer.status === 403
-            ? 'This account cannot change these notes. Check access in the application.'
-            : answer.status === 404 || answer.status === 410
-              ? 'The note or workspace is not available. Read the list and try again.'
-              : answer.status === 409 &&
-                  record(answer.body).code === 'path_conflict'
-                ? 'A note already uses this path. Choose another path, or read that note and edit it.'
-                : answer.status === 409
-                  ? 'The change conflicts with a note. Read the note list and choose another path or read the note again.'
-                  : answer.status === 413
-                    ? 'The text is too large. Use less text and try again.'
-                    : answer.status === 400 ||
-                        answer.status === 422 ||
-                        answer.status === 428
-                      ? 'The change is not valid. Check the input and try again.'
-                      : 'The server cannot change the note. Try again later.',
+          : record(answer.body).code === 'read_only_folder'
+            ? 'Apps can only read this folder, so nothing was changed. The person can change this for the folder in the application.'
+            : answer.status === 401 || answer.status === 403
+              ? 'This account cannot change these notes. Check access in the application.'
+              : answer.status === 404 || answer.status === 410
+                ? 'The note or workspace is not available. Read the list and try again.'
+                : answer.status === 409 &&
+                    record(answer.body).code === 'path_conflict'
+                  ? 'A note already uses this path. Choose another path, or read that note and edit it.'
+                  : answer.status === 409
+                    ? 'The change conflicts with a note. Read the note list and choose another path or read the note again.'
+                    : answer.status === 413
+                      ? 'The text is too large. Use less text and try again.'
+                      : answer.status === 400 ||
+                          answer.status === 422 ||
+                          answer.status === 428
+                        ? 'The change is not valid. Check the input and try again.'
+                        : 'The server cannot change the note. Try again later.',
     );
   }
   return record(answer.body);

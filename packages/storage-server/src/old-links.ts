@@ -89,10 +89,13 @@ export async function changeOldLinks(
   }
   if (links.noteIds.length + links.attachmentIds.length === 0) return 'none';
   if (!canWrite) return 'later';
-  // The version is work of the server, so no connected app gets it as its own.
-  const verified = verifyActor(actor.accountId, [
-    { workspaceId, actions: ['read', 'write'] },
-  ]);
+  // The version is work of the server, so no connected app gets it as its own,
+  // and it also reaches a folder that apps can only read.
+  const verified = verifyActor(
+    actor.accountId,
+    [{ workspaceId, actions: ['read', 'write'] }],
+    { actsAs: 'server' },
+  );
   if (!verified.ok) return 'later';
   const server = verified.value;
   const targets = await store.transact(

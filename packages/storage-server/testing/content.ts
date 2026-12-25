@@ -13,7 +13,7 @@ import {
 } from '@tidynotebook/core';
 import type { TestDatabase } from './database.ts';
 
-const submission = () => ({
+export const submission = () => ({
   mutationId: randomUUID(),
   deviceId: randomUUID(),
   clientTime: new Date().toISOString(),

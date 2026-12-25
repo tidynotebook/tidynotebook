@@ -45,6 +45,12 @@
   [data-note-print] a {
     text-decoration: underline;
   }
+  [data-note-print] .notes-video-title {
+    display: block;
+  }
+  [data-note-print] .notes-video a::after {
+    content: ' (' attr(href) ')';
+  }
   [data-note-print] pre {
     white-space: pre-wrap;
   }

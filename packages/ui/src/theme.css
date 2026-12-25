@@ -707,6 +707,9 @@
 @custom-variant content-table-cell (& :is(th, td));
 @custom-variant content-td (& td);
 @custom-variant content-img (& img);
+@custom-variant content-video (& .notes-video);
+@custom-variant content-video-title (& .notes-video-title);
+@custom-variant content-video-link (& .notes-video a);
 @custom-variant content-note-indent (& :where(ol, ul, blockquote));
 @custom-variant content-note-quote (& blockquote);
 /* Extreme KaTeX overhang can clip inside its scroll area while the page keeps its width. */
