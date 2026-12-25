@@ -62,22 +62,10 @@
       "size": 257
     },
     {
-      "rule": "complexity",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "async function",
-      "size": 27
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "async function",
-      "size": 160
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/incremental-tools.ts",
       "match": "function `incrementalTool`",
-      "size": 227
+      "size": 185
     },
     {
       "rule": "max-lines-per-function",
@@ -89,13 +77,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/note-batches.ts",
       "match": "function `withNoteBatch`",
-      "size": 255
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/server/src/mcp/read-tools.ts",
-      "match": "async function `readNotePage`",
-      "size": 33
+      "size": 253
     },
     {
       "rule": "max-lines-per-function",
@@ -272,34 +254,22 @@
       "size": 29
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/app.tsx",
-      "match": "function `AppProviders`",
-      "size": 155
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/app/workspace-loader.ts",
       "match": "async function `load`",
-      "size": 32
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/app/workspace-loader.ts",
-      "match": "function",
-      "size": 163
+      "size": 30
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-loader.ts",
       "match": "function `useWorkspaceLoader`",
-      "size": 270
+      "size": 253
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 175
+      "size": 174
     },
     {
       "rule": "max-lines-per-function",
@@ -686,7 +656,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 258
+      "size": 250
     },
     {
       "rule": "complexity",
@@ -703,7 +673,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "File",
-      "size": 858
+      "size": 852
     },
     {
       "rule": "max-lines-per-function",
@@ -745,7 +715,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 163
+      "size": 153
     },
     {
       "rule": "complexity",
@@ -799,13 +769,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 45
+      "size": 38
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 242
+      "size": 240
     },
     {
       "rule": "max-lines-per-function",
@@ -817,7 +787,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 179
+      "size": 158
     },
     {
       "rule": "max-lines-per-function",
@@ -961,13 +931,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 351
+      "size": 312
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 423
+      "size": 382
     },
     {
       "rule": "complexity",
@@ -1015,7 +985,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 290
+      "size": 286
     },
     {
       "rule": "complexity",

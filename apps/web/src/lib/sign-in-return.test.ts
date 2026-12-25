@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { queryValue } from './address-query.ts';
+import { searchAddress } from './search-address.ts';
 import {
   returnAddress,
   returnOf,
   signInAddress,
   signInRoute,
 } from './sign-in-return.ts';
+import { tagAddress } from './tags.ts';
 
 await test('a path of this origin is where sign-in goes back to', () => {
   assert.equal(
@@ -19,6 +21,27 @@ await test('a path of this origin is where sign-in goes back to', () => {
   );
   assert.equal(returnAddress('/%2F%2Fevil.example'), '/%2F%2Fevil.example');
   assert.equal(returnAddress('/'), '/');
+});
+
+await test('the words of a search and the name of a tag stay in the browser', () => {
+  for (const [address, page] of [
+    [
+      searchAddress('abc', { query: 'two words', sort: 'name' }),
+      '/w/abc/search',
+    ],
+    ['/w/abc/search/#q=words', '/w/abc/search/'],
+    ['/w/abc/Search?ref=hn#q=words', '/w/abc/Search?ref=hn'],
+    [tagAddress('abc', 'home/words'), '/w/abc/tags'],
+  ] as const) {
+    assert.equal(returnAddress(address), page);
+    assert.doesNotMatch(signInAddress(address), /words|%23|#/);
+    const older = `?next=${encodeURIComponent(address)}`;
+    assert.equal(returnOf(older), page);
+  }
+  assert.equal(
+    returnAddress('/w/abc/notes/search#heading'),
+    '/w/abc/notes/search#heading',
+  );
 });
 
 await test('no return goes to the root', () => {

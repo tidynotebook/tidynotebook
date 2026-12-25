@@ -24,7 +24,9 @@ Two notes in the same folder cannot have the same name. A name cannot contain
 `/` or `\`.
 
 If you make a note with no connection, another device can use its name first. The
-app then adds a number to the name of your new note, for example **Plan 2**.
+app then adds a number to the name of your new note, for example **Plan 2**. A
+daily note keeps its date as its name, so the app asks you in **Needs attention**
+instead.
 
 ## Put notes in a folder
 
@@ -59,7 +61,9 @@ any more. Add it again under its new name.
 
 ## Group notes with tags
 
-Write `#` and a word anywhere in a note, for example `#recipe`. Notes in
+Write `#` and a word anywhere in a note, for example `#recipe`. While you type,
+the app offers the tags that you have. Click a tag in the text to see its notes,
+or press <kbd>Alt + Enter</kbd> with the cursor in it. Notes in
 different folders can have the same tag, and a note can have many tags.
 
 When a note has a tag, **Tags** shows in the sidebar below **All notes**.

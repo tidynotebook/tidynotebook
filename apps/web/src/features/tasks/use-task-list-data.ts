@@ -3,6 +3,7 @@ import { useLocation, useParams, useSearchParams } from 'react-router';
 import { useNow } from '../../shell/now.ts';
 import type { CompletionHistory } from './completed.ts';
 import type { CompletionFeedback } from './completion-feedback.ts';
+import type { ChangeNotices } from './use-change-notice.ts';
 import type { taskLists } from './lists.ts';
 import { useTaskScope } from './scope.ts';
 import { knownTaskRecords, taskListRows } from './task-list-rows.ts';
@@ -16,6 +17,8 @@ export type TaskListInput = {
   workspaceId: string;
   list: (typeof taskLists)[number];
   feedback: CompletionFeedback;
+  /** The message about the last change, which the lists share. */
+  change: ChangeNotices;
   view: ReturnType<typeof useTasks>;
   /** The older completions, for the completed list only. */
   history?: CompletionHistory | undefined;

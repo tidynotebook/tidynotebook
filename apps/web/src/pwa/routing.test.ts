@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
   forEachBounded,
   isCacheableAsset,
+  isServerFailure,
   isShare,
   notificationAddress,
+  opensShell,
   preloadedResponse,
   servedByWorker,
   type RoutedRequest,
@@ -260,6 +262,27 @@ await test('a reminder opens its task through an access check on the installatio
   ]) {
     assert.equal(notificationAddress(invalid, origin), null);
   }
+});
+
+await test('only an address of the application takes the cached shell of a slow server', () => {
+  const opens = (path: string, method = 'GET', mode = 'navigate') =>
+    opensShell(asked(`${origin}${path}`, mode, method), origin);
+  assert.ok(opens('/'));
+  assert.ok(opens('/w/one/notes/two?find=word'));
+  assert.equal(opens('/api/auth/callback/google?code=one'), false);
+  assert.equal(opens('/w/one/notes/two', 'POST'), false);
+  assert.equal(opens('/w/one/notes/two', 'GET', 'cors'), false);
+  assert.equal(
+    opensShell(asked('https://other.invalid/w/one', 'navigate'), origin),
+    false,
+  );
+});
+
+await test('a failure of the server is no answer of the application', () => {
+  assert.ok(isServerFailure(502));
+  assert.equal(isServerFailure(403), false);
+  assert.equal(isServerFailure(511), false);
+  assert.equal(isServerFailure(200), false);
 });
 
 await test('only a form that a browser navigates to the share address is a share', () => {

@@ -36,7 +36,15 @@ import {
   type RecoveryInput,
 } from './local-port.ts';
 import { createNote } from './create-note.ts';
-import { createdNote, savesWithFreeName } from './name-in-use.ts';
+import {
+  acknowledgeBatch,
+  announceSuperseded,
+  readReceipt,
+  settleByFeed,
+  settleByReceipt,
+  settleSentBatches,
+} from './held-saves.ts';
+import { giveFreeNames } from './name-in-use.ts';
 import { sendUntilAnswer, sendWithRetry } from './send.ts';
 import {
   afterFailure,
@@ -188,6 +196,11 @@ export type SyncContext = {
   readonly clock?: (() => number) | undefined;
   readonly id: () => string;
   readonly announce: (notice: SyncNotice) => void;
+  /**
+   * Whether the name of a note says what the note is, as the date of a daily
+   * note does. Such a note never takes another name by itself.
+   */
+  readonly keepsName?: ((path: string) => boolean) | undefined;
 };
 
 /**
@@ -197,6 +210,9 @@ export type SyncContext = {
  */
 export type PushOutcome =
   'done' | 'held' | 'deferred' | 'paused' | 'access-lost';
+
+/** `renamed` means that refused notes have a free name now and can go again. */
+type Submitted = PushOutcome | 'renamed';
 
 /**
  * Brings the local accepted state up to date.
@@ -323,32 +339,6 @@ export async function parkRefusedSave(
   });
 }
 
-/**
- * Announces every head that the server rebased for one submission.
- *
- * The answer of an accepted changeset names the heads that it passed. Each
- * one means that text saved elsewhere is now only in the history of that
- * file, so the person gets one notice per file rather than a silent replace.
- */
-function announceSuperseded(
-  ctx: SyncContext,
-  input: ChangesetInput,
-  accepted: AcceptedChangeset,
-): void {
-  for (const entry of accepted.superseded) {
-    const revision =
-      accepted.revisions.find(
-        (candidate) => candidate.revisionId === entry.acceptedRevisionId,
-      ) ??
-      input.revisions.find((candidate) => candidate.fileId === entry.fileId);
-    ctx.announce({
-      kind: 'superseded',
-      fileId: entry.fileId,
-      path: revision?.path ?? '',
-    });
-  }
-}
-
 /** The path that one queued mutation gave the named file. */
 function pathOf(input: ChangesetInput, fileId: string): string {
   const revisions = input.revisions.filter(
@@ -449,7 +439,7 @@ async function recoverStaleHead(
   entry: QueueEntry,
   problem: Problem,
   failures: PassFailures,
-): Promise<PushOutcome> {
+): Promise<Submitted> {
   const pulled = await pull();
   if (pulled !== 'done') return pulled;
   const files = refusedFiles(entry, problem);
@@ -656,6 +646,10 @@ export async function pushQueue(
             failures,
           );
     if (sent === 'done') break;
+    if (sent === 'renamed') {
+      if (failures.tried.size > 0) pushed = 'held';
+      continue;
+    }
     if (sent !== 'held') return sent;
     pushed = 'held';
   }
@@ -675,7 +669,7 @@ export async function pushQueue(
       failures,
     );
     if (sent === 'held') pushed = 'held';
-    else if (sent !== 'done') return sent;
+    else if (sent !== 'done' && sent !== 'renamed') return sent;
   }
 }
 
@@ -708,87 +702,19 @@ async function countFailedSave(
   });
 }
 
-/** Applies the one answer of a batch to each of its entries. */
-async function acknowledgeBatch(
+/** Keeps one save whose request or receipt failed, and counts the try. */
+function keepFailed(
   local: LocalStore,
   accountId: string,
   ctx: SyncContext,
-  body: ChangesetInput,
-  batch: readonly QueueEntry[],
-  accepted: AcceptedChangeset,
-): Promise<void> {
-  const results = batch.map((entry): AcceptedChangeset => {
-    const ids = new Set(entry.input.revisions.map((revision) => revision.id));
-    return {
-      mutationId: entry.input.mutationId,
-      revisionIds: accepted.revisionIds.filter((id) => ids.has(id)),
-      revisions: accepted.revisions.filter(({ revisionId }) =>
-        ids.has(revisionId),
-      ),
-      cursor: accepted.cursor,
-      superseded: accepted.superseded.filter((moved) =>
-        entry.input.revisions.some(
-          (revision) => revision.fileId === moved.fileId,
-        ),
-      ),
-    };
-  });
-  await local.acknowledge(accountId, results);
-  announceSuperseded(ctx, body, accepted);
-  ctx.announce({
-    kind: 'pushed',
-    mutationIds: batch.map((entry) => entry.input.mutationId),
-    fileIds: [
-      ...new Set(
-        batch.flatMap((entry) =>
-          entry.input.revisions.map((revision) => revision.fileId),
-        ),
-      ),
-    ],
-  });
-}
-
-/**
- * Settles each save that the server holds from the first request of one
- * identity, or answers `null` when the server does not hold that request.
- *
- * The server refuses another body under an identity that it knows. A save can
- * have the identity of a batch that got no answer, and the server can store
- * that batch later, also after a restart of the application. The frozen digest
- * names the first request, so its receipt tells which saves are on the server.
- */
-async function settleByReceipt(
-  local: LocalStore,
-  accountId: string,
-  workspaceId: string,
-  net: QueueNetwork,
-  ctx: SyncContext,
-  { mutationId, digest }: { mutationId: string; digest: string },
+  entry: QueueEntry,
   failures: PassFailures,
-): Promise<PushOutcome | null> {
-  const receipt = await sendWithRetry(ctx, (signal) =>
-    net.mutationReceipt(mutationId, digest, signal),
+  { problem }: { readonly problem: Problem | null },
+): Promise<PushOutcome> {
+  failures.tried.add(entry.input.mutationId);
+  return failures.failed(problem, (failure) =>
+    countFailedSave(local, accountId, ctx, entry, problem?.code ?? '', failure),
   );
-  if (receipt === null || !receipt.ok) return 'deferred';
-  const { accepted } = receipt.value;
-  if (accepted === null) return null;
-  const held = new Set(accepted.revisionIds);
-  const stored = (await local.pending(accountId, workspaceId)).filter(
-    ({ state, input }) =>
-      state !== 'conflict' && input.revisions.every(({ id }) => held.has(id)),
-  );
-  const [first] = stored;
-  if (first === undefined) return null;
-  await failures.accepted();
-  await acknowledgeBatch(
-    local,
-    accountId,
-    ctx,
-    batchBody(workspaceId, first, stored),
-    stored,
-    accepted,
-  );
-  return 'done';
 }
 
 /**
@@ -810,8 +736,7 @@ async function submitBatch(
   pull: PullChanges,
   batch: readonly QueueEntry[],
   failures: PassFailures,
-  recoverStale = true,
-): Promise<PushOutcome> {
+): Promise<Submitted> {
   const first = batch[0];
   if (first === undefined) return 'done';
   const body = batchBody(workspaceId, first, batch);
@@ -823,12 +748,12 @@ async function submitBatch(
     if (!isServerFailure(sent.problem)) return 'deferred';
     // The server can hold a batch whose answer failed, and it refuses a part
     // of the batch under the same identity.
-    const receipt = await sendWithRetry(ctx, (signal) =>
-      net.mutationReceipt(first.input.mutationId, digest, signal),
-    );
-    if (receipt === null || !receipt.ok) return 'deferred';
-    if (receipt.value.accepted !== null)
-      outcome = { ok: true, value: receipt.value.accepted };
+    const { mutationId } = first.input;
+    const receipt = await readReceipt({ net, ctx }, mutationId, digest);
+    if ('problem' in receipt)
+      return keepFailed(local, accountId, ctx, first, failures, receipt);
+    if (receipt.accepted !== null)
+      outcome = { ok: true, value: receipt.accepted };
   }
   if (outcome?.ok) {
     await failures.accepted();
@@ -841,6 +766,9 @@ async function submitBatch(
     if (isLockedRefusal(outcome.problem))
       ctx.announce({ kind: 'account-locked' });
     if (action === 'leave') return 'done';
+    const queue = { local, accountId, workspaceId, ctx, failures, pull };
+    const named = await giveFreeNames(queue, batch, outcome.problem);
+    if (named !== 'refused') return named;
   }
   let pushed: PushOutcome = 'done';
   for (const { input } of batch) {
@@ -866,7 +794,6 @@ async function submitBatch(
       pull,
       entry,
       failures,
-      { recoverStale },
     );
     if (single === 'held') pushed = 'held';
     else if (single !== 'done') return single;
@@ -893,27 +820,19 @@ async function submitSingle(
   options: {
     readonly recoverStale: boolean;
   } = { recoverStale: true },
-): Promise<PushOutcome> {
+): Promise<Submitted> {
   const input = entry.input;
+  const queue = { local, accountId, workspaceId, net, ctx, failures };
+  const before = await settleSentBatches(queue, entry);
+  if (before === 'gone') return 'done';
+  if (before !== 'waits' && !isServerFailure(before.problem)) return 'deferred';
   const digest = entry.digest ?? (await net.prepareCommit(input));
   await local.markSending(accountId, input.mutationId, digest);
   const sent = await sendUntilAnswer(ctx, (signal) =>
     net.commit(input, signal),
   );
-  if (sent.answer === null) {
-    const { problem } = sent;
-    failures.tried.add(input.mutationId);
-    return failures.failed(problem, (failure) =>
-      countFailedSave(
-        local,
-        accountId,
-        ctx,
-        entry,
-        problem?.code ?? '',
-        failure,
-      ),
-    );
-  }
+  if (sent.answer === null)
+    return keepFailed(local, accountId, ctx, entry, failures, sent);
   const outcome = sent.answer;
   if (outcome.ok) {
     await failures.accepted();
@@ -941,16 +860,21 @@ async function submitSingle(
     ctx.announce({ kind: 'account-locked' });
   if (action === 'leave') return 'done';
   if (outcome.problem.code === 'mutation_reused') {
-    const settled = await settleByReceipt(
-      local,
-      accountId,
-      workspaceId,
-      net,
-      ctx,
-      { mutationId: input.mutationId, digest },
-      failures,
-    );
-    if (settled !== null) return settled;
+    const settled = await settleByReceipt(queue, input.mutationId, digest);
+    if (settled === 'settled') return 'done';
+    if (settled !== 'absent')
+      return keepFailed(local, accountId, ctx, entry, failures, settled);
+  }
+  // The server refuses a revision that it holds already. A batch that it stored
+  // late can hold this one, and so can a request whose answer is lost.
+  if (outcome.problem.code === 'invalid_graph') {
+    const after = await settleSentBatches(queue, entry);
+    if (after === 'gone') return 'done';
+    const pulled = await pull();
+    if (pulled !== 'done') return pulled;
+    if (await settleByFeed(queue, entry)) return 'done';
+    if (after !== 'waits')
+      return keepFailed(local, accountId, ctx, entry, failures, after);
   }
   // A purged file is gone on the server for good, so its queued mutation can
   // never apply. The store forgets the file, and it keeps the words that only
@@ -979,23 +903,12 @@ async function submitSingle(
       outcome.problem,
       failures,
     );
-  if (outcome.problem.code === 'path_conflict' && options.recoverStale) {
-    const pulled = createdNote(entry) === null ? 'done' : await pull();
-    if (pulled !== 'done') return pulled;
-    const saves = await savesWithFreeName(local, accountId, workspaceId, entry);
-    if (saves !== null)
-      return submitBatch(
-        local,
-        accountId,
-        workspaceId,
-        net,
-        ctx,
-        pull,
-        saves,
-        failures,
-        false,
-      );
-  }
+  const named = await giveFreeNames(
+    { ...queue, pull },
+    [entry],
+    outcome.problem,
+  );
+  if (named !== 'refused') return named;
   await parkRefusedSave(
     local,
     accountId,

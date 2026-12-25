@@ -306,27 +306,24 @@ async function readNoteId(
     );
   return text(note, 'fileId');
 }
-export async function readNotePage(
+export type StoredNote = {
+  readonly identity: ReturnType<typeof noteIdentity>;
+  readonly version: string;
+  readonly source: string;
+};
+
+/** Reads the current text of a note, or the text of one saved version. */
+export async function storedNote(
   input: Record<string, unknown>,
+  workspaceId: string,
   call: ContractCall,
-  fitsPage = fits,
-) {
-  const continuation =
-    typeof input.cursor === 'string' ? decodeNoteCursor(input.cursor) : null;
-  const workspaceId = continuation?.workspaceId ?? text(input, 'workspaceId');
-  const fileId =
-    continuation?.fileId ?? (await readNoteId(input, workspaceId, call));
-  const offset = continuation?.offset ?? number(input, 'offset', 0);
-  const version = continuation?.version ?? input.version;
-  if (offset > 0 && version === undefined)
-    throw new ToolFailure(
-      'A text continuation needs its version. Pass the version of the first page.',
-    );
+): Promise<StoredNote> {
+  const fileId = await readNoteId(input, workspaceId, call);
   let revision: Record<string, unknown>;
   let metadata: Record<string, unknown>;
-  if (typeof version === 'string') {
+  if (typeof input.version === 'string') {
     revision = await readContract(call, 'getRevision', {
-      params: { workspaceId, revisionId: version },
+      params: { workspaceId, revisionId: input.version },
       query: { content: 'text' },
     });
     metadata = revision;
@@ -351,21 +348,30 @@ export async function readNotePage(
     throw new ToolFailure(
       'This version has no text for this note. Read the note list and try again.',
     );
-  const { heading, occurrence } = headingSelection(input);
-  const selection =
-    continuation ??
-    (heading === undefined
-      ? { start: 0, end: revision.text.length }
-      : noteSection(revision.text, heading, occurrence));
+  return {
+    identity: noteIdentity(workspaceId, metadata),
+    version: text(revision, 'revisionId'),
+    source: revision.text,
+  };
+}
+
+/** One page of the selected text, as long as `fitsPage` permits. */
+export function notePage(
+  { identity, version, source: note }: StoredNote,
+  selection: { readonly start: number; readonly end: number },
+  offset: number,
+  fitsPage: (body: Record<string, unknown>) => boolean,
+) {
+  const { start, end: selectionEnd } = selection;
   if (
-    selection.end > revision.text.length ||
-    splitPair(revision.text, selection.start) ||
-    splitPair(revision.text, selection.end)
+    selectionEnd > note.length ||
+    splitPair(note, start) ||
+    splitPair(note, selectionEnd)
   )
     throw new ToolFailure(
       'This note cursor is invalid. Read the first page again.',
     );
-  const source = revision.text.slice(selection.start, selection.end);
+  const source = note.slice(start, selectionEnd);
   if (offset > source.length || splitPair(source, offset))
     throw new ToolFailure(
       'This text position is not valid. Use the next position from the last page.',
@@ -374,11 +380,10 @@ export async function readNotePage(
   for (;;) {
     let end = offset + length;
     if (splitPair(source, end)) end += length === 1 ? 1 : -1;
-    const savedVersion = text(revision, 'revisionId');
     const nextOffset = end < source.length ? end : null;
     const body = {
-      ...noteIdentity(workspaceId, metadata),
-      version: savedVersion,
+      ...identity,
+      version,
       text: source.slice(offset, end),
       offset,
       nextOffset,
@@ -386,11 +391,11 @@ export async function readNotePage(
         ? {}
         : {
             nextCursor: encodeNoteCursor({
-              workspaceId,
-              fileId,
-              version: savedVersion,
-              start: selection.start,
-              end: selection.end,
+              workspaceId: identity.workspaceId,
+              fileId: identity.fileId,
+              version,
+              start,
+              end: selectionEnd,
               offset: nextOffset,
             }),
           }),
@@ -399,6 +404,34 @@ export async function readNotePage(
     if (length <= 1) tooLarge();
     length = Math.max(1, Math.floor(length / 2));
   }
+}
+
+export async function readNotePage(
+  input: Record<string, unknown>,
+  call: ContractCall,
+  fitsPage = fits,
+) {
+  const continuation =
+    typeof input.cursor === 'string' ? decodeNoteCursor(input.cursor) : null;
+  const offset = continuation?.offset ?? number(input, 'offset', 0);
+  if (offset > 0 && continuation === null && input.version === undefined)
+    throw new ToolFailure(
+      'A text continuation needs its version. Pass the version of the first page.',
+    );
+  const note = await storedNote(
+    continuation === null
+      ? input
+      : { fileId: continuation.fileId, version: continuation.version },
+    continuation?.workspaceId ?? text(input, 'workspaceId'),
+    call,
+  );
+  const { heading, occurrence } = headingSelection(input);
+  const selection =
+    continuation ??
+    (heading === undefined
+      ? { start: 0, end: note.source.length }
+      : noteSection(note.source, heading, occurrence));
+  return notePage(note, selection, offset, fitsPage);
 }
 
 export const noteTextPageSchema = objectSchema(
@@ -423,7 +456,7 @@ const readNote = readTool(
   {
     name: 'read_note',
     description:
-      'Read a note in workspaceId by fileId or its stored path. To follow a relative Markdown link, give its destination as path and the source note path as fromPath. Give version for earlier text. To read one section, give heading as its complete Markdown line, such as ## Plan. Use headingOccurrence for a repeated heading. To continue, give nextCursor as cursor and no other field. Reports a missing note, version or heading.',
+      'Read a note in workspaceId by fileId or its stored path. To follow a relative Markdown link, give its destination as path and the source note path as fromPath. Give version for earlier text. To read one section, give heading as its complete Markdown line, such as ## Plan. Use headingOccurrence for a repeated heading. For more than one note or section, or for the headings of a long note, use the tool that reads many. To continue, give nextCursor as cursor and no other field. Reports a missing note, version or heading.',
     inputSchema: {
       type: 'object',
       oneOf: [

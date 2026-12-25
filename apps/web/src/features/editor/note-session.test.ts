@@ -299,6 +299,22 @@ await test('a pause writes the draft, and a longer pause creates one version', a
   assert.equal(versions.length, 1);
 });
 
+await test('versions go on when the store gives a note with a used name a free one', async () => {
+  const { type, clock, held, tell, versions } = openNote({
+    input: { notesInUse: () => [{ fileId: 'other', path: 'Work/Plan.md' }] },
+  });
+  type('Text a');
+  await clock.pass(10_000);
+  assert.deepEqual(versions, []);
+  held.snapshot = { ...held.snapshot, path: 'Work/Plan 2.md' };
+  await tell('file');
+  await clock.pass(2500);
+  assert.deepEqual(
+    versions.map(({ path, text }) => [path, text]),
+    [['Work/Plan 2.md', 'Text a']],
+  );
+});
+
 /** Types one more letter each 100 ms and never pauses. */
 async function typeWithNoPause(
   { type, clock }: Pick<ReturnType<typeof openNote>, 'type' | 'clock'>,

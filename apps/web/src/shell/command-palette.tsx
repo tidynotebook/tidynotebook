@@ -53,20 +53,27 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { countBucket } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { paletteActions, type PaletteFrame } from './palette-actions.ts';
-import { PaletteField, PaletteStatus, StepState } from './palette-parts.tsx';
+import {
+  ListMessage,
+  PaletteField,
+  PaletteStatus,
+  StepState,
+} from './palette-parts.tsx';
 import { PaletteRow, type Row } from './palette-row.tsx';
 import { pickAnnouncement, type PaletteNote } from '../lib/palette-items.ts';
 
+import { emptyMessage, searchStatus } from '../lib/palette-messages.ts';
 import { track } from '../lib/product-analytics.ts';
-import { useContentHits, useDeviceNotes } from './use-palette-search.ts';
 import { noteStepAnnouncement, usePaletteNote } from './use-palette-note.ts';
-import { groupLabel, markOf, usePaletteRows } from './use-palette-rows.ts';
+import { groupLabel, markOf } from './use-palette-rows.ts';
+import { usePaletteList } from './use-palette-list.ts';
 
 /** What the palette passes to the body of its open dialog. */
 type PaletteProps = {
@@ -131,31 +138,10 @@ export function CommandPalette({
   );
 }
 
-/** What an empty list of results says. */
-function emptyResults(typed: boolean, rows: readonly Row[]): string {
-  if (!typed)
-    return rows.length === 0 ? 'No notes or actions are available.' : '';
-  return rows.some((row) => row.kind === 'note' || row.kind === 'task')
-    ? ''
-    : 'No notes or tasks match.';
-}
-
-/** What the palette says about its search, under the list. */
-function searchStatus({
-  typed,
-  searching,
-  offline,
-  tasksFailed,
-}: {
-  readonly typed: boolean;
-  readonly searching: boolean;
-  readonly offline: boolean;
-  readonly tasksFailed: boolean;
-}): string {
-  if (searching) return 'Searching...';
-  if (!typed) return '';
-  if (offline) return 'Offline. Results from this device.';
-  return tasksFailed ? 'Tasks could not be read from this device.' : '';
+/** What Enter does with a row. */
+function verbOf(row: Row | undefined): string {
+  if (row?.kind === 'filter') return 'Complete';
+  return row?.kind === 'action' ? 'Run' : 'Open';
 }
 
 /** Reports one search when the palette closes, and never the query itself. */
@@ -177,6 +163,31 @@ function useSearchReport(
     },
     [],
   );
+}
+
+/**
+ * A step that starts with a name, such as Rename, selects it, so the first
+ * key replaces it.
+ */
+function useSelectedName(
+  inputRef: RefObject<HTMLInputElement | null>,
+  names: boolean,
+): void {
+  useEffect(() => {
+    if (names) inputRef.current?.select();
+  }, [inputRef, names]);
+}
+
+function useMarkInView(
+  listRef: RefObject<HTMLUListElement | null>,
+  selected: string | null,
+  rows: readonly Row[],
+): void {
+  useEffect(() => {
+    listRef.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [listRef, selected, rows]);
 }
 
 /** The open palette: its field, its one list and its keys. */
@@ -226,26 +237,20 @@ function PaletteDialog({
     setQuery,
   });
   const inStep = step !== null || note.step !== null;
-  const content = useContentHits(
-    inStep ? '' : listQuery,
-    store,
-    accountId,
-    workspaceId,
-    notes,
-  );
-  const signals = useDeviceNotes(notes, store, accountId, workspaceId);
-  const { rows, build } = usePaletteRows({
-    query: listQuery,
-    hits: content.hits,
-    notes,
-    signals,
-    openFileId,
-    actions,
-    choices: stepChoices,
-    noteStep: note.step,
-    tasks,
-    workspaceId,
-  });
+  const { rows, build, content, filterHint, message, taskState } =
+    usePaletteList({
+      query: listQuery,
+      inStep,
+      store,
+      accountId,
+      notes,
+      openFileId,
+      actions,
+      choices: stepChoices,
+      noteStep: note.step,
+      tasks,
+      workspaceId,
+    });
   const typed = listQuery.trim() !== '';
   useSearchReport(!inStep && typed, content.pending, rows);
 
@@ -254,27 +259,23 @@ function PaletteDialog({
     setSelected(null);
   }, [listQuery, stepLabel]);
 
-  // A step that starts with a name, such as Rename, selects it, so the first
-  // key replaces it.
-  useEffect(() => {
-    if (note.step?.names === true) inputRef.current?.select();
-  }, [note.step?.names]);
-
   // An action that leaves while its step is open, such as the actions of a
   // note that closed, takes the palette back to the list of actions.
   useEffect(() => {
     if (stepId !== null && step === null) setStepId(null);
   }, [stepId, step]);
 
-  useEffect(() => {
-    listRef.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest' });
-  }, [selected, rows]);
+  useSelectedName(inputRef, note.step?.names === true);
+  useMarkInView(listRef, selected, rows);
 
+  const fill = (text: string, nextStep: string | null = null): void => {
+    setStepId(nextStep);
+    setQuery(text);
+    inputRef.current?.focus();
+  };
   const run = (row: Row | undefined): void => {
     if (row === undefined) return;
-    if (row.kind === 'task') {
+    if (row.kind === 'task' || row.kind === 'page') {
       closeThen(() => void navigate(row.to));
       return;
     }
@@ -283,18 +284,20 @@ function PaletteDialog({
       closeThen(() => void navigate(`/w/${workspaceId}/notes/${fileId}`));
       return;
     }
+    if (row.kind === 'filter') {
+      fill(row.choice.query);
+      return;
+    }
     if (row.kind === 'choice') {
-      const choose = step?.choose;
       const { id } = row.choice;
-      if (choose !== undefined) closeThen(() => choose(id));
+      if (step?.fillsField === true) fill(id);
+      else if (step !== null) closeThen(() => step.choose(id));
       return;
     }
     const { action } = row;
     if (action.pick !== undefined) {
       // The palette stays open and lists the choices of the action.
-      setStepId(action.id);
-      setQuery('');
-      inputRef.current?.focus();
+      fill('', action.id);
     } else if (note.step !== null) {
       // An action of a note closes the palette itself, when it does.
       action.run();
@@ -310,6 +313,10 @@ function PaletteDialog({
     } else closeThen(action.run);
   };
   const more = (row: Row | undefined): boolean => {
+    if (row?.kind === 'filter') {
+      run(row);
+      return true;
+    }
     if (row?.kind !== 'note') return false;
     note.list(row.match);
     inputRef.current?.focus();
@@ -338,10 +345,11 @@ function PaletteDialog({
   };
 
   const searching =
-    !inStep &&
-    (content.pending ||
-      (typed && tasks.role !== null && tasks.loading && !tasks.failed));
-  const emptyMessage = inStep || searching ? '' : emptyResults(typed, rows);
+    !inStep && (content.pending || (typed && taskState === 'loading'));
+  const listEnd =
+    inStep || searching
+      ? ''
+      : emptyMessage({ typed, rows, filterHint, message });
   const announcement =
     step === null || stepAction === null || stepChoices === null
       ? noteStepAnnouncement(note.step, rows.length)
@@ -387,9 +395,8 @@ function PaletteDialog({
         {stepChoices?.status === 'ready' && stepChoices.notice !== null ? (
           <CommandMessage>{stepChoices.notice}</CommandMessage>
         ) : null}
-        {note.message === '' ? null : (
-          <CommandMessage role="status">{note.message}</CommandMessage>
-        )}
+        <ListMessage text={note.message} />
+        <ListMessage text={message} />
         <CommandList
           ref={listRef}
           id="command-palette-list"
@@ -419,9 +426,7 @@ function PaletteDialog({
             );
           })}
         </CommandList>
-        {emptyMessage === '' ? null : (
-          <CommandMessage role="status">{emptyMessage}</CommandMessage>
-        )}
+        <ListMessage text={listEnd} />
         {note.step !== null && rows.length === 0 ? (
           <CommandMessage>{note.step.noMatch}</CommandMessage>
         ) : null}
@@ -440,9 +445,10 @@ function PaletteDialog({
           typed: typed && !inStep,
           searching,
           offline: content.offline,
-          tasksFailed: tasks.failed,
+          deviceOnly: content.deviceOnly,
+          tasksFailed: taskState === 'failed',
         })}
-        verb={note.step?.verb ?? (marked?.kind === 'action' ? 'Run' : 'Open')}
+        verb={note.step?.verb ?? verbOf(marked)}
         onNote={marked?.kind === 'note'}
         inStep={inStep}
       />

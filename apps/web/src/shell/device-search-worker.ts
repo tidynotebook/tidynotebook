@@ -1,5 +1,6 @@
 import { createNoteIndex } from '@tidynotebook/sync';
 import type {
+  DeviceListReply,
   DeviceSearchFailed,
   DeviceSearchMessage,
   DeviceSearchOutput,
@@ -41,9 +42,14 @@ function post(output: DeviceSearchOutput): void {
 /** Takes one message of the page: a change to the notes, or a query. */
 export default function handleDeviceSearch(
   message: DeviceSearchMessage,
-): DeviceSearchReply | DeviceTagsReply | DeviceSearchFailed | null {
+):
+  | DeviceSearchReply
+  | DeviceTagsReply
+  | DeviceListReply
+  | DeviceSearchFailed
+  | null {
   if (message.type === 'use') {
-    index.use(new Map(message.signals));
+    index.use(new Map(message.signals), message.zone);
     return null;
   }
   if (message.type === 'sync') {
@@ -60,6 +66,13 @@ export default function handleDeviceSearch(
       const complete = index.complete();
       if (!complete) answeredEarly = true;
       return { type: 'tags', id: message.id, tags: index.tags(), complete };
+    }
+    if (message.type === 'list') {
+      const { id, query, sort, limit } = message;
+      const list = index.list(query, sort, limit);
+      const complete = index.complete();
+      if (!complete) answeredEarly = true;
+      return { type: 'list', id, ...list, complete };
     }
     const hits = index.search(message.query);
     const complete = index.complete();

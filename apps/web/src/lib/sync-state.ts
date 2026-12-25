@@ -111,18 +111,25 @@ export function noticeNeedsConsent(notice: SyncNotice): boolean {
 
 /**
  * A connection proof also clears an account read kept from an offline start,
- * so it reads nothing when the server already confirmed the account.
+ * so the first one reads nothing when the server already confirmed the
+ * account. A session that ended, or that belongs to another account, before the
+ * server confirmed the account means that the page opened from the device for
+ * the wrong person, so the read goes to sign-in or opens the other account.
  * Ordinary feed notices cost no account read. A locked refusal still reads
  * the account at once, so the locked screen keeps its existing rule.
  */
 export function noticeRechecksAccount(
   notice: SyncNotice,
-  accountConfirmed: boolean,
+  session: { readonly confirmed: boolean; readonly connectedBefore: boolean },
 ): boolean {
   return (
     notice.kind === 'account-locked' ||
     noticeNeedsConsent(notice) ||
-    (notice.kind === 'connected' && !accountConfirmed)
+    (notice.kind === 'connected' &&
+      (session.connectedBefore || !session.confirmed)) ||
+    (notice.kind === 'paused' &&
+      (notice.reason === 'session' || notice.reason === 'other-account') &&
+      !session.confirmed)
   );
 }
 

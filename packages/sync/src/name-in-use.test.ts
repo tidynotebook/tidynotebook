@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ChangesetInput } from '@tidynotebook/core';
+import { normalizePath, type ChangesetInput } from '@tidynotebook/core';
 import { FakeStore } from '../test-data/fake-store.ts';
 import type { QueueEntry } from './local-port.ts';
 import { numberedPath } from './name-in-use.ts';
@@ -8,6 +8,7 @@ import {
   pushQueue,
   type PushOutcome,
   type QueueNetwork,
+  type SyncContext,
   type SyncNotice,
 } from './queue.ts';
 
@@ -51,7 +52,10 @@ const save = (
   },
 });
 
-/** A server that holds the names in `taken`, and checks the last name. */
+/**
+ * A server that holds the names in `taken`. It checks the last name of each
+ * note, and a refusal names every note of the request.
+ */
 function server(taken: readonly string[]) {
   const sent: string[][] = [];
   const net: QueueNetwork = {
@@ -63,11 +67,16 @@ function server(taken: readonly string[]) {
     commit: async (input: ChangesetInput) => {
       sent.push(input.revisions.map(({ id, path }) => `${id}: ${path}`));
       const last = new Map(input.revisions.map((r) => [r.fileId, r.path]));
-      const [clash] = [...last].find(([, path]) => taken.includes(path)) ?? [];
-      if (clash !== undefined)
+      const paths = [...last.values()];
+      const code = paths.some((path) => !normalizePath(path).ok)
+        ? 'invalid_path'
+        : paths.some((path) => taken.includes(path))
+          ? 'path_conflict'
+          : null;
+      if (code !== null)
         return {
           ok: false,
-          problem: { status: 409, code: 'path_conflict', fileIds: [clash] },
+          problem: { status: 409, code, fileIds: [...last.keys()] },
         };
       return {
         ok: true,
@@ -84,16 +93,16 @@ function server(taken: readonly string[]) {
   return { net, sent };
 }
 
-/** Runs one push. The pull brings the notes that the server holds. */
+/** Runs one push. The pull brings the names in `known`. */
 async function push(
   store: FakeStore,
   net: QueueNetwork,
-  taken: readonly string[],
-  pulled: PushOutcome = 'done',
+  known: readonly string[],
+  options: { pulled?: PushOutcome; keepsName?: SyncContext['keepsName'] } = {},
 ) {
   const notices: SyncNotice[] = [];
   store.listHeldPaths = async () => [
-    ...taken.map((path) => ({ fileId: `other ${path}`, path })),
+    ...known.map((path) => ({ fileId: `other ${path}`, path })),
     ...[...store.entries.values()].flatMap(({ input }) =>
       input.revisions.map(({ fileId, path }) => ({ fileId, path })),
     ),
@@ -109,91 +118,151 @@ async function push(
       random: () => 0,
       id: () => 'id',
       announce: (notice) => notices.push(notice),
+      keepsName: options.keepsName,
     },
-    async () => pulled,
+    async () => options.pulled ?? 'done',
   );
   return { outcome, kinds: notices.map(({ kind }) => kind) };
 }
 
+/** A store with these saves in its queue. */
+function queued(...entries: QueueEntry[]): FakeStore {
+  const store = new FakeStore();
+  for (const entry of entries) store.enqueue(entry);
+  return store;
+}
+
+const nothingWaits = (store: FakeStore): void => {
+  assert.equal(store.entries.size, 0);
+  assert.equal(store.recovery.length, 0);
+};
+
 await test('a new note whose name is in use gets the next free name', async () => {
   const taken = ['New note.md', 'new note 2.md'];
-  const store = new FakeStore();
-  store.enqueue(save('mine', 'first'));
+  const store = queued(save('mine', 'first'));
   const { net, sent } = server(taken);
   const { outcome, kinds } = await push(store, net, taken);
   assert.equal(outcome, 'done');
-  assert.deepEqual(sent, [
-    ['first: New note.md'],
-    ['first: New note.md', 'first-moved: New note 3.md'],
-  ]);
+  assert.deepEqual(sent, [['first: New note.md'], ['first: New note 3.md']]);
   assert.deepEqual(kinds, ['pushed']);
-  assert.equal(store.entries.size, 0);
-  assert.equal(store.recovery.length, 0);
+  nothingWaits(store);
 });
 
-await test('the later saves of the new note go with it, and other notes too', async () => {
-  const taken = ['New note.md'];
-  const store = new FakeStore();
-  store.enqueue(save('mine', 'first'));
-  store.enqueue(save('other', 'other', { path: 'Other.md' }));
-  store.enqueue(save('mine', 'second', { parent: 'first' }));
+await test('one more request sends every save, and only the refused notes get a number', async () => {
+  const taken = ['New note.md', 'Plan.md'];
+  const store = queued(
+    save('mine', 'first'),
+    save('other', 'other', { path: 'Other.md' }),
+    save('mine', 'second', { parent: 'first' }),
+    save('plan', 'plan', { path: 'Plan.md' }),
+  );
   const { net, sent } = server(taken);
   await push(store, net, taken);
-  assert.deepEqual(sent.slice(-2), [
+  assert.deepEqual(sent.slice(1), [
     [
-      'first: New note.md',
-      'second: New note.md',
-      'second-moved: New note 2.md',
+      'first: New note 2.md',
+      'other: Other.md',
+      'second: New note 2.md',
+      'plan: Plan 2.md',
     ],
-    ['other: Other.md'],
   ]);
-  assert.equal(store.entries.size, 0);
-  assert.equal(store.recovery.length, 0);
+  nothingWaits(store);
+});
+
+await test('a note that took a used name after its first save gets a number', async () => {
+  const taken = ['Trip.md'];
+  const store = queued(
+    save('mine', 'first'),
+    save('mine', 'second', { parent: 'first', path: 'Trip.md' }),
+  );
+  const { net, sent } = server(taken);
+  await push(store, net, taken);
+  assert.deepEqual(sent.at(-1), ['first: Trip 2.md', 'second: Trip 2.md']);
+  nothingWaits(store);
 });
 
 await test('a name that the person chose since then stays', async () => {
   const taken = ['New note.md'];
-  const store = new FakeStore();
-  store.enqueue({ ...save('mine', 'first'), state: 'sending', digest: 'old' });
-  store.enqueue(
+  const store = queued(
+    { ...save('mine', 'first'), state: 'sending', digest: 'old' },
     save('mine', 'second', { parent: 'first', path: 'Shopping.md' }),
   );
   const { net, sent } = server(taken);
   await push(store, net, taken);
-  assert.deepEqual(sent.at(-1), ['first: New note.md', 'second: Shopping.md']);
-  assert.equal(store.recovery.length, 0);
+  assert.deepEqual(sent.at(-1), ['first: Shopping.md', 'second: Shopping.md']);
+  nothingWaits(store);
+});
+
+await test('a pull that does not show the other note still ends with a free name', async () => {
+  const store = queued(
+    save('mine', 'first'),
+    save('other', 'other', { path: 'Other.md' }),
+  );
+  const { net, sent } = server(['New note.md', 'New note 2.md']);
+  await push(store, net, []);
+  assert.deepEqual(sent.flat().slice(-2), [
+    'first: New note 3.md',
+    'other: Other.md',
+  ]);
+  nothingWaits(store);
 });
 
 await test('a name that stays in use goes to Needs attention, with no endless try', async () => {
-  const store = new FakeStore();
-  store.enqueue(save('mine', 'first'));
-  const { net, sent } = server(['New note.md', 'New note 2.md']);
+  const names = Array.from({ length: 20 }, (_, n) => `New note ${n}.md`);
+  const store = queued(save('mine', 'first'));
+  const { net, sent } = server(['New note.md', ...names]);
   const { kinds } = await push(store, net, []);
-  assert.ok(sent.length < 6);
-  assert.ok(kinds.includes('preserved'));
+  assert.equal(sent.length, 6);
+  assert.deepEqual(kinds, ['preserved']);
+  assert.equal(store.recovery.length, 1);
   assert.equal(store.recovery[0]?.code, 'path_conflict');
 });
 
 await test('a rename of a note that the server has waits for the person', async () => {
-  const store = new FakeStore();
-  store.enqueue(save('mine', 'first', { head: 'head', path: 'Taken.md' }));
+  const store = queued(
+    save('mine', 'first', { head: 'head', path: 'Taken.md' }),
+  );
   const { net, sent } = server(['Taken.md']);
   await push(store, net, ['Taken.md']);
   assert.equal(sent.length, 1);
   assert.equal(store.recovery[0]?.code, 'path_conflict');
 });
 
+await test('a daily note keeps the name of its date and waits for the person', async () => {
+  const path = 'Daily notes/2026-12-25.md';
+  const store = queued(save('mine', 'first', { path }));
+  const { net, sent } = server([path]);
+  await push(store, net, [path], { keepsName: (name) => name === path });
+  assert.deepEqual(sent, [[`first: ${path}`]]);
+  assert.equal(store.recovery[0]?.path, path);
+});
+
 await test('a new note keeps its save when the pull has no connection', async () => {
-  const store = new FakeStore();
-  store.enqueue(save('mine', 'first'));
+  const store = queued(save('mine', 'first'));
   const { net } = server(['New note.md']);
-  const { outcome } = await push(store, net, [], 'deferred');
+  const { outcome } = await push(store, net, [], { pulled: 'deferred' });
   assert.equal(outcome, 'deferred');
   assert.equal(store.entries.size, 1);
   assert.equal(store.recovery.length, 0);
 });
 
+await test('a name of the greatest length gets a number that the server takes', async () => {
+  const path = `Work/${'é'.repeat(126)}.md`;
+  const store = queued(save('mine', 'first', { path }));
+  const { net, sent } = server([path]);
+  await push(store, net, [path]);
+  assert.deepEqual(sent.at(-1), [`first: Work/${'é'.repeat(125)} 2.md`]);
+  nothingWaits(store);
+});
+
 await test('a free name counts from two and ignores the case', () => {
-  assert.equal(numberedPath('a/Plan.md', ['a/plan 2.md']), 'a/Plan 3.md');
-  assert.equal(numberedPath('Plan', []), 'Plan 2');
+  const names: [string, string[], string][] = [
+    ['a/Plan.md', ['a/plan 2.md'], 'a/Plan 3.md'],
+    ['Plan', [], 'Plan 2'],
+    ['Plan 2.md', ['Plan.md', 'Plan 2.md'], 'Plan 3.md'],
+    ['Plan 2.md', ['Plan 2.md'], 'Plan 2 2.md'],
+    ['Plan 2026.md', ['Plan.md', 'Plan 2026.md'], 'Plan 2026 2.md'],
+  ];
+  for (const [path, taken, free] of names)
+    assert.equal(numberedPath(path, taken), free);
 });

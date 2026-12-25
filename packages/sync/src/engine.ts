@@ -213,6 +213,8 @@ export type EngineOptions = {
   readonly interval?: () => number;
   /** Hears each return to the page. A request that died meanwhile ends soon. */
   readonly watchReturn?: SyncContext['watchReturn'];
+  /** Whether a new note keeps its name although another note has it. */
+  readonly keepsName?: SyncContext['keepsName'];
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -301,6 +303,16 @@ export function createSyncEngine(
     if (notice.kind === 'retry') connectionPending = true;
     announce(notice);
   };
+  const environment: Omit<SyncContext, 'signal'> = {
+    sleep,
+    random,
+    clock,
+    id: newId,
+    announce: report,
+    watchResponse: observeResponseProgress,
+    watchReturn: options.watchReturn,
+    keepsName: options.keepsName,
+  };
 
   /**
    * One session verification: whether the session serves this engine, or why
@@ -313,15 +325,7 @@ export function createSyncEngine(
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
     try {
       const outcome = await readWithRetry(
-        {
-          signal,
-          sleep,
-          random,
-          id: newId,
-          announce: report,
-          watchResponse: observeResponseProgress,
-          watchReturn: options.watchReturn,
-        },
+        { ...environment, signal },
         (attempt) => operations.verifySession(attempt),
       );
       return outcome === null ? 'deferred' : sessionCheckOf(outcome, accountId);
@@ -496,14 +500,8 @@ export function createSyncEngine(
         try {
           const ctx: SyncContext = {
             owner: ownerId,
+            ...environment,
             signal: pass.signal,
-            sleep,
-            random,
-            clock,
-            id: newId,
-            announce: report,
-            watchResponse: observeResponseProgress,
-            watchReturn: options.watchReturn,
           };
           // The session and the protocol are read at the same time, which
           // saves one round trip before a save. Nothing is sent before both

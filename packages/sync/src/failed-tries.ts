@@ -83,6 +83,8 @@ export function isServerFailure(problem: Problem | null): problem is Problem {
 export type PassFailures = {
   /** The mutations that this pass does not send again. */
   readonly tried: Set<string>;
+  /** The names that the server refused for each new note in this pass. */
+  readonly names: Map<string, readonly string[]>;
   /** Whether the server accepted a command in this pass. */
   accepts(): boolean;
   /**
@@ -109,6 +111,7 @@ export function createPassFailures(): PassFailures {
   let unproved: (() => Promise<void>)[] = [];
   return {
     tried: new Set(),
+    names: new Map(),
     accepts: () => isAccepting,
     async failed(problem, record) {
       if (!isServerFailure(problem)) return 'deferred';

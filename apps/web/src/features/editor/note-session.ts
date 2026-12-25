@@ -189,6 +189,8 @@ export function createNoteSession<Token>({
     accepted: () => accepted.set(true),
     moved: () => {
       heading.adopt(readText());
+      // A name that another note had stops the versions until a new path.
+      versions.resume();
       // A relative picture names its file from the folder of the note.
       latest().scanAttachments(readText());
     },

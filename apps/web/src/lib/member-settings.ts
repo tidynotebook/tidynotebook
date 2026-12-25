@@ -75,6 +75,15 @@ export function memberSettingsKey(
   return `notesapp.${name}:${accountId}:${workspaceId}`;
 }
 
+/** Reads one browser setting, or `null` when storage refuses. */
+export function readKeptSetting(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The members of a kept copy, or `null` when the copy is no object.
  *

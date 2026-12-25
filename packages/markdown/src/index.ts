@@ -31,7 +31,12 @@ export {
   parseMarkdown,
   withinParseLimits,
 } from './parse.ts';
-export type { AttachmentRef, NoteLink, SourceRange } from './links.ts';
+export type {
+  AttachmentRef,
+  NoteContents,
+  NoteLink,
+  SourceRange,
+} from './links.ts';
 export {
   extractAttachmentRefs,
   extractLinks,
@@ -44,6 +49,7 @@ export {
   extractTags,
   readTag,
   renameTag,
+  restOfTag,
   scanTags,
   tagBeingTyped,
   tagKey,
@@ -177,3 +183,9 @@ export {
   utf8Bytes,
 } from './archive-layout.ts';
 export { headingSlug } from './heading-slug.ts';
+export type { LinkedHeading } from './heading-link.ts';
+export {
+  headingLinkPrefix,
+  headingLinks,
+  linkedHeadings,
+} from './heading-link.ts';

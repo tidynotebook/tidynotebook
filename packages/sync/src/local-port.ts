@@ -591,6 +591,20 @@ export type CheckpointSource =
   { readonly kind: 'document'; readonly epoch: number } | 'text';
 
 /**
+ * The work of one parked save, as a Retry sends it again.
+ *
+ * `deletion` moves the note to Trash. `name` gives the note a path and has no
+ * text work. `document` is text work that the document of the note holds. A
+ * Retry of these two saves the document as it stands, with every later word,
+ * and `epoch` is its generation. `text` is work that the document lacks, so
+ * only the kept text has it.
+ */
+export type ParkedWork =
+  | { readonly kind: 'deletion' }
+  | { readonly kind: 'name' | 'document'; readonly epoch: number }
+  | { readonly kind: 'text' };
+
+/**
  * One note that a screen read from the server, ready to cache.
  *
  * A device that opens a note it has not received yet reads it over HTTP. The
@@ -1074,22 +1088,18 @@ export type LocalStore = {
   ): Promise<void>;
 
   /**
-   * The generation of the document of one note when it holds the work of one
-   * parked save of that note, or `null`.
+   * What a Retry of one parked save of one note sends again.
    *
-   * The document holds that work when it observed every insertion and
-   * deletion of each revision of the save for the note. A Retry then saves
-   * the document as it stands, which carries the work of the parked save and
-   * of every later one, so it never writes an older kept text over newer
-   * work. A document of another generation, or a save that is not parked,
-   * answers `null`, and a Retry writes the kept text.
+   * The document holds the work of the save when it observed every insertion
+   * and deletion of each revision of the save for the note. A document of
+   * another generation, or a save that is not parked, answers `text`.
    */
-  parkedWorkHeld(
+  parkedWork(
     accountId: string,
     workspaceId: string,
     mutationId: string,
     fileId: string,
-  ): Promise<number | null>;
+  ): Promise<ParkedWork>;
 
   /**
    * Moves the preconditions of one queued mutation to the current heads.
@@ -1106,6 +1116,24 @@ export type LocalStore = {
     mutationId: string,
     expectedHeads: Readonly<Record<string, string | null>>,
   ): Promise<QueueEntry | null>;
+
+  /**
+   * Gives a note that the server never took another path, in place.
+   *
+   * Each save of the note that waits takes the path, with its version, the
+   * file and each working copy that had a path of those saves. No version is
+   * written, so words that no version holds stay unsaved work. The saves lose
+   * their frozen digests. The caller knows that the server refused them.
+   *
+   * Answers `false` and changes nothing when the server holds the note or no
+   * save of it waits.
+   */
+  renameUnsentNote(
+    accountId: string,
+    workspaceId: string,
+    fileId: string,
+    toPath: string,
+  ): Promise<boolean>;
 
   /**
    * Applies one server answer to every mutation that it accepted.
@@ -1271,11 +1299,12 @@ export type LocalStore = {
    * What the note list of one workspace needs, from one read: the answers of
    * `listLocalFiles` and `listHeldPaths`, and whether this device holds a sync
    * cursor of the present protocol, so the files are all files of its last
-   * sync.
+   * sync. With `fileIds`, the files and the paths are those of these files only.
    */
   readWorkspaceFiles(
     accountId: string,
     workspaceId: string,
+    fileIds?: readonly string[],
   ): Promise<LocalWorkspaceFiles>;
 
   /**

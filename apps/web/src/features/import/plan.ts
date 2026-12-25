@@ -32,7 +32,8 @@ export type LeftReason =
   | 'damaged'
   | 'pixels'
   | 'limits'
-  | 'zip';
+  | 'zip'
+  | 'trash';
 
 export type LeftFile = { readonly path: string; readonly reason: LeftReason };
 
@@ -150,7 +151,7 @@ export function namesFrom(taken: Set<string>): (path: string) => string | null {
 /** The one folder that holds each file, with its slash, or an empty text. */
 function topFolder(sources: readonly SourceFile[]): string {
   let top: string | null = null;
-  for (const { path } of sources) {
+  for (const { path: from, name: path = from } of sources) {
     if (toolEntry(path)) continue;
     const own = path.slice(0, path.indexOf('/') + 1);
     if (own === '' || (top !== null && own !== top)) return '';
@@ -169,14 +170,15 @@ function wantedOf(
 ): Wanted | LeftFile | null {
   const from = source.path.normalize('NFC');
   const left = (reason: LeftReason): LeftFile => ({ path: from, reason });
-  if (source.refused === true) return left('zip');
+  if (source.refused !== undefined) return left(source.refused);
   if (from === manifestPath) return null;
   if (from === tasksPath) return left('tasks');
   if (toolEntry(from)) return left('settings');
-  const inner = from.slice(top.length);
+  const named = (source.name ?? source.path).normalize('NFC');
+  const inner = named.slice(top.length);
   const inFolder = (path: string) =>
     folder === '' ? path : `${folder}/${path}`;
-  if (textEnding.test(from)) {
+  if (textEnding.test(named)) {
     if (source.size > markdownLimits.maxInputBytes) return left('size');
     const path = storablePath(
       inFolder(inner.replace(textEnding, '.md')),
@@ -186,7 +188,7 @@ function wantedOf(
       ? left('name')
       : { source, kind: 'note', from, wanted: path };
   }
-  if (attachmentMediaTypeOf(from) === null) return left('kind');
+  if (attachmentMediaTypeOf(named) === null) return left('kind');
   if (source.size > maxPictureBytes) return left('size');
   const below = inner.startsWith(attachmentsFolder)
     ? inner.slice(attachmentsFolder.length)
@@ -259,7 +261,9 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   damaged: 'damaged files',
   pixels: 'images with more than 40 million pixels',
   zip: 'ZIP files that did not open, because they are damaged, have a password or are too large',
-  limits: 'notes with a structure that is too deep',
+  limits:
+    'notes with a structure that is too deep or a table that is too large',
+  trash: 'notes in the trash of the other app',
 };
 
 /** The files that stay out, one line for each reason. */

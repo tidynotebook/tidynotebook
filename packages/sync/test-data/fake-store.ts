@@ -3,7 +3,6 @@ import type { AcceptedChangeset } from '@tidynotebook/core';
 import type { FailedTries } from '../src/failed-tries.ts';
 import {
   LocalStorageError,
-  type FileMove,
   type Draft,
   type FileSaveSnapshot,
   type HeldPath,
@@ -16,6 +15,7 @@ import {
   type LocalWorkspaceFiles,
   type LocalStore,
   type NoteDocument,
+  type ParkedWork,
   type QueueEntry,
   type RecoveryInput,
   type RecoveryRecord,
@@ -250,36 +250,8 @@ export class FakeStore implements LocalStore {
   }
 
   /** The engine runs no whole-file action, so both stop the test at once. */
-  /** Queues a rename after the newest save of each note. */
-  moveFiles(
-    _account: string,
-    _workspace: string,
-    moves: readonly FileMove[],
-  ): Promise<readonly QueueEntry[]> {
-    const added = moves.map(({ fileId, toPath }) => {
-      const last = [...this.entries.values()].findLast((entry) =>
-        entry.input.revisions.some((revision) => revision.fileId === fileId),
-      );
-      const revision = last?.input.revisions.at(-1);
-      if (last === undefined || revision === undefined)
-        throw new LocalStorageError('stale', 'The note is not here.');
-      const id = `${revision.id}-moved`;
-      const entry: QueueEntry = {
-        ...last,
-        state: 'pending',
-        digest: null,
-        input: {
-          ...last.input,
-          mutationId: `${last.input.mutationId}-moved`,
-          revisions: [
-            { ...revision, id, parents: [revision.id], path: toPath },
-          ],
-        },
-      };
-      this.enqueue(entry);
-      return entry;
-    });
-    return Promise.resolve(added);
+  moveFiles(): Promise<readonly QueueEntry[]> {
+    throw new Error('the engine must not move a file');
   }
 
   trashFiles(): Promise<readonly QueueEntry[]> {
@@ -373,8 +345,8 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
-  parkedWorkHeld(): Promise<number | null> {
-    return Promise.resolve(null);
+  parkedWork(): Promise<ParkedWork> {
+    return Promise.resolve({ kind: 'text' });
   }
 
   reparentQueueEntry(
@@ -396,6 +368,37 @@ export class FakeStore implements LocalStore {
     };
     this.entries.set(mutationId, moved);
     return Promise.resolve(moved);
+  }
+
+  renameUnsentNote(
+    _account: string,
+    _workspace: string,
+    fileId: string,
+    toPath: string,
+  ): Promise<boolean> {
+    let isRenamed = false;
+    for (const [mutationId, entry] of this.entries) {
+      if (
+        entry.state === 'conflict' ||
+        !entry.input.revisions.some((revision) => revision.fileId === fileId)
+      )
+        continue;
+      isRenamed = true;
+      this.entries.set(mutationId, {
+        ...entry,
+        state: 'pending',
+        digest: null,
+        input: {
+          ...entry.input,
+          revisions: entry.input.revisions.map((revision) =>
+            revision.fileId === fileId
+              ? { ...revision, path: toPath }
+              : revision,
+          ),
+        },
+      });
+    }
+    return Promise.resolve(isRenamed);
   }
 
   /** Moved saves of release 0.4, and how placement answers. */

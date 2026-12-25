@@ -8,6 +8,7 @@ import {
 } from '@tidynotebook/core';
 import { type Role, type Task, type TaskCompletion } from '@tidynotebook/core';
 import type { TaskQueueEntry } from '@tidynotebook/sync';
+import type { ShownTask } from './pending.ts';
 
 /**
  * The queued changes that the screen shows. A change that waits in Needs
@@ -25,6 +26,15 @@ function shown(entries: readonly TaskQueueEntry[]) {
   );
 }
 
+/** The revision of a task after one more waiting change. */
+const countOf = (
+  { revision, counted = [] }: ShownTask,
+  mutationId: string,
+) => ({
+  revision: revision + 1,
+  counted: [...counted, mutationId],
+});
+
 export function applyPendingTasks(
   tasks: readonly Task[],
   completions: readonly TaskCompletion[],
@@ -35,7 +45,7 @@ export function applyPendingTasks(
   zoneOf: (task: Task) => string,
   instant: number,
 ) {
-  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const byId = new Map<string, ShownTask>(tasks.map((task) => [task.id, task]));
   const done = new Map(completions.map((item) => [item.id, item]));
   const pendingCompletions = new Map<string, number>();
   const editedDeadlineOccurrences = new Map<string, string>();
@@ -46,7 +56,8 @@ export function applyPendingTasks(
     for (const completion of done.values())
       if (completion.taskId === id) done.delete(completion.id);
   };
-  for (const { command, accepted, createdAt, sequence } of shown(entries)) {
+  for (const entry of shown(entries)) {
+    const { command, accepted, createdAt, sequence, mutationId } = entry;
     if (accepted) {
       if ('task' in accepted) {
         const task = accepted.task;
@@ -155,7 +166,7 @@ export function applyPendingTasks(
     // when the server answers that a change did nothing.
     byId.set(task.id, {
       ...('task' in result ? result.task : task),
-      revision: task.revision + 1,
+      ...countOf(task, mutationId),
     });
     if (
       result.kind === 'applied' &&

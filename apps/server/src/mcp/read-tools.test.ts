@@ -331,6 +331,25 @@ await test('each MCP read tool projects valid REST responses', async () => {
     ['read_note', note, ['getFile'], read],
     ['read_note', { ...note, version }, ['getRevision'], read],
     [
+      'read_notes',
+      { items: [note] },
+      ['getFile'],
+      {
+        results: [
+          {
+            index: 0,
+            note: {
+              workspaceId,
+              fileId,
+              path: identity.path,
+              version,
+              text: read.text,
+            },
+          },
+        ],
+      },
+    ],
+    [
       'search_notes',
       { query: 'Text' },
       ['listWorkspaces', 'searchFiles'],
