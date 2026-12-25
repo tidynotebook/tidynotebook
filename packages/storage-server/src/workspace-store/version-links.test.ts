@@ -4,6 +4,7 @@ import type { Actor } from '@tidynotebook/core';
 import { actorOf, signUp } from '../../testing/accounts.ts';
 import {
   changeNote,
+  changeNotes,
   movedNote,
   restoreNote,
   textsOf,
@@ -46,6 +47,8 @@ async function workspaceOf(name: string) {
       ),
     restoreHere: (note: Note, version: Note) =>
       restoreNote(store, actor, workspaceId, note, version.head),
+    changeAll: async (changes: Parameters<typeof changeNotes>[3]) =>
+      valueOf(await changeNotes(store, actor, workspaceId, changes)),
     texts: () => textsOf(database, workspaceId),
   };
 }
@@ -106,6 +109,22 @@ void test('links stay when another note had the path of the note in Trash', asyn
     await restore(gone, costs);
     assert.equal((await texts())['A.md'], '[C](W/B.md)');
   }
+});
+
+void test('a version from Trash follows the move of the note that has its path in Trash', async () => {
+  const { write, change, changeAll, texts } = await workspaceOf('trash-twin');
+  const text = 'See [B](X.md)';
+  const first = await write('P.md', text);
+  const gone = await change(
+    await change(first, { text, path: 'X.md' }),
+    'delete',
+  );
+  const other = await write('X.md', 'B');
+  await changeAll([
+    { note: gone, text, path: 'P.md', restoredFrom: first.head },
+    { note: other, text: 'B', path: 'Y.md' },
+  ]);
+  assert.deepEqual(await texts(), { 'P.md': 'See [B](Y.md)', 'Y.md': 'B' });
 });
 
 async function headOf({ fileId }: Note): Promise<string> {

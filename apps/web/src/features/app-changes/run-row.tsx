@@ -33,6 +33,7 @@ export function RunRow({
   undoable,
   disabled,
   open,
+  loading,
   onToggle,
   onUndo,
 }: {
@@ -44,6 +45,8 @@ export function RunRow({
   readonly undoable: boolean;
   readonly disabled: boolean;
   readonly open: boolean;
+  /** Whether older versions of the open row are not read yet. */
+  readonly loading: boolean;
   readonly onToggle: () => void;
   readonly onUndo: () => void;
 }): ReactNode {
@@ -106,7 +109,7 @@ export function RunRow({
       </ListRow>
       {open ? (
         <Inset padX={2} padY={1} as="li" id={panelId}>
-          <RunChanges run={run} key={run.oldest.revisionId} />
+          <RunChanges run={run} loading={loading} key={run.oldest.revisionId} />
         </Inset>
       ) : null}
     </>

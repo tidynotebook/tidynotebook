@@ -90,14 +90,15 @@ function AppChangeList({
   notice,
   reading,
   busy,
+  openId,
+  openLoading,
   undo,
-  readRow,
+  toggleRow,
   readDay,
   readMore,
 }: Omit<ReturnType<typeof useAppChanges>, 'list'> & {
   readonly list: AppChangeList;
 }): ReactNode {
-  const [openId, setOpenId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const now = useNow();
   const online = useOnline();
@@ -193,9 +194,9 @@ function AppChangeList({
                       undoable={undoable(run)}
                       disabled={disabled}
                       open={id === openId}
+                      loading={id === openId && openLoading}
                       onToggle={() => {
-                        setOpenId(id === openId ? null : id);
-                        if (id !== openId) void readRow(run);
+                        toggleRow(id);
                       }}
                       onUndo={() => {
                         void undo([run]);

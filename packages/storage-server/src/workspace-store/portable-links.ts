@@ -209,9 +209,6 @@ function bringsLinks(
   });
 }
 
-/** The list of the changes of an app knows such a version by this message. */
-const linkUpdateMessage = 'Keep links after move.';
-
 /** Where the links of a version start, and the moves that they follow. */
 function linkOrigin(
   revision: StoredRevisionInput,
@@ -223,9 +220,11 @@ function linkOrigin(
   if (written === undefined)
     return { sourcePath: currentPath ?? revision.path, moves: movedPaths };
   // In the text of a version, the path of that version is this note, and the
-  // path that this note has now was free or was another note.
+  // path that this note has now was free or was another note. The move from
+  // that path can belong to another note, because Trash holds no path.
   const moves = new Map(movedPaths);
-  if (currentPath !== undefined) moves.delete(currentPath);
+  if (currentPath !== undefined && moves.get(currentPath) === revision.path)
+    moves.delete(currentPath);
   if (written === revision.path) moves.delete(written);
   else moves.set(written, revision.path);
   return { sourcePath: written, moves };
@@ -391,7 +390,7 @@ export async function expandMovedReferences(
         text: changed.text,
       },
       clientTime: new Date().toISOString(),
-      message: linkUpdateMessage,
+      message: 'Keep links after move.',
       restoredFrom: null,
     });
   }

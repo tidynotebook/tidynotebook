@@ -705,6 +705,61 @@ void test('an edit in the same changeset as a move is not an update of links', a
   );
 });
 
+void test('only the server marks an update of links, whatever message the app sends', async () => {
+  const person = await signUp(database, 'app-messenger');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = { ...actor, appGrantId: grantId };
+  const write = (path: string, text: string) =>
+    writeNote(store, actor, workspaceId, path, text);
+  const moved = await write('moved.md', 'Moved');
+  const edited = await write('edited.md', 'Edited');
+  const restored = await write('restored.md', 'First');
+  await write('index.md', '[Moved](moved.md)');
+  const second = valueOf(
+    await changeNote(store, actor, workspaceId, restored, { text: 'Second' }),
+  ).revisions[0]?.revisionId;
+  const message = 'Keep links after move.';
+  valueOf(
+    await changeNotes(store, app, workspaceId, [
+      { note: moved, text: 'Moved', path: 'Work/moved.md', message },
+      { note: edited, text: 'By the app', path: 'edited.md', message },
+      {
+        note: { ...restored, head: second ?? assert.fail() },
+        text: 'First',
+        path: 'restored.md',
+        restoredFrom: restored.head,
+        message,
+      },
+    ]),
+  );
+  const made = newNote(workspaceId, 'made.md', 'Made');
+  const imported = {
+    ...made,
+    revisions: made.revisions.map((one) => ({ ...one, message })),
+  };
+  valueOf(await commitChangeset(store, app, imported, imported.mutationId));
+  const { changes } = valueOf(
+    await listAppChanges(identities, actor, grantId, {
+      cursor: null,
+      limit: null,
+    }),
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      changes.map(({ path, linkUpdate }) => [path, linkUpdate]),
+    ),
+    {
+      'Work/moved.md': false,
+      'edited.md': false,
+      'restored.md': false,
+      'made.md': false,
+      'index.md': true,
+    },
+  );
+});
+
 void test('a version that the app brings back is its own change, and not an undo', async () => {
   const person = await signUp(database, 'app-restorer');
   const { workspaceId } = person;

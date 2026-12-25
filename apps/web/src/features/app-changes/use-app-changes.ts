@@ -47,6 +47,9 @@ export function useAppChanges(grantId: string) {
   const [notice, setNotice] = useState('');
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  /** The list that the open row tried to complete, so a failure stops there. */
+  const [tried, setTried] = useState<AppChangeList | null>(null);
   const requestSync = useRequestSync();
   const deviceId = useLocalStore().store?.deviceId ?? 'web-device';
 
@@ -99,12 +102,21 @@ export function useAppChanges(grantId: string) {
     void readFirst();
   }, [readFirst]);
 
-  /** Reads the rest of one row, so that it shows all that the app did. */
-  async function readRow(run: AppRun): Promise<void> {
-    if (list === null || busy || reading) return;
-    setFailure('');
-    const ids = new Set([run.newest.revisionId]);
-    await read(list, (held) => holdsAll(held, ids), fullPage);
+  // The open row shows all that the app did, so the list must hold the rest of
+  // it. The read waits for the end of an undo or of another read.
+  const incomplete =
+    list !== null && openId !== null && !holdsAll(list, new Set([openId]));
+  useEffect(() => {
+    if (!incomplete || busy || reading || tried === list) return;
+    setTried(list);
+    void read(list, (held) => holdsAll(held, new Set([openId])), fullPage);
+  }, [incomplete, busy, reading, tried, list, openId, read]);
+
+  function toggleRow(id: string): void {
+    setOpenId(id === openId ? null : id);
+    if (id === openId) return;
+    setTried(null);
+    if (!busy && !reading) setFailure('');
   }
 
   /** Reads the rest of one day, and tells if the list has all of it. */
@@ -146,8 +158,10 @@ export function useAppChanges(grantId: string) {
     notice,
     reading,
     busy,
+    openId,
+    openLoading: incomplete && (busy || reading || tried !== list),
     undo,
-    readRow,
+    toggleRow,
     readDay,
     readFirst: () => {
       setFailure('');
@@ -161,6 +175,7 @@ export function useAppChanges(grantId: string) {
   };
 }
 
-function joinText(...parts: readonly string[]): string {
-  return parts.filter((part) => part !== '').join(' ');
+function joinText(text: string, added: string): string {
+  if (text.includes(added)) return text;
+  return text === '' ? added : `${text} ${added}`;
 }

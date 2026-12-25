@@ -156,10 +156,12 @@ export function changeNotes(
     readonly text: string;
     readonly path: string;
     readonly restoredFrom?: string;
+    readonly message?: string;
   }[],
 ) {
   const ids = submission();
-  const inputs = changes.map(({ note, text, path, restoredFrom = null }) => {
+  const inputs = changes.map((change) => {
+    const { note, text, path, restoredFrom = null, message = null } = change;
     const input = updateFileChangeset({
       workspaceId,
       fileId: note.fileId,
@@ -168,7 +170,7 @@ export function changeNotes(
       path,
       content: workspaceText(text, 1),
       deleted: false,
-      message: null,
+      message,
       ids,
     });
     return {

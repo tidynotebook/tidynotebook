@@ -11,9 +11,7 @@ AS $function$
     -- A value and not EXISTS, because PostgreSQL can answer EXISTS with a read of all the changes of the app.
     (SELECT s.source_id FROM public.app_changes s
       WHERE s.workspace_id = r.workspace_id AND s.changeset_id = b.changeset_id) IS NOT DISTINCT FROM a.source_id,
-    b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted
-      -- The message that expandMovedReferences gives to the notes that link to a moved note.
-      AND r.message IS NOT DISTINCT FROM 'Keep links after move.',
+    r.link_update,
     f.head_revision_id, f.path, f.deleted,
     -- The app can restore a version too. That is a change of the app, and not an undo of its work.
     CASE WHEN (SELECT s.source_id FROM public.app_changes s

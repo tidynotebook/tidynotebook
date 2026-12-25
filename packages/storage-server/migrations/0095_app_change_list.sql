@@ -1,3 +1,5 @@
+ALTER TABLE "revisions" ADD COLUMN "link_update" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
 -- Written by `pnpm db:functions` from packages/storage-server/functions.
 CREATE OR REPLACE FUNCTION public.notesapp_app_changes(p_grant text, p_micros bigint, p_changeset uuid, p_revision uuid, p_limit integer)
  RETURNS TABLE(micros bigint, at timestamp with time zone, workspace_id uuid, changeset_id uuid, revision_id uuid, file_id uuid, kind text, path text, deleted boolean, before_revision_id uuid, before_path text, before_deleted boolean, before_same_app boolean, link_update boolean, head_revision_id uuid, head_path text, head_deleted boolean, head_restored_from uuid)
@@ -10,9 +12,7 @@ AS $function$
     -- A value and not EXISTS, because PostgreSQL can answer EXISTS with a read of all the changes of the app.
     (SELECT s.source_id FROM public.app_changes s
       WHERE s.workspace_id = r.workspace_id AND s.changeset_id = b.changeset_id) IS NOT DISTINCT FROM a.source_id,
-    b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted
-      -- The message that expandMovedReferences gives to the notes that link to a moved note.
-      AND r.message IS NOT DISTINCT FROM 'Keep links after move.',
+    r.link_update,
     f.head_revision_id, f.path, f.deleted,
     -- The app can restore a version too. That is a change of the app, and not an undo of its work.
     CASE WHEN (SELECT s.source_id FROM public.app_changes s
