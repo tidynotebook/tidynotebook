@@ -19,9 +19,10 @@ with **Read and write** also has all the tools of **Read**.
 ### With read access to notes
 
 - `list_workspaces`: list your workspaces.
-- `list_notes`: list notes, templates, pictures, or what is in Trash.
+- `list_notes`: list notes, the notes of one tag, templates, pictures, or what is in Trash.
 - `read_note`: read a note, one section of it, or an older version.
 - `search_notes`: find notes by name or by text.
+- `list_tags`: list the tags in your notes, with the number of notes of each.
 - `list_backlinks`: list the notes that link to a note.
 - `list_note_history`: list the older versions of a note.
 - `read_notes`: read many notes or sections at one time, or only the headings.
