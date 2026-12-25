@@ -1,5 +1,11 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import {
@@ -33,6 +39,12 @@ import {
   observeHorizontalScrollEdges,
   PanelLeftIcon,
 } from '@tidynotebook/ui';
+import {
+  useRowDraft,
+  type DraftDescription,
+  type KeptRowDraft,
+  type RowDraft,
+} from './row-draft.ts';
 import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
 import { AssigneeMemberRow, TaskChoices } from './task-choices.tsx';
@@ -40,7 +52,7 @@ import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
-import { useLineRanges, type LineRanges } from './use-line-ranges.ts';
+import { useLineRanges } from './use-line-ranges.ts';
 import { taskTextFieldClassName } from './title-field-classes.ts';
 import { TaskTitleField } from './title-field.tsx';
 import {
@@ -57,19 +69,6 @@ import {
 } from './inline-edit.ts';
 import { useKeptDraft } from './use-kept-draft.ts';
 
-/** The unsaved state of a row editor. */
-export type RowDraft = {
-  original: Task;
-  line: string;
-  description: string;
-  date: string | null;
-  time: string | null;
-  assignee: string | null;
-  priority: Priority | null;
-  ranges: LineRanges;
-  repeat: TaskRepeat | null | undefined;
-};
-
 /** The task that the editor changes in place of a new task. */
 type ExistingTask = {
   task: Task;
@@ -78,10 +77,7 @@ type ExistingTask = {
   update: (seen: Task, fields: EditFields) => Promise<boolean>;
   /** Writes `fields` as a change of `seen`, with no other effect. */
   keep: (seen: Task, fields: EditFields) => Promise<boolean>;
-  draft?: {
-    read: () => RowDraft | undefined;
-    write: (draft: RowDraft) => void;
-  };
+  draft?: KeptRowDraft;
   /** Closes the editor and completes the task. */
   complete: () => void;
   /** Shows a field of the task, or the whole side panel, to the person. */
@@ -157,10 +153,9 @@ function TaskEditor({
   const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>(
     kept?.repeat,
   );
-  const writeDraft = existing?.draft?.write;
-  useEffect(() => {
-    if (!writeDraft || !original) return;
-    writeDraft({
+  useRowDraft(
+    existing?.draft,
+    original && {
       original,
       line,
       description,
@@ -170,19 +165,12 @@ function TaskEditor({
       priority,
       ranges,
       repeat: manualRepeat,
-    });
-  }, [
-    writeDraft,
-    original,
-    line,
-    description,
-    date,
-    time,
-    assignee,
-    priority,
-    ranges,
-    manualRepeat,
-  ]);
+    },
+    (task, words) => {
+      setOriginal(task);
+      setDescription(words);
+    },
+  );
   const [occurrenceId] = useState(generateUUID);
   const [workspace, setWorkspace] = useState(
     original?.workspaceId ?? workspaceId,
@@ -775,6 +763,7 @@ export function TaskInlineEditor({
   task,
   taskZone,
   drafts,
+  draftDescription,
   write,
   destinationOf,
   moved,
@@ -806,6 +795,7 @@ export function TaskInlineEditor({
    * to another group and mounts a new editor keeps it.
    */
   drafts: { current: { key: string; draft: RowDraft } | null };
+  draftDescription: RefObject<DraftDescription | null>;
   write: (seen: Task, command: UpdateTaskInput['command']) => Promise<boolean>;
   /** The list that a saved task moves to, when it leaves this one. */
   destinationOf: (task: Task) => { label: string } | null | undefined;
@@ -851,6 +841,7 @@ export function TaskInlineEditor({
         focusTitle,
         selected,
         draft: {
+          description: draftDescription,
           read: () =>
             drafts.current?.key === key ? drafts.current.draft : undefined,
           write: (draft) => {

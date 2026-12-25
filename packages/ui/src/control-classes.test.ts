@@ -42,7 +42,10 @@ import {
   type EdgeMark,
   type FrameEdge,
 } from './control-classes.ts';
-import { taskTitleMatchClasses } from './task-row-classes.ts';
+import {
+  taskStepClassNames,
+  taskTitleMatchClasses,
+} from './task-row-classes.ts';
 import { controlStripClassName, tabClassName } from './strip-classes.ts';
 import {
   bareFieldClassName,
@@ -918,6 +921,15 @@ await test('the task box sits on the content edge and keeps a touch target', () 
   assert.ok(actions.includes('-me-icon-button-edge'));
   assert.ok(actions.includes('coarse:-me-touch-icon-button-edge'));
   assert.ok(actions.includes('self-start'));
+});
+
+await test('the box of a step stays on the first line of its words', () => {
+  const words = inlineTextAreaClassName('step').split(' ');
+  assert.ok(words.includes('coarse:py-touch-row'));
+  assert.ok(
+    taskStepClassNames.words.split(' ').includes('coarse:py-touch-row'),
+  );
+  assert.ok(taskStepClassNames.mark.split(' ').includes('coarse:py-touch-row'));
 });
 
 await test('task facts that wrap stay one text line apart under touch', () => {
