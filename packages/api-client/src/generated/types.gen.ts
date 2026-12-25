@@ -16872,6 +16872,10 @@ export type ReturnTasksData = {
                 completedAt: string;
             }>;
             /**
+             * Completions that the server has, and that somebody took back before the server lost its newer state.
+             */
+            reopened: Array<Uuid>;
+            /**
              * How many milliseconds ago the device last knew that this state was the newest one.
              */
             knownFor: number;
@@ -16942,9 +16946,9 @@ export type ReturnTasksResponses = {
         results: Array<{
             taskId: Uuid;
             /**
-             * `purged` means that somebody deleted the task for good.
+             * `purged` means that somebody deleted the task for good. `expired` means that the server does not have the task, and that the device read it too long ago to know if somebody deleted it. `refused` means that the server cannot store the task. The device keeps the task in these two cases.
              */
-            result: 'returned' | 'unchanged' | 'purged' | 'refused';
+            result: 'returned' | 'unchanged' | 'purged' | 'expired' | 'refused';
             task?: WorkspaceTask;
             /**
              * The sent completions that the server has now.

@@ -38,6 +38,18 @@ const answer = (body: Record<string, unknown>): HandlerResult => ({
   body,
 });
 
+/** The contract also accepts the year 0 and a leap second, which are no dates here. */
+const isStorableTime = (value: string | undefined): boolean =>
+  value === undefined || new Date(value).getUTCFullYear() > 0;
+
+export const hasStorableTimes = ({
+  createdAt,
+  completions,
+}: ReturnedTask): boolean =>
+  [createdAt, ...completions.map(({ completedAt }) => completedAt)].every(
+    isStorableTime,
+  );
+
 const workspaceOf = (request: FastifyRequest): string =>
   readText(request.params, 'workspaceId');
 
@@ -59,6 +71,8 @@ export function createLostWorkHandlers(store: WorkspaceStore): HandlerMap {
       const body = storableText(request.body);
       if (!isReturnBody(body))
         throw invalid('/tasks', 'The tasks are invalid.');
+      if (!body.tasks.every(hasStorableTimes))
+        throw invalid('/tasks', 'A time of a task is invalid.');
       const results = unwrapDomain(
         await store.transact(actor, workspaceOf(request), (tx) =>
           tx.tasks().takeBack(body.deviceId, body.tasks),

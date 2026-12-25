@@ -331,6 +331,19 @@ export async function persistTask(
       createdByGrant: task.createdByGrant,
     });
   }
+  if (
+    previous &&
+    task.reminders.some(({ kind }) => kind !== 'absolute') &&
+    (previous.task.occurrenceId !== task.occurrenceId ||
+      previous.task.assigneeId !== task.assigneeId ||
+      JSON.stringify(previous.task.due) !== JSON.stringify(task.due))
+  )
+    // A return can mute such a reminder, and only for its old time.
+    await client.query(
+      `update task_reminders set spent = false
+        where workspace_id = $1 and task_id = $2 and kind <> 'absolute' and spent`,
+      [workspaceId, task.id],
+    );
   if (!changed.includes('reminders')) return;
   const kept = new Set(task.reminders.map((r) => r.id));
   const removed =

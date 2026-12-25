@@ -9,7 +9,7 @@ import type {
   TaskReminder,
   TaskWrite,
 } from '@tidynotebook/core';
-import { actorOf, addMember, signUp } from '../testing/accounts.ts';
+import { actorOf, addMember, connectApp, signUp } from '../testing/accounts.ts';
 import { refusalOf, valueOf, writeTask } from '../testing/content.ts';
 import { openTestDatabase } from '../testing/database.ts';
 import { createDocumentService } from './document-service.ts';
@@ -61,6 +61,7 @@ async function lostServer() {
       )
     ).rows;
   return {
+    database,
     admin,
     store,
     workspaceId,
@@ -90,7 +91,7 @@ function returned(
     trashToken: _token,
     ...state
   } = task;
-  return { ...state, completions: [], knownFor: 0, ...change };
+  return { ...state, completions: [], reopened: [], knownFor: 0, ...change };
 }
 
 type Creation = Extract<TaskWrite, { kind: 'create' }>;
@@ -191,6 +192,7 @@ void test('the feed brings the returned to-do and its completions to other devic
         completedAt: '2026-12-02T08:00:00.000Z',
       },
     ],
+    reopened: [],
     knownFor: 0,
   };
   const [answer] = valueOf(await giveBack([item]));
@@ -327,7 +329,7 @@ void test('a to-do that was deleted for good does not come back', async () => {
 
 void test('a return sends no reminder of the past, and plans the later ones', async () => {
   await using server = await lostServer();
-  const { admin, people, giveBack, planned, read } = server;
+  const { admin, people, giveBack, planned, read, write } = server;
   const { accountId } = people.owner;
   await admin.query(
     `insert into account_preferences (account_id, time_zone, automatic_reminder_minutes)
@@ -362,21 +364,25 @@ void test('a return sends no reminder of the past, and plans the later ones', as
       at(Date.now() - 120_000),
     ],
     completions: [],
+    reopened: [],
     knownFor: 0,
   };
   assert.equal(valueOf(await giveBack([base]))[0]?.result, 'returned');
   assert.deepEqual(await planned(), []);
-  assert.equal(
+  assert.ok(
     (await read(base.id)).reminders.some(
       (reminder) => reminder.kind === 'absolute' && reminder.spent,
     ),
-    false,
   );
-  const { rows } = await admin.query(
-    'select from task_reminders where task_id = $1 and spent',
-    [base.id],
-  );
-  assert.equal(rows.length, 0);
+  // An edit some minutes later sends none of them, and a new time does.
+  await write(base.id, { kind: 'edit', fields: { title: 'Remind me later' } });
+  assert.deepEqual(await planned(), []);
+  await write(base.id, {
+    kind: 'edit',
+    fields: { due: clockOf(Date.now() + 48 * hour) },
+  });
+  assert.deepEqual(await planned(), ['pending', 'pending']);
+  await write(base.id, { kind: 'trash', trashToken: randomUUID() });
 
   const later = { ...base, id: randomUUID(), occurrenceId: randomUUID() };
   valueOf(
@@ -396,7 +402,10 @@ void test('only a member who can write gives to-dos back', async () => {
   const { giveBack, people, workspaceId, read, write } = server;
   const made = newTask('Shared');
   await write(made.id, made.command);
-  const item = returned(await read(made.id), { title: 'Changed' });
+  const item = returned(await read(made.id), {
+    title: 'Changed',
+    revision: 2,
+  });
   assert.equal(
     refusalOf(
       await giveBack([item], actorOf(people.viewer, workspaceId, 'viewer')),
@@ -420,7 +429,10 @@ void test('a locked workspace takes no to-do back', async () => {
   const { admin, people, giveBack, read, write } = server;
   const made = newTask('Locked');
   await write(made.id, made.command);
-  const item = returned(await read(made.id), { title: 'Changed' });
+  const item = returned(await read(made.id), {
+    title: 'Changed',
+    revision: 2,
+  });
   await admin.query("update accounts set standing = 'locked' where id = $1", [
     people.owner.accountId,
   ]);
@@ -446,7 +458,7 @@ void test('one refused to-do does not stop the others', async () => {
   const results = valueOf(
     await giveBack([
       returned(task, { id: randomUUID(), title: ' ' }),
-      returned(task, { title: 'Better' }),
+      returned(task, { title: 'Better', revision: 2 }),
     ]),
   );
   assert.deepEqual(results.map(({ result }) => result).toSorted(), [
@@ -468,7 +480,8 @@ void test('two to-dos keep one source key, and a completion ID keeps its to-do',
     occurrenceId: task.occurrenceId,
     completionId,
   });
-  const source = { url: null, key: 'k', clientId: 'app' };
+  const grant = await connectApp(server.database, server.people.owner, 'App');
+  const source = { url: null, key: 'k', clientId: `client-${grant}` };
   const occurrenceId = randomUUID();
   const item = returned(task, {
     id: randomUUID(),
