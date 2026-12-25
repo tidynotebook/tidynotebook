@@ -146,7 +146,7 @@ export function useImport(
               deviceId: store?.deviceId ?? generateUUID(),
             })
           : undefined,
-      workspaceId,
+      place: { accountId, workspaceId },
       signal: stopper.signal,
       readNames: () => pathsInUse(store, accountId, workspaceId),
       isOpen: () => openWorkspace.current === workspaceId,

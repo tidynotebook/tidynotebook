@@ -24,14 +24,24 @@ export const isConfirmedAccount = (accountId: string): boolean =>
   shown !== null && shown.confirmed && shown.accountId === accountId;
 
 /**
- * Whether a request of this page is still a request of the account. Work of
- * more than one request asks this before each of them, because it goes on after
- * a sign-out, and the session of the next account would then do the rest.
+ * Whether the page still shows the account. Work of more than one request asks
+ * this before each of them, because it goes on after a sign-out, and the
+ * session of the next account would then do the rest. A write also waits until
+ * the server named the account.
  */
-export const sendsFor = (accountId: string | null): boolean =>
+export const isShown = (accountId: string | null): boolean =>
   accountId !== null &&
-  isConfirmedAccount(accountId) &&
+  shown?.accountId === accountId &&
   !isAccountLeft(accountId);
+
+/** Stops work before a request when its account left the page. */
+export function mustShow(accountId: string | null): void {
+  if (!isShown(accountId)) throw new Error('The account left this page.');
+}
+
+/** As `isShown`, for a write that does not wait for the name of the server. */
+export const sendsFor = (accountId: string | null): boolean =>
+  accountId !== null && isConfirmedAccount(accountId) && isShown(accountId);
 
 /**
  * The writes that never go to a wrong account: sign-in, sign-up and sign-out,
