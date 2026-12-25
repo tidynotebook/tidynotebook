@@ -76,11 +76,33 @@ the notes.
 - **Keep tags out of the text:** type `/` and choose **Properties**. This makes
   a small block at the start of the note, between two lines of `---`. Write the
   tags there, for example `tags: [recipe, family]`.
+- **Rename a tag:** see the next section.
 - **Remove a tag:** delete it from the notes. A tag with no notes goes away.
 
 Capital letters do not make a different tag. A number such as `#12`, a colour
 such as `#ff8800`, and text in code are not tags. The list of tags also works
 offline, with the notes that are on your device.
+
+### Rename a tag in all notes
+
+1. Select **Tags**, then select the tag.
+2. Select **Rename tag** and write the new name. You see how many notes will
+   change, some examples, and the notes that cannot change with the reason.
+3. Select **Rename**. Keep the app open until the rename is complete. You can use
+   other pages in this time.
+
+The tags below the tag move along, so `#recipe/dinner` becomes `#food/dinner`.
+When the new tag exists already, the two tags become one. You need a connection,
+and a role that can change notes. Notes in Trash do not change.
+
+**To undo a rename,** select **Tags** and then **Undo** below **Renamed tags**. The
+page shows until when this is possible, which is 7 days. Your later changes to the
+notes stay. When somebody changed the tag in a note after the rename, that note
+keeps its tag. It shows below **Not changed back**, with a link to its version
+history.
+
+When you close the app before a rename is complete, the rename stops. Open **Tags**
+and select **Continue** or **Undo**.
 
 ## Link to another note
 

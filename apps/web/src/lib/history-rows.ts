@@ -49,15 +49,28 @@ export function rowChangeText(change: RowChange): string {
   return 'Text changed';
 }
 
+/** The name that the server gives to the version of a rename or its undo. */
+const renameMessage = /^(?:Renamed|Undid the rename of) #\S+ to #\S+$/;
+
 /**
- * The reading of one row, with the mark of a merged save.
+ * The reading of one row, with the mark of a merged save. A version of the
+ * rename of a tag says so in place of its line counts.
  *
  * A save that joined work its device had not seen holds the work of another
  * device as well, and History says so on every device. A deletion and a first
  * version never join anything, so they keep their one message.
  */
-export function rowReading(change: RowChange, merged: boolean): string {
-  const text = rowChangeText(change);
+export function rowReading(
+  change: RowChange,
+  {
+    merged,
+    message = null,
+  }: { readonly merged: boolean; readonly message?: string | null | undefined },
+): string {
+  const text =
+    message !== null && renameMessage.test(message)
+      ? message
+      : rowChangeText(change);
   if (!merged || change.kind === 'deleted' || change.kind === 'first')
     return text;
   return `${text}, with changes from another device`;

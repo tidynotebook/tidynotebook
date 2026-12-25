@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { TagRename } from '@tidynotebook/api-client';
+import {
+  addPreview,
+  newNameProblem,
+  progressText,
+  renameText,
+  runSteps,
+  undoUntilText,
+  type RenameAction,
+  type StepAnswer,
+} from './tag-rename.ts';
+
+const rename = (over: Partial<TagRename>): TagRename => ({
+  renameId: '3b2f1c1e-5a0a-4f7e-9d5e-0f5d2f7c1a11',
+  from: 'area',
+  to: 'field',
+  state: 'renaming',
+  startedAt: '2026-12-25T04:00:00.000Z',
+  undoUntil: '2027-01-01T04:00:00.000Z',
+  waiting: 0,
+  renamed: 0,
+  kept: 0,
+  undone: 0,
+  notUndone: 0,
+  ...over,
+});
+
+/** Runs the steps against a list of answers, and records what was asked. */
+async function runWith(
+  answers: readonly StepAnswer[],
+  wanted: (asked: number) => RenameAction = () => 'rename',
+) {
+  const asked: RenameAction[] = [];
+  const waits: number[] = [];
+  const problem = await runSteps({
+    step: (action) => {
+      asked.push(action);
+      return Promise.resolve(answers[asked.length - 1] ?? { kind: 'later' });
+    },
+    wanted: () => wanted(asked.length),
+    show: () => {},
+    wait: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
+  });
+  return { problem, asked, waits };
+}
+
+const answer = (over: Partial<TagRename>): StepAnswer => ({
+  kind: 'rename',
+  rename: rename(over),
+});
+
+void test('steps go on until no note is left', async () => {
+  const { problem, asked } = await runWith([
+    answer({ waiting: 5 }),
+    answer({ waiting: 1 }),
+    answer({ state: 'renamed' }),
+  ]);
+  assert.equal(problem, null);
+  assert.equal(asked.length, 3);
+});
+
+void test('an undo that comes during the last step of a rename still runs', async () => {
+  const { problem, asked } = await runWith(
+    [answer({ state: 'renamed' }), answer({ state: 'undone' })],
+    (count) => (count === 0 ? 'rename' : 'undo'),
+  );
+  assert.equal(problem, null);
+  assert.deepEqual(asked, ['rename', 'undo']);
+});
+
+void test('a lost connection gets more time, and a success starts the count again', async () => {
+  const { problem, waits } = await runWith([
+    { kind: 'later' },
+    { kind: 'later' },
+    answer({ waiting: 1 }),
+    { kind: 'later' },
+    answer({ state: 'renamed' }),
+  ]);
+  assert.equal(problem, null);
+  assert.deepEqual(waits, [1000, 2000, 1000]);
+});
+
+void test('the steps stop after many failures, and at once after a refusal', async () => {
+  const lost = await runWith([]);
+  assert.equal(lost.asked.length, 6);
+  assert.match(lost.problem ?? '', /^The connection stopped/);
+  const refused = await runWith([{ kind: 'refused', message: 'No.' }]);
+  assert.deepEqual([refused.problem, refused.asked.length], ['No.', 1]);
+});
+
+void test('the progress counts the notes of the action that runs', () => {
+  assert.equal(
+    progressText(rename({ waiting: 4880, renamed: 117, kept: 3 })),
+    '120 of 5,000 notes',
+  );
+  assert.equal(
+    progressText(
+      rename({ state: 'undoing', renamed: 7, undone: 2, notUndone: 1 }),
+    ),
+    '3 of 10 notes',
+  );
+});
+
+void test('the text of an undo gives both numbers', () => {
+  assert.equal(
+    renameText(rename({ state: 'undone', undone: 46, notUndone: 2 }), false),
+    '46 notes have #area again. 2 notes were not changed back.',
+  );
+  assert.equal(
+    renameText(rename({ state: 'undone', undone: 1 }), false),
+    '1 note has #area again.',
+  );
+});
+
+void test('the last time of the undo is a day and a time on the local clock', () => {
+  assert.equal(
+    undoUntilText('2027-01-01T04:00:00.000Z', 'Asia/Kolkata'),
+    '1 January, 09:30',
+  );
+});
+
+void test('a new name must be a tag and must differ', () => {
+  assert.equal(newNameProblem('area', '#field/part'), null);
+  assert.equal(newNameProblem('area', 'Area'), null);
+  assert.equal(newNameProblem('area', '#area'), 'Write a different name.');
+  assert.match(newNameProblem('area', 'two words') ?? '', /^Use letters/);
+});
+
+void test('the preview knows all notes after its first page', () => {
+  const page = {
+    notesToRead: 0,
+    exists: false,
+    notes: 9,
+    places: 20,
+    read: 10,
+    left: 90,
+    examples: [],
+    exceptions: [],
+    nextCursor: 'more',
+  };
+  const first = addPreview(null, page);
+  assert.deepEqual([first.all, first.complete], [100, false]);
+  const second = addPreview(first, {
+    ...page,
+    exists: true,
+    read: 90,
+    left: 0,
+    nextCursor: null,
+  });
+  assert.deepEqual(
+    [second.all, second.notes, second.places, second.exists, second.complete],
+    [100, 18, 40, true, true],
+  );
+});

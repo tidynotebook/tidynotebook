@@ -5,7 +5,7 @@
  * The part of the address after `#` names the tag. A tag also lists the notes
  * of the tags below it.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { readTag, tagKey } from '@tidynotebook/markdown';
 import type { TagNotes } from '@tidynotebook/sync';
@@ -36,6 +36,7 @@ import {
   tagTextOfHash,
   tagsBelow,
 } from '../../lib/tags.ts';
+import { isOpen, namesTag } from '../../lib/tag-rename.ts';
 import { tagsAddress, tagsTitle } from '../../lib/tags-title.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useFiles } from '../../shell/files-context.ts';
@@ -43,7 +44,10 @@ import { useNow } from '../../shell/now.ts';
 import { useKeptOffset } from '../notes/kept-offset.ts';
 import { NoteGroups } from '../notes/note-groups.tsx';
 import { PageRows } from '../notes/page-rows.tsx';
+import { RenameTagDialog } from './rename-tag-dialog.tsx';
+import { RecentRenames, RenameStatus } from './tag-renames.tsx';
 import { useDeviceTags, type TagsState } from './use-device-tags.ts';
+import { useTagRenames, type TagRenames } from './use-tag-renames.ts';
 
 /** Tags with their counts. A tag below another shows the way to it quietly. */
 function TagRows({
@@ -125,9 +129,11 @@ function TagsStatus({
 
 function AllTags({
   state,
+  renames,
   workspaceId,
 }: {
   readonly state: TagsState;
+  readonly renames: TagRenames;
   readonly workspaceId: string;
 }): ReactNode {
   const { notes, loading } = useFiles();
@@ -151,6 +157,7 @@ function AllTags({
     >
       <Stack gap={4} as="div" ref={keepOffset}>
         <PageHeader title={tagsTitle} />
+        <RecentRenames renames={renames} workspaceId={workspaceId} />
         <TagsStatus state={state} notes={notes} />
         {tags.length === 0 ? null : (
           <TagRows tags={tags} workspaceId={workspaceId} />
@@ -163,10 +170,12 @@ function AllTags({
 function OneTag({
   text,
   state,
+  renames,
   workspaceId,
 }: {
   readonly text: string;
   readonly state: TagsState;
+  readonly renames: TagRenames;
   readonly workspaceId: string;
 }): ReactNode {
   const { notes, loading, shown } = useFiles();
@@ -190,6 +199,11 @@ function OneTag({
   const ready = state.kind === 'ready' && shown;
   const keepOffset = useKeptOffset(`${workspaceId}#${key}`, ready);
   const above = tagAbove(key);
+  const [renaming, setRenaming] = useState(false);
+  const rename = renames.renames?.find(
+    (one) =>
+      namesTag(one, key) && (isOpen(one) || renames.mine.has(one.renameId)),
+  );
   return (
     <PageBackProvider
       value={
@@ -219,9 +233,33 @@ function OneTag({
             description={
               tag === undefined ? undefined : noteCount(tag.fileIds.length)
             }
+            actions={
+              tag === undefined ||
+              !renames.mayRename ||
+              renames.open !== undefined ? undefined : (
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  onClick={() => setRenaming(true)}
+                >
+                  Rename tag
+                </Button>
+              )
+            }
           />
+          {rename === undefined ? null : (
+            <RenameStatus
+              rename={rename}
+              renames={renames}
+              workspaceId={workspaceId}
+            />
+          )}
           <TagsStatus state={state} notes={notes} />
-          {ready && state.complete && !loading && tag === undefined ? (
+          {ready &&
+          state.complete &&
+          !loading &&
+          tag === undefined &&
+          rename === undefined ? (
             <EmptyState
               icon={<HashIcon size={20} />}
               title="No notes with this tag"
@@ -246,6 +284,14 @@ function OneTag({
           <NoteGroups groups={groups} workspaceId={workspaceId} now={now} />
         </Stack>
       </Page>
+      {renaming && tag !== undefined ? (
+        <RenameTagDialog
+          from={tag.name}
+          renames={renames}
+          workspaceId={workspaceId}
+          onClose={() => setRenaming(false)}
+        />
+      ) : null}
     </PageBackProvider>
   );
 }
@@ -256,9 +302,16 @@ export function TagsView(): ReactNode {
   const { hash } = useLocation();
   const text = tagTextOfHash(hash);
   const state = useDeviceTags(workspaceId);
+  const renames = useTagRenames(workspaceId);
   return text === null ? (
-    <AllTags state={state} workspaceId={workspaceId} />
+    <AllTags state={state} renames={renames} workspaceId={workspaceId} />
   ) : (
-    <OneTag key={text} text={text} state={state} workspaceId={workspaceId} />
+    <OneTag
+      key={text}
+      text={text}
+      state={state}
+      renames={renames}
+      workspaceId={workspaceId}
+    />
   );
 }

@@ -90,6 +90,10 @@ const sentences: Readonly<Record<string, string>> = {
   route_not_found: 'That address does not exist on the server.',
   snapshot_required: 'This device needs a fresh copy of your notes.',
   stale_head: 'This note changed. The device reads it again and retries.',
+  tag_rename_open:
+    'Another tag is renamed now. Wait until that is complete, then try again.',
+  tags_unread:
+    'The server still reads the tags of your notes. Try again in a moment.',
   unauthenticated: 'The session ended. Sign in again.',
   unauthorized: 'The session ended. Sign in again.',
   unrenderable_note:
