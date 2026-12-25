@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { startDocument } from '@tidynotebook/note-document';
+import { startDocument } from '@tidynotebook/storage-browser';
 import type { LocalStore } from '@tidynotebook/sync';
 import { WaitingText } from './waiting-text.tsx';
 

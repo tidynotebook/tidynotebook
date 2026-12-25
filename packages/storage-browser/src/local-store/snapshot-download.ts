@@ -33,11 +33,30 @@ import { storeSnapshotRevisions } from './snapshot-content.ts';
 import { refuseOlderPlan, stillHeldFiles } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
-import { keepWordsInTrash } from './trash-words.ts';
+import { followSnapshot } from './trash-words.ts';
 import { confirmTaskAnswers } from './tasks.ts';
 
 /** Content bodies to check in one read during activation. */
 const snapshotContentCheckBatchSize = 32;
+
+const hasLocalHead = (file: FileRow): boolean =>
+  file.localHeadRevisionId !== null &&
+  file.localHeadRevisionId !== file.acceptedHeadRevisionId;
+
+/** The files with a draft, from the index alone. */
+async function draftedFiles(
+  tables: LocalStoreContext['tables'],
+  { lower, upper }: ReturnType<typeof partitionRange>,
+): Promise<ReadonlySet<string>> {
+  const keys = await tables.drafts
+    .where('[serverOrigin+accountId+workspaceId+fileId]')
+    .between(lower, upper, true, true)
+    .uniqueKeys();
+  const fileIds = new Set<string>();
+  for (const key of keys)
+    if (Array.isArray(key) && typeof key[3] === 'string') fileIds.add(key[3]);
+  return fileIds;
+}
 
 export function createSnapshotDownload(
   ctx: LocalStoreContext,
@@ -184,26 +203,11 @@ export function createSnapshotDownload(
             const partition = { serverOrigin, accountId, workspaceId };
             await endChoicesOfLiveNotes(tables, partition, byFile.values());
             await writeSnapshotDocuments(tables, partition, byFile.values());
-            const draftKeys = await tables.drafts
-              .where('[serverOrigin+accountId+workspaceId+fileId]')
-              .between(range.lower, range.upper, true, true)
-              .uniqueKeys();
-            const filesWithDrafts = new Set<string>();
-            for (const key of draftKeys) {
-              if (Array.isArray(key) && typeof key[3] === 'string')
-                filesWithDrafts.add(key[3]);
-            }
+            const filesWithDrafts = await draftedFiles(tables, range);
             const acceptedRows: FileRow[] = [];
-            const trashed: string[] = [];
-            const restored: string[] = [];
-            const hasLocalHead = (file: FileRow): boolean =>
-              file.localHeadRevisionId !== null &&
-              file.localHeadRevisionId !== file.acceptedHeadRevisionId;
             for (const item of byFile.values()) {
               const file = knownFiles.get(item.fileId) ?? null;
               const hasDrafts = filesWithDrafts.has(item.fileId);
-              if (file?.deleted === true && !item.deleted)
-                restored.push(item.fileId);
               const heads: HeadState[] = [];
               if (hasDrafts) {
                 const knownHead = await acceptedHeadState(
@@ -271,7 +275,6 @@ export function createSnapshotDownload(
                   acceptedPath: item.deleted ? null : item.path,
                   updatedAt: nowIso(),
                 });
-                if (item.deleted) trashed.push(item.fileId);
               }
             }
             // A held file can get work of this device after the staging, and
@@ -307,8 +310,12 @@ export function createSnapshotDownload(
             }
             if (acceptedRows.length > 0)
               await tables.acceptedFiles.bulkPut(acceptedRows);
-            for (const fileId of trashed)
-              await keepWordsInTrash(ctx, { ...partition, fileId });
+            const restored = await followSnapshot(
+              ctx,
+              partition,
+              byFile.values(),
+              knownFiles,
+            );
             // A full snapshot is the whole server state at its cursor. Any
             // file this device still holds that the snapshot leaves out was
             // removed on the server, so it is forgotten. A file with queued
@@ -403,44 +410,30 @@ export function createSnapshotDownload(
         ),
       );
       if (activated === null) return;
+      const { accountId, workspaceId } = activated;
       if (activated.tasks)
-        publish({
-          accountId: activated.accountId,
-          workspaceId: activated.workspaceId,
-          fileId: null,
-          kind: 'task',
-        });
+        publish({ accountId, workspaceId, fileId: null, kind: 'task' });
       if (activated.taskAnswersRemoved > 0)
-        publish({
-          accountId: activated.accountId,
-          workspaceId: activated.workspaceId,
-          fileId: null,
-          kind: 'queue',
-        });
+        publish({ accountId, workspaceId, fileId: null, kind: 'queue' });
       // One transaction wrote every file of the workspace, so it announces
       // one change of the workspace and not one for each file. A listener
       // reads again once, where a thousand changes made it read a thousand
       // times.
       publish({
-        accountId: activated.accountId,
-        workspaceId: activated.workspaceId,
+        accountId,
+        workspaceId,
         fileId: workspaceChangeFile(activated.fileIds),
         kind: 'file',
       });
       for (const fileId of activated.restored)
         publish({
-          accountId: activated.accountId,
-          workspaceId: activated.workspaceId,
+          accountId,
+          workspaceId,
           fileId,
           kind: 'file',
           restored: true,
         });
-      publish({
-        accountId: activated.accountId,
-        workspaceId: activated.workspaceId,
-        fileId: null,
-        kind: 'cursor',
-      });
+      publish({ accountId, workspaceId, fileId: null, kind: 'cursor' });
     },
   };
 }

@@ -17,7 +17,7 @@ import {
 } from './deleted-words.ts';
 import { applyServerWork, feedWork, writeDocumentRow } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
-import { guard } from '../database.ts';
+import { guard, type DocumentRow } from '../database.ts';
 import { validateAcceptedFile } from '../migrations.ts';
 import {
   createRemoteHeads,
@@ -31,6 +31,7 @@ import {
   type HeadState,
   type LocalStoreContext,
 } from './shared.ts';
+import { createTrashFeed, loadTrashWords } from './trash-feed.ts';
 
 export type SnapshotSlice = Pick<
   LocalStore,
@@ -59,10 +60,6 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     guard('loading the snapshot code', async () =>
       (await import('./snapshot-download.ts')).createSnapshotDownload(ctx),
     );
-
-  // Few pages have a deletion that meets unsent words of this device.
-  const trash = () =>
-    guard('loading the code of Trash', () => import('./trash-words.ts'));
 
   return {
     async stageSnapshot(...args) {
@@ -212,11 +209,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
-      const trashWords = changes.some((change) => change.file?.deleted)
-        ? await trash()
-        : null;
-      const trashed: string[] = [];
-      const restored: string[] = [];
+      const trash = await createTrashFeed(ctx, accountId, workspaceId, changes);
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -257,7 +250,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               // result. A device that cannot apply the work keeps what it has;
               // the next snapshot repairs it.
               let acceptedText = file.text;
-              let hasWords = false;
+              let document: DocumentRow | null = null;
               if (file.document !== null) {
                 const applied = await applyServerWork(
                   tables,
@@ -265,11 +258,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   file.document.epoch,
                   feedWork(file.document, file.deleted),
                 );
-                const { unversioned, discarded } = await writeDocumentRow(
-                  tables,
-                  applied.row,
-                );
-                hasWords = unversioned === true && discarded !== true;
+                document = await writeDocumentRow(tables, applied.row);
                 acceptedText = applied.text;
               }
               if (acceptedText !== null)
@@ -322,22 +311,22 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                     file.fileId,
                     heads,
                   )));
-              if (!file.deleted && (current?.deleted ?? hasWords))
-                restored.push(file.fileId);
+              const accepted = {
+                acceptedHeadRevisionId: file.revisionId,
+                acceptedHeadDigest: file.digest,
+                // A free name avoids this path while the local work waits.
+                acceptedPath: file.deleted ? null : file.path,
+                updatedAt: nowIso(),
+              };
               if (current === null || !dirty) {
                 await tables.acceptedFiles.put({
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
+                  ...partition,
                   fileId: file.fileId,
                   kind: file.fileKind,
                   path: file.path,
                   deleted: file.deleted,
-                  acceptedHeadRevisionId: file.revisionId,
-                  acceptedHeadDigest: file.digest,
-                  acceptedPath: file.deleted ? null : file.path,
                   localHeadRevisionId: file.revisionId,
-                  updatedAt: nowIso(),
+                  ...accepted,
                 });
                 // Every working copy of this file that holds no unsent work
                 // goes with the head it described. A tombstone draft of a note
@@ -349,20 +338,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   file.fileId,
                   heads,
                 );
-              } else {
-                await tables.acceptedFiles.put({
-                  ...current,
-                  acceptedHeadRevisionId: file.revisionId,
-                  acceptedHeadDigest: file.digest,
-                  // The server holds this path while the local work waits,
-                  // so a free name avoids it.
-                  acceptedPath: file.deleted ? null : file.path,
-                  updatedAt: nowIso(),
-                });
-                const key = { ...partition, fileId: file.fileId };
-                if (await trashWords?.keepWordsInTrash(ctx, key))
-                  trashed.push(file.fileId);
-              }
+              } else
+                await tables.acceptedFiles.put({ ...current, ...accepted });
+              await trash.follow(file, current, dirty, document);
             }
             await deleted.finish();
             const matched = await confirmTaskFeed(
@@ -410,21 +388,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           fileId: workspaceChangeFile(written),
           kind: 'file',
         });
-      for (const fileId of trashed)
-        for (const change of trashWords?.trashChanges(
-          accountId,
-          workspaceId,
-          fileId,
-        ) ?? [])
-          publish(change);
-      for (const fileId of restored)
-        publish({
-          accountId,
-          workspaceId,
-          fileId,
-          kind: 'file',
-          restored: true,
-        });
+      trash.announce();
       if (
         changes.some(
           (change) => change.file === null && change.purgedFileId === null,
@@ -434,9 +398,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       return true;
     },
 
-    async keepInTrash(...args) {
-      return (await trash()).keepInTrash(ctx, ...args);
-    },
+    keepInTrash: async (...args) =>
+      (await loadTrashWords()).keepInTrash(ctx, ...args),
 
     async forgetPurgedFiles(
       accountId: string,

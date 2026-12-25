@@ -81,6 +81,7 @@ import {
 } from '../../lib/note-load-state.ts';
 import {
   createDeviceOpens,
+  isRestoreOf,
   keepsEditor,
   readDeviceNote,
   watchDeviceNote,
@@ -510,20 +511,13 @@ export function NoteEditorLoader({
   // its document, its undo history, and its selection.
   useEffect(() => {
     if (store === null) return;
+    const opening = { accountId, workspaceId, fileId };
     const stopReset = store.subscribe((change) => {
       deviceOpens.invalidatePreview(store, change);
       // The deletion ended the live link of the open editor, and the restore
       // can arrive before this screen shows the deletion.
-      if (
-        change.restored === true &&
-        change.accountId === accountId &&
-        change.workspaceId === workspaceId &&
-        change.fileId === fileId &&
-        statusKind.current === 'ready'
-      ) {
+      if (statusKind.current === 'ready' && isRestoreOf(change, opening))
         reopen();
-        return;
-      }
       const left = change.kind === 'reset' && change.accessReset !== 'removed';
       const here = change.workspaceId === workspaceId;
       if (!left || !here || change.accountId !== accountId) return;
@@ -533,7 +527,7 @@ export function NoteEditorLoader({
     });
     const stopWatching = watchDeviceNote(
       store,
-      { accountId, workspaceId, fileId },
+      opening,
       (cached, fromChange) => {
         if (cached === null) {
           // A restored head can be live while its cached Markdown is absent.
@@ -542,11 +536,7 @@ export function NoteEditorLoader({
             statusKind.current === 'deleted' &&
             (fromChange ||
               serverDeletedIdentity.current === null ||
-              !isSameNote(serverDeletedIdentity.current, {
-                accountId,
-                workspaceId,
-                fileId,
-              }))
+              !isSameNote(serverDeletedIdentity.current, opening))
           )
             readAgain();
           return;
@@ -558,7 +548,7 @@ export function NoteEditorLoader({
         if (!cached.deleted && statusKind.current === 'deleted') readAgain();
       },
       () => {
-        purgedIdentity.current = { accountId, workspaceId, fileId };
+        purgedIdentity.current = opening;
         cancelLoad.current();
         setStatus({ kind: 'purged' });
       },

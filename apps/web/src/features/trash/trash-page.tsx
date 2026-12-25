@@ -41,7 +41,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import {
   listDeletedFiles,
   purgeFiles,
@@ -66,7 +66,6 @@ import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useLocalQuery } from '../../local-query.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { openToWrite } from '../../lib/open-to-write.ts';
-import { folderOf, relativeTime } from '../../lib/relative-time.ts';
 import {
   mergeTrash,
   trashListClassName,
@@ -74,6 +73,8 @@ import {
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
 import { restoreNote } from './restore-note.ts';
+import { TrashRowText } from './trash-row-text.tsx';
+import { useUnsentText } from './use-unsent-text.ts';
 const TaskRefusalNotice = lazy(
   () => import('../tasks/task-refusal-notice.tsx'),
 );
@@ -258,25 +259,7 @@ function TrashList({
     [remote, localFiles.value, removedFileIds],
   );
   const now = useNow();
-  const [withUnsentText, setWithUnsentText] = useState<ReadonlySet<string>>(
-    new Set(),
-  );
-  useEffect(() => {
-    if (store === null) return;
-    let cancelled = false;
-    const fileIds = items.map((item) => item.fileId);
-    void store
-      .waitingWords(accountId, workspaceId, fileIds)
-      .then((notes) => {
-        if (!cancelled)
-          setWithUnsentText(new Set(notes.map((note) => note.fileId)));
-      })
-      // The list stays correct without this detail.
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [store, accountId, workspaceId, items]);
+  const unsent = useUnsentText(store, accountId, workspaceId, items);
 
   /** Restore one note and report the result. */
   const restore = (item: TrashItem): void => {
@@ -495,36 +478,14 @@ function TrashList({
             <ul className={trashListClassName}>
               {items.map((item) => {
                 const name = displayNoteName(item.path);
-                const folder = folderOf(item.path);
-                const when =
-                  item.deletedAt === null
-                    ? ''
-                    : relativeTime(item.deletedAt, now);
-                const where = folder === null ? 'All notes' : folder;
-                const parts = [where];
-                if (when !== '') parts.push(`deleted ${when}`);
-                if (item.pending) parts.push('waiting to go up');
-                const hasUnsentText = withUnsentText.has(item.fileId);
-                if (hasUnsentText)
-                  parts.push('this device has text that was not sent');
-                const title =
-                  folder === null ? name : name.slice(folder.length + 1);
                 return (
                   <ListRow contentEdge key={item.fileId} className="">
-                    <div className="min-w-0 flex-1">
-                      <p className="m-0 line-clamp-2 break-words text-body text-strong lg:line-clamp-1">
-                        {hasUnsentText ? (
-                          <Link to={`/w/${workspaceId}/notes/${item.fileId}`}>
-                            {title}
-                          </Link>
-                        ) : (
-                          title
-                        )}
-                      </p>
-                      <p className="m-0 break-words text-secondary text-muted">
-                        {parts.join(' \u00b7 ')}
-                      </p>
-                    </div>
+                    <TrashRowText
+                      item={item}
+                      workspaceId={workspaceId}
+                      now={now}
+                      hasUnsentText={unsent.has(item.fileId)}
+                    />
                     <Inline
                       gap={2}
                       align="center"

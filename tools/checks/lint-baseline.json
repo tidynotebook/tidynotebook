@@ -119,7 +119,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 838
+      "size": 835
     },
     {
       "rule": "max-lines-per-function",
@@ -703,7 +703,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 428
+      "size": 418
     },
     {
       "rule": "complexity",
@@ -889,37 +889,37 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function",
-      "size": 56
+      "size": 53
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function",
-      "size": 284
+      "size": 280
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function `activateSnapshot`",
-      "size": 339
+      "size": 329
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "function",
-      "size": 309
+      "size": 305
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "function `createSnapshotDownload`",
-      "size": 363
+      "size": 353
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "async function `applyRemoteChanges`",
-      "size": 183
+      "size": 181
     },
     {
       "rule": "max-lines-per-function",

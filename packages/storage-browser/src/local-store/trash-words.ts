@@ -158,7 +158,6 @@ export async function keepWordsInTrash(
   key: DocumentKey,
   refused = false,
 ): Promise<boolean> {
-  const { accountId, workspaceId, fileId } = key;
   const before = await readFile(ctx, key);
   if (before === null || before.acceptedPath !== null) return false;
   const waiting = await savesOf(ctx, key);
@@ -199,6 +198,37 @@ async function forgetTrashed(
     )
   )
     await forgetUnlisted(ctx, accountId, workspaceId, fileId);
+}
+
+/**
+ * Follows the notes of a full download, after their rows are written. Answers
+ * the notes that came back from Trash. `before` holds the rows of this device
+ * as they were.
+ */
+export async function followSnapshot(
+  ctx: LocalStoreContext,
+  partition: Omit<DocumentKey, 'fileId'>,
+  items: Iterable<{ readonly fileId: string; readonly deleted: boolean }>,
+  before: ReadonlyMap<string, FileRow>,
+): Promise<string[]> {
+  const restored: string[] = [];
+  for (const { fileId, deleted } of items) {
+    const file = before.get(fileId);
+    if (file === undefined) continue;
+    if (!deleted) {
+      if (file.deleted) restored.push(fileId);
+      continue;
+    }
+    const key = { ...partition, fileId };
+    const now = await readFile(ctx, key);
+    // Only a note with work of this device keeps its own state.
+    if (
+      now !== null &&
+      (!now.deleted || now.localHeadRevisionId !== now.acceptedHeadRevisionId)
+    )
+      await keepWordsInTrash(ctx, key);
+  }
+  return restored;
 }
 
 /** `LocalStore.keepInTrash`, which states the rules. */
