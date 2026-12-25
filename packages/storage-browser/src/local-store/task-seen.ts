@@ -29,7 +29,6 @@ import {
   type QueuedTaskCommand,
   type TaskQueueEntry,
 } from '@tidynotebook/sync';
-import type { Task } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import type { Tables } from '../database.ts';
 import type { TaskPartition } from './task-mirror.ts';
@@ -429,80 +428,4 @@ export async function removeUnsent(
     result: 'removed',
     known: knownFields(row, null),
   });
-}
-
-/** Puts the undo of a command behind the new request of that command. */
-export async function moveUndo(
-  tables: Tables,
-  row: TaskQueueRow,
-  { mutationId, sequence, seen }: TaskQueueRow,
-): Promise<void> {
-  const undos = (await waitingBehind(tables, row)).filter(
-    ({ follows }) => follows === row.mutationId,
-  );
-  for (const [index, undo] of undos.entries())
-    await tables.taskQueue.put({
-      ...undo,
-      seen: eachField(undo, (field) => seen?.[field] ?? 1),
-      follows: mutationId,
-      sequence: sequence + index + 1,
-    });
-}
-
-/**
- * Removes the undo of a command that the server did not apply. The undo of a
- * completion is a reopen that names it, and it has no `follows`.
- */
-export async function dropUndo(
-  tables: Tables,
-  row: TaskQueueRow,
-): Promise<void> {
-  const { command } = row;
-  const completionId =
-    command.operation === 'completeTask' ? command.body.completionId : null;
-  for (const later of await waitingBehind(tables, row))
-    if (
-      later.follows === row.mutationId ||
-      (later.command.operation === 'reopenTask' &&
-        later.command.body.completionId === completionId)
-    )
-      await removeUnsent(tables, later);
-}
-
-/**
- * The task that this device last read, when it holds the change of a command
- * that failed. The server can store a change and still answer that it failed.
- */
-export async function taskWithChange(
-  tables: Tables,
-  { serverOrigin, accountId, workspaceId, command }: TaskQueueRow,
-): Promise<Task | null> {
-  if (!('taskId' in command)) return null;
-  const partition = [serverOrigin, accountId, workspaceId] as const;
-  const task = (await tables.tasks.get([...partition, command.taskId]))?.task;
-  if (task === undefined) return null;
-  if (command.operation === 'completeTask') {
-    const { completionId } = command.body;
-    return (await tables.completions.get([...partition, completionId]))
-      ? task
-      : null;
-  }
-  return holdsChange(task, command) ? task : null;
-}
-
-function holdsChange(task: Task, command: QueuedTaskCommand): boolean {
-  if (command.operation === 'trashTask')
-    return task.trashToken === command.body.trashToken;
-  if (
-    command.operation !== 'updateTask' ||
-    command.body.command.kind !== 'edit' ||
-    task.revision <= (command.body.seenRevision ?? 0)
-  )
-    return false;
-  const held = new Map<string, unknown>(Object.entries(task));
-  return Object.entries(command.body.command.fields).every(
-    ([field, value]) =>
-      field !== 'source' &&
-      JSON.stringify(held.get(field)) === JSON.stringify(value),
-  );
 }
