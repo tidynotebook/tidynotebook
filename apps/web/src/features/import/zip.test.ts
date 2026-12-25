@@ -129,6 +129,11 @@ await test('a file that is not an archive is refused', async () => {
   await assert.rejects(readZip(new Blob(['x'.repeat(100)])), /not a ZIP file/);
 });
 
+await test('an archive that stops too early is damaged', async () => {
+  const whole = await archive({ 'a.md': 'a'.repeat(200) });
+  await assert.rejects(readZip(whole.slice(0, whole.size - 30)), /damaged/);
+});
+
 await test('an entry whose content changed is refused', async () => {
   const file = await altered(await archive({ 'a.md': 'words' }), (view) =>
     view.setUint8(30 + 'a.md'.length, 0x57),

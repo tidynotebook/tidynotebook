@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { leftLines, planImport, storableFolder } from './plan.ts';
+import { leftLines, planImport, storableFolder, withReasons } from './plan.ts';
 import { drawable, prepareImport } from './prepare.ts';
 import type { SourceFile } from './sources.ts';
 import { readZip, readZipEntry } from './zip-reader.ts';
@@ -135,6 +135,22 @@ await test('the preview names what stays out', () => {
       '2 files: files that a note cannot hold (.pdf)',
       '1 file: settings of an app',
     ],
+  );
+});
+
+await test('a file that could not come in stays out of the next plan', async () => {
+  const files = [source('a.png', 'no image'), source('b.md')];
+  const plan = planImport(files, ['b.md'], { ...keepBoth, sameName: 'skip' });
+  const { left } = await prepareImport(
+    plan,
+    new AbortController().signal,
+    () => undefined,
+  );
+  const next = planImport(withReasons(files, left), ['b.md'], keepBoth);
+  assert.deepEqual(next.left, [{ path: 'a.png', reason: 'damaged' }]);
+  assert.deepEqual(
+    next.files.map(({ to }) => to),
+    ['b 2.md'],
   );
 });
 

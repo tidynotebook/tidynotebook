@@ -49,6 +49,7 @@ export type {
   ParkedWork,
   ServerNote,
   HeldFile,
+  SnapshotFacts,
   SnapshotFile,
   StagedSnapshot,
   WaitingWords,
@@ -173,7 +174,7 @@ export { tagList } from './tag-list.ts';
 
 export { base64, bytesOfBase64 } from './bytes.ts';
 
-export { taskCommandDigest } from './task-digest.ts';
+export { lowestSeen, taskCommandDigest } from './task-digest.ts';
 export type {
   QueuedTaskCommand,
   TaskQueueEntry,

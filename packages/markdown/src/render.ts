@@ -304,6 +304,8 @@ export type RenderMarkdownOptions = {
    * words of each formula, for a text with no layout.
    */
   readonly math?: 'drawn' | 'mathml' | 'source';
+  /** Leaves out the properties of the note, for a page that other people read. */
+  readonly withoutProperties?: boolean;
 };
 
 /**
@@ -951,7 +953,10 @@ function buildRenderProcessor(options: RenderMarkdownOptions = {}) {
         code: (_state, node: Code) => codeBlock(node),
         inlineMath: (_state, node: InlineMathNode) => mathPlaceholder(node),
         math: (_state, node: MathNode) => mathPlaceholder(node),
-        yaml: (_state, node: YamlNode) => frontMatterBlock(node),
+        yaml: (_state, node: YamlNode) =>
+          options.withoutProperties === true
+            ? undefined
+            : frontMatterBlock(node),
       },
     })
     .use(keepAuthorHtml)
@@ -1006,7 +1011,8 @@ export async function renderMarkdown(
   const processor =
     options.attachmentHref === undefined &&
     options.noteHref === undefined &&
-    options.sourcePath === undefined
+    options.sourcePath === undefined &&
+    options.withoutProperties === undefined
       ? renderProcessor
       : buildRenderProcessor(options);
   const html = processor.stringify(await processor.run(tree));
