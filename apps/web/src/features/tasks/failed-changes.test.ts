@@ -458,6 +458,27 @@ await test('an open editor does not count the undo of a parked change', async (t
   assert.deepEqual(await app.refusals(), [['two', 'field_conflict']]);
 });
 
+for (const isUndone of [false, true])
+  await test(`Apply again keeps its words before a save of an older screen: ${isUndone ? 'with' : 'without'} an undo`, async (t) => {
+    const app = await setUp(t);
+    const open = await app.seen();
+    app.server.write({ description: 'other device' });
+    await app.feed();
+    const read = await app.seen();
+    await app.edit('one', { description: 'other device, one' });
+    if (isUndone)
+      await app.edit('undo', { description: 'other device' }, 'one', read);
+    await app.park('one');
+    await app.edit('two', { description: 'two' }, undefined, open);
+    await app.applyAgain('one');
+    await app.push();
+    assert.equal(
+      app.server.task.description,
+      isUndone ? 'other device' : 'other device, one',
+    );
+    assert.deepEqual(await app.refusals(), [['two', 'field_conflict']]);
+  });
+
 /** The mulberry32 generator, so a failing case repeats from its seed. */
 function randomOf(seed: number) {
   let state = seed >>> 0;
@@ -849,6 +870,10 @@ const revisionOf = (answer?: TaskAnswer): number =>
 await test('random work with failures loses and replaces no words', async (t) => {
   const seeds = Number(process.env['SEEDS'] ?? 20);
   // Each day closes its store, so the memory does not grow with the days.
-  for (let seed = 1; seed <= seeds; seed += 1)
+  // In day 5208, an old editor is saved while a change waits in Needs attention.
+  for (const seed of [
+    ...Array.from({ length: seeds }, (_, day) => day + 1),
+    5208,
+  ])
     await t.test(`seed ${String(seed)}`, (day) => randomDay(day, seed));
 });
