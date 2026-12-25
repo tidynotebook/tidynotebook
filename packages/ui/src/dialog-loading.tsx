@@ -6,6 +6,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 import { holdTyping, type HeldTyping } from './held-typing.ts';
 import { typeInFocusedField } from './input-focus.ts';
@@ -65,11 +66,14 @@ export function HeldText({
   readonly text: RefObject<string>;
   readonly open: boolean;
 }): ReactNode {
-  // Not a layout effect: a dialog can empty its fields in an effect when it
-  // opens, and this one runs after it.
-  useEffect(() => {
+  // A dialog can empty its fields in an effect when it opens. React runs that
+  // effect before it renders this state, and no key comes between the two.
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => setReady(true), []);
+  useLayoutEffect(() => {
+    if (!ready) return;
     if (open) typeInFocusedField(text.current);
     text.current = '';
-  }, [open, text]);
+  }, [open, ready, text]);
   return null;
 }
