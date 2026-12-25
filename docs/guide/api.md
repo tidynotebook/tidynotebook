@@ -21,7 +21,7 @@ it in your source code.
 A key cannot change the notes in a folder that you made
 [read-only for AI apps](mcp.md#keep-a-folder-read-only-for-agents).
 
-You can have up to 25 keys.
+You can have up to 25 keys. You can make an API key only in **Settings**.
 
 ## Try the key
 

@@ -608,9 +608,14 @@
       "post": {
         "operationId": "createApiKey",
         "summary": "Create an API key.",
-        "description": "Makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.",
+        "description": "A signed-in person makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.",
         "tags": [
           "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -1787,9 +1792,14 @@
       "patch": {
         "operationId": "updateAccount",
         "summary": "Change the role, the state, the limit, or the controls of one account.",
-        "description": "Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.",
+        "description": "Only a signed-in administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -3676,9 +3686,14 @@
       "put": {
         "operationId": "updateMailSettings",
         "summary": "Set the mail transport of the installation.",
-        "description": "Only an administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.",
+        "description": "Only a signed-in administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -3724,9 +3739,14 @@
       "delete": {
         "operationId": "removeMailSettings",
         "summary": "Remove the mail transport of the installation.",
-        "description": "Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.",
+        "description": "Only a signed-in administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -3842,9 +3862,14 @@
       "post": {
         "operationId": "createInvitation",
         "summary": "Invite one address to make an account.",
-        "description": "Only an administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.",
+        "description": "Only a signed-in administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {

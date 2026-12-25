@@ -44,6 +44,9 @@ The request carries no usable session or token.
 
 Send your [API key](api.md) again. If it is too old or revoked, make a new one.
 
+Some requests about accounts and the server need a signed-in person and take no key.
+Do these in **Settings**.
+
 ### `forbidden`
 
 The actor may not perform this operation.
