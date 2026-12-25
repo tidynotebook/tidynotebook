@@ -16,12 +16,18 @@ import { fail, ok, type Result } from './model.ts';
 import { isBelowFolder } from './path.ts';
 import type { HeadState } from './ports.ts';
 
-/** The most marks that people can set in one workspace. */
+/**
+ * The most marks that people can set in one workspace. A mark that followed a
+ * note does not count, so a move never uses up the marks of a person.
+ */
 export const maxReadOnlyFolders = 100;
 
 export type ReadOnlyFolder = {
   readonly path: string;
-  /** The folder that this mark followed in a rename, or `null`. */
+  /**
+   * The marked folder that a note left when this mark followed it, or `null`
+   * when a person set the mark or renamed the folder.
+   */
   readonly movedFrom: string | null;
 };
 
@@ -111,8 +117,12 @@ type Departure = {
   readonly from: string;
   /** Each folder that took the place of the marked one in a new path. */
   readonly to: ReadonlySet<string>;
-  /** Whether a note went to a place that is no new name of the folder. */
-  readonly scattered: boolean;
+  /**
+   * Whether the move can be something else than a new name of the folder: a
+   * note went to another place, or only one sub-folder left. The old mark then
+   * stays, because two marks are safer than none.
+   */
+  readonly unclear: boolean;
 };
 
 function departures(
@@ -125,6 +135,7 @@ function departures(
     const to = new Set<string>();
     let left = 0;
     let scattered = false;
+    const parts = new Set<string>();
     for (const [fileId, { path, deleted }] of tips) {
       const old = heads.get(fileId)?.path;
       if (old === undefined || !isBelow(from, old)) continue;
@@ -134,8 +145,10 @@ function departures(
       const folder = path.endsWith(tail) ? path.slice(0, -tail.length) : '';
       if (folder === '') scattered = true;
       else to.add(folder);
+      parts.add(tail.slice(0, tail.indexOf('/', 1) + 1));
     }
-    return left === 0 ? [] : [{ from, to, scattered }];
+    const oneSubfolder = parts.size === 1 && !parts.has('');
+    return left === 0 ? [] : [{ from, to, unclear: scattered || oneSubfolder }];
   });
 }
 
@@ -200,21 +213,37 @@ async function followFolders(
   for (const { from, to } of leaving)
     for (const folder of to) {
       if (origins.has(folder) || before.get(folder)?.live !== 0) continue;
-      origins.set(folder, from);
-      await tx.addReadOnlyFolder({ path: folder, movedFrom: from });
+      const movedFrom = origins.get(from) ?? from;
+      origins.set(folder, movedFrom);
+      await tx.addReadOnlyFolder({ path: folder, movedFrom });
     }
-  // The old mark goes only after a clear rename. When a note stays, also in
-  // Trash, or when one note alone moved, the folder can still be in use.
-  for (const { from, to, scattered } of leaving) {
-    const [folder, ...others] = to;
-    if (
-      folder !== undefined &&
-      others.length === 0 &&
-      !scattered &&
+  for (const departure of leaving) {
+    const { from, to } = departure;
+    if (after.get(from)?.all !== 0) continue;
+    // No person set a mark that followed a note, so it goes with the last file.
+    const followed = origins.get(from) !== null;
+    const [folder = ''] = to;
+    const renamed =
+      !departure.unclear &&
+      to.size === 1 &&
       origins.get(folder) === from &&
-      after.get(from)?.all === 0 &&
-      (after.get(folder)?.live ?? 0) > 1
-    )
-      await tx.removeReadOnlyFolder(from);
+      (after.get(folder)?.live ?? 0) > 1;
+    if (followed || renamed) await dropMark(tx, from);
+  }
+}
+
+/**
+ * Removes a mark. The marks that followed it stay, and from then on they are
+ * as if a person set them.
+ */
+export async function dropMark(
+  tx: ReadOnlyFolderRepository,
+  path: string,
+): Promise<void> {
+  await tx.removeReadOnlyFolder(path);
+  for (const mark of await tx.readOnlyFolders()) {
+    if (mark.movedFrom !== path) continue;
+    await tx.removeReadOnlyFolder(mark.path);
+    await tx.addReadOnlyFolder({ path: mark.path, movedFrom: null });
   }
 }

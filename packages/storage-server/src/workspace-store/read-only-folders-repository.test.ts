@@ -114,6 +114,45 @@ void test('a mark has the stored spelling of a folder, and a workspace has a lim
   );
 });
 
+void test('the limit counts only the marks of people, and each mark can go', async () => {
+  const { actor, workspaceId } = await owner();
+  await mark(actor, workspaceId, 'Work');
+  await database.admin.query(
+    `insert into read_only_folders (workspace_id, path, moved_from)
+     select $1, 'n' || n, 'Work' from generate_series(1, 1200) n`,
+    [workspaceId],
+  );
+  await mark(actor, workspaceId, 'More');
+  assert.equal((await marksOf(actor, workspaceId)).length, 1202);
+  const left = valueOf(
+    await removeReadOnlyFolder(store, actor, workspaceId, 'n1'),
+  );
+  assert.equal(left.length, 1201);
+});
+
+void test('a mark stays when a person removes the mark that it followed', async () => {
+  const { actor, workspaceId } = await owner();
+  const one = await writeNote(store, actor, workspaceId, 'Work/a.md', 'One');
+  await mark(actor, workspaceId, 'Work');
+  valueOf(
+    await changeNote(store, actor, workspaceId, one, {
+      text: 'One',
+      path: 'Job/a.md',
+    }),
+  );
+  assert.deepEqual(
+    valueOf(await listReadOnlyFolders(store, actor, workspaceId)),
+    [
+      { path: 'Job', movedFrom: 'Work' },
+      { path: 'Work', movedFrom: null },
+    ],
+  );
+  assert.deepEqual(
+    valueOf(await removeReadOnlyFolder(store, actor, workspaceId, 'Work')),
+    [{ path: 'Job', movedFrom: null }],
+  );
+});
+
 void test('an app keeps its access beside a marked folder, and a person inside it', async () => {
   const { actor, app, workspaceId } = await owner();
   const inside = await writeNote(store, actor, workspaceId, 'Work/a.md', 'One');

@@ -3478,7 +3478,6 @@ export const sharedDefinitions: JsonSchema = {
     },
     "Shared22": {
       "type": "array",
-      "maxItems": 1000,
       "items": {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReadOnlyFolder"
       }
@@ -3576,7 +3575,7 @@ export const sharedDefinitions: JsonSchema = {
         "null"
       ],
       "maxLength": 1024,
-      "description": "The folder that had the mark before its notes moved here, or null when a person set the mark."
+      "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder."
     },
     "Shared230": {
       "type": "string",

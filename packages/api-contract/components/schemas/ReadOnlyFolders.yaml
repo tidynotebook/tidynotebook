@@ -6,6 +6,5 @@ required:
 properties:
   folders:
     type: array
-    maxItems: 1000
     items:
       $ref: './ReadOnlyFolder.yaml'

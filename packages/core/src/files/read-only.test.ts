@@ -48,6 +48,13 @@ class Folders implements ReadOnlyFolderRepository {
     return [...this.#marks.keys()].toSorted();
   }
 
+  /** The folder that each mark followed. */
+  get origins(): Readonly<Record<string, string | null>> {
+    return Object.fromEntries(
+      [...this.#marks.values()].map(({ path, movedFrom }) => [path, movedFrom]),
+    );
+  }
+
   readOnlyFolders() {
     return Promise.resolve([...this.#marks.values()]);
   }
@@ -265,4 +272,73 @@ void test('a note in Trash keeps the mark of the old folder', async () => {
     await folders.change(app, { 'Work/gone.md': 'Work/gone.md' }),
     'read_only_folder',
   );
+});
+
+void test('a folder keeps its mark when only its one sub-folder leaves', async () => {
+  const folders = new Folders(['Work'], ['Work/deep/a.md', 'Work/deep/b.md']);
+  await folders.change(person, {
+    'Work/deep/a.md': 'Play/deep/a.md',
+    'Work/deep/b.md': 'Play/deep/b.md',
+  });
+  assert.deepEqual(folders.marked, ['Play', 'Work']);
+  assert.equal(
+    await folders.change(app, { new: 'Work/new.md' }),
+    'read_only_folder',
+  );
+});
+
+void test('renames of a folder above do not collect marks', async () => {
+  const names = Array.from({ length: 30 }, (_, n) => `f${String(n)}`);
+  for (const notes of [
+    ['a.md'],
+    ['a.md', 'b.md'],
+    ['deep/a.md', 'deep/b.md'],
+  ]) {
+    const paths = names.flatMap((name) =>
+      notes.map((note) => `${name}/${note}`),
+    );
+    const folders = new Folders(
+      names.map((name) => `P/${name}`),
+      paths.map((path) => `P/${path}`),
+    );
+    for (const above of ['Q', 'R', 'S'])
+      await folders.change(
+        person,
+        Object.fromEntries(
+          paths.map((path) => [`P/${path}`, `${above}/${path}`]),
+        ),
+      );
+    const held = folders.marked;
+    assert.ok(names.every((name) => held.includes(`S/${name}`)));
+    assert.ok(held.length <= 60, `${notes.join()}: ${String(held.length)}`);
+  }
+});
+
+void test('a mark that followed a note goes with it, and names the first folder', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md']);
+  await folders.change(person, { 'Work/a.md': 'Job/a.md' });
+  await folders.change(person, { 'Work/a.md': 'Office/a.md' });
+  assert.deepEqual(folders.origins, { Work: null, Office: 'Work' });
+});
+
+void test('a mark that followed a note stays while a note is in Trash', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Work/b.md']);
+  await folders.change(person, { 'Work/a.md': 'Job/a.md' });
+  await folders.change(person, { 'Work/b.md': 'Job/b.md' });
+  await folders.change(person, { 'Work/b.md': null });
+  await folders.change(person, { 'Work/a.md': 'Office/a.md' });
+  assert.ok(folders.marked.includes('Job'));
+});
+
+void test('the mark of a renamed folder is as if a person set it', async () => {
+  const folders = new Folders(
+    ['Work'],
+    ['Work/a.md', 'Work/b.md', 'Work/c.md'],
+  );
+  await folders.change(person, { 'Work/c.md': 'Side/c.md' });
+  await folders.change(person, {
+    'Work/a.md': 'Job/a.md',
+    'Work/b.md': 'Job/b.md',
+  });
+  assert.deepEqual(folders.origins, { Job: null, Side: null });
 });

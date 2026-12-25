@@ -3216,7 +3216,7 @@ export type ReadOnlyFolder = {
      */
     path: string;
     /**
-     * The folder that had the mark before its notes moved here, or null when a person set the mark.
+     * The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder.
      */
     movedFrom: string | null;
 };
