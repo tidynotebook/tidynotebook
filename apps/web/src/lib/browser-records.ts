@@ -25,6 +25,7 @@ export const accountRecords = [
   'recent-folders',
   'returned-notes',
   'returned-words',
+  'second-day-notes',
   'setup-hint',
   'templates',
   'workspace',

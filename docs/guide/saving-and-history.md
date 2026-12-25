@@ -98,3 +98,7 @@ the words to a safe place, because a sign-out can remove them.
 ## When there is a new version of the app
 
 The app shows a message. Select **Update now** when you are ready.
+
+The app saves your words first. Then it takes no typing for a moment, and opens
+again with the new version. If a field in one of your tabs has words that are not
+saved, the app does not update. Save or clear these words, then try again.

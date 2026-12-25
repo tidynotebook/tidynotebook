@@ -18,12 +18,13 @@ import {
 /** Names in the source that are no store of the browser. */
 const notStored = [
   // Events and channels.
-  'notesapp:account-closed',
+  'notesapp:second-day-notes',
   'notesapp:shared-items-changed',
   'notesapp-save-open-notes',
   'notesapp-update',
   // Locks.
   'notesapp-end-session',
+  'notesapp-image:',
   'notesapp-open-note:',
   'notesapp-open-tab',
   'notesapp-sync-interest:',
@@ -104,6 +105,7 @@ await test('only the known files write in a store of the browser', async () => {
       'src/lib/account-records.ts',
       'src/lib/display-settings.ts',
       'src/lib/folder-lists.ts',
+      'src/lib/kept-images.ts',
       'src/lib/returned-notes.ts',
       'src/lib/view-switch.ts',
       'src/pwa/page-store.ts',
