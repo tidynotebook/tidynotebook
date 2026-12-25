@@ -36,6 +36,7 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import { useMemberSettings } from '../../shell/member-settings.ts';
 import { useRoutePage } from '../../shell/route-page.ts';
@@ -63,6 +64,7 @@ import {
   type DailyNotesValue,
   DailyNotesContext,
 } from './daily-notes-context.ts';
+import type { localDailyNote } from './make-daily-note.ts';
 import { usePendingOpen } from './pending-open.ts';
 
 /** The settings that one answer of the server states. */
@@ -103,6 +105,13 @@ const dailyNoteSettingsSource: MemberSettingsSource<DailyNoteSettings> = {
 /** How long an open waits for settings that do not arrive. */
 const settingsWaitMs = 5000;
 
+/** Loads the code that finds or makes a note when a date needs it. */
+const loadedDailyNote = (...place: Parameters<typeof localDailyNote>) =>
+  import('./make-daily-note.ts').then(
+    ({ localDailyNote }) => localDailyNote(...place),
+    () => ({ problem: dailyNoteProblems.write }),
+  );
+
 /** Holds the daily notes of the open workspace for every screen of the frame. */
 export function DailyNotesProvider({
   workspaceId,
@@ -132,8 +141,10 @@ export function DailyNotesProvider({
   const { hold, take, cancel } = usePendingOpen();
 
   // What a lookup and a new note read, kept current for the async open.
-  const live = useRef({ store, accountId, workspaceId, settings, files });
-  live.current = { store, accountId, workspaceId, settings, files };
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  const facts = { store, accountId, workspaceId, readOnly, settings, files };
+  const live = useRef(facts);
+  live.current = facts;
 
   const openDate = useCallback(
     async (
@@ -142,7 +153,8 @@ export function DailyNotesProvider({
       heard?: DailyNoteListener,
     ): Promise<boolean> => {
       if (opening.current) return false;
-      const { store, accountId, workspaceId, settings, files } = live.current;
+      const { store, accountId, workspaceId, readOnly, settings, files } =
+        live.current;
       if (store === null || accountId === null) {
         setOpenProblem(dailyNoteProblems.storage);
         return false;
@@ -175,16 +187,12 @@ export function DailyNotesProvider({
       try {
         const note =
           listed === null
-            ? await import('./make-daily-note.ts').then(
-                ({ localDailyNote }) =>
-                  localDailyNote(
-                    { store, accountId, workspaceId },
-                    date,
-                    layout,
-                    path,
-                    templateId,
-                  ),
-                () => ({ problem: dailyNoteProblems.write }),
+            ? await loadedDailyNote(
+                { store, accountId, workspaceId, readOnly },
+                date,
+                layout,
+                path,
+                templateId,
               )
             : { fileId: listed, made: false };
         if ('problem' in note) {

@@ -1,4 +1,9 @@
-import { Inset, FixedDialogLayout, type Dialog } from '@tidynotebook/ui';
+import {
+  Inset,
+  FixedDialogLayout,
+  type Dialog,
+  useCloseOnBack,
+} from '@tidynotebook/ui';
 /** The action view loads after Settings opens. */
 import {
   useLayoutEffect,
@@ -28,8 +33,7 @@ export default function SettingsAction({
   const id = useId();
   const panel = useRef<HTMLDivElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const closeRef = useCloseOnBack(open, onClose);
   const returnRef = useRef(returnFocus);
   returnRef.current = returnFocus;
   const setActive = context.setActive;
@@ -51,7 +55,7 @@ export default function SettingsAction({
         else if (opener.current?.isConnected === true) opener.current.focus();
       });
     };
-  }, [open, target, id, setActive]);
+  }, [open, target, id, setActive, closeRef]);
   useLayoutEffect(() => {
     setActive((held) =>
       held?.id === id &&
