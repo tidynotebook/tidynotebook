@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  fullListAgeMs,
   msUntilRevalidate,
   revalidateIntervalMs,
   shouldRevalidate,
@@ -33,4 +34,9 @@ await test('a held read states the wait it still has', () => {
   assert.equal(msUntilRevalidate(1000, 1000 + revalidateIntervalMs), 0);
   // A clock that moves backwards releases the period here too.
   assert.equal(msUntilRevalidate(10_000, 500), 0);
+});
+
+await test('the full lists of many devices do not end at one time', () => {
+  assert.equal(fullListAgeMs(0), 50 * 60_000);
+  assert.equal(fullListAgeMs(1), 70 * 60_000);
 });

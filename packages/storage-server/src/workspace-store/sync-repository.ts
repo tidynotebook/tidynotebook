@@ -204,6 +204,21 @@ function clientTime(revision: StoredRevisionInput): Date {
   return parsed;
 }
 
+function checkFeedRead(afterCursor: string, limit: number): void {
+  if (!/^[0-9]{1,32}$/.test(afterCursor)) {
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: the sync cursor is not a decimal string.',
+    );
+  }
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: the sync limit is outside the served range.',
+    );
+  }
+}
+
 /** Builds the sync slice of the port over one open transaction. */
 export function syncRepository(
   context: RepositoryContext,
@@ -355,25 +370,16 @@ export function syncRepository(
       limit: number,
       version = 1,
       areas?: SyncAreas,
+      withMarks = false,
     ): Promise<SyncChangeFeed> {
-      if (!/^[0-9]{1,32}$/.test(afterCursor)) {
-        throw new OperationalError(
-          'unexpected',
-          'Tidy Notebook: the sync cursor is not a decimal string.',
-        );
-      }
-      if (!Number.isInteger(limit) || limit < 1) {
-        throw new OperationalError(
-          'unexpected',
-          'Tidy Notebook: the sync limit is outside the served range.',
-        );
-      }
+      checkFeedRead(afterCursor, limit);
       try {
         return await readSyncChanges(client, {
           workspaceId,
           afterCursor,
           limit,
           version,
+          withMarks,
           ...(areas && { areas }),
         });
       } catch (error) {

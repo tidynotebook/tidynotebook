@@ -51,6 +51,15 @@ To move a block without cut and paste, press <kbd>Alt + Up</kbd> or
 A check box in a note is only a mark in the text. It has no date and no
 reminder. For those, [add a to-do](tasks.md).
 
+## Write with less on the screen
+
+Press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> + <kbd>P</kbd> and choose **Turn on focus
+mode**. The panels at the sides hide, the text around your paragraph gets quiet,
+and the line that you write stays in the middle of the screen.
+
+To leave focus mode, choose **Turn off focus mode**. In a wide window, you can
+also show the sidebar. Focus mode ends when you load the page again.
+
 ## Add a picture
 
 Paste the picture, or drag it onto the note. You can also select **Attach an
@@ -58,6 +67,12 @@ image** in **Note actions**. You need a connection for this.
 
 You can use PNG, JPEG, GIF and WebP pictures of up to 20 MiB. Select a picture
 to see it larger.
+
+To make a picture smaller in the note, select it and then select **Width**. On
+a phone, the widths are in **Image actions**. The note keeps the width as a
+number at the end of the text of the picture, for example
+`![Garden plan|300](plan.png)`. You can type a different number,
+up to 1600. A larger number, for example a year, stays a part of the text.
 
 ## Add a table
 

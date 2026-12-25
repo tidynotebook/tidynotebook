@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { setTimeout as pause } from 'node:timers/promises';
 import {
   actionsForRole,
   listHistory,
@@ -81,14 +82,19 @@ function openServer(
     };
   });
   const turns = createWorkspaceTurns(0);
+  let faults = 0;
   const refresh = createNoteRefresh(
     watched,
     (client) => workspaceTransactions(client, documents),
     turns,
+    () => {
+      faults += 1;
+    },
     { againMs: 0, ...limits },
   );
   return {
     ...refresh,
+    faults: () => faults,
     stop: turns.stop,
     writes: () =>
       statements.filter((text) => text.includes('fill_search_rows')).length,
@@ -202,21 +208,81 @@ void test('two servers read a note one time and change its links one time', asyn
   );
 });
 
-void test('a server leaves a workspace that another server reads', async () => {
+void test('a server leaves a workspace that another server reads, and looks again soon', async () => {
   const { workspaceId, actor } = await openWorkspace(['One']);
   await setRule(workspaceId, 3, 'old');
   // The test database has one session, which can take its own lock two times.
+  let taken = false;
   const held = connectThrough((query, text) =>
-    text.includes('pg_try_advisory_lock')
+    text.includes('pg_try_advisory_lock') && !taken
       ? () => Promise.resolve({ rows: [{ taken: false }] })
       : query,
   );
-  await createNoteRefresh(
+  const { refreshNotes } = createNoteRefresh(
     held,
     (client) => workspaceTransactions(client, documents),
     createWorkspaceTurns(0),
-  ).refreshNotes(actor, workspaceId);
+    () => assert.fail('A lock of another server is no fault.'),
+    { retryMs: 50 },
+  );
+  await refreshNotes(actor, workspaceId);
   assert.deepEqual(await rowsOf(workspaceId), ['0.md 3 old']);
+  taken = true;
+  await pause(60);
+  await refreshNotes(actor, workspaceId);
+  assert.deepEqual(await rowsOf(workspaceId), [`0.md ${current} One`]);
+  await pause(60);
+  assert.equal(refreshNotes(actor, workspaceId), undefined);
+});
+
+void test('a short error of the database is reported, and the read goes on soon', async () => {
+  const { workspaceId, actor } = await openWorkspace(['One']);
+  await setRule(workspaceId, 3, 'old');
+  let lost = true;
+  const server = openServer(
+    { againMs: 60_000, retryMs: 50 },
+    'fill_search_rows',
+    () =>
+      lost
+        ? Promise.reject(Object.assign(new Error('lost'), { code: '57P01' }))
+        : Promise.resolve(),
+  );
+  await server.refreshNotes(actor, workspaceId);
+  assert.equal(server.faults(), 1);
+  assert.equal(server.refreshNotes(actor, workspaceId), undefined);
+  lost = false;
+  await pause(60);
+  await server.refreshNotes(actor, workspaceId);
+  assert.deepEqual(await rowsOf(workspaceId), [`0.md ${current} One`]);
+  assert.equal(server.faults(), 1);
+});
+
+void test('a damaged note holds up no other note and loses no row', async () => {
+  const { workspaceId, actor, notes } = await openWorkspace(['a', 'b', 'c']);
+  const target = notes[0];
+  assert.ok(target);
+  const link = `[target](/notes/${target.fileId})`;
+  const damaged = await writeNote(store, actor, workspaceId, '3.md', link);
+  await writeNote(store, actor, workspaceId, '4.md', 'e');
+  await writeNote(store, actor, workspaceId, '5.md', 'f');
+  await setRule(workspaceId, 3, 'old');
+  const { rowCount } = await database.admin.query(
+    `update note_documents set bytes = '\\xffffffff'
+     where workspace_id = $1 and file_id = $2`,
+    [workspaceId, damaged.fileId],
+  );
+  assert.equal(rowCount, 1);
+  const server = openServer({ batchNotes: 2 });
+  await server.refreshNotes(actor, workspaceId);
+  assert.deepEqual(await rowsOf(workspaceId), [
+    `0.md ${current} a`,
+    `1.md ${current} b`,
+    `2.md ${current} c`,
+    '3.md 3 old',
+    `4.md ${current} e`,
+    `5.md ${current} f`,
+  ]);
+  assert.equal(server.faults(), 1);
 });
 
 void test('a restored old backup gets its rows and its links', async () => {
@@ -374,6 +440,7 @@ void test('a note that the grammar refuses is found by its name and is done', as
     refused,
     (client) => workspaceTransactions(client, documents),
     createWorkspaceTurns(0),
+    () => assert.fail('A note over a limit is no fault.'),
   ).refreshNotes(actor, workspaceId);
   const server = openServer();
   await server.refreshNotes(actor, workspaceId);
