@@ -45,6 +45,27 @@ await test('an image gets no line break in a list, a table, a quote or a line', 
   assert.equal(text, 'IMG');
 });
 
+await test('an image does not go into a word or into the properties', () => {
+  for (const [before, after] of [
+    ['one tw|o three', 'one two threeIMG\n|'],
+    ['é|é\nnext', 'ééIMG\n|\nnext'],
+    ['- on|e\n- two', '- oneIMG|\n- two'],
+    ['| ab|cd | e |', '| abcdIMG| | e |'],
+    ['|---\ntags: a\n---\n\ntext', '---\ntags: a\n---\nIMG\n|\ntext'],
+    ['---\nta|gs: a\n---\ntext', '---\ntags: a\n---\nIMG\n|text'],
+    ['---\ntags: a\n---|', '---\ntags: a\n---\nIMG\n|'],
+    ['|---\nno end', 'IMG\n|---\nno end'],
+  ] as const) {
+    const at = before === '| ab|cd | e |' ? 4 : before.indexOf('|');
+    const text = before.slice(0, at) + before.slice(at + 1);
+    const insert = imageInsert(text, at, 'IMG');
+    const next = insert.offset + insert.end;
+    const written =
+      text.slice(0, insert.offset) + insert.text + text.slice(insert.offset);
+    assert.equal(`${written.slice(0, next)}|${written.slice(next)}`, after);
+  }
+});
+
 await test('an image with no place goes to the end as a block of its own', () => {
   assert.equal(added('- one'), '- one\n\nIMG\n|');
   assert.equal(added(''), 'IMG\n|');

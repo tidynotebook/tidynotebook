@@ -1,5 +1,5 @@
 /** The words about images that are not in their notes. */
-import type { WaitingImage } from './image-queue.ts';
+import type { WaitingImage } from './image-jobs.ts';
 
 /** The most file names in one message. */
 const nameLimit = 3;
@@ -15,6 +15,9 @@ function filesAre(names: readonly string[]): string {
     : `${shown.join(', ')} and ${last} are`;
 }
 
+const onlyHere =
+  ' This device could not store the file, so keep this page open.';
+
 export type MissingImages = {
   readonly ids: readonly string[];
   readonly message: string;
@@ -27,8 +30,14 @@ export function missingImages(
   inNote: boolean,
 ): readonly MissingImages[] {
   const failed = images.filter(({ state }) => state === 'failed');
-  const groups = Map.groupBy(failed, ({ note, problem, canRetry }) =>
-    JSON.stringify([note.workspaceId, note.fileId, problem, canRetry]),
+  const groups = Map.groupBy(failed, ({ note, problem, canRetry, isKept }) =>
+    JSON.stringify([
+      note.workspaceId,
+      note.fileId,
+      problem,
+      canRetry,
+      canRetry && isKept,
+    ]),
   );
   return [...groups.values()].flatMap((group) => {
     const [first] = group;
@@ -37,7 +46,7 @@ export function missingImages(
     const files = filesAre(group.map(({ fileName }) => fileName));
     return {
       ids: group.map(({ id }) => id),
-      message: `${files} not in ${where}. ${first.problem}`,
+      message: `${files} not in ${where}. ${first.problem}${first.canRetry && !first.isKept ? onlyHere : ''}`,
       canRetry: first.canRetry,
     };
   });

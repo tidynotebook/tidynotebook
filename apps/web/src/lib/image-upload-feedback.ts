@@ -1,5 +1,6 @@
 /** Fixed cause and action text for an image upload. No engine text reaches it. */
 import {
+  hasProblemSentence,
   problemCode,
   problemLimit,
   problemSentence,
@@ -16,6 +17,8 @@ const imageCauses: ReadonlyMap<string, string> = new Map([
   ],
   ['invalid_content', invalidImage],
   ['payload_too_large', 'The image cannot be added. Use a smaller image.'],
+  ['storage_unavailable', 'The server is busy. Try again.'],
+  ['forbidden', 'You cannot add images to this workspace now.'],
 ]);
 
 /** A generated failure contributes only its parsed code, status and limit. */
@@ -26,6 +29,10 @@ export function imageUploadFailure(error: unknown): string {
     const imageCause = imageCauses.get(code);
     if (imageCause !== undefined) return imageCause;
   }
+  // The queue adds whether the device has the file.
+  const isKnown = code !== null && hasProblemSentence(code);
+  if (!isKnown && (status === null || status === 0))
+    return 'The server could not be reached. Check the connection and try again.';
   const limit = problemLimit(error);
   const sentence = problemSentence(code, status, limit);
   return typeof sentence === 'string'
@@ -33,14 +40,16 @@ export function imageUploadFailure(error: unknown): string {
     : problemSentence(null, status, limit);
 }
 
-/**
- * Whether the file itself is the cause, so a second try gives the same. A busy
- * server also answers `payload_too_large`, when its check of the image takes
- * too long, so that answer is not one of them.
- */
+const finalCodes: ReadonlySet<string> = new Set([
+  'unsupported_media_type',
+  'invalid_content',
+  'payload_too_large',
+  'forbidden',
+]);
+
+/** Whether a second try of the same file gives the same answer. */
 export function isImageRefusal(error: unknown): boolean {
-  const code = problemCode(error);
-  return code === 'unsupported_media_type' || code === 'invalid_content';
+  return finalCodes.has(problemCode(error) ?? '');
 }
 
 /** The chosen file has no content. */

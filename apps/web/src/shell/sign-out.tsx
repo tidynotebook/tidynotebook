@@ -66,7 +66,9 @@ export function useSignOut(workspaceId: string): {
         .catch(() => false);
       const others: Besides[] = shared ? ['shared'] : [];
       if (imageQueue.waitsFor(accountId))
-        others.unshift(imageQueue.canKeep() ? 'image' : 'unkept');
+        others.unshift(
+          (await imageQueue.keeps(accountId)) ? 'image' : 'unkept',
+        );
       setBesides(others);
       const [other] = others;
       if (found !== 'none') setWaiting(found);

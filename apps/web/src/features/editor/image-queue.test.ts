@@ -2,12 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ImageCaches } from '../../lib/kept-images.ts';
 import type { ImageLocks } from './image-keeper.ts';
-import {
-  createImageQueue,
-  type ImageNote,
-  type ImageQueuePorts,
-  type ImageSource,
-} from './image-queue.ts';
+import { createImageQueue, type ImageQueuePorts } from './image-queue.ts';
+import type { ImageNote, ImageSource } from './image-jobs.ts';
 
 const note = (fileId: string): ImageNote => ({
   accountId: 'me',
@@ -24,7 +20,7 @@ const at = (...bytes: number[]) => ({
 
 const origin = 'https://notes.example';
 
-function memoryCaches(): ImageCaches {
+function memoryCaches(isFull = false): ImageCaches {
   const stores = new Map<string, Map<string, Response>>();
   const pathOf = (request: RequestInfo | URL): string =>
     request instanceof Request ? request.url : origin + String(request);
@@ -40,6 +36,7 @@ function memoryCaches(): ImageCaches {
         match: (request) =>
           Promise.resolve(entries.get(pathOf(request))?.clone()),
         put: (request, response) => {
+          if (isFull) return Promise.reject(new Error('No space.'));
           entries.set(pathOf(request), response);
           return Promise.resolve();
         },
@@ -51,10 +48,7 @@ function memoryCaches(): ImageCaches {
 
 /** The locks of a browser where every other page ended. */
 const noLock: ImageLocks = {
-  request: (name, _options, run) => {
-    void run({ name, mode: 'exclusive' });
-    return Promise.resolve();
-  },
+  request: (name, _options, run) => run({ name, mode: 'exclusive' }),
 };
 
 /** A queue whose uploads wait for `release`, and what it did. */
@@ -194,7 +188,6 @@ await test('a failed image stays with its message, and the next one goes in', as
     'upload bad.png',
     'upload a.png',
     'edit a.png in one at 7',
-    'upload bad.png',
   ]);
   await queue.remove(ids());
   assert.deepEqual(names(), []);
@@ -286,4 +279,146 @@ await test('a sign-out that removes the work leaves no image', async () => {
   const next = page({ caches: () => caches, locks: () => noLock });
   await next.queue.findLeft(next.source, 'me');
   assert.deepEqual(next.names(), []);
+});
+
+/** A page that ended, so nothing holds its locks. */
+const ended = (caches: ImageCaches): Partial<ImageQueuePorts> => ({
+  caches: () => caches,
+  locks: () => noLock,
+});
+
+await test('a sign-out ends the work and leaves the files to their account', async () => {
+  const caches = memoryCaches();
+  const { queue, source, names, log, release, guarded } = page(ended(caches));
+  const files = ['a.png', 'b.png'].map(file);
+  queue.add(source, note('one'), files, at(7));
+  while (log.length === 0) await new Promise(setImmediate);
+  await queue.stop();
+  assert.deepEqual(names(), []);
+  assert.equal(guarded(), false);
+  for (const { name } of files) release(name);
+  await queue.settled();
+  assert.deepEqual(log, ['upload a.png']);
+
+  await queue.findLeft(source, 'other');
+  assert.deepEqual(names(), []);
+  await queue.findLeft(source, 'me');
+  assert.deepEqual(names(), ['a.png failed', 'b.png failed']);
+});
+
+await test('a sign-out ends the request that runs', async () => {
+  const ends = Promise.withResolvers<string>();
+  const { queue, source } = page(
+    {},
+    {
+      upload: (_note, _file, signal) => {
+        signal.addEventListener('abort', () => ends.resolve('ended'));
+        return new Promise(() => {});
+      },
+    },
+  );
+  queue.add(source, note('one'), [file('a.png')], at(7));
+  await new Promise(setImmediate);
+  await queue.stop();
+  assert.equal(await ends.promise, 'ended');
+});
+
+await test('an image that the device could not store stays in the page', async () => {
+  const full = memoryCaches(true);
+  const { queue, source, names, guarded } = page(ended(full), {
+    upload: () => Promise.reject(new Error('lost')),
+  });
+  queue.add(source, note('one'), [file('a.png')], at(7));
+  assert.equal(await queue.keeps('me'), false);
+  await queue.settled();
+  assert.deepEqual(names(), ['a.png failed']);
+  assert.equal(queue.state().images[0]?.isKept, false);
+  assert.equal(guarded(), true);
+  await queue.stop();
+  assert.deepEqual(names(), ['a.png failed']);
+  await queue.clear();
+  assert.deepEqual(names(), []);
+  assert.equal(guarded(), false);
+
+  const stored = page(ended(memoryCaches()), {
+    upload: () => Promise.reject(new Error('lost')),
+  });
+  stored.queue.add(stored.source, note('one'), [file('a.png')], at(7));
+  assert.equal(await stored.queue.keeps('me'), true);
+  await stored.queue.settled();
+  assert.equal(stored.queue.state().images[0]?.isKept, true);
+  assert.equal(stored.guarded(), false);
+});
+
+await test('images that a page left keep the order and the place of the last one', async () => {
+  const caches = memoryCaches();
+  const first = page(ended(caches));
+  first.open('one');
+  const files = ['a.png', 'b.png', 'c.png'].map(file);
+  first.queue.add(first.source, note('one'), files, at(7));
+  first.release('a.png');
+  while (first.names().length === 3) await new Promise(setImmediate);
+
+  const next = page(ended(caches));
+  await next.queue.findLeft(next.source, 'me');
+  assert.deepEqual(next.names(), ['b.png failed', 'c.png failed']);
+  next.open('one');
+  next.release('b.png');
+  next.release('c.png');
+  next.queue.retry(next.ids());
+  await next.queue.settled();
+  assert.deepEqual(
+    next.log.filter((line) => line.startsWith('edit')),
+    ['edit b.png in one at 50', 'edit c.png in one at 50'],
+  );
+});
+
+await test('a file that is refused for good is not offered at the next start', async () => {
+  const caches = memoryCaches();
+  const { queue, source, release, names } = page(ended(caches));
+  queue.add(source, note('one'), [file('bad.png')], at(7));
+  release('bad.png');
+  await queue.settled();
+  assert.deepEqual(names(), ['bad.png failed']);
+  await new Promise(setImmediate);
+  const next = page(ended(caches));
+  await next.queue.findLeft(next.source, 'me');
+  assert.deepEqual(next.names(), []);
+});
+
+await test('an image that another tab used after the list is not taken', async () => {
+  const caches = memoryCaches();
+  const first = page(ended(caches));
+  first.queue.add(first.source, note('one'), [file('a.png')], at(7));
+  await first.queue.keeps('me');
+  const next = page({
+    caches: () => caches,
+    locks: () => ({
+      request: async (name, _options, run) => {
+        first.release('a.png');
+        await first.queue.settled();
+        await run({ name, mode: 'exclusive' });
+      },
+    }),
+  });
+  await next.queue.findLeft(next.source, 'me');
+  assert.deepEqual(next.names(), []);
+});
+
+await test('a person who can only read sends and writes nothing', async () => {
+  const { queue, source, log, names, ids, release } = page();
+  queue.setOnlyReads(new Set(['area']));
+  queue.add(source, note('one'), [file('a.png')], at(7));
+  await queue.settled();
+  assert.deepEqual(log, []);
+  assert.deepEqual(names(), ['a.png failed']);
+  assert.equal(
+    queue.state().images[0]?.problem,
+    'You can only read this workspace now.',
+  );
+  queue.setOnlyReads(new Set());
+  release('a.png');
+  queue.retry(ids());
+  await queue.settled();
+  assert.deepEqual(names(), []);
 });

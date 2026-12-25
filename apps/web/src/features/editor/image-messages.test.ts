@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { missingImages } from './image-messages.ts';
-import type { WaitingImage } from './image-queue.ts';
+import type { WaitingImage } from './image-jobs.ts';
 
 const failed = (
   fileName: string,
@@ -14,6 +14,7 @@ const failed = (
   state: 'failed',
   problem,
   canRetry,
+  isKept: true,
 });
 
 await test('the messages name the files, the note and the cause', () => {
@@ -38,6 +39,17 @@ await test('the messages name the files, the note and the cause', () => {
   assert.equal(
     missingImages([failed('a.png')], false)[0]?.message,
     '“a.png” is not in the note “Plan”. Too large.',
+  );
+});
+
+await test('an image that only this page has says so', () => {
+  const [message] = missingImages(
+    [{ ...failed('a.png', 'No connection.', true), isKept: false }],
+    true,
+  );
+  assert.equal(
+    message?.message,
+    '“a.png” is not in this note. No connection. This device could not store the file, so keep this page open.',
   );
 });
 

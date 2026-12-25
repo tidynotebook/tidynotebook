@@ -20,13 +20,8 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../../app/sync.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import { imageInsert, imageMarkdown } from './image-place.ts';
-import {
-  imageQueue,
-  imageSourceOf,
-  type ImageEditor,
-  type ImageNote,
-  type WaitingImage,
-} from './image-queue.ts';
+import { imageQueue, imageSourceOf, type ImageEditor } from './image-queue.ts';
+import type { ImageNote, WaitingImage } from './image-jobs.ts';
 import type { ScreenNote } from './screen-note.ts';
 
 const readOnlyProblem = 'You can only read this note.';

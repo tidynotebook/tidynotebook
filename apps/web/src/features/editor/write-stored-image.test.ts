@@ -4,6 +4,7 @@ import { contentDigest } from '@tidynotebook/core';
 import { openBoundNote } from '@tidynotebook/editor';
 import { openLocalStore, startDocument } from '@tidynotebook/storage-browser';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { configureClient } from '@tidynotebook/api-client';
 import { holdOpenNote } from '../../lib/open-note-lock.ts';
 import { writeStoredImage } from './write-stored-image.ts';
 
@@ -120,9 +121,97 @@ await test('a note in Trash and a note that is not here refuse the image', async
     problem: 'The note is in Trash. Restore it, then try again.',
     canRetry: true,
   });
+});
+
+/** The server of a device that does not have the note. */
+function answers(t: TestContext, accountId: string, status: number, code = '') {
+  configureClient('https://notes.example.test', undefined);
+  t.mock.method(globalThis, 'fetch', (request: Request) =>
+    Promise.resolve(
+      request.url.endsWith('/api/account')
+        ? Response.json({ accountId })
+        : Response.json(
+            { type: 'about:blank', title: '', status, code, requestId: '' },
+            { status },
+          ),
+    ),
+  );
+}
+
+await test('a note that is not here says what the person can do', async (t) => {
+  const { store, write } = await deviceWith(t, 'one');
   await store.clearPrivateData('me');
+  for (const [accountId, status, code, problem, canRetry] of [
+    ['me', 404, 'not_found', 'Open the note, then try again.', true],
+    ['me', 410, 'purged', 'The note was deleted permanently.', false],
+    ['me', 403, 'forbidden', 'You cannot open this note now.', false],
+    [
+      'other',
+      403,
+      'forbidden',
+      'Another account is signed in now. Sign in with your account, then try again.',
+      true,
+    ],
+  ] as const) {
+    answers(t, accountId, status, code);
+    assert.deepEqual(await write(null), { problem, canRetry });
+    t.mock.restoreAll();
+  }
+});
+
+await test('a refused save and a Trash on another device keep the note in Trash', async (t) => {
+  const { store, fileId, document, write, text, saves } = await deviceWith(
+    t,
+    'one',
+  );
+  const editor = openBoundNote(document, 'one two');
+  editor.release();
+  assert.ok(editor.startWork);
+  await store.appendNoteWork(...area, fileId, 1, editor.startWork, 'typed');
+  const draft = {
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'copy',
+    fileId,
+    baseRevisionId: 'head',
+    text: 'one two',
+    path: 'Plan.md',
+    knownPath: 'Plan.md',
+    deleted: false,
+    sequence: 1,
+  };
+  await store.saveDraft(draft);
+  await store.checkpoint(draft, null, { kind: 'document', epoch: 1 });
+  const mutationId = (await store.pending(...area))[0]?.input.mutationId ?? '';
+  await store.markConflict('me', mutationId, { errorCode: 'quota' });
+  const from = await store.readCursor(...area);
+  const file = {
+    fileId,
+    path: 'Plan.md',
+    fileKind: 'note' as const,
+    deleted: true,
+    revisionId: 'trash',
+    digest: await contentDigest('one'),
+    text: 'one',
+    document: null,
+  };
+  const changes = [{ file, purgedFileId: null }];
+  assert.ok(await store.applyRemoteChanges(...area, changes, '1', from));
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  assert.ok('place' in (await write(null)));
+  assert.deepEqual(await saves(), []);
+  assert.equal(await text(), `one two\n\n${markdown}\n`);
+});
+
+await test('words that a Discard left do not go out with an image', async (t) => {
+  const { store, write, saves } = await deviceWith(t, 'one');
+  await write(null);
+  const mutationId = (await store.pending(...area))[0]?.input.mutationId ?? '';
+  await store.markConflict('me', mutationId, { errorCode: 'quota' });
+  await store.discardQueueEntry('me', mutationId, 'drop');
   assert.deepEqual(await write(null), {
     problem: 'Open the note, then try again.',
     canRetry: true,
   });
+  assert.deepEqual(await saves(), []);
 });

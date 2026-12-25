@@ -9,7 +9,7 @@ import {
 } from '@tidynotebook/ui';
 import { ReviewNoticeBar } from '../review/review-notice.tsx';
 import { ImageNotices } from './image-notices.tsx';
-import type { WaitingImage } from './image-queue.ts';
+import type { WaitingImage } from './image-jobs.ts';
 import { noteNameErrorId } from './note-name-error.ts';
 
 export function NoteNotices({

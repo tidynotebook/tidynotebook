@@ -2,9 +2,16 @@
  * The images that are in no note, when the screen does not show their note.
  * The frame loads it after the start.
  */
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../app/sync.ts';
+import { useWorkspace } from '../app/workspace.ts';
 import { ImageNotices } from '../features/editor/image-notices.tsx';
 import { imageQueue, imageSourceOf } from '../features/editor/image-queue.ts';
 import { baseNameOf, displayNoteName } from '../lib/note-name.ts';
@@ -33,6 +40,14 @@ export function ImageNotice({
       // A page that cannot read its storage shows only its own images.
     });
   }, [store, accountId]);
+  const { state: workspaces } = useWorkspace();
+  useLayoutEffect(() => {
+    if (workspaces.status !== 'ready') return;
+    const onlyReads = workspaces.workspaces
+      .filter(({ role }) => role === 'viewer')
+      .map(({ workspaceId }) => workspaceId);
+    imageQueue.setOnlyReads(new Set(onlyReads));
+  }, [workspaces]);
   const elsewhere = images.flatMap((image) => {
     const { note } = image;
     if (note.accountId !== accountId || shown.has(note.fileId)) return [];

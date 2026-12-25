@@ -116,6 +116,16 @@ export async function signOut(
 }
 
 /**
+ * Ends the uploads of this page. The files wait on the device for their
+ * account, and the person agreed to lose a file that only the page has.
+ */
+async function stopPageImages(): Promise<void> {
+  const { imageQueue } = await import('../features/editor/image-queue.ts');
+  await imageQueue.stop();
+  await imageQueue.clear();
+}
+
+/**
  * Signs out and keeps the work that waits for the server.
  *
  * The session is revoked first. No account is signed in after that, so the
@@ -128,8 +138,10 @@ export async function signOut(
 export async function signOutKeepingWork(
   store: LocalStore | null,
   revokeSession: () => Promise<void> = revokeSessionViaClient,
+  stopImages: () => Promise<void> = stopPageImages,
 ): Promise<void> {
   await revokeSession();
+  await stopImages().catch(() => {});
   try {
     forgetIdleOpenedNotes(null);
     forgetIdleFavourites(null);

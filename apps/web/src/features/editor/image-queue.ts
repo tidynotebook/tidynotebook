@@ -6,53 +6,27 @@
  * its note and its place in it. The open editor takes the image as one edit of
  * the person. A closed note takes it through `write-stored-image.ts`.
  */
-import { generateUUID } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 import { imageUploadInterruption } from '../../lib/image-upload-feedback.ts';
-import type { KeptImage } from '../../lib/kept-images.ts';
 import {
   createReloadGuard,
   type ReloadGuard,
 } from '../../lib/screen-writer.ts';
 import {
-  createImageKeeper,
-  type HeldImage,
-  type ImageKeeperPorts,
-} from './image-keeper.ts';
-import type { ImageProblem, UploadedImage } from './upload-image.ts';
-
-/** The note that an image belongs to. */
-export type ImageNote = {
-  readonly accountId: string;
-  readonly workspaceId: string;
-  readonly fileId: string;
-  /** The name for the messages. */
-  readonly name: string;
-};
-
-/** The server and the device that an image goes to. */
-export type ImageSource = {
-  readonly upload: (
-    note: ImageNote,
-    file: File,
-  ) => Promise<UploadedImage | ImageProblem>;
-  /** Puts the image in the stored document of a note with no editor here. */
-  readonly write: (
-    note: ImageNote,
-    image: UploadedImage,
-    place: Uint8Array | null,
-  ) => Promise<Inserted>;
-};
-
-/** Where the image goes. */
-export type ImagePlace = {
-  /** A place of the note document, or `null` for the end of the note. */
-  readonly place: Uint8Array | null;
-  /** The length of the selected text before the place that it replaces. */
-  readonly replaces: number;
-};
-
-export type Inserted = { readonly place: Uint8Array | null } | ImageProblem;
+  canGo,
+  createImageBoard,
+  follow,
+  jobOf,
+  keyOf,
+  newJob,
+  type ImageNote,
+  type ImagePlace,
+  type ImageSource,
+  type Inserted,
+  type Job,
+} from './image-jobs.ts';
+import { createImageKeeper, type ImageKeeperPorts } from './image-keeper.ts';
+import type { UploadedImage } from './upload-image.ts';
 
 /** The open editor of one note. */
 export type ImageEditor = {
@@ -63,146 +37,23 @@ export type ImageEditor = {
   ) => Promise<Inserted | null>;
 };
 
-/** One image that is not in its note yet. */
-export type WaitingImage = {
-  readonly id: string;
-  readonly note: ImageNote;
-  readonly fileName: string;
-  readonly state: 'waiting' | 'uploading' | 'failed';
-  readonly problem: string;
-  readonly canRetry: boolean;
-};
-
-export type ImageQueueState = {
-  readonly images: readonly WaitingImage[];
-  /** The revision of each image that went up in this page, by its path. */
-  readonly recent: ReadonlyMap<string, string>;
-  /** The notes on the screen, which show the messages of their own images. */
-  readonly shown: ReadonlySet<string>;
-};
-
 export type ImageQueuePorts = ImageKeeperPorts & {
   readonly guard: ReloadGuard;
 };
 
-type Job = {
-  waiting: WaitingImage;
-  readonly source: ImageSource;
-  readonly file: File;
-  at: ImagePlace;
-  uploaded: UploadedImage | null;
-  readonly held: HeldImage;
-};
-
-const keyOf = ({ accountId, workspaceId, fileId }: ImageNote): string =>
-  JSON.stringify([accountId, workspaceId, fileId]);
-
-const isSame = (one: Uint8Array | null, other: Uint8Array | null): boolean =>
-  one === other ||
-  (one !== null &&
-    one.length === other?.length &&
-    one.every((byte, index) => byte === other[index]));
-
-/** What the message says for an image that an earlier page left. */
-const pageEnded = 'The app closed before the upload ended.';
-
-/** A job for an image, new or as an earlier page left it. */
-function jobOf({
-  kept: { id, noteName, fileName, place, ...where },
-  source,
-  file,
-  held,
-  state,
-}: Pick<Job, 'source' | 'file' | 'held'> & {
-  readonly kept: KeptImage;
-  readonly state: 'waiting' | 'failed';
-}): Job {
-  return {
-    waiting: {
-      id,
-      note: { ...where, name: noteName },
-      fileName,
-      state,
-      problem: state === 'failed' ? pageEnded : '',
-      canRetry: state === 'failed',
-    },
-    source,
-    file,
-    held,
-    at: { place: place === null ? null : Uint8Array.from(place), replaces: 0 },
-    uploaded: null,
-  };
-}
-
-function newJob(
-  keeper: Pick<ReturnType<typeof createImageKeeper>, 'hold'>,
-  source: ImageSource,
-  { name: noteName, ...where }: ImageNote,
-  file: File,
-  at: ImagePlace,
-): Job {
-  const id = generateUUID();
-  const place = at.place === null ? null : [...at.place];
-  const kept = { id, ...where, noteName, fileName: file.name, place };
-  const held = keeper.hold(kept, file);
-  const job = jobOf({ kept, source, file, held, state: 'waiting' });
-  job.at = at;
-  return job;
-}
-
-/** Images that wait at the place of `job` go in after it, in their order. */
-function follow(jobs: Iterable<Job>, job: Job, place: Uint8Array | null): void {
-  for (const other of jobs)
-    if (
-      other !== job &&
-      keyOf(other.waiting.note) === keyOf(job.waiting.note) &&
-      isSame(other.at.place, job.at.place)
-    )
-      other.at = { place, replaces: 0 };
-}
-
 export type ImageQueue = ReturnType<typeof createImageQueue>;
 
+const onlyRead = 'You can only read this workspace now.';
+
 export function createImageQueue(ports: ImageQueuePorts) {
-  const jobs = new Map<string, Job>();
+  const board = createImageBoard(ports.guard);
+  const { jobs, change, publish, remove } = board;
   const editors = new Map<string, ImageEditor>();
   const keeper = createImageKeeper(ports);
   // One upload at a time for each note, so its images stay in their order.
   const lines = new Map<string, Promise<void>>();
-  const listeners = new Set<() => void>();
-  let state: ImageQueueState = {
-    images: [],
-    recent: new Map(),
-    shown: new Set(),
-  };
-  ports.guard.open();
-
-  const running = (): boolean =>
-    [...jobs.values()].some(({ waiting }) => waiting.state !== 'failed');
-
-  const ofAccount = (accountId: string): readonly WaitingImage[] =>
-    state.images.filter(({ note }) => note.accountId === accountId);
-
-  const publish = (
-    next: Partial<Omit<ImageQueueState, 'images'>> = {},
-  ): void => {
-    const images = [...jobs.values()].map((job) => job.waiting);
-    state = { ...state, ...next, images };
-    ports.guard.set(running());
-    for (const listener of [...listeners]) listener();
-  };
-
-  const change = (job: Job, next: Partial<WaitingImage>): void => {
-    job.waiting = { ...job.waiting, ...next };
-    publish();
-  };
-
-  const remove = async (ids: readonly string[]): Promise<void> => {
-    const removed = ids.flatMap((id) => jobs.get(id) ?? []);
-    for (const job of removed) jobs.delete(job.waiting.id);
-    publish();
-    for (const job of removed) await job.held.drop();
-  };
+  let onlyReads: ReadonlySet<string> = new Set();
+  let lastOrder = 0;
 
   const put = async (job: Job, image: UploadedImage): Promise<Inserted> => {
     const { note } = job.waiting;
@@ -211,33 +62,45 @@ export function createImageQueue(ports: ImageQueuePorts) {
     return inserted ?? job.source.write(note, image, job.at.place);
   };
 
-  const run = async (job: Job): Promise<void> => {
+  const run = async (job: Job, { signal }: AbortController): Promise<void> => {
     const { id, note } = job.waiting;
-    if (!jobs.has(id)) return;
+    if (signal.aborted) return;
     change(job, { state: 'uploading' });
     const fail = (problem: string, canRetry: boolean): void => {
-      if (jobs.has(id)) change(job, { state: 'failed', problem, canRetry });
+      if (signal.aborted) return;
+      change(job, { state: 'failed', problem, canRetry });
+      // The next start has nothing to offer for this file.
+      if (!canRetry) void job.held.drop();
     };
     try {
+      if (onlyReads.has(note.workspaceId)) {
+        fail(onlyRead, true);
+        return;
+      }
       if (job.uploaded === null) {
-        const answer = await job.source.upload(note, job.file);
+        const answer = await job.source.upload(note, job.file, signal);
+        if (signal.aborted) return;
         if ('problem' in answer) {
           fail(answer.problem, answer.canRetry);
           return;
         }
         job.uploaded = answer;
         publish({
-          recent: new Map(state.recent).set(answer.path, answer.revisionId),
+          recent: new Map(board.state().recent).set(
+            answer.path,
+            answer.revisionId,
+          ),
         });
       }
-      if (!jobs.has(id)) return;
       const inserted = await put(job, job.uploaded);
       if ('problem' in inserted) {
         fail(inserted.problem, inserted.canRetry);
         return;
       }
-      follow(jobs.values(), job, inserted.place);
-      await remove([id]);
+      await follow(jobs.values(), job, inserted.place);
+      jobs.delete(id);
+      publish();
+      await job.held.drop();
     } catch {
       fail(imageUploadInterruption(), true);
     }
@@ -245,7 +108,11 @@ export function createImageQueue(ports: ImageQueuePorts) {
 
   const start = (job: Job): void => {
     const key = keyOf(job.waiting.note);
-    const line = (lines.get(key) ?? Promise.resolve()).then(() => run(job));
+    const work = new AbortController();
+    job.work = work;
+    const line = (lines.get(key) ?? Promise.resolve()).then(() =>
+      run(job, work),
+    );
     lines.set(key, line);
     void line.then(() => {
       if (lines.get(key) === line) lines.delete(key);
@@ -253,14 +120,14 @@ export function createImageQueue(ports: ImageQueuePorts) {
   };
 
   return {
-    subscribe: (listener: () => void): (() => void) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    state: (): ImageQueueState => state,
-    running,
+    subscribe: board.subscribe,
+    state: board.state,
+    running: board.running,
+    stop: board.stop,
+    clear: board.clear,
+    waitsFor: board.waitsFor,
+    keeps: board.keeps,
+    removeAccount: board.removeAccount,
     add: (
       source: ImageSource,
       note: ImageNote,
@@ -268,8 +135,12 @@ export function createImageQueue(ports: ImageQueuePorts) {
       at: ImagePlace,
     ): void => {
       for (const file of files) {
-        const job = newJob(keeper, source, note, file, at);
+        lastOrder = Math.max(Date.now(), lastOrder + 1);
+        const job = newJob(keeper, source, note, file, at, lastOrder);
         jobs.set(job.waiting.id, job);
+        void job.held.kept.then((isKept) => {
+          if (jobs.has(job.waiting.id)) change(job, { isKept });
+        });
         start(job);
       }
       publish();
@@ -277,13 +148,17 @@ export function createImageQueue(ports: ImageQueuePorts) {
     retry: (ids: readonly string[]): void => {
       for (const id of ids) {
         const job = jobs.get(id);
-        if (job?.waiting.state !== 'failed') continue;
+        if (job?.waiting.state !== 'failed' || !canGo(job)) continue;
         job.waiting = { ...job.waiting, state: 'waiting', problem: '' };
         start(job);
       }
       publish();
     },
     remove,
+    /** States the workspaces that take no work of the person. */
+    setOnlyReads: (workspaceIds: ReadonlySet<string>): void => {
+      onlyReads = workspaceIds;
+    },
     /** Registers the open editor of a note. The answer removes it. */
     open: (note: ImageNote, editor: ImageEditor): (() => void) => {
       const key = keyOf(note);
@@ -294,9 +169,9 @@ export function createImageQueue(ports: ImageQueuePorts) {
     },
     /** States that the screen shows a note. The answer ends it. */
     show: (fileId: string): (() => void) => {
-      publish({ shown: new Set(state.shown).add(fileId) });
+      publish({ shown: new Set(board.state().shown).add(fileId) });
       return () => {
-        const shown = new Set(state.shown);
+        const shown = new Set(board.state().shown);
         shown.delete(fileId);
         publish({ shown });
       };
@@ -312,14 +187,6 @@ export function createImageQueue(ports: ImageQueuePorts) {
         jobs.set(kept.id, job);
         publish();
       }),
-    /** Whether an image of the account can still go into its note. */
-    waitsFor: (accountId: string): boolean =>
-      ofAccount(accountId).some(
-        (image) => image.state !== 'failed' || image.canRetry,
-      ),
-    canKeep: keeper.canKeep,
-    removeAccount: (accountId: string): Promise<void> =>
-      remove(ofAccount(accountId).map(({ id }) => id)),
   };
 }
 
@@ -336,9 +203,9 @@ export function imageSourceOf(
   uploaded: () => void,
 ): ImageSource {
   return {
-    upload: async ({ workspaceId }, file) => {
+    upload: async (note, file, signal) => {
       const { uploadImage } = await import('./upload-image.ts');
-      const answer = await uploadImage(store, workspaceId, file);
+      const answer = await uploadImage(store, note, file, signal);
       if (!('problem' in answer)) uploaded();
       return answer;
     },
