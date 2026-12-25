@@ -91,9 +91,11 @@ for (const [name, first, second] of pairs)
           .flatMap((row) => row.cells.map((cell) => cell.textFrom));
         const start = startDocument(source);
         const session = openDocumentSession(
-          edited(start, state, first, random.pick(spots)),
+          edited(start, state, first, spots[random.below(spots.length)] ?? 0),
         );
-        session.applyRemote(edited(start, state, second, random.pick(spots)));
+        session.applyRemote(
+          edited(start, state, second, spots[random.below(spots.length)] ?? 0),
+        );
         const merged = session.text();
         session.destroy();
         assert.ok(
