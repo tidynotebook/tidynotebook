@@ -2230,6 +2230,7 @@ export const taskCompletions = pgTable(
     completedBy: uuid('completed_by')
       .notNull()
       .references(() => accounts.id),
+    checkedSteps: integer('checked_steps').array(),
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.id] }),

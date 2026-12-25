@@ -76,25 +76,28 @@ async function taskWithSourceKey(
   return result.rows[0]?.task;
 }
 
-async function deadlineEditedAfterCompletion(
-  ctx: RepositoryContext,
-  taskId: string,
-) {
+async function editedAfterCompletion(ctx: RepositoryContext, taskId: string) {
   // A reopen removes the latest completion. In reverse revision order, each
   // reopen cancels a complete before the query reaches the remaining ones.
   const result = await ctx.client.query(
     `with history as (
-       select revision, command,
+       select revision, command, changed_fields,
          sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)
            over (order by revision desc) as remaining
        from task_events where workspace_id=$1 and task_id=$2
-         and (command in ('complete','reopen') or (command='edit' and changed_fields ? 'due'))
-     ) select coalesce(max(revision) filter (where command='edit'),0) >
-              coalesce(max(revision) filter (where command='complete' and remaining>0),0) as edited
-       from history`,
+         and (command in ('complete','reopen') or (command='edit' and changed_fields ?| array['due','description']))
+     ), latest as (
+       select coalesce(max(revision) filter (where command='complete' and remaining>0),0) as completed from history
+     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,
+              coalesce(bool_or(changed_fields ? 'description'),false) as description
+       from history, latest where command='edit' and revision > completed`,
     [ctx.workspaceId, taskId],
   );
-  return result.rows[0]?.edited === true;
+  const edited = result.rows[0];
+  return {
+    due: edited?.due === true,
+    description: edited?.description === true,
+  };
 }
 
 async function nextChange(
@@ -202,17 +205,12 @@ async function nextChange(
       [workspaceId, taskId],
     );
     const completion = latest.rows[0]?.completion ?? null;
-    const deadlineEdited =
+    const edited =
       completion?.id === command.completionId &&
-      completionAdvancedDeadline(task, completion) &&
-      (await deadlineEditedAfterCompletion(ctx, taskId));
-    outcome = reopenTask(
-      task,
-      completion,
-      command.completionId,
-      role,
-      deadlineEdited,
-    );
+      (completion.checkedSteps || completionAdvancedDeadline(task, completion))
+        ? await editedAfterCompletion(ctx, taskId)
+        : {};
+    outcome = reopenTask(task, completion, command.completionId, role, edited);
   } else {
     const edit = applyTaskCommand(task, command, {
       role,
@@ -279,6 +277,9 @@ async function nextChange(
           ...(JSON.stringify(task.due) === JSON.stringify(outcome.task.due)
             ? []
             : ['due']),
+          ...(task.description === outcome.task.description
+            ? []
+            : ['description']),
         ],
       });
   }
@@ -405,6 +406,7 @@ async function persistChange(
         dueTime: c.due?.time,
         completedBy: c.completedBy,
         completedAt: new Date(c.completedAt),
+        checkedSteps: c.checkedSteps ? [...c.checkedSteps] : null,
       });
       records.push({ kind: 'task_completion', completion: c });
     }

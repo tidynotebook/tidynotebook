@@ -5,6 +5,7 @@ import {
   type TaskCompletion,
 } from './model.ts';
 import { followingOccurrenceId } from './occurrence.ts';
+import { checkSteps, uncheckSteps } from './steps.ts';
 
 export type CompletionChange =
   | { readonly kind: 'unchanged' }
@@ -36,12 +37,26 @@ export function completionAdvancedDeadline(
   );
 }
 
+/**
+ * The description with the checks that the completion removed. A step that is
+ * checked now belongs to the new occurrence, so then nothing comes back.
+ */
+function descriptionBefore(
+  { description }: Task,
+  { checkedSteps }: TaskCompletion,
+) {
+  return checkedSteps && !uncheckSteps(description).checked.length
+    ? checkSteps(description, checkedSteps)
+    : description;
+}
+
 export function reopenTask(
   task: Task,
   latest: TaskCompletion | null,
   completionId: string,
   role: Role,
-  deadlineEdited = false,
+  /** What an edit after the completion changed. */
+  edited: { readonly due?: boolean; readonly description?: boolean } = {},
 ): CompletionChange {
   if (!actionsForRole(role).includes('write'))
     return { kind: 'refused', reason: 'permission' };
@@ -54,7 +69,7 @@ export function reopenTask(
   )
     return { kind: 'refused', reason: 'later_completion' };
   const schedule =
-    !deadlineEdited && completionAdvancedDeadline(task, latest)
+    !edited.due && completionAdvancedDeadline(task, latest)
       ? {
           occurrenceId: latest.occurrenceId,
           due: latest.due,
@@ -71,6 +86,9 @@ export function reopenTask(
     task: {
       ...task,
       ...schedule,
+      description: edited.description
+        ? task.description
+        : descriptionBefore(task, latest),
       state: 'open',
       revision: task.revision + 1,
     },

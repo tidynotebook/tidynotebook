@@ -86,6 +86,10 @@ The app keeps the steps in the description as Markdown check boxes, such as
 `- [ ] Book the hall`. You can also paste such a list into the description. You
 can check off the steps of a completed to-do too.
 
+When you finish a to-do that repeats, all its steps are open again for the next
+date. If you reopen it, the checks come back, unless you changed the description
+after you finished it.
+
 ## Make a to-do from a note
 
 Put the cursor on a line of the note and press <kbd>Ctrl + Shift + Enter</kbd>

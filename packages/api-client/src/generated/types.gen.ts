@@ -4116,6 +4116,10 @@ export type TaskCompletion = {
     due: TaskDue | null;
     completedBy: Uuid;
     completedAt: string;
+    /**
+     * The numbers of the checked steps that the next occurrence starts without. The first step of the description is 0. Absent when no check was removed.
+     */
+    checkedSteps?: Array<number>;
 };
 
 /**

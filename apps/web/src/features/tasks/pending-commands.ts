@@ -48,7 +48,9 @@ export function applyPendingTasks(
   const byId = new Map<string, ShownTask>(tasks.map((task) => [task.id, task]));
   const done = new Map(completions.map((item) => [item.id, item]));
   const pendingCompletions = new Map<string, number>();
-  const editedDeadlineOccurrences = new Map<string, string>();
+  /** The number of the last waiting change of each value, by task. */
+  const dueEdits = new Map<string, number>();
+  const descriptionEdits = new Map<string, number>();
   const at = new Date(instant).toISOString();
   const member = () => true;
   const purge = (id: string) => {
@@ -121,12 +123,16 @@ export function applyPendingTasks(
                 b.completedAt.localeCompare(a.completedAt) ||
                 b.id.localeCompare(a.id),
             )[0];
+          const completed = pendingCompletions.get(last?.id ?? '') ?? 0;
           return reopenTask(
             task,
             last ?? null,
             command.body.completionId,
             role,
-            editedDeadlineOccurrences.get(task.id) === task.occurrenceId,
+            {
+              due: (dueEdits.get(task.id) ?? 0) > completed,
+              description: (descriptionEdits.get(task.id) ?? 0) > completed,
+            },
           );
         }
         default: {
@@ -173,7 +179,12 @@ export function applyPendingTasks(
       (task.due?.date !== result.task.due?.date ||
         task.due?.time !== result.task.due?.time)
     )
-      editedDeadlineOccurrences.set(task.id, result.task.occurrenceId);
+      dueEdits.set(task.id, sequence);
+    if (
+      result.kind === 'applied' &&
+      task.description !== result.task.description
+    )
+      descriptionEdits.set(task.id, sequence);
     if (result.kind === 'completed') {
       done.set(result.completion.id, result.completion);
       pendingCompletions.set(result.completion.id, sequence);
