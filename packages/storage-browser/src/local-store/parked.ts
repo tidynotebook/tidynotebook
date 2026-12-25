@@ -237,7 +237,7 @@ export function readParkedWork(
     db.transaction(
       'r',
       [tables.queue, tables.documents, tables.documentUpdates],
-      read,
+      async () => read(),
     ),
   );
 }
