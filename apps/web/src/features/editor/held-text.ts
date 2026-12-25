@@ -7,11 +7,7 @@
  * a picture or a link shows it and not its source.
  */
 import { useEffect, type RefObject } from 'react';
-import {
-  blockBreakAfter,
-  insertText,
-  type EditorView,
-} from '@tidynotebook/editor';
+import { appendText, type EditorView } from '@tidynotebook/editor';
 import { hasUnwrittenWords, saveOpenNotes } from '../../lib/save-open-notes.ts';
 
 /** How long text waits for its note to open. */
@@ -66,10 +62,9 @@ export function useHeldText(
     if (view === null || inputBlocked || held?.fileId !== fileId) return;
     const { text, ended } = held;
     held = null;
-    const { doc } = view.state;
-    view.dispatch({ selection: { anchor: doc.length } });
-    if (text !== '')
-      insertText(view, `${blockBreakAfter(doc.toString())}${text}\n`);
+    if (text === '')
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+    else appendText(view, `${text}\n`);
     void storedNow().then(ended, () => ended(false));
   }, [viewRef, fileId, inputBlocked]);
 }

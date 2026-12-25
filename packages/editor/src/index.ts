@@ -85,11 +85,7 @@ export {
   taskToggleAt,
   toggleTaskSpec,
 } from './commands.ts';
-export {
-  blockBreakAfter,
-  opensAtTextStart,
-  typeEarlyWords,
-} from './early-words.ts';
+export { appendText, opensAtTextStart, typeEarlyWords } from './early-words.ts';
 export {
   editorTheme,
   editorThemeVariables,

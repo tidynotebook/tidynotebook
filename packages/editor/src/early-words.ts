@@ -36,14 +36,17 @@ function closingLine(state: EditorState): string {
   return `${lineBreak}${state.sliceDoc(open.from, open.to)}`;
 }
 
-/** Writes the words, and puts the caret after them. */
+/**
+ * Writes the words, and puts the caret after them. `atEnd` makes them a new
+ * paragraph at the end.
+ */
 export function earlyWordsSpec(
   state: EditorState,
   words: string,
+  atEnd = opensAtTextStart(state),
 ): TransactionSpec {
   const { doc, selection } = state;
   const text = doc.toString();
-  const atEnd = opensAtTextStart(state);
   const from = atEnd ? doc.length : selection.main.head;
   const closing = atEnd ? closingLine(state) : '';
   const insert = state.toText(
@@ -64,4 +67,10 @@ export function opensAtTextStart({ doc, selection }: EditorState): boolean {
 
 export function typeEarlyWords(view: EditorView, words: string): void {
   view.dispatch(view.state.update(earlyWordsSpec(view.state, words)));
+}
+
+/** Adds the text as a new block at the end, and gives the note the focus. */
+export function appendText(view: EditorView, text: string): void {
+  view.dispatch(view.state.update(earlyWordsSpec(view.state, text, true)));
+  view.focus();
 }

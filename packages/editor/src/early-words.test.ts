@@ -4,13 +4,18 @@ import { EditorState } from '@codemirror/state';
 import { blockBreakAfter, earlyWordsSpec } from './early-words.ts';
 import { noteMarkdown } from './language.ts';
 
-function typed(doc: string, caret = 0, words = 'garden plan'): string {
+function typed(
+  doc: string,
+  caret = 0,
+  words = 'garden plan',
+  atEnd?: boolean,
+): string {
   const state = EditorState.create({
     doc,
     selection: { anchor: caret },
     extensions: [noteMarkdown()],
   });
-  const next = state.update(earlyWordsSpec(state, words)).state;
+  const next = state.update(earlyWordsSpec(state, words, atEnd)).state;
   const { head } = next.selection.main;
   return `${next.sliceDoc(0, head)}|${next.sliceDoc(head)}`;
 }
@@ -33,6 +38,11 @@ await test('early words start an empty note, and the caret is after them', () =>
 
 await test('early words go to the caret inside a note', () => {
   assert.equal(typed('One two', 3), 'Onegarden plan| two');
+});
+
+await test('added text goes to the end from each place of the caret', () => {
+  assert.equal(typed('One two', 3, 'plan\n', true), 'One two\n\nplan\n|');
+  assert.equal(typed('', 0, 'plan\n', true), 'plan\n|');
 });
 
 await test('early words are a paragraph after a note that opens at its start', () => {
