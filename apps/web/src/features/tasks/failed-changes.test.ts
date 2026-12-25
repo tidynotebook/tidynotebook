@@ -879,7 +879,7 @@ async function randomDay(
           // The person knew the hidden words, and typed over them the words that
           // the editor showed. "Apply again" keeps the older words behind those,
           // and the screen continues to show the later ones.
-          const isTypedOver = own.shown?.some((id) => {
+          const isTypedOver: boolean | undefined = own.shown?.some((id) => {
             const later = typed.get(id);
             return (
               hidden !== undefined &&
@@ -931,7 +931,9 @@ async function randomDay(
       isOnOpen: isOnOpen(before, fields),
       over: new Set([
         ...(before.counted ?? []),
-        ...(await app.refusals()).map(([refused]) => refused),
+        ...(await app.list()).flatMap(({ mutationId, refusal }) =>
+          refusal === null ? [] : [mutationId],
+        ),
       ]),
     });
     addFault(id);
