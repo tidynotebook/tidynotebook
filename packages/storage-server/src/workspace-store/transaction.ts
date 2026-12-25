@@ -194,7 +194,10 @@ export async function runTransaction<Built, T>(
         }),
       );
       try {
-        await commitWithHints(client);
+        await commitWithHints(client, {
+          held: options.hint === 'held',
+          sent: options.hint === 'sent' ? workspaceId : null,
+        });
       } catch (error) {
         if (options.archiveFence && isDatabaseUnavailable(error)) {
           discard = true;
