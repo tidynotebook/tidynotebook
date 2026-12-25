@@ -5,8 +5,17 @@ import {
   type Task,
   type TaskFields,
 } from '@tidynotebook/core';
-import type { TaskDue, TaskRepeat } from '@tidynotebook/api-client';
+import type {
+  TaskDue,
+  TaskRepeat,
+  UpdateTaskInput,
+} from '@tidynotebook/api-client';
 import { writableRepeat } from './input.ts';
+
+export type EditFields = Extract<
+  UpdateTaskInput['command'],
+  { kind: 'edit' }
+>['fields'];
 
 export type TaskRowFields = {
   readonly title: string;
@@ -248,4 +257,25 @@ export function rollPastWeekday(
     return date;
   const day = parseCalendarDate(date);
   return day ? formatCalendarDate(addDays(day, 7)) : date;
+}
+
+/** The fields of an open edit to keep, or `undefined` with no change. */
+export function keptFields(
+  original: Pick<Task, 'title'>,
+  line: string,
+  edited: EditFields | undefined,
+): EditFields | undefined {
+  // The line as typed, because no later step reads its date words again.
+  const title = line.trim();
+  return title && title !== original.title.trim()
+    ? { ...edited, title }
+    : edited;
+}
+
+/** The words of an open new task to keep, or `undefined` with no words. */
+export function keptWords(line: string, description: string) {
+  const title = line.trim();
+  return title || description.trim()
+    ? { title: title || 'New task', description }
+    : undefined;
 }

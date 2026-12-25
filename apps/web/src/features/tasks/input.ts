@@ -9,6 +9,17 @@ import type { CreateTaskInput, TaskRepeat } from '@tidynotebook/api-client';
 import { taskDestination, type TaskListId } from './lists.ts';
 import { deadlineLabel } from './date-labels.ts';
 
+/** The body of a new task, with new IDs. */
+export const newTaskBody = (
+  fields: Omit<CreateTaskInput, 'id' | 'mutationId' | 'reminders' | 'position'>,
+): CreateTaskInput => ({
+  ...fields,
+  id: generateUUID(),
+  mutationId: generateUUID(),
+  reminders: [],
+  position: generateUUID(),
+});
+
 export function newTaskDestination(
   body: CreateTaskInput,
   accountId: string,
