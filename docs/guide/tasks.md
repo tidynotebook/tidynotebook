@@ -22,7 +22,8 @@ date, and **Upcoming** shows later dates.
 If you open another list or close the page before you press <kbd>Enter</kbd>, your
 words stay on this device. The next **Add task** in that workspace has them.
 **Cancel** or <kbd>Escape</kbd> removes them. The same is true for a task that you
-edit. When you sign out, the app removes these words from the device.
+edit. When you sign out, the app asks if you want to keep these words on the
+device for your next sign-in, or to remove them.
 
 ## Plan your week
 

@@ -14,6 +14,7 @@ AS $function$
 		JOIN public.accounts a
 			ON a.id = public.notesapp_workspace_owner(pub.workspace_id)
 		WHERE pub.token_digest = p_token_digest
+			AND pub.folder_left_at IS NULL
 			AND public.notesapp_effective_standing(a) = 'active'
 			AND (a.plan_limits ->> 'publishing')::boolean IS DISTINCT FROM false;
 	END;

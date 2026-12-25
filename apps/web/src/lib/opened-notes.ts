@@ -4,9 +4,9 @@
  * The search ranks these notes a little higher, and a list can offer them for
  * a quick return. The record stays in the browser: no server reads it.
  */
-import { forgetRecords, type RecordStorage } from './account-records.ts';
 import { memberSettingsKey } from './member-settings.ts';
-import { readStored, writeStored } from '../app/stored-value.ts';
+import { writeRecord } from '../app/kept-account.ts';
+import { readStored } from '../app/stored-value.ts';
 
 export type OpenedNote = {
   /** The time of the last open, in milliseconds. */
@@ -90,26 +90,11 @@ export function recordOpenedNote(
     fileId,
     now,
   );
-  writeStored(
+  writeRecord(
+    accountId,
     keyOf(accountId, workspaceId),
     JSON.stringify(
       [...opened].map(([id, note]) => [id, note.openedAt, note.opens]),
     ),
   );
-}
-
-/** Forgets the opened notes of one account. */
-export function forgetOpenedNotes(
-  accountId: string,
-  storage: RecordStorage = window.localStorage,
-): void {
-  forgetRecords(name, storage, (owner) => owner === accountId);
-}
-
-/** Forgets the opened notes of each account but the signed in one, `null` for none. */
-export function forgetIdleOpenedNotes(
-  signedIn: string | null,
-  storage: RecordStorage = window.localStorage,
-): void {
-  forgetRecords(name, storage, (owner) => owner !== signedIn);
 }

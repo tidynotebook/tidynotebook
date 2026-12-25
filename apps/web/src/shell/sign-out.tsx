@@ -16,6 +16,7 @@ import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
 import { taskWordsWait } from '../features/tasks/coming-task.ts';
+import { noteWordsWait } from '../lib/note-typing.ts';
 import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
 import {
   findWaitingWork,
@@ -63,7 +64,8 @@ export function useSignOut(workspaceId: string): {
         mayWrite && navigator.onLine,
         {
           save: saveOpenNotes,
-          unwritten: () => hasUnwrittenWords() || taskWordsWait(),
+          unwritten: () =>
+            hasUnwrittenWords() || taskWordsWait() || noteWordsWait(),
           images: imageQueue,
         },
       );
@@ -78,7 +80,11 @@ export function useSignOut(workspaceId: string): {
       }
       setBesides(others);
       const [other] = others;
+      const hasWords = await import('../lib/task-words.ts')
+        .then((words) => words.hasTaskWords(accountId))
+        .catch(() => false);
       if (found !== 'none') setWaiting(found);
+      else if (hasWords) setWaiting('unsent');
       else if (other !== undefined) setWaiting(other);
       else await session.signOut();
     };
@@ -92,7 +98,6 @@ export function useSignOut(workspaceId: string): {
     waiting === 'none' ? null : (
       <Suspense fallback={null}>
         <SignOutDialog
-          workspaceId={workspaceId}
           waiting={waiting}
           besides={besides}
           onClose={() => {

@@ -6,6 +6,7 @@ import {
   type CreateTaskInput,
 } from '@tidynotebook/api-client';
 import { generateUUID } from '@tidynotebook/core';
+import { sendsFor } from '../../app/shown-account.ts';
 import { newTaskId, taskCount, type ExportedTasks } from './exported-tasks.ts';
 
 /** The most changes that one request takes. */
@@ -34,10 +35,19 @@ export type TaskSender = {
   readonly report: () => Report;
 };
 
-async function membersOf(workspaceId: string): Promise<ReadonlySet<string>> {
+/** Stops before a request when the account of the import left this page. */
+function mustSendFor(accountId: string | null): void {
+  if (!sendsFor(accountId)) throw new Error('The account left this page.');
+}
+
+async function membersOf(
+  workspaceId: string,
+  forAccount: string | null,
+): Promise<ReadonlySet<string>> {
   const members = new Set<string>();
   let after: string | null = null;
   do {
+    mustSendFor(forAccount);
     const { data }: Awaited<ReturnType<typeof listWorkspaceMembers>> =
       await listWorkspaceMembers({
         path: { workspaceId },
@@ -82,7 +92,7 @@ export function taskSender({
   /** The requests keep their identities, so a second try adds nothing twice. */
   async function prepared(): Promise<readonly CreateTaskInput[]> {
     if (inputs !== undefined) return inputs;
-    const members = await membersOf(workspaceId);
+    const members = await membersOf(workspaceId, accountId);
     inputs = tasks.map((task) => {
       const { workspaceId: _, ...fields } = task;
       const id = newTaskId(task, workspaceId);
@@ -111,6 +121,7 @@ export function taskSender({
       body,
     }));
     for (let attempt = 0; ; attempt += 1) {
+      mustSendFor(accountId);
       const { data } = await mutateTasks({
         path: { workspaceId },
         body: { items },
@@ -133,6 +144,7 @@ export function taskSender({
         onProgress(done);
         const batch = all.slice(done, done + batchSize);
         const results = await sendBatch(batch, signal);
+        mustSendFor(accountId);
         const outcomes = await Promise.all(
           batch.map(async ({ id }, index) => {
             const answer = results[index];

@@ -355,7 +355,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 290
+      "size": 265
     },
     {
       "rule": "complexity",
@@ -597,12 +597,6 @@
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
       "size": 201
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/publishing/published-links.tsx",
-      "match": "function `PublishedLinksList`",
-      "size": 190
     },
     {
       "rule": "complexity",
@@ -955,7 +949,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1896
+      "size": 1772
     },
     {
       "rule": "max-lines-per-function",
@@ -985,7 +979,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/notes-repository.ts",
       "match": "function `notesRepository`",
-      "size": 183
+      "size": 179
     },
     {
       "rule": "complexity",

@@ -51,10 +51,6 @@ let isKept = true;
 
 export const taskOwner = (): string => owner;
 
-/** Whether tasks wait that no store holds. */
-export const unsavedTasksWait = (): boolean =>
-  saving.size > 0 || stranded.length > 0;
-
 function askBeforeLeaving(event: BeforeUnloadEvent): void {
   event.preventDefault();
 }

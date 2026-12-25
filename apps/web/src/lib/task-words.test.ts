@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { Window } from 'happy-dom';
-import { rememberAccount } from '../app/kept-account.ts';
+import { leaveAccount, sessionEnded } from '../app/kept-account.ts';
 import { syncTabKey } from '../pwa/sync-tab.ts';
-import { forgetTaskWords } from './forget-task-words.ts';
-import { createTaskWords, findClosedTabs } from './task-words.ts';
+import { forgetAccountRecords, forgetIdleRecords } from './account-records.ts';
+import { createTaskWords, findClosedTabs, hasTaskWords } from './task-words.ts';
 
 const page = new Window({ url: 'https://notes.example/' });
 for (const [name, value] of Object.entries({
@@ -101,12 +101,26 @@ await test('a full device keeps the older words', (t) => {
   assert.equal(textOf(field().find(['a'])), 'Buy milk');
 });
 
-await test('a sign-out removes the words, and no open field writes them again', () => {
+await test('a sign-out can remove the words, and no open field writes them again', () => {
   const open = field();
   open.write('a', 'Buy milk');
-  rememberAccount(null);
-  forgetTaskWords('me', window.localStorage);
+  assert.equal(hasTaskWords('me'), true);
+  leaveAccount();
+  forgetAccountRecords('me', window.localStorage);
+  assert.equal(hasTaskWords('me'), false);
   open.write('a', 'Buy milk and tea');
+  assert.equal(hasTaskWords('me'), false);
+});
+
+await test('a sign-out can keep the words for the next sign-in of the account', () => {
+  const open = field();
+  open.write('a', 'Buy milk');
+  leaveAccount();
+  forgetIdleRecords(null, window.localStorage);
+  forgetIdleRecords('mia', window.localStorage);
+  assert.equal(hasTaskWords('me'), true);
+  assert.equal(hasTaskWords('mia'), false);
+  sessionEnded();
   signIn('me');
-  assert.equal(field().find(['a']), null);
+  assert.equal(textOf(field().find(['a'])), 'Buy milk');
 });

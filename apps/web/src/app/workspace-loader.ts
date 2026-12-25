@@ -19,7 +19,8 @@ import {
 } from '../lib/workspace-choice.ts';
 import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
 import { problemMessage } from './problem-message.ts';
-import { readStored, writeStored } from './stored-value.ts';
+import { writeRecord } from './kept-account.ts';
+import { readStored } from './stored-value.ts';
 import type { SessionValue } from './session-context.ts';
 import type { WorkspaceState, WorkspaceValue } from './workspace-context.ts';
 import {
@@ -77,9 +78,8 @@ function settleWorkspaceList(
         message: failure ?? 'Your notes did not open. Try again.',
       },
     };
-  if (source === 'mutation')
-    writeStored(workspaceListKey(accountId), JSON.stringify(workspaces));
-  writeStored(workspaceChoiceKey(accountId), chosen.workspaceId);
+  if (source === 'mutation') keepWorkspaces(accountId, workspaces);
+  writeRecord(accountId, workspaceChoiceKey(accountId), chosen.workspaceId);
   return {
     ...current,
     revision,
@@ -93,6 +93,17 @@ function settleWorkspaceList(
       failure: source === 'mutation' ? (previous?.failure ?? null) : failure,
     },
   };
+}
+
+function keepWorkspaces(
+  accountId: string,
+  workspaces: readonly Workspace[],
+): void {
+  writeRecord(
+    accountId,
+    workspaceListKey(accountId),
+    JSON.stringify(workspaces),
+  );
 }
 
 /** The list that this device keeps for one account. */
@@ -280,7 +291,7 @@ export function useWorkspaceLoader(
 
     const rememberAccess = (workspaces: readonly Workspace[]): void => {
       recoveryBaseline.current = { accountId: activeAccount, workspaces };
-      writeStored(workspaceListKey(activeAccount), JSON.stringify(workspaces));
+      keepWorkspaces(activeAccount, workspaces);
     };
     if (mutation.current.accountId !== activeAccount)
       mutation.current = { accountId: activeAccount };
@@ -427,7 +438,7 @@ export function useWorkspaceLoader(
           ready.workspaceId === workspaceId
         )
           return current;
-        writeStored(workspaceChoiceKey(accountId), workspaceId);
+        writeRecord(accountId, workspaceChoiceKey(accountId), workspaceId);
         return { ...current, state: { ...ready, workspaceId } };
       });
     },

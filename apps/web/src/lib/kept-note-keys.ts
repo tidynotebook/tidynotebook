@@ -5,16 +5,15 @@
  * Each record stays in the browser: no server reads it, and it holds keys and
  * no words of a note (`fold-memory.ts` and `place-memory.ts` of the editor).
  */
-import { readStored, writeStored } from '../app/stored-value.ts';
-import { forgetRecords, type RecordStorage } from './account-records.ts';
+import { writeRecord } from '../app/kept-account.ts';
+import { readStored } from '../app/stored-value.ts';
 import { memberSettingsKey } from './member-settings.ts';
 
 /** The keys by file, the last changed note first. */
 export type KeptNoteKeys = ReadonlyMap<string, readonly string[]>;
 
-const records = ['closed-sections', 'note-places', 'second-day-notes'] as const;
-
-export type KeptNoteRecord = (typeof records)[number];
+export type KeptNoteRecord =
+  'closed-sections' | 'note-places' | 'second-day-notes';
 
 const mostNotes = 100;
 
@@ -73,26 +72,9 @@ export function writeKeptNoteKeys(
   workspaceId: string,
   kept: KeptNoteKeys,
 ): void {
-  writeStored(
+  writeRecord(
+    accountId,
     memberSettingsKey(name, accountId, workspaceId),
     JSON.stringify([...kept].map(([fileId, keys]) => [fileId, ...keys])),
   );
-}
-
-/** Forgets the kept keys of one account. */
-export function forgetKeptNoteKeys(
-  accountId: string,
-  storage: RecordStorage = window.localStorage,
-): void {
-  for (const name of records)
-    forgetRecords(name, storage, (owner) => owner === accountId);
-}
-
-/** Forgets the kept keys of each account but the signed in one, `null` for none. */
-export function forgetIdleKeptNoteKeys(
-  signedIn: string | null,
-  storage: RecordStorage = window.localStorage,
-): void {
-  for (const name of records)
-    forgetRecords(name, storage, (owner) => owner !== signedIn);
 }

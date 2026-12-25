@@ -23,7 +23,7 @@
     "complete_task": "2361b3968fd9bea3",
     "delete_task": "71d10e510f516783",
     "list_changes": "13cec920b2fddc01",
-    "list_published_links": "37d42a3b587e917e",
+    "list_published_links": "3851c177f59c7cbb",
     "revoke_published_link": "c14acd9d4f9e0035"
   },
   "tasks": {
@@ -153,7 +153,7 @@
     },
     "task-top-priority": {
       "digest": "e6c5cec53a77c28a",
-      "passed": 3
+      "passed": 2
     },
     "task-clear-deadline": {
       "digest": "e9b150abd23ece4d",
@@ -188,5 +188,5 @@
       "passed": 3
     }
   },
-  "seal": "d2819643e211cf2b"
+  "seal": "0b65664850447e47"
 }

@@ -5,10 +5,10 @@ import type { AddTaskEvent } from './add-task.ts';
 import { newTaskBody } from './input.ts';
 import { saveTask, type LivePage, type SavingPage } from './new-tasks.ts';
 import {
+  areTasksKept,
   dropStrandedTasks,
   keepTasksOf,
   strandedTasks,
-  unsavedTasksWait,
   wordsOfTasks,
 } from './unsaved-tasks.ts';
 
@@ -133,7 +133,7 @@ await test('a task that fails after the person left waits for the next line', as
   const { add, end, live, tries } = list();
   add('Alpha');
   live.current = null;
-  assert.equal(unsavedTasksWait(), true);
+  assert.equal(areTasksKept(), false);
   await end(new Error('Full'));
   assert.equal(waiting(), '"Alpha"');
   const [task] = strandedTasks();
@@ -142,7 +142,7 @@ await test('a task that fails after the person left waits for the next line', as
   task.again();
   await end();
   assert.equal(tries[1], tries[0]);
-  assert.equal(unsavedTasksWait(), false);
+  assert.equal(areTasksKept(), true);
 });
 
 await test('a slow read of the list does not hold the next save', async () => {
@@ -163,5 +163,5 @@ await test('a task that fails after a sign-out goes away', async () => {
   keepTasksOf('mia');
   await end(new Error('Closed'));
   assert.equal(waiting(), '');
-  assert.equal(unsavedTasksWait(), false);
+  assert.equal(areTasksKept(), true);
 });

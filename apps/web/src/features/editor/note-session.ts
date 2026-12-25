@@ -183,18 +183,19 @@ export function createNoteSession<Token>({
     readOnly: () => latest().readOnly,
     notesInUse: () => latest().notesInUse(),
     headingPath: (owed) => {
-      const { notesInUse, fileId, dailyLayout, openedSequence } = latest();
+      const source = latest();
+      const held = work.versionedSequence();
       return heading.next({
         path: name.path.current,
         text: readText(),
-        notes: notesInUse(),
-        fileId,
-        dailyLayout,
+        notes: source.notesInUse(),
+        fileId: source.fileId,
+        dailyLayout: source.dailyLayout,
         typing: name.typing(),
         edited:
           owed ||
-          note.sequence.current !==
-            (work.versionedSequence() ?? openedSequence),
+          (held === null && source.openedUnversioned) ||
+          note.sequence.current !== (held ?? source.openedSequence),
       });
     },
     queued: (entry) => latest().onQueued(entry),

@@ -69,6 +69,7 @@ export type PaletteFrame = {
   readonly taskList: string | undefined;
   readonly readOnly: boolean;
   readonly administrator: boolean;
+  readonly mayPublish: boolean;
   /** The folder that receives a new note. */
   readonly folder: string;
   /** A phone has no key to list and no sidebar to collapse. */
@@ -361,6 +362,7 @@ function viewActions({
 function pageActions({
   workspaceId,
   administrator,
+  mayPublish,
   otherWorkspaces,
   commands,
 }: PaletteFrame): readonly PaletteAction[] {
@@ -373,13 +375,17 @@ function pageActions({
       icon: trashPageGlyph,
       run: open(`/w/${workspaceId}/trash`),
     },
-    {
-      id: 'published-links',
-      label: `Go to ${publishedLinksTitle}`,
-      keywords: 'publish link share revoke reader',
-      icon: 'published-links',
-      run: open(`/w/${workspaceId}/published`),
-    },
+    ...(mayPublish
+      ? [
+          {
+            id: 'published-links',
+            label: `Go to ${publishedLinksTitle}`,
+            keywords: 'publish link share revoke reader',
+            icon: 'published-links',
+            run: open(`/w/${workspaceId}/published`),
+          } as const,
+        ]
+      : []),
     // Only an administrator manages the accounts.
     ...(administrator
       ? [

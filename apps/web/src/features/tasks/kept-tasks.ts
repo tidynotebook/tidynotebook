@@ -4,7 +4,7 @@ import {
   createTaskWords,
   findClosedTabs,
   recordKey,
-  writeRecord,
+  writeWords,
 } from '../../lib/task-words.ts';
 import {
   areTasksKept,
@@ -42,7 +42,7 @@ export function keepTasksHere(): void {
             ...(ended && { ended }),
           }));
         if (!lines.length) recorded.delete(id);
-        return writeRecord(
+        return writeWords(
           accountId,
           recordKey(accountId, id, linesSlot, linesId),
           lines.length ? lines : undefined,

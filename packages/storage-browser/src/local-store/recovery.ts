@@ -3,8 +3,7 @@
  *
  * The recovery table backs the Needs attention list: a kept copy is durable
  * change data that other views must learn about. `clearPrivateData` erases
- * one workspace partition or a whole account on sign-out, but keeps the
- * account-wide sign-out marker so reconnect sees it first.
+ * one workspace partition or a whole account on sign-out.
  * `clearIdleAccounts` erases the partitions of absent accounts that hold no
  * work when another account signs in.
  */

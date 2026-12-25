@@ -7,18 +7,18 @@
  * The words of a tab that is open now stay in that tab.
  */
 import { generateUUID } from '@tidynotebook/core';
-import { keptAccountId } from '../app/kept-account.ts';
+import { writeRecord } from '../app/kept-account.ts';
+import { readStored } from '../app/stored-value.ts';
 import { openTabCheck, syncTabKey } from '../pwa/sync-tab.ts';
-import { recordName } from './forget-task-words.ts';
 
-const prefix = `notesapp.${recordName}:`;
+const prefix = 'notesapp.task-words:';
 
 export const recordKey = (
   accountId: string,
   workspaceId: string,
   slot: string,
   id = '',
-): string => `notesapp.${recordName}:${accountId}:${workspaceId}:${slot}:${id}`;
+): string => `${prefix}${accountId}:${workspaceId}:${slot}:${id}`;
 
 function ownTab(): string | null {
   try {
@@ -29,26 +29,25 @@ function ownTab(): string | null {
 }
 
 /**
- * Writes a record, or removes it with no value. Answers false when the device
- * does not take it. A sign-out in another tab keeps no words after it.
+ * Writes the words of a field, or removes them with no value. Answers false
+ * when the device does not take them.
  */
-export function writeRecord(
+export function writeWords(
   accountId: string,
   key: string,
   value?: unknown,
 ): boolean {
-  try {
-    if (value === undefined) localStorage.removeItem(key);
-    else if (keptAccountId() !== accountId) return false;
-    else
-      localStorage.setItem(
-        key,
-        JSON.stringify({ at: Date.now(), tab: ownTab(), value }),
-      );
+  if (value === undefined) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      return false;
+    }
     return true;
-  } catch {
-    return false;
   }
+  const record = JSON.stringify({ at: Date.now(), tab: ownTab(), value });
+  writeRecord(accountId, key, record);
+  return readStored(key) === record;
 }
 
 type TaskWordsRecord = {
@@ -84,6 +83,10 @@ function recordKeys(start: string): readonly string[] {
     return [];
   }
 }
+
+/** Whether this device keeps words of an account that nobody saved. */
+export const hasTaskWords = (accountId: string): boolean =>
+  recordKeys(`${prefix}${accountId}:`).length > 0;
 
 /** The tabs that wrote words here and are closed now, as of the last look. */
 let closedTabs: ReadonlySet<string> = new Set();
@@ -140,7 +143,7 @@ export function createTaskWords<Value>(
   let taken: readonly string[] = [];
   let hasEnded = false;
 
-  const remove = (key: string): void => void writeRecord(accountId, key);
+  const remove = (key: string): void => void writeWords(accountId, key);
 
   function clear(): void {
     if (own !== null) remove(own);
@@ -186,7 +189,7 @@ export function createTaskWords<Value>(
       const text = JSON.stringify(value);
       if (key === own && text === last) return;
       // Without space, the words stay in the field and in the older record.
-      if (!writeRecord(accountId, key, value)) return;
+      if (!writeWords(accountId, key, value)) return;
       if (own !== null && own !== key) remove(own);
       taken.forEach(remove);
       taken = [];

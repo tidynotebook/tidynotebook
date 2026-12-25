@@ -10,6 +10,7 @@ import {
 import {
   cancelImport,
   importAll,
+  type ImportPlace,
   ImportCancellationPendingError,
   ResumableImportError,
   resumeImport,
@@ -90,7 +91,7 @@ export type ImportRunContext = {
   readonly choices: ImportChoices;
   /** Adds the to-dos of an export, when the person wants them. */
   readonly sender?: TaskSender | undefined;
-  readonly workspaceId: string;
+  readonly place: ImportPlace;
   readonly signal: AbortSignal;
   /** The names in use now. */
   readonly readNames: () => Promise<readonly string[]>;
@@ -105,7 +106,7 @@ export async function runImport({
   preview,
   choices,
   sender,
-  workspaceId,
+  place,
   signal,
   readNames,
   isOpen,
@@ -189,12 +190,12 @@ export async function runImport({
           run: () => {
             running('store');
             void finish(
-              error.retry ?? (() => resumeImport(workspaceId, error.importId)),
+              error.retry ?? (() => resumeImport(place, error.importId)),
             );
           },
           cancel: () => {
             running('stop');
-            void finish(() => cancelImport(workspaceId, error.importId));
+            void finish(() => cancelImport(place, error.importId));
           },
         });
       } else if (signal.aborted) back(preview.held, '');
@@ -224,7 +225,7 @@ export async function runImport({
       throw new Error('None of these files can come in.');
     }
     const { archive } = prepared;
-    return importAll(workspaceId, archive, {
+    return importAll(place, archive, {
       signal,
       onProgress: (sent) => {
         sentAll = sent === archive.size;
