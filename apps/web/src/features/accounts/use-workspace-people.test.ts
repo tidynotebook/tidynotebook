@@ -24,7 +24,7 @@ await test('a list of people that did not load is not an empty list, and loads a
   let membersLoad = false;
   let invitesLoad = false;
   t.mock.method(globalThis, 'fetch', (request: Request) => {
-    const invites = request.url.includes('/invites');
+    const invites = request.url.includes('/invitations');
     if (!(invites ? invitesLoad : membersLoad))
       return Promise.reject(new TypeError());
     return Promise.resolve(

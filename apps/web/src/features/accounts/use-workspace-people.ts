@@ -22,8 +22,7 @@ type People = {
  * The members of a workspace, and its invitations for a person who manages it.
  *
  * Each list is `null` until the server gave it, so the page never counts a list
- * that it did not read. A change of the workspaces reads both again, as after a
- * lost connection.
+ * that it did not read. A change of the workspaces reads both again.
  */
 export function useWorkspacePeople(
   workspaceId: string,
