@@ -1595,9 +1595,13 @@ export type LocalStore = {
    *
    * The check and the deletion are one transaction, so no write of another
    * tab lands between them. Answers the accounts that keep a partition.
+   *
+   * `stillSignedIn` runs in that transaction before the first deletion. When
+   * it answers `false`, another tab changed the account and nothing goes.
    */
   clearIdleAccounts(
     signedInAccountId: string | null,
+    stillSignedIn?: () => boolean,
   ): Promise<readonly string[]>;
 
   /** The current sync worker lease, or `null` when none is stored. */

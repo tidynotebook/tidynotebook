@@ -3,6 +3,7 @@ import type { Task, TaskCompletion } from '@tidynotebook/core';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
+import { createCoalescedRead } from '../../lib/coalesced-read.ts';
 import { taskZone } from '../../lib/task-zone.ts';
 import { deadlineZone, useTaskDirectory } from './task-directory.ts';
 import { keepLoadingFirstTasks } from './first-tasks.ts';
@@ -51,56 +52,63 @@ export function useTasks(workspaceId: string) {
   const lastRead = useRef<Promise<void>>(undefined);
   useEffect(() => {
     if (!store || !accountId || !role) return;
-    let current = 0;
-    function read() {
-      const version = ++current;
-      if (!store || !accountId || !role) return;
-      lastRead.current = store.tasks
-        .readView(accountId, workspaceId)
-        .then(async ({ tasks, completions, queue, source }) => {
-          const value = await tasksWithPending(
-            tasks,
-            completions,
-            queue,
-            accountId,
-            workspaceId,
-            role,
-            zoneOf,
-            Date.now(),
-          );
-          if (version !== current) return lastRead.current;
-          setView((previous) => ({
-            key,
-            tasks:
-              previous?.key === key
-                ? keepUnchanged(previous.tasks, value.tasks)
-                : value.tasks,
-            completions:
-              previous?.key === key
-                ? keepUnchanged(previous.completions, value.completions)
-                : value.completions,
-            refused: queue.filter((entry) => entry.refusal !== null).length,
-            unapplied: unappliedTaskChecks(queue),
-            source,
-          }));
-          setFailure(null);
-        })
-        .catch(() => {
-          if (version !== current) return lastRead.current;
-          setFailure(key);
-        });
-    }
-    read();
+    let stopped = false;
+    // A change of many tasks announces each one. A read for each of them read
+    // all tasks and the full queue again, and the list stayed old for long.
+    const read = createCoalescedRead(async () => {
+      try {
+        const { tasks, completions, queue, source } =
+          await store.tasks.readView(accountId, workspaceId);
+        const value = await tasksWithPending(
+          tasks,
+          completions,
+          queue,
+          accountId,
+          workspaceId,
+          role,
+          zoneOf,
+          Date.now(),
+        );
+        if (stopped) return;
+        setView((previous) => ({
+          key,
+          tasks:
+            previous?.key === key
+              ? keepUnchanged(previous.tasks, value.tasks)
+              : value.tasks,
+          completions:
+            previous?.key === key
+              ? keepUnchanged(previous.completions, value.completions)
+              : value.completions,
+          refused: queue.filter((entry) => entry.refusal !== null).length,
+          unapplied: unappliedTaskChecks(queue),
+          source,
+        }));
+        setFailure(null);
+      } catch {
+        if (!stopped) setFailure(key);
+      }
+    });
+    const ask = () => {
+      read.ask();
+      // After a stop, the read of the next effect shows the change.
+      lastRead.current = read
+        .seen()
+        .then(() => (stopped ? lastRead.current : undefined));
+    };
+    ask();
     const off = store.subscribe((change) => {
       if (
         change.accountId === accountId &&
         change.workspaceId === workspaceId &&
         ['queue', 'task', 'reset'].includes(change.kind)
       )
-        read();
+        ask();
     });
     return () => {
-      ++current;
+      stopped = true;
+      lastRead.current = undefined;
+      read.stop();
       off();
     };
   }, [key, workspaceId, accountId, store, role, zoneOf]);

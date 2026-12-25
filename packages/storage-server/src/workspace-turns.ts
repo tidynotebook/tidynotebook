@@ -2,12 +2,19 @@
  * The work that a server does after its start on the notes of a workspace.
  *
  * One process works on one batch at a time, and the workspaces that wait take
- * turns, so a large workspace holds up no other. A stop loses one batch at
- * most.
+ * turns, so a large workspace holds up no other. Work whose answer a person
+ * waits for goes before the other work, which still gets its share. A stop loses
+ * one batch at most.
  */
 import { setTimeout as pause } from 'node:timers/promises';
 import { isOperationalError } from '@tidynotebook/core';
 import { WorkspaceUnavailableError } from './workspace-store/errors.ts';
+
+/** The kinds of work that a request waits for. */
+const awaitedKinds: ReadonlySet<string> = new Set(['tags']);
+
+/** The most batches of awaited work in a row while other work waits. */
+const awaitedInRow = 4;
 
 /** Does one batch, and answers whether more work can follow. */
 type Batch = () => Promise<boolean>;
@@ -45,12 +52,26 @@ export function createWorkspaceTurns(restMs: number): WorkspaceTurns {
   const turns = new Map<string, Turn>();
   let working = Promise.resolve();
   let stopped = false;
+  let inRow = 0;
+
+  /** The next turn: the awaited work first, but not without end. */
+  const nextTurn = (): [string, Turn] | undefined => {
+    const waiting = [...turns];
+    const awaited = waiting.find(([, { kind }]) => awaitedKinds.has(kind));
+    const other = waiting.find(([, { kind }]) => !awaitedKinds.has(kind));
+    if (awaited === undefined || other === undefined || inRow >= awaitedInRow) {
+      inRow = 0;
+      return other ?? awaited;
+    }
+    inRow += 1;
+    return awaited;
+  };
 
   const work = async (): Promise<void> => {
     for (;;) {
-      const next = turns.entries().next();
-      if (next.done === true) return;
-      const [key, turn] = next.value;
+      const next = nextTurn();
+      if (next === undefined) return;
+      const [key, turn] = next;
       let more = false;
       try {
         if (!stopped) more = await turn.batch();

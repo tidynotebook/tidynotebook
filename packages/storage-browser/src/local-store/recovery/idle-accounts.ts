@@ -123,10 +123,14 @@ export type IdleAccountsCleared = {
 export async function clearIdlePartitions(
   ctx: LocalStoreContext,
   signedInAccountId: string | null,
+  stillSignedIn: () => boolean = () => true,
 ): Promise<IdleAccountsCleared> {
   const kept: string[] = [];
   const cleared: { accountId: string; workspaceId: string }[] = [];
   const partitions = await partitionsOfOthers(ctx, signedInAccountId);
+  // The read above ends when this transaction holds the tables. So an account
+  // that another tab opens after this answer writes its data after the removal.
+  if (!stillSignedIn()) return { kept, cleared };
   for (const [accountId, workspaces] of partitions) {
     let keeps = false;
     for (const workspaceId of workspaces) {
