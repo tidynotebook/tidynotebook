@@ -7,6 +7,7 @@ import {
 } from '../object-store/index.ts';
 import { withWorkspaceLockAllowance } from '../pool.ts';
 import { isDigest, isUuid } from './identifiers.ts';
+import { abandonedAfterMs, lostImageWaitMs } from './lost-images.ts';
 import type { AttachmentStore } from './port.ts';
 
 /** How many queued objects of deleted workspaces one reclaim batch takes. */
@@ -60,6 +61,17 @@ async function reclaimDeletedWorkspaces(
   }
 }
 
+async function holdsBytes(
+  objects: ObjectStore,
+  { workspace_id: id, digest }: { workspace_id: string; digest: string },
+): Promise<boolean> {
+  return (
+    isUuid(id) &&
+    isDigest(digest) &&
+    (await objects.size(attachmentKey(id, digest))) !== null
+  );
+}
+
 /**
  * The deletion of attachment bytes.
  *
@@ -73,7 +85,7 @@ export function attachmentReclaim(
 ): Pick<AttachmentStore, 'reclaimAttachments'> {
   return {
     async reclaimAttachments(now: Date): Promise<number> {
-      const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      const cutoff = new Date(now.getTime() - abandonedAfterMs);
       let client: pg.PoolClient;
       try {
         client = await pool.connect();
@@ -82,9 +94,18 @@ export function attachmentReclaim(
       }
 
       try {
-        const candidatesResult = await client.query(
-          'SELECT id, workspace_id, digest, state FROM public.notesapp_reclaim_attachments($1) /* not null: id, workspace_id, digest */',
-          [cutoff],
+        const listed = (before: Date) =>
+          client.query(
+            'SELECT id, workspace_id, digest, state FROM public.notesapp_reclaim_attachments($1) /* not null: id, workspace_id, digest */',
+            [before],
+          );
+        const candidatesResult = await listed(cutoff);
+        const waited = new Set(
+          candidatesResult.rows.some(({ state }) => state === 'temporary')
+            ? (
+                await listed(new Date(now.getTime() - lostImageWaitMs))
+              ).rows.map(({ id }) => id)
+            : [],
         );
 
         let count = 0;
@@ -131,10 +152,21 @@ export function attachmentReclaim(
               [candidate.workspace_id, candidate.digest],
             );
 
+            const isLastOfDigest = !digestStillUsed.rows[0]?.exists;
+            if (
+              isLastOfDigest &&
+              candidate.state === 'temporary' &&
+              !waited.has(candidate.id) &&
+              (await holdsBytes(objects, candidate))
+            ) {
+              await client.query('rollback');
+              continue;
+            }
+
             if (isUuid(candidate.id))
               await objects.remove(stagingKey(candidate.id));
             if (
-              !digestStillUsed.rows[0]?.exists &&
+              isLastOfDigest &&
               isDigest(candidate.digest) &&
               isUuid(candidate.workspace_id)
             ) {

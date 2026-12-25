@@ -209,7 +209,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 172
+      "size": 167
     },
     {
       "rule": "max-lines-per-function",
@@ -805,7 +805,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 839
+      "size": 826
     },
     {
       "rule": "complexity",

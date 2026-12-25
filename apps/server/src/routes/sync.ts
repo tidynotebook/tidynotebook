@@ -25,6 +25,7 @@ import {
   unwrapDomain,
 } from '../plugins/problem.ts';
 import { readOptionalText, readText } from './files.ts';
+import { createLostWorkHandlers } from './lost-work.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -89,12 +90,21 @@ function recordBody(change: SyncChange) {
   };
 }
 
+/** What this server can do for a device after a restore from a backup. */
+const lostWorkSupport = {
+  workspaceRecovery: true,
+  versionChecks: true,
+  taskReturns: true,
+  imageReturns: true,
+};
+
 /** Builds the snapshot and incremental sync handlers. */
 export function createSyncHandlers(
   store: WorkspaceStore,
   noticeProtocols: () => readonly string[],
 ): HandlerMap {
   return {
+    ...createLostWorkHandlers(store),
     // The versions are a fact of the build, not of an account, so the answer
     // reads no session and no store. The client reads it before a push or a
     // pull.
@@ -108,7 +118,7 @@ export function createSyncHandlers(
           versions: [...supportedSyncVersions],
           snapshotRevisionBatches: true,
           cursorMarks: true,
-          workspaceRecovery: true,
+          ...lostWorkSupport,
           notificationProtocols: [],
           ...(noticeProtocols().length > 0
             ? { liveNotificationProtocol: noticeProtocols()[0] }

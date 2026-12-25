@@ -40,6 +40,21 @@ properties:
     description: >-
       Whether this server can make a lost workspace again and states how an
       access to a workspace ended.
+  versionChecks:
+    type: boolean
+    readOnly: true
+    description: Whether this server answers which versions of files it has.
+  taskReturns:
+    type: boolean
+    readOnly: true
+    description: >-
+      Whether this server takes back the tasks that a device kept when the
+      server lost their newer state.
+  imageReturns:
+    type: boolean
+    readOnly: true
+    description: >-
+      Whether this server finds the bytes of images whose records it lost.
   liveNotificationProtocol:
     allOf:
       - $ref: './LiveSyncNoticeProtocol.yaml'

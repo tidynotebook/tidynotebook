@@ -20,6 +20,10 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null];
     row: { purged_file_ids: (string)[]; purged_revision_ids: (string)[]; reclaimed_bytes: string | null; unreferenced_object_ids: (string | null)[] | null; };
   };
+  "SELECT DISTINCT ON (ao.digest, ao.state, used.in_use)\n                    ao.digest, ao.id, ao.state, used.in_use\n             FROM attachment_objects ao\n             CROSS JOIN LATERAL (\n               SELECT EXISTS (\n                 SELECT 1 FROM contents c\n                 WHERE c.workspace_id = ao.workspace_id AND c.object_id = ao.id\n               ) AS in_use\n             ) used\n             WHERE ao.workspace_id = $1 AND ao.digest = ANY($2::text[]) /* not null: in_use */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { digest: string; id: string; state: "temporary" | "finalized" | "unavailable"; in_use: boolean; };
+  };
   "SELECT coalesce(sum(size), 0) as bytes\n           FROM public.contents c\n           WHERE c.workspace_id = $1\n             AND c.digest = ANY($2::text[])\n             AND NOT EXISTS (\n               SELECT 1 FROM public.revisions r\n               WHERE r.workspace_id = $1\n                 AND r.content_digest = c.digest\n                 AND NOT (r.file_id = ANY($3::uuid[]))\n             )": {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: { bytes: string | null; };
@@ -138,6 +142,14 @@ export type Queries = {
   };
   "delete from snapshots where token_hash = any($1)": {
     values: readonly [readonly (string | null)[] | null];
+    row: {  };
+  };
+  "delete from task_completions where workspace_id = $1 and id = $2": {
+    values: readonly [string | null, string | null];
+    row: {  };
+  };
+  "delete from task_reminders where workspace_id = $1 and task_id = $2\n          and id = any($3::uuid[])": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null];
     row: {  };
   };
   "delete from task_reminders where workspace_id=$1 and task_id=$2 and id=any($3::uuid[])": {
@@ -428,6 +440,10 @@ export type Queries = {
     values: readonly [Date | string | null];
     row: { client_id: string; };
   };
+  "select client_id from notesapp_account_connected_apps() /* not null: client_id */": {
+    values: readonly [];
+    row: { client_id: string; };
+  };
   "select client_id, account_id, can_write from note_client_bindings\n        where workspace_id = $1 and file_id = $2 and epoch = $3 and client_id = any($4::bigint[])": {
     values: readonly [string | null, string | null, number | null, readonly (string | number | bigint | null)[] | null];
     row: { client_id: string; account_id: string; can_write: boolean; };
@@ -499,6 +515,10 @@ export type Queries = {
   "select distinct time_zone from account_preferences where time_zone is not null and not exists (select from pg_catalog.pg_timezone_names where name=time_zone) /* not null: time_zone */": {
     values: readonly [];
     row: { time_zone: string; };
+  };
+  "select entity_id from sync_changes where workspace_id = $1\n        and entity_kind = 'task_purge' and entity_id = any($2::uuid[])": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { entity_id: string; };
   };
   "select exists (\n       select 1 from workspace_welcome_notes n\n       join workspaces w on w.id = n.workspace_id and w.personal\n       join memberships m on m.workspace_id = w.id and m.role = 'owner'\n       where n.workspace_id = $1 and n.completed_at is null\n         and m.account_id = $2\n         and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')\n     ) as pending /* not null: pending */": {
     values: readonly [string | null, string | null];
@@ -1340,8 +1360,20 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null];
     row: { generation: string | null; };
   };
+  "update task_reminders set occurrence_id = $4, spent = $5\n        where workspace_id = $1 and task_id = $2 and id = $3": {
+    values: readonly [string | null, string | null, string | null, string | null, boolean | null];
+    row: {  };
+  };
   "update task_reminders set occurrence_id=$3\n         where workspace_id=$1 and task_id=$2 and id=any($4::uuid[])": {
     values: readonly [string | null, string | null, string | null, readonly (string | null)[] | null];
+    row: {  };
+  };
+  "update task_reminders set spent = false\n      where workspace_id = $1 and task_id = $2 and kind <> 'absolute' and spent": {
+    values: readonly [string | null, string | null];
+    row: {  };
+  };
+  "update task_reminders set spent = true where workspace_id = $1\n            and task_id = $2 and id = any($3::uuid[])": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null];
     row: {  };
   };
   "update workspace_welcome_notes\n         set completed_at = case when $2::text is null then now() else null end,\n             failure_code = $2, attempted_at = now()\n         where workspace_id = $1 and completed_at is null": {
@@ -1368,7 +1400,7 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: { closed: boolean | null; };
   };
-  "with history as (\n       select revision, command, changed_fields,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen') or (command='edit' and changed_fields ?| array['due','description']))\n     ), latest as (\n       select coalesce(max(revision) filter (where command='complete' and remaining>0),0) as completed from history\n     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,\n              coalesce(bool_or(changed_fields ? 'description'),false) as description\n       from history, latest where command='edit' and revision > completed": {
+  "with history as (\n       select revision, command, changed_fields,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 when 'return'\n             then jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].completionIds'))\n                - jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].removedIds')) else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen','return') or (command='edit' and changed_fields ?| array['due','description']))\n     ), latest as (\n       select coalesce(max(revision) filter (where command in ('complete','return') and remaining>0),0) as completed from history\n     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,\n              coalesce(bool_or(changed_fields ? 'description'),false) as description\n       from history, latest where command in ('edit','return') and revision > completed": {
     values: readonly [string | null, string | null];
     row: { due: boolean | null; description: boolean | null; };
   };

@@ -100,6 +100,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_tasks_count.yaml'
   /api/workspaces/{workspaceId}/tasks/assignees:
     $ref: './paths/api_workspaces_workspaceId_tasks_assignees.yaml'
+  /api/workspaces/{workspaceId}/tasks/return:
+    $ref: './paths/api_workspaces_workspaceId_tasks_return.yaml'
   /api/workspaces/{workspaceId}/tasks/batch:
     $ref: './paths/api_workspaces_workspaceId_tasks_batch.yaml'
   /api/workspaces/{workspaceId}/tasks:
@@ -286,6 +288,10 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_sync_snapshots.yaml'
   /api/workspaces/{workspaceId}/sync/snapshots/{token}:
     $ref: './paths/api_workspaces_workspaceId_sync_snapshots_token.yaml'
+  /api/workspaces/{workspaceId}/sync/versions:
+    $ref: './paths/api_workspaces_workspaceId_sync_versions.yaml'
+  /api/workspaces/{workspaceId}/sync/images:
+    $ref: './paths/api_workspaces_workspaceId_sync_images.yaml'
   /api/workspaces/{workspaceId}/sync/revisions:
     $ref: './paths/api_workspaces_workspaceId_sync_revisions.yaml'
   /api/workspaces/{workspaceId}/sync/changes:

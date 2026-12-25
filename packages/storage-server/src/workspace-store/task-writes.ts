@@ -33,7 +33,7 @@ import type { RepositoryContext } from './context.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { taskProjection, completionProjection } from './task-projections.ts';
 
-interface TaskRow {
+export interface TaskRow {
   task: Task;
   field_revisions: Partial<Record<TaskEditField, number>>;
 }
@@ -65,7 +65,7 @@ function taskReceipt(result: TaskWriteResult) {
   return { taskResult: result };
 }
 
-async function taskWithSourceKey(
+export async function taskWithSourceKey(
   ctx: RepositoryContext,
   clientId: string,
   key: string,
@@ -79,19 +79,23 @@ async function taskWithSourceKey(
 
 async function editedAfterCompletion(ctx: RepositoryContext, taskId: string) {
   // A reopen removes the latest completion. In reverse revision order, each
-  // reopen cancels a complete before the query reaches the remaining ones.
+  // reopen cancels a complete before the query reaches the remaining ones. A
+  // return with completions counts as their completes, and any other return as
+  // an edit.
   const result = await ctx.client.query(
     `with history as (
        select revision, command, changed_fields,
-         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)
+         sum(case command when 'complete' then 1 when 'reopen' then -1 when 'return'
+             then jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].completionIds'))
+                - jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].removedIds')) else 0 end)
            over (order by revision desc) as remaining
        from task_events where workspace_id=$1 and task_id=$2
-         and (command in ('complete','reopen') or (command='edit' and changed_fields ?| array['due','description']))
+         and (command in ('complete','reopen','return') or (command='edit' and changed_fields ?| array['due','description']))
      ), latest as (
-       select coalesce(max(revision) filter (where command='complete' and remaining>0),0) as completed from history
+       select coalesce(max(revision) filter (where command in ('complete','return') and remaining>0),0) as completed from history
      ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,
               coalesce(bool_or(changed_fields ? 'description'),false) as description
-       from history, latest where command='edit' and revision > completed`,
+       from history, latest where command in ('edit','return') and revision > completed`,
     [ctx.workspaceId, taskId],
   );
   const edited = result.rows[0];
@@ -272,7 +276,27 @@ async function nextChange(
   }
 }
 
-async function persistTask(
+/** A return can mute a reminder, and only for the time that it had then. */
+async function planAgain(
+  { client, workspaceId }: RepositoryContext,
+  task: Task,
+  previous: Task,
+) {
+  if (
+    task.reminders.every(({ kind }) => kind === 'absolute') ||
+    (previous.occurrenceId === task.occurrenceId &&
+      previous.assigneeId === task.assigneeId &&
+      JSON.stringify(previous.due) === JSON.stringify(task.due))
+  )
+    return;
+  await client.query(
+    `update task_reminders set spent = false
+      where workspace_id = $1 and task_id = $2 and kind <> 'absolute' and spent`,
+    [workspaceId, task.id],
+  );
+}
+
+export async function persistTask(
   ctx: RepositoryContext,
   task: Task,
   changed: readonly string[],
@@ -319,6 +343,7 @@ async function persistTask(
       createdByGrant: task.createdByGrant,
     });
   }
+  if (previous) await planAgain(ctx, task, previous.task);
   if (!changed.includes('reminders')) return;
   const kept = new Set(task.reminders.map((r) => r.id));
   const removed =

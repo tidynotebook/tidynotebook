@@ -8735,6 +8735,136 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/sync/images": {
+      "post": {
+        "operationId": "findImages",
+        "x-notesapp-internal": true,
+        "summary": "Ask for images whose records the server lost.",
+        "description": "The app asks for the images that it knows and that the server does not name after a restore from a backup. When the file store still has the bytes, the answer names an attachment object, and the app finalizes it as after an upload.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "digests"
+                ],
+                "properties": {
+                  "digests": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/components/schemas/ContentDigest"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One answer for each digest, in the order of the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "images"
+                  ],
+                  "properties": {
+                    "images": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "digest",
+                          "state"
+                        ],
+                        "properties": {
+                          "digest": {
+                            "$ref": "#/components/schemas/ContentDigest"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "`later` means that this request read enough. The app asks again for the image.",
+                            "enum": [
+                              "found",
+                              "missing",
+                              "later"
+                            ]
+                          },
+                          "objectId": {
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/Uuid"
+                              }
+                            ],
+                            "description": "The object to finalize. Only for `found`."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceBusy"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/sync/revisions": {
       "get": {
         "operationId": "getSnapshotRevisions",
@@ -8899,6 +9029,125 @@
           },
           "503": {
             "$ref": "#/components/responses/SyncProtocolUnsupported"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/sync/versions": {
+      "post": {
+        "operationId": "checkVersions",
+        "x-notesapp-internal": true,
+        "summary": "Ask which versions of files the server has.",
+        "description": "The app asks about the versions that it kept when the server came back from a backup. The answer holds one state for each version, in the order of the request. It changes nothing.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "versions"
+                ],
+                "properties": {
+                  "versions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "description": "One version of one file.",
+                      "additionalProperties": false,
+                      "required": [
+                        "fileId",
+                        "revisionId"
+                      ],
+                      "properties": {
+                        "fileId": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "revisionId": {
+                          "$ref": "#/components/schemas/Uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The state of each version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "states"
+                  ],
+                  "properties": {
+                    "states": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "`purged` means that somebody deleted the file for good. `unknown` means that this workspace does not have the version.",
+                        "enum": [
+                          "known",
+                          "purged",
+                          "unknown"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -9931,6 +10180,381 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/return": {
+      "post": {
+        "operationId": "returnTasks",
+        "x-notesapp-internal": true,
+        "summary": "Give back tasks that the server lost.",
+        "description": "The app sends the tasks that it kept when the server came back from a backup. The server joins each one with its own state. A part of a task that somebody changed after the device last read the task stays as it is. Repeat a request to retry it. A repeated request changes nothing.",
+        "tags": [
+          "tasks"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "deviceId",
+                  "tasks"
+                ],
+                "properties": {
+                  "deviceId": {
+                    "$ref": "#/components/schemas/DeviceId"
+                  },
+                  "tasks": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "description": "One task as the server gave it to the device.",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "pattern": "^[^\\r\\n]+$"
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 10000
+                        },
+                        "due": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/TaskDue"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "priority": {
+                          "type": "integer",
+                          "enum": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ]
+                        },
+                        "assigneeId": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/Uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "repeat": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/TaskRepeat"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "occurrenceId": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "position": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "completed"
+                          ]
+                        },
+                        "source": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "description": "The source of the task.",
+                              "additionalProperties": false,
+                              "properties": {
+                                "url": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2048,
+                                      "format": "uri"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "key": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 1024
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "clientId": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "key",
+                                "clientId"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reminders": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "$ref": "#/components/schemas/TaskReminder"
+                          }
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "minLength": 20,
+                          "maxLength": 64,
+                          "format": "date-time"
+                        },
+                        "completions": {
+                          "type": "array",
+                          "description": "All completions of this task that the device had, also the ones that the server has. When there are more than 100, the ones that the server does not have go first.",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "description": "One completed occurrence of this task.",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "$ref": "#/components/schemas/Uuid"
+                              },
+                              "occurrenceId": {
+                                "$ref": "#/components/schemas/Uuid"
+                              },
+                              "due": {
+                                "oneOf": [
+                                  {
+                                    "$ref": "#/components/schemas/TaskDue"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "completedAt": {
+                                "type": "string",
+                                "minLength": 20,
+                                "maxLength": 64,
+                                "format": "date-time"
+                              },
+                              "checkedSteps": {
+                                "description": "The numbers of the steps that the completion unchecked.",
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 10000,
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9999
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "occurrenceId",
+                              "due",
+                              "completedAt"
+                            ]
+                          }
+                        },
+                        "reopened": {
+                          "type": "array",
+                          "description": "Completions that the server has, and that somebody took back before the server lost its newer state.",
+                          "maxItems": 100,
+                          "items": {
+                            "$ref": "#/components/schemas/Uuid"
+                          }
+                        },
+                        "knownFor": {
+                          "type": "integer",
+                          "description": "How many milliseconds ago the device last knew that this state was the newest one.",
+                          "minimum": 0,
+                          "maximum": 1000000000000
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "due",
+                        "priority",
+                        "assigneeId",
+                        "repeat",
+                        "occurrenceId",
+                        "position",
+                        "revision",
+                        "state",
+                        "source",
+                        "reminders",
+                        "completions",
+                        "reopened",
+                        "knownFor"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result for each task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "results"
+                  ],
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "What the server did with one task.",
+                        "additionalProperties": false,
+                        "properties": {
+                          "taskId": {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          "result": {
+                            "type": "string",
+                            "description": "`purged` means that somebody deleted the task for good. `expired` means that the server does not have the task, and that the device read it too long ago to know if somebody deleted it. `refused` means that the server cannot store the task. The device keeps the task in these two cases.",
+                            "enum": [
+                              "returned",
+                              "unchanged",
+                              "purged",
+                              "expired",
+                              "refused"
+                            ]
+                          },
+                          "task": {
+                            "$ref": "#/components/schemas/WorkspaceTask"
+                          },
+                          "conflicts": {
+                            "type": "array",
+                            "description": "The sent texts that the task did not get, because somebody wrote a later text on the server.",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "title",
+                                "description"
+                              ]
+                            }
+                          },
+                          "completionIds": {
+                            "type": "array",
+                            "description": "The sent completions that the server has now.",
+                            "items": {
+                              "$ref": "#/components/schemas/Uuid"
+                            }
+                          }
+                        },
+                        "required": [
+                          "taskId",
+                          "result"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
@@ -23309,6 +23933,21 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether this server can make a lost workspace again and states how an access to a workspace ended."
+          },
+          "versionChecks": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server answers which versions of files it has."
+          },
+          "taskReturns": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server takes back the tasks that a device kept when the server lost their newer state."
+          },
+          "imageReturns": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server finds the bytes of images whose records it lost."
           },
           "liveNotificationProtocol": {
             "allOf": [
