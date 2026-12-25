@@ -89,6 +89,10 @@ export function createTaskCommands({
         operation: 'updateTask',
         taskId: task.id,
         body: { ...ids(mutationId), seenRevision: task.revision, command },
+        ...(command.kind === 'edit' &&
+          command.fields.description !== undefined && {
+            before: task.description,
+          }),
       },
       follows,
       task.counted,

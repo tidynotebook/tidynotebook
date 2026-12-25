@@ -237,7 +237,8 @@ async function setUp(
       );
       assert.ok(row);
       faults.delete(mutationId);
-      return applyTaskAgain(store, ...area, 'owner', row);
+      const again = await applyTaskAgain(store, ...area, 'owner', row);
+      return again.mutationId;
     },
     discard: (mutationId: string) =>
       store.tasks.resolve(...area, mutationId, null),
