@@ -26,6 +26,7 @@ import {
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
+import { joinDraftWork } from './draft-work.ts';
 import { queueRowsOf } from './parked.ts';
 import { showRestored } from './restored-name.ts';
 import {
@@ -154,6 +155,7 @@ async function takeWork(
 ): Promise<string | null> {
   const { serverOrigin, accountId, workspaceId, fileId } = key;
   const renames = saves.filter(({ input }) => input.revisions.every(isRename));
+  await joinDraftWork(ctx, key);
   // The words are read first. A restore that leaves makes each draft a deleted
   // one, and the words of a deleted draft count for nothing.
   const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);

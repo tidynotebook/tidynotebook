@@ -94,7 +94,16 @@ export type Draft = {
    * the text of the draft would remove them.
    */
   readonly seenVector?: Uint8Array | null | undefined;
+  /**
+   * The document of the editor, stated with `seenVector`. The store keeps it
+   * until the stored document has all of it, also when a later write of the
+   * same draft does not state it.
+   */
+  readonly work?: DraftWork | null | undefined;
 };
+
+/** Work for the stored document of one generation. */
+export type DraftWork = { readonly epoch: number; readonly bytes: Uint8Array };
 
 /**
  * Where one queued mutation stands.
@@ -639,6 +648,11 @@ export type SnapshotRevision = {
 export type NoteDocument = {
   readonly bytes: Uint8Array;
   readonly epoch: number;
+  /**
+   * Work of a draft that the stored document lacks, when the text of the read
+   * holds it. The open joins it, and the editor writes it to the store.
+   */
+  readonly work?: Uint8Array | undefined;
 };
 
 /**

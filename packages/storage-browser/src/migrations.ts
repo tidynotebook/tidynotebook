@@ -12,7 +12,11 @@
  * and read-only server content, which is better than editing on top of records
  * whose shape is unknown.
  */
-import { LocalStorageError, type QueueState } from '@tidynotebook/sync';
+import {
+  LocalStorageError,
+  type DraftWork,
+  type QueueState,
+} from '@tidynotebook/sync';
 import {
   isNoteRefusal,
   type ChangesetInput,
@@ -89,6 +93,16 @@ export function validateDraft(value: unknown): DraftRow {
     savedAt: text(row, 'savedAt', 'draft'),
     documentVector: addedBytes(row, 'documentVector', 'draft'),
     seenVector: addedBytes(row, 'seenVector', 'draft'),
+    work: validateDraftWork(row['work']),
+  };
+}
+
+function validateDraftWork(value: unknown): DraftWork | null {
+  if (value === undefined || value === null) return null;
+  const work = object(value, 'draft');
+  return {
+    epoch: count(work, 'epoch', 'draft'),
+    bytes: byteString(work, 'bytes', 'draft'),
   };
 }
 

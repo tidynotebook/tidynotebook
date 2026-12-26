@@ -94,6 +94,21 @@ export function readDocumentText(document: Uint8Array): string {
   return text;
 }
 
+/**
+ * The text of the insertions that `seen` names, without all that the document
+ * deleted.
+ */
+export function readSeenText(document: Uint8Array, seen: Uint8Array): string {
+  const doc = loadDocument(document);
+  const { ds } = Y.snapshot(doc);
+  const shown = Y.createSnapshot(ds, Y.decodeStateVector(seen));
+  const copy = doc.getText('seen');
+  copy.applyDelta(doc.getText(noteTextRoot).toDelta(shown));
+  const text = copy.toJSON();
+  doc.destroy();
+  return text;
+}
+
 /** The state vector of a document, which names every insertion it holds. */
 export function documentStateVector(document: Uint8Array): Uint8Array {
   return Y.encodeStateVectorFromUpdate(document);

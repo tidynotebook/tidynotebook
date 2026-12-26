@@ -99,6 +99,23 @@ async function removeLateDraft(
   }
 }
 
+/**
+ * States that the document now holds the draft that this editor opened. No key
+ * goes to the store before it, because a draft that states no document hides
+ * each later key from the next open.
+ */
+async function stateDraft(
+  { store, openedDraft }: NoteSource,
+  draft: Draft,
+): Promise<void> {
+  if (!openedDraft) return;
+  try {
+    await store.saveDraft(draft, true);
+  } catch {
+    // The draft stays as it was, and the next draft write states it.
+  }
+}
+
 /** Merges work into the stored document, as `mergeNoteWork` does. */
 async function mergeWork(
   { store, accountId, workspaceId, fileId }: NoteSource,
@@ -157,6 +174,16 @@ export function createNoteDocument({
     };
   };
 
+  const boundNote = () => closed?.bound ?? screen.noteRef.current;
+  const stateVector = (): Uint8Array =>
+    closed?.vector ?? screen.noteRef.current.stateVector();
+  // The store does not hold the words of a draft that states only what its
+  // editor had, so the draft takes the whole document with it.
+  const withWords = (draft: Draft): Draft =>
+    draft.seenVector
+      ? { ...draft, work: { epoch: note.epoch, bytes: boundNote().work() } }
+      : draft;
+
   const work = createNoteWork({
     takeWork: () => {
       const before = waiting;
@@ -164,8 +191,8 @@ export function createNoteDocument({
       if (closed !== null) return before;
       return joined(before, screen.noteRef.current.takeLocalWork());
     },
-    wholeWork: () => (closed?.bound ?? screen.noteRef.current).work(),
-    stateVector: () => closed?.vector ?? screen.noteRef.current.stateVector(),
+    wholeWork: () => boundNote().work(),
+    stateVector,
     holds: documentHolds,
     sequence: () => note.sequence.current,
     draft: draftNow,
@@ -198,7 +225,7 @@ export function createNoteDocument({
     },
     stored: () => stored,
     merge: (bytes) => mergeWork(source(), note.epoch, bytes, true, stored),
-    saveDraft: (draft) => source().store.saveDraft(draft, stored),
+    saveDraft: (draft) => source().store.saveDraft(withWords(draft), stored),
     remove: (draft) => removeLateDraft(source().store, draft),
     checkpoint: (draft) =>
       source().readOnly
@@ -214,32 +241,19 @@ export function createNoteDocument({
     frame,
   });
 
-  /**
-   * States that the document now holds the draft that this editor opened. No
-   * key goes to the store before it, because a draft that states no document
-   * hides each later key from the next open.
-   */
-  const stateDraft = async (draft: Draft): Promise<void> => {
-    if (!source().openedDraft || work.frozen()) return;
-    try {
-      await source().store.saveDraft(draft, stored);
-    } catch {
-      // The draft stays as it was, and the next draft write states it.
-    }
-  };
-
   /** Writes the words that no version holds in one draft, and nothing later. */
   const giveUp = (): void => {
     const held = work.versionedSequence() ?? source().openedSequence;
     // The store runs its writes in their order, so the document holds each
     // work that it was asked to take before this draft.
     const states = start === 'held' && waiting === null && !work.lost();
+    const draft = draftNow(note.deleted);
     if (!work.frozen() && note.sequence.current > held)
       source()
         .store.saveDraft(
           states
-            ? stating(draftNow(note.deleted), closed?.vector)
-            : { ...draftNow(note.deleted), seenVector: closed?.vector },
+            ? stating(draft, closed?.vector)
+            : withWords({ ...draft, seenVector: stateVector() }),
           stored,
         )
         .catch(() => {
@@ -263,7 +277,7 @@ export function createNoteDocument({
           () => {
             stored = true;
             start = 'held';
-            return stateDraft(draft);
+            return work.frozen() ? undefined : stateDraft(source(), draft);
           },
           (failure: unknown) => {
             start = 'failed';
