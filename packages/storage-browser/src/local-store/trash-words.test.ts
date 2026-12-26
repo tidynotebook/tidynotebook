@@ -202,6 +202,22 @@ async function device(t: TestContext) {
     assert.equal(await all.modify({ documentVector: null }), 1);
     db.close();
   };
+  /** Gives a version another parent, as no code does it. */
+  const nameParent = async (
+    revisionId: string,
+    parentId: string,
+  ): Promise<void> => {
+    const { db, tables } = createDatabase(defaultDatabaseName, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    await db.open();
+    const versions = tables.checkpoints.filter(
+      (one) => one.revisionId === revisionId,
+    );
+    assert.equal(await versions.modify({ parents: [parentId] }), 1);
+    db.close();
+  };
   /** A full download that names no note, because the note is in Trash. */
   const leaveOut = async (cursor: string): Promise<void> => {
     read = Number(cursor);
@@ -238,6 +254,7 @@ async function device(t: TestContext) {
     asEarlier,
     asEarlierDraft,
     renameEarlier,
+    nameParent,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
       const cached = await from.readCachedNote(...note);
@@ -915,6 +932,34 @@ await test('two new names of an earlier version keep the words of a draft', asyn
     }
   }
 });
+
+await test('a new name of an earlier version keeps no draft that the note holds', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  const rename = await d.renameEarlier('Text mine');
+  await d.change('Text mine and more', 'Plan.md');
+  await d.store.acknowledge('me', [answer(rename, '1', false)]);
+  assert.equal(await d.store.readDraft(...place, 'copy'), null);
+  const opened = await d.store.readCachedNote(...note);
+  assert.equal(opened?.stale, false);
+  assert.equal(opened.text, 'Text mine and more');
+});
+
+await test(
+  'two versions that name each other do not stop the feed',
+  { timeout: 10_000 },
+  async (t) => {
+    const d = await device(t);
+    const first = await d.renameEarlier('Text mine');
+    const second = await d.renameEarlier('Text mine', 'Newer.md');
+    const [firstId, secondId] = [first, second].map(
+      ({ input }) => input.revisions[0]?.id ?? '',
+    );
+    await d.nameParent(firstId ?? '', secondId ?? '');
+    await d.feed('trash', true);
+    assert.equal((await d.store.readCachedNote(...note))?.deleted, true);
+  },
+);
 
 for (const isRenamed of [false, true])
   await test(`a draft with nothing new goes when another device changes the note${isRenamed ? ' and this one names it' : ''}`, async (t) => {

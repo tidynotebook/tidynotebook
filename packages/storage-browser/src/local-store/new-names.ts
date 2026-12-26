@@ -66,19 +66,28 @@ export async function proveWaitingVersion(
   revisionId: string | null | undefined,
 ): Promise<void> {
   if (file === null) return;
-  const version = await versionOf(ctx, file, revisionId ?? undefined);
-  if (version === null || version.accepted) return;
-  await proveWaitingVersion(ctx, file, version.parents[0]);
+  const waiting: CheckpointRow[] = [];
+  const seen = new Set<string>();
+  let version = await versionOf(ctx, file, revisionId ?? undefined);
+  // A version that comes again is a corrupt graph, as in `expectedHeadOfParent`.
+  while (version?.accepted === false && !seen.has(version.revisionId)) {
+    seen.add(version.revisionId);
+    waiting.push(version);
+    version = await versionOf(ctx, file, version.parents[0]);
+  }
   const { tables } = ctx;
-  const { serverOrigin, accountId, workspaceId, mutationId } = version;
-  const stored: unknown = await tables.queue.get([
-    serverOrigin,
-    accountId,
-    workspaceId,
-    mutationId,
-  ]);
-  if (stored === undefined) return;
-  const { input } = validateQueueRow(stored);
-  const proven = await provenVersion(ctx, file, version, input);
-  if (proven !== version) await tables.checkpoints.put(proven);
+  // The text of a version is compared with that of its corrected parent.
+  for (const one of waiting.reverse()) {
+    const { serverOrigin, accountId, workspaceId, mutationId } = one;
+    const stored: unknown = await tables.queue.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      mutationId,
+    ]);
+    if (stored === undefined) continue;
+    const { input } = validateQueueRow(stored);
+    const proven = await provenVersion(ctx, file, one, input);
+    if (proven !== one) await tables.checkpoints.put(proven);
+  }
 }
