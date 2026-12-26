@@ -105,7 +105,7 @@ export function useTaskList(input: TaskListInput) {
   const selection = useTaskSelection(
     workspaceId,
     list.id,
-    data.requestedTask,
+    data.requested,
     view.lastRead,
   );
   const completion = useTaskCompletion({

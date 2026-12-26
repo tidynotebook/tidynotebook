@@ -1,0 +1,223 @@
+/** The tasks of all workspaces in one list, which stays while one is open. */
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement, useContext, type ReactNode } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { configureClient, type Workspace } from '@tidynotebook/api-client';
+import { floatingTimeAt, type Task } from '@tidynotebook/core';
+import type { LocalStore } from '@tidynotebook/sync';
+import { SessionContext } from '../../app/session-context.ts';
+import { StoreContext } from '../../app/store-context.ts';
+import { WorkspaceContext } from '../../app/workspace-context.ts';
+import { readCachedAccount } from '../../lib/cached-account.ts';
+import { TasksView } from './tasks-page.tsx';
+
+const page = new Window({ url: 'https://notes.example.test/' });
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  navigator: page.navigator,
+  localStorage: page.localStorage,
+  sessionStorage: page.sessionStorage,
+  CSS: page.CSS,
+  Event: page.Event,
+  Node: page.Node,
+  Element: page.Element,
+  HTMLElement: page.HTMLElement,
+  HTMLInputElement: page.HTMLInputElement,
+  HTMLTextAreaElement: page.HTMLTextAreaElement,
+  MutationObserver: page.MutationObserver,
+  ResizeObserver: page.ResizeObserver,
+  getComputedStyle: page.getComputedStyle.bind(page),
+  matchMedia: page.matchMedia.bind(page),
+  requestAnimationFrame: page.requestAnimationFrame.bind(page),
+  cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { createRoot } = await import('react-dom/client');
+
+const isStore = (store: unknown): store is LocalStore =>
+  typeof store === 'object' && store !== null && 'tasks' in store;
+
+const taskOf = (id: string, workspaceId: string): Task => ({
+  id,
+  title: id,
+  description: '',
+  workspaceId,
+  position: id,
+  occurrenceId: `${id}-1`,
+  revision: 1,
+  state: 'open',
+  assigneeId: 'me',
+  createdBy: 'me',
+  createdByGrant: null,
+  due: { date: floatingTimeAt(Date.now(), 'UTC').date },
+  repeat: null,
+  priority: 4,
+  reminders: [],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+  createdAt: '2026-01-05T10:00:00.000Z',
+});
+const tasks = [
+  taskOf('Apple', 'alpha'),
+  taskOf('Berry', 'beta'),
+  taskOf('Grape', 'gamma'),
+];
+const workspace = (workspaceId: string): Workspace => ({
+  workspaceId,
+  name: workspaceId,
+  role: 'owner',
+  personal: false,
+});
+
+async function openToday(t: TestContext) {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ status: 503, title: 'No answer' }, { status: 503 }),
+  );
+  configureClient('https://notes.example.test', undefined);
+  const fake: unknown = {
+    deviceId: 'device',
+    subscribe: () => () => undefined,
+    readCursor: () => Promise.resolve(null),
+    tasks: {
+      readView: (_account: string, workspaceId: string) =>
+        Promise.resolve({
+          tasks: tasks.filter((task) => task.workspaceId === workspaceId),
+          completions: [],
+          queue: [],
+          source: 'synced',
+        }),
+    },
+  };
+  assert.ok(isStore(fake));
+  const store = fake;
+  const account = readCachedAccount(
+    JSON.stringify({
+      accountId: 'me',
+      preferences: {
+        appearance: 'system',
+        tasks: {
+          timeZone: 'UTC',
+          timeZoneAutomatic: false,
+          allWorkspaces: true,
+        },
+      },
+    }),
+  );
+  assert.ok(account);
+  const shown = account;
+  let address = '';
+  function Place(): ReactNode {
+    const { pathname, search } = useLocation();
+    address = pathname + search;
+    return null;
+  }
+  function App({ ids }: { readonly ids: readonly string[] }): ReactNode {
+    const session = useContext(SessionContext);
+    const spaces = useContext(WorkspaceContext);
+    const local = useContext(StoreContext);
+    return createElement(
+      SessionContext.Provider,
+      {
+        value: {
+          ...session,
+          status: 'signed-in',
+          account: shown,
+          confirmed: true,
+        },
+      },
+      createElement(
+        WorkspaceContext.Provider,
+        {
+          value: {
+            ...spaces,
+            state: {
+              status: 'ready',
+              workspaceId: 'alpha',
+              workspaces: ids.map(workspace),
+              revision: ids.length,
+              serverRevision: ids.length,
+              failure: null,
+            },
+          },
+        },
+        createElement(
+          StoreContext.Provider,
+          { value: { ...local, store } },
+          createElement(
+            Routes,
+            null,
+            createElement(Route, {
+              path: '/w/:workspaceId/tasks/:list/:taskId?',
+              element: createElement(TasksView),
+            }),
+          ),
+          createElement(Place),
+        ),
+      ),
+    );
+  }
+  const root = createRoot(
+    document.body.appendChild(document.createElement('div')),
+  );
+  t.after(() => act(async () => root.unmount()));
+  const settled = async () => {
+    for (let turn = 0; turn < 40; turn += 1)
+      await new Promise((resolve) => setImmediate(resolve));
+  };
+  const show = (...ids: string[]) =>
+    act(async () => {
+      root.render(
+        createElement(
+          MemoryRouter,
+          { initialEntries: ['/w/alpha/tasks/today'] },
+          createElement(App, { ids }),
+        ),
+      );
+      await settled();
+    });
+  return {
+    show,
+    row: (key: string) =>
+      document.querySelector<HTMLElement>(`[data-task-row="${key}"]`),
+    step: (run: () => void) =>
+      act(async () => {
+        run();
+        await settled();
+      }),
+    address: () => address,
+  };
+}
+
+await test('a task of another workspace opens in the same list', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  const apple = list.row('alphaApple');
+  const berry = list.row('betaBerry');
+  assert.ok(apple && berry);
+  await list.step(() => berry.click());
+  assert.equal(list.address(), '/w/alpha/tasks/today/Berry?of=beta');
+  assert.equal(list.row('betaBerry'), berry);
+  await list.step(() => apple.click());
+  assert.equal(list.address(), '/w/alpha/tasks/today/Apple');
+  assert.equal(list.row('alphaApple'), apple);
+});
+
+await test('the other rows stay when the person loses a workspace', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  const berry = list.row('betaBerry');
+  assert.ok(berry && list.row('gammaGrape'));
+  const gone: boolean[] = [];
+  const watch = new MutationObserver(() => gone.push(!berry.isConnected));
+  watch.observe(document.body, { childList: true, subtree: true });
+  t.after(() => watch.disconnect());
+  await list.show('alpha', 'beta');
+  assert.equal(list.row('gammaGrape'), null);
+  assert.equal(list.row('betaBerry'), berry);
+  assert.ok(gone.length > 0 && !gone.includes(true));
+});

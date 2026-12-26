@@ -620,7 +620,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 239
+      "size": 223
     },
     {
       "rule": "complexity",
