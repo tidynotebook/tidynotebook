@@ -66,3 +66,11 @@ await test('a day of the list stays for the next task until the line closes', ()
   );
   assert.equal(addTaskReducer(state, { type: 'close' }).date, '');
 });
+
+await test('the next task starts in the workspace of the last one', () => {
+  let state = addTaskReducer(closedAddTask, { type: 'open' });
+  state = addTaskReducer(state, { type: 'added', target: 'home' });
+  assert.equal(state.target, 'home');
+  assert.equal(addTaskReducer(state, { type: 'added' }).target, 'home');
+  assert.equal(addTaskReducer(state, { type: 'close' }).target, null);
+});

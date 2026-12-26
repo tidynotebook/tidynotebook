@@ -11,21 +11,24 @@ import type { TaskListModel } from './use-task-list.ts';
 
 /** The draft of the line, once its code is there. Each new task has its own one. */
 function useNewDraft({ add, scope, workspaceId, code }: TaskListModel) {
-  const { added, date } = add;
+  const { added, date, target } = add;
   const { drafts } = code;
+  const workspaceIds = [
+    workspaceId,
+    ...[...(scope.all ? scope.roles : [])].flatMap(([id, role]) =>
+      role === 'viewer' || id === workspaceId ? [] : [id],
+    ),
+  ];
   const open = (isFirst: boolean) => ({
     added,
     date,
     drafts,
     draft:
       drafts?.openNewTask({
-        workspaceId,
-        workspaceIds: [
-          workspaceId,
-          ...[...(scope.all ? scope.roles : [])].flatMap(([id, role]) =>
-            role === 'viewer' || id === workspaceId ? [] : [id],
-          ),
-        ],
+        // A lost workspace stays chosen, and the form then asks for another one.
+        // Other people can read the workspace of the page.
+        workspaceId: scope.all && target ? target : workspaceId,
+        workspaceIds,
         offered: add.words,
         day: date,
         isFirst,

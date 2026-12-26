@@ -65,7 +65,7 @@ export function TaskAddLine({
           add.saved,
         );
         draft.end();
-        add.send({ type: 'added' });
+        add.send({ type: 'added', target });
       }}
       keep={page.commands.create}
     />

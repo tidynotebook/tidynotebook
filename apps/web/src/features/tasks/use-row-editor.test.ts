@@ -63,6 +63,7 @@ function openList(hasDrafts = true) {
         load: () => Promise.resolve(null),
       },
       place,
+      () => true,
     );
     return null;
   }

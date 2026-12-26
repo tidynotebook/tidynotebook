@@ -12,6 +12,8 @@ export type AddTaskState = {
   readonly date: string;
   /** The number of tasks added since the line opened. Each one has its own draft. */
   readonly added: number;
+  /** The workspace of the last task, which the next one starts with. */
+  readonly target: string | null;
   /** Where the last task went, when it is not in the list on the page. */
   readonly addedTo: ReturnType<typeof newTaskDestination>;
   /** The caret of the small editor, once the full one has its place. */
@@ -21,7 +23,8 @@ export type AddTaskState = {
 
 export type AddTaskEvent =
   | { readonly type: 'open'; readonly date?: string }
-  | { readonly type: 'noticeEnded' | 'close' | 'added' | 'retry' }
+  | { readonly type: 'noticeEnded' | 'close' | 'retry' }
+  | { readonly type: 'added'; readonly target?: string }
   | { readonly type: 'ready'; readonly caret: EarlyCaret }
   | { readonly type: 'failed'; readonly task: FailedTask }
   | { readonly type: 'saved'; readonly addedTo: AddTaskState['addedTo'] };
@@ -30,6 +33,7 @@ export const closedAddTask: AddTaskState = {
   open: false,
   date: '',
   added: 0,
+  target: null,
   addedTo: null,
   caret: null,
   failed: [],
@@ -58,6 +62,7 @@ export function addTaskReducer(
       return {
         ...state,
         added: state.added + 1,
+        target: event.target ?? state.target,
         caret: state.caret && firstPlace,
       };
     case 'failed':
