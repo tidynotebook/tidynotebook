@@ -15,6 +15,8 @@ const pageOf = (script: string) =>
 type Server = {
   readonly missing?: readonly string[];
   readonly page?: string | null;
+  /** The files that a page of the network replaces. */
+  readonly replaced?: readonly string[];
   /** How many files the device has space for. */
   readonly space?: number;
 };
@@ -26,7 +28,12 @@ function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
   );
   const portsOf = (
     name: string,
-    { missing = [], page = pageOf(main), space = Infinity }: Server,
+    {
+      missing = [],
+      page = pageOf(main),
+      replaced = [],
+      space = Infinity,
+    }: Server,
   ): BuildPorts => ({
     name,
     urls,
@@ -35,6 +42,7 @@ function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
       const isGone = missing.includes(url) || (url === '/index.html' && !page);
       return new Response(url === '/index.html' ? page : url, {
         status: isGone ? 503 : 200,
+        headers: replaced.includes(url) ? { 'content-type': 'text/html' } : {},
       });
     },
     caches: {
@@ -105,6 +113,17 @@ await test('an update with a missing file leaves only the earlier build', async 
   ]);
   assert.equal(await device.refuses('notesapp-app-new'), false);
   assert.equal(device.files('notesapp-app-new')?.at(-1), '/index.html');
+});
+
+await test('a page of the network is no file of the build', async () => {
+  const server = { replaced: [main] };
+  const updated = deviceWith(old);
+  assert.equal(await updated.refuses('notesapp-app-new', server), true);
+  assert.equal(updated.files('notesapp-app-new'), undefined);
+  const first = deviceWith();
+  assert.equal(await first.refuses('notesapp-app-new', server), false);
+  assert.deepEqual(first.files('notesapp-app-new'), ['/manifest.webmanifest']);
+  assert.equal(await first.keep('notesapp-app-new'), 'kept');
 });
 
 await test('a first install with a missing file goes on', async () => {
