@@ -373,6 +373,9 @@ const sessionSignOut = {
         );
         if (token) await ctx.context.internalAdapter.deleteSession(token);
         deleteSessionCookie(ctx);
+        // This clears the HTTP cache of this site only. The files of the
+        // application are in the cache of the service worker and stay.
+        ctx.setHeader('Clear-Site-Data', '"cache"');
         return ctx.json({ success: true });
       },
     ),

@@ -290,6 +290,7 @@ await test('a sign-out ends the session and leaves the tokens of connected apps'
     }),
   );
   assert.equal(answer.status, 200);
+  assert.equal(answer.headers.get('clear-site-data'), '"cache"');
   assert.ok(
     statements.some((text) => /^delete from "auth_session"/.test(text)),
   );
