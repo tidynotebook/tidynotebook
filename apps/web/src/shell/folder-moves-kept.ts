@@ -3,6 +3,7 @@
  *
  * They wait in their order.
  */
+import { isWorkRemoved } from '../app/kept-account.ts';
 import { cachedObject, memberSettingsKey } from '../lib/member-settings.ts';
 import type { FolderMove } from '../lib/read-only-folders.ts';
 import { folderMovesOf, keptMoves } from '../lib/kept-moves.ts';
@@ -36,7 +37,13 @@ export const { load: loadFolderMoves, keep: keepFolderMoves } = keptMoves(
   ({ moves, marks }) => moves.length + marks.length === 0,
 );
 
-export function addFolderMove(key: string, move: FolderMove): void {
+export function addFolderMove(
+  accountId: string,
+  workspaceId: string,
+  move: FolderMove,
+): void {
+  if (isWorkRemoved(accountId)) return;
+  const key = folderMovesKey(accountId, workspaceId);
   const kept = loadFolderMoves(key);
   keepFolderMoves(key, { ...kept, moves: [...kept.moves, move] });
 }

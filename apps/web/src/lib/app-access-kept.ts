@@ -6,6 +6,7 @@
  * app before the message, so the answers wait in the browser settings.
  */
 import type { AppAccessNews } from '@tidynotebook/sync';
+import { isWorkRemoved } from '../app/kept-account.ts';
 import { keptMoves, listOf } from './kept-moves.ts';
 import { cachedObject, memberSettingsKey } from './member-settings.ts';
 
@@ -76,6 +77,7 @@ export function addAppAccess(
   workspaceId: string,
   news: AppAccessNews,
 ): void {
+  if (isWorkRemoved(accountId)) return;
   const key = appAccessKey(accountId, workspaceId);
   keepAppAccess(key, withAppAccess(loadAppAccess(key), news));
   for (const listener of [...listeners]) listener();
