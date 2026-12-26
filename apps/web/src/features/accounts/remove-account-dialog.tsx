@@ -63,8 +63,8 @@ export function RemoveOwnAccountDialog({
     try {
       await signOutRemovingWork(store, accountId);
     } catch {
-      // The account is gone on the server. What stays here is out of view
-      // of every other account, and the next sign-in deletes it.
+      // The account is gone on the server, and the sign-in page says that a part
+      // stays here.
     }
     onRemoved();
   };

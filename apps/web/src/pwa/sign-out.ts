@@ -4,6 +4,11 @@ import {
   forgetAccountRecords,
   forgetIdleRecords,
 } from '../lib/account-records.ts';
+import {
+  forgetRefusedRemoval,
+  noteRefusedRemoval,
+  refusedRemoval,
+} from '../app/refused-removal.ts';
 import { dropKeptImagesOf } from '../lib/kept-images.ts';
 import { closeAccount, withPageImages } from './account-tabs.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
@@ -64,16 +69,48 @@ async function clearAccount(
     throw new AggregateError(refused, 'The browser kept a part of the data.');
 }
 
+/** Removes the work, and keeps the fact when the browser refuses a part. */
+async function removeWork(
+  store: Pick<LocalStore, 'clearPrivateData'> | null,
+  accountId: string,
+): Promise<void> {
+  try {
+    await clearAccount(store, accountId);
+  } catch (failure) {
+    noteRefusedRemoval(accountId);
+    throw failure;
+  }
+  forgetRefusedRemoval();
+}
+
+/**
+ * Tries again to remove what the browser kept at the sign-out. The sessions
+ * stay as they are, because another account can be open after that sign-out. An
+ * account that is open again keeps its data, and only the message closes.
+ */
+export async function removeWorkAgain(
+  store: Pick<LocalStore, 'clearPrivateData'> | null,
+  accountId: string,
+): Promise<void> {
+  if (refusedRemoval() !== accountId) {
+    forgetRefusedRemoval();
+    return;
+  }
+  if (store === null) throw new Error('The local store is not open.');
+  await removeWork(store, accountId);
+}
+
 /**
  * Signs out and removes everything of the account from this device. The account
- * is closed also when the browser refuses a part, and a new call tries again.
+ * is closed also when the browser refuses a part. The sign-in page then says so
+ * and offers `removeWorkAgain`.
  */
 export async function signOutRemovingWork(
   store: Pick<LocalStore, 'clearPrivateData'> | null,
   accountId: string,
 ): Promise<void> {
   closeAccount(true);
-  await clearAccount(store, accountId);
+  await removeWork(store, accountId);
 }
 
 /**
