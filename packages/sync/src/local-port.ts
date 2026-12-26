@@ -87,6 +87,13 @@ export type Draft = {
    * document, and an editor whose local write failed, leave it out.
    */
   readonly documentVector?: Uint8Array | null | undefined;
+  /**
+   * The state vector of the document of the editor, when `documentVector` is
+   * absent because a local write failed. The open of a note offers a choice
+   * when the document holds insertions that this vector does not name, because
+   * the text of the draft would remove them.
+   */
+  readonly seenVector?: Uint8Array | null | undefined;
 };
 
 /**
@@ -953,7 +960,9 @@ export type LocalStore = {
    * Used when a person keeps a draft that was written over an older head.
    * The text is untouched; only the parent that the next checkpoint names
    * changes, so the following Save reaches the server instead of naming a
-   * head the server no longer has. Does nothing when no draft is stored.
+   * head the server no longer has. The draft then names the whole stored
+   * document as seen, so the choice does not come back. Does nothing when no
+   * draft is stored.
    */
   rebaseDraft(
     accountId: string,

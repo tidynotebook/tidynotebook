@@ -88,6 +88,7 @@ export function validateDraft(value: unknown): DraftRow {
     lastCheckpointId: optionalText(row, 'lastCheckpointId', 'draft'),
     savedAt: text(row, 'savedAt', 'draft'),
     documentVector: addedBytes(row, 'documentVector', 'draft'),
+    seenVector: addedBytes(row, 'seenVector', 'draft'),
   };
 }
 

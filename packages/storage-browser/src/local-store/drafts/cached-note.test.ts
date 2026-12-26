@@ -742,3 +742,66 @@ for (const [name, start, shown] of [
     assert.equal(held && readDocumentText(held.bytes), 'Other');
     assert.equal(await text(), shown);
   });
+
+for (const [name, theirs, seesAll, isStale] of [
+  ['asks when another device added text', 'Text live', false, true],
+  ['opens when its editor had that text', 'Text live', true, false],
+  ['opens when no other device added text', 'Text', false, false],
+] as const)
+  await test(`a note with a new name and text that it could not store ${name}`, async (t) => {
+    const { store, served, draft, change, feed } = await openNote(t);
+    const work = change(theirs);
+    const joined = applyDocumentUpdate(served, work);
+    assert.ok(joined.ok);
+    await store.saveDraft({
+      ...draft('Mine', 1),
+      seenVector: documentStateVector(seesAll ? joined.value.document : served),
+    });
+    if (theirs !== 'Text') await feed(theirs, work, '0');
+    const [rename] = await store.moveFiles('me', 'area', [
+      { fileId: 'note', toPath: 'New.md' },
+    ]);
+    assert.ok(rename);
+    await store.acknowledge('me', [acceptedAt(rename, 'New.md')]);
+    const cached = await store.readCachedNote(...note);
+    assert.equal(cached?.stale, isStale);
+    assert.equal(cached.text, 'Mine');
+    assert.equal(cached.acceptedText, isStale ? theirs : null);
+  });
+
+for (const isKept of [true, false])
+  await test(`the choice of two texts ends with ${isKept ? 'the text of this device' : 'the saved version'}`, async (t) => {
+    const { store, served, draft, change, feed } = await openNote(t);
+    await store.saveDraft({
+      ...draft('Mine', 1),
+      seenVector: documentStateVector(served),
+    });
+    await feed('Text live', change('Text live'), '0');
+    const [rename] = await store.moveFiles('me', 'area', [
+      { fileId: 'note', toPath: 'New.md' },
+    ]);
+    assert.ok(rename);
+    await store.acknowledge('me', [acceptedAt(rename, 'New.md')]);
+    if (isKept) await store.rebaseDraft('me', 'area', 'copy');
+    else {
+      const expected = await store.readDraft('me', 'area', 'copy');
+      assert.ok(expected);
+      await store.dropDraft('me', 'area', 'copy', {
+        expected,
+        recoveryId: 'kept',
+        text: 'Mine',
+      });
+    }
+    const cached = await store.readCachedNote(...note);
+    assert.equal(cached?.stale, false);
+    assert.equal(cached.text, isKept ? 'Mine' : 'Text live');
+    assert.equal(cached.path, 'New.md');
+    const kept = await store.recover('me', 'area');
+    assert.deepEqual(
+      kept.map(({ text }) => text),
+      isKept ? [] : ['Mine'],
+    );
+    if (!isKept) return;
+    await feed('Text live more', change('Text live more'), '1');
+    assert.equal((await store.readCachedNote(...note))?.stale, true);
+  });

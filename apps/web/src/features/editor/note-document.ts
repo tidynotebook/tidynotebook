@@ -234,7 +234,9 @@ export function createNoteDocument({
     if (!work.frozen() && note.sequence.current > held)
       source()
         .store.saveDraft(
-          stating(draftNow(note.deleted), states ? closed?.vector : undefined),
+          states
+            ? stating(draftNow(note.deleted), closed?.vector)
+            : { ...draftNow(note.deleted), seenVector: closed?.vector },
           stored,
         )
         .catch(() => {

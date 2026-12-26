@@ -262,6 +262,8 @@ function standingOf(
   /** The document, when it already holds the draft. */
   readonly covered: NoteDocument | null;
   readonly merged: boolean;
+  /** Whether the draft would remove insertions that its editor never had. */
+  readonly unseen: boolean;
   /** Whether the note offers a choice between the draft and the head. */
   readonly stale: boolean;
 } {
@@ -282,15 +284,24 @@ function standingOf(
     stateVectorHasInserts(vector) &&
     live;
   const base = draftBase(draft);
-  const stale =
-    !merged &&
+  const seen = draft.seenVector ?? null;
+  const unseen =
     live &&
-    !accepted.isLocal &&
-    base !== null &&
-    accepted.revisionId !== null &&
-    accepted.text !== null &&
-    base !== accepted.revisionId;
-  return { covered, merged, stale };
+    covered === null &&
+    vector === null &&
+    seen !== null &&
+    document !== null &&
+    !stateVectorCovers(seen, documentStateVector(document.bytes));
+  const stale =
+    unseen ||
+    (!merged &&
+      live &&
+      !accepted.isLocal &&
+      base !== null &&
+      accepted.revisionId !== null &&
+      accepted.text !== null &&
+      base !== accepted.revisionId);
+  return { covered, merged, unseen, stale };
 }
 
 /** One note as the editor opens it, or `null` when this device lacks a body. */
@@ -343,7 +354,11 @@ export async function readCachedNote(
     return withHead(snapshot.head);
   }
 
-  const { covered, merged, stale } = standingOf(draft, accepted, document);
+  const { covered, merged, unseen, stale } = standingOf(
+    draft,
+    accepted,
+    document,
+  );
 
   // The draft no longer describes its file and holds no stale text to
   // choose from, so the accepted row is the newer statement of the path
@@ -369,7 +384,12 @@ export async function readCachedNote(
     baseRevisionId: draftBase(draft),
     stale,
     ...(stale ? { draftText: draft.text } : {}),
-    acceptedText: stale ? accepted.text : null,
+    acceptedText:
+      unseen && document !== null
+        ? readDocumentText(document.bytes)
+        : stale
+          ? accepted.text
+          : null,
     acceptedPath: accepted.path,
     acceptedRevisionId: accepted.revisionId,
   });
