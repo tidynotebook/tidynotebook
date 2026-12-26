@@ -623,8 +623,11 @@ export function SettingsModal({
   readonly initial: string;
   /** The open section, or an empty string for the section list. */
   readonly value: string;
-  /** Opens one section, or the section list for an empty string. */
-  readonly onChoose: (page: string) => void;
+  /**
+   * Opens one section, or the section list for an empty string. `fromList`
+   * when the list was the whole screen, so Back goes to it.
+   */
+  readonly onChoose: (page: string, fromList?: boolean) => void;
   readonly onClose: () => void;
   readonly returnFocus: (() => void) | undefined;
   readonly onImport: (() => void) | undefined;
@@ -1063,7 +1066,7 @@ export function SettingsModal({
                     data-settings-page="account"
                     aria-label={`Profile, ${profileName ? `${profileName}, ` : ''}${account.email ?? ''}`}
                     aria-current={isCurrentPage('account') ? 'page' : undefined}
-                    onClick={() => onChoose('account')}
+                    onClick={() => onChoose('account', !wideLayout)}
                     gap={3}
                     pad={2}
                     className={`${rowClassName({ layout: false, current: activePage?.path === 'account' })} ui-account-card w-full text-left rounded-md`}
@@ -1148,7 +1151,7 @@ export function SettingsModal({
                                     }).replace('ui-tree-row', '')}
                                     aria-current={current ? 'page' : undefined}
                                     onClick={() => {
-                                      onChoose(page.path);
+                                      onChoose(page.path, !wideLayout);
                                     }}
                                   >
                                     <span
