@@ -280,6 +280,8 @@ function standingOf(
   readonly merged: boolean;
   /** Whether the draft would remove insertions that its editor never had. */
   readonly unseen: boolean;
+  /** Whether the draft builds on all of the document and has other text. */
+  readonly ahead: boolean;
   /** Whether the note offers a choice between the draft and the head. */
   readonly stale: boolean;
 } {
@@ -301,13 +303,15 @@ function standingOf(
     live;
   const base = draftBase(draft);
   const seen = draft.seenVector ? readableVector(draft.seenVector) : null;
-  const unseen =
+  const isApart =
     live &&
     covered === null &&
     seen !== null &&
     document !== null &&
-    !stateVectorCovers(seen, documentStateVector(document.bytes)) &&
     readDocumentText(document.bytes) !== draft.text;
+  const ahead =
+    isApart && stateVectorCovers(seen, documentStateVector(document.bytes));
+  const unseen = isApart && !ahead;
   const stale =
     unseen ||
     (!merged &&
@@ -317,7 +321,7 @@ function standingOf(
       accepted.revisionId !== null &&
       accepted.text !== null &&
       base !== accepted.revisionId);
-  return { covered, merged, unseen, stale };
+  return { covered, merged, unseen, ahead, stale };
 }
 
 /** One note as the editor opens it, or `null` when this device lacks a body. */
@@ -370,7 +374,7 @@ export async function readCachedNote(
     return withHead(snapshot.head);
   }
 
-  const { covered, merged, unseen, stale } = standingOf(
+  const { covered, merged, unseen, ahead, stale } = standingOf(
     draft,
     accepted,
     document,
@@ -380,7 +384,7 @@ export async function readCachedNote(
   // choose from, so the accepted row is the newer statement of the path
   // and of the deletion state.
   const leads = draftLeads(snapshot.file, draft);
-  if (!leads && !stale && !merged) return withHead(snapshot.head);
+  if (!leads && !stale && !merged && !ahead) return withHead(snapshot.head);
 
   return withDocument({
     fileId,
@@ -392,7 +396,7 @@ export async function readCachedNote(
             draftBase(draft),
             snapshot.placed,
           )
-        : (accepted.path ?? draft.path),
+        : (snapshot.head?.path ?? accepted.path ?? draft.path),
     text: covered === null ? draft.text : readDocumentText(covered.bytes),
     deleted: draft.deleted,
     workingCopyId: draft.workingCopyId,

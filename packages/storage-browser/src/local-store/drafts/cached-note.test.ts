@@ -875,3 +875,80 @@ await test('a note in Trash asks nothing', async (t) => {
   assert.equal(cached?.deleted, true);
   assert.equal(cached.stale, false);
 });
+
+/** A note whose new name waits while a second tab keeps words that it could not store. */
+async function secondTab(t: TestContext) {
+  const opened = await openNote(t);
+  const { store, served, draft } = opened;
+  const [rename] = await store.moveFiles('me', 'area', [
+    { fileId: 'note', toPath: 'New.md' },
+  ]);
+  assert.ok(rename);
+  await store.saveDraft({
+    ...draft('Text mine', 1),
+    workingCopyId: 'tab',
+    knownPath: 'Plan.md',
+    seenVector: documentStateVector(served),
+  });
+  await store.acknowledge('me', [acceptedAt(rename, 'New.md')]);
+  return opened;
+}
+
+await test('the words of a second tab stay on the screen after the new name', async (t) => {
+  const { store } = await secondTab(t);
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.stale, false);
+  assert.equal(cached.workingCopyId, 'tab');
+  assert.equal(cached.text, 'Text mine');
+  assert.equal(cached.path, 'New.md');
+});
+
+await test('the words of a second tab become a version with the new name', async (t) => {
+  const { store, served, draft, change } = await secondTab(t);
+  const cached = await store.readCachedNote(...note);
+  assert.ok(cached);
+  const work = change(cached.text);
+  await store.appendNoteWork(...note, 1, work, 'tab');
+  const { path, baseRevisionId } = cached;
+  await store.checkpoint(
+    {
+      ...draft(cached.text, 2),
+      workingCopyId: 'tab',
+      path,
+      baseRevisionId,
+    },
+    null,
+    version,
+  );
+  const { sent } = await sentOver(store, served);
+  assert.equal(sent.text, 'Text mine');
+  assert.equal(sent.path, 'New.md');
+});
+
+await test('the words of a second tab open under the name that another device gave', async (t) => {
+  const { store, change, draft } = await openNote(t);
+  const path = 'Work/Renamed.md';
+  await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+  const entry = await store.checkpoint(draft('Text a', 1), null, version);
+  const held = await store.readNoteDocument(...note);
+  assert.ok(entry && held);
+  await store.saveDraft({
+    ...draft('Text a mine', 1),
+    workingCopyId: 'tab',
+    knownPath: 'Plan.md',
+    seenVector: documentStateVector(held.bytes),
+  });
+  await store.acknowledge('me', [acceptedAt(entry, path)]);
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.text, 'Text a mine');
+  assert.equal(cached.path, path);
+});
+
+await test('a second tab that lacks later text asks, and does not remove it', async (t) => {
+  const { store, change } = await secondTab(t);
+  await store.appendNoteWork(...note, 1, change('Text later'), 'copy');
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.stale, true);
+  assert.equal(cached.acceptedText, 'Text later');
+  assert.equal(cached.draftText, 'Text mine');
+});

@@ -10,6 +10,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
+  AlertCircleIcon,
   Button,
   Dialog,
   DialogBody,
@@ -56,7 +57,9 @@ export function SaveProblemControl({
         ariaHasPopup="dialog"
         onClick={() => setOpen(true)}
       >
-        {problem.label}
+        {/* A phone has no space for the words beside the name of the note. */}
+        <AlertCircleIcon className="size-icon-inline md:hidden" />
+        <span className="max-md:sr-only">{problem.label}</span>
       </Button>
       <Dialog
         open={open}

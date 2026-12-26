@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { LocalStore } from '@tidynotebook/sync';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
@@ -21,34 +20,8 @@ import {
   withImages,
 } from './save-shared.ts';
 import type { SharedDraft } from './shared-draft.ts';
+import { useSharedImages } from './use-shared-images.ts';
 import { useKeptEdit } from './use-kept-edit.ts';
-
-/** What the page says while the images of an item go up. */
-function sendingLine(sent: number, all: number): string {
-  if (all === 1) return 'Saving the image.';
-  return `Saving image ${String(Math.min(sent + 1, all))} of ${String(all)}.`;
-}
-
-/** Sends the images that `sent` lacks. Answers why one did not go, or `null`. */
-async function sendImages(
-  store: LocalStore,
-  place: { readonly accountId: string; readonly workspaceId: string },
-  images: readonly File[],
-  sent: Map<File, UploadedImage>,
-  say: (line: string) => void,
-): Promise<string | null> {
-  for (const file of images) {
-    if (sent.has(file)) continue;
-    say(sendingLine(sent.size, images.length));
-    const answer = await uploadImage(store, place, file).catch(() => ({
-      problem:
-        'The images did not reach the server. Check the connection and try again.',
-    }));
-    if ('problem' in answer) return answer.problem;
-    sent.set(file, answer);
-  }
-  return null;
-}
 
 function taskWords(
   name: string,
@@ -91,11 +64,10 @@ export function useSaveShared(
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   useKeptEdit(draft, name, text);
-  const [sending, setSending] = useState('');
   const discarded = useRef(false);
-  const uploaded = useRef(new Map<File, UploadedImage>());
   const accountId = session.account?.accountId ?? null;
-  const { item, images, others } = draft;
+  const { item, others } = draft;
+  const { images, refused, sending, send } = useSharedImages(draft.images);
   const noteName = storableName(name);
   const waitsForNetwork = images.length > 0 && !online;
 
@@ -121,17 +93,14 @@ export function useSaveShared(
         window.caches,
         item.id,
         async () => {
-          const sent = uploaded.current;
           const at = { accountId, workspaceId };
-          const refusal = await sendImages(store, at, images, sent, setSending);
+          const { lost, ready } = await send((file) =>
+            uploadImage(store, at, file),
+          );
           if (images.length > 0) requestSync();
-          if (refusal !== null) setProblem(refusal);
-          else if (!discarded.current)
-            await write(
-              store,
-              accountId,
-              images.flatMap((file) => sent.get(file) ?? []),
-            );
+          if (lost !== null) setProblem(lost);
+          else if (ready !== null && !discarded.current)
+            await write(store, accountId, ready);
         },
       );
       if (answer === 'busy')
@@ -141,7 +110,6 @@ export function useSaveShared(
       setProblem(saveProblem(failure));
     } finally {
       setBusy(false);
-      setSending('');
     }
   }
 
@@ -206,6 +174,10 @@ export function useSaveShared(
     text,
     setText,
     noteName,
+    /** The images that can still go into the note. */
+    images,
+    /** The images that the server or this device refused, with the reason. */
+    refused,
     busy,
     /** The line about the images on their way, or an empty one. */
     sending,
