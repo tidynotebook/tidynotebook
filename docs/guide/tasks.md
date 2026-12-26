@@ -144,7 +144,8 @@ In a [daily note](daily-notes.md), the panel also shows the tasks of that day.
 
 To get a reminder earlier, select the task. In its details, select **Add
 reminder** and choose, for example, **1 hour before**. You can also choose a
-date and a time.
+date and a time, such as `5pm` or `17:00`. The app does not add a reminder whose
+time is over, or one that the task has already.
 
 To get a reminder again after it came, select the task. In its details, under
 **Remind again**, select **In 1 hour**, **This evening** or **Tomorrow morning**.
