@@ -1310,7 +1310,7 @@ await test('a replacement is saved on the version that it read, and a merge ends
   const patch = async (
     change: object,
     sources: readonly string[],
-    busyReads = false,
+    { busyReads = false, status = 412, code = 'stale_head' } = {},
   ) => {
     const strict: unknown[] = [];
     let source = sources[0] ?? '';
@@ -1333,8 +1333,7 @@ await test('a replacement is saved on the version that it read, and a merge ends
           }
           const body = record(request?.body);
           strict.push(body.strictHeads);
-          if (strict.length < sources.length)
-            return { status: 412, body: { code: 'stale_head' } };
+          if (strict.length < sources.length) return { status, body: { code } };
           assert.ok(Array.isArray(body.revisions));
           const revision = record(body.revisions[0]);
           const update = record(record(revision.content).document);
@@ -1383,7 +1382,9 @@ await test('a replacement is saved on the version that it read, and a merge ends
     table.replace('| 1 | x |', row.text).replace('y', 'y3'),
   );
 
-  const unread = await patch(row, [table, ...others.slice(0, 1)], true);
+  const unread = await patch(row, [table, ...others.slice(0, 1)], {
+    busyReads: true,
+  });
   assert.deepEqual(unread.strict, [true, undefined]);
   assert.equal(unread.saved, table.replace('| 1 | x |', row.text));
 
@@ -1401,6 +1402,16 @@ await test('a replacement is saved on the version that it read, and a merge ends
     assert.deepEqual(refused.strict, [true]);
     assert.equal(refused.saved, null);
   }
+
+  const replaced = { status: 409, code: 'epoch_mismatch' };
+  const kept = await patch(row, [table, ...others.slice(0, 1)], replaced);
+  assert.equal(
+    kept.saved,
+    table.replace('| 1 | x |', row.text).replace('y', 'y1'),
+  );
+  const lost = await patch(row, [table, table.replace('x', 'x2')], replaced);
+  assert.match(JSON.stringify(lost.answer.content), /changed the table row 1/);
+  assert.equal(lost.saved, null);
 
   const inserted = await patch(
     { operation: 'insert_after', anchor: '## One', text: '\nnew' },

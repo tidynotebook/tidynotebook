@@ -608,6 +608,7 @@ const savePatch: Save = async (input, call, attempt) => {
         epochTries += 1;
         head = await readHead(input, call);
         targets = patchTargets(input, head.source);
+        assertSameTargets(input, first, targets);
         continue;
       }
     }
