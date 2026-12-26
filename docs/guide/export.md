@@ -51,8 +51,9 @@ Your notes keep their folders. The app also does this for you:
 - It leaves out files that are not notes or pictures, damaged files, and the
   settings folders of other apps. It tells you which files it left out.
 
-An import needs a connection. If the connection stops, select **Retry the
-import** to continue, or **Cancel the import**.
+An import needs a connection. If the connection stops, the app tells you. Select
+**Retry the import** to continue, or **Cancel the import**. If you close or reload
+the page while an import runs, the browser asks you first.
 
 The app also reads text in UTF-16 and in the older encoding of Windows. A file
 that is not text stays out, and the report tells you its name.

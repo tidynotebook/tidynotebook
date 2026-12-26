@@ -75,6 +75,7 @@ what arrived. Change the name or the text, then select one of these:
 - **New task** opens a new task with the name and the text.
 - **Discard** deletes the item.
 
+If an image is too large or damaged, the page names it and saves the other images.
 If a note cannot hold any of the files, the page names them and shows only
 **Discard**.
 
