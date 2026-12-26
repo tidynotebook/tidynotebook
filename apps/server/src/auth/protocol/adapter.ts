@@ -13,6 +13,7 @@ import {
 } from '../better-auth.ts';
 import { answeredFailure, authStorageFailure } from '../storage-failure.ts';
 import { authAnswer, readLibraryAnswer } from './answers.ts';
+import type { FailureReport } from './oauth-answers.ts';
 import { handleOAuth } from './oauth.ts';
 import type { OAuthAccess } from './transaction-auth.ts';
 import { toWebRequest } from './web-request.ts';
@@ -37,6 +38,14 @@ export function createAuthProtocol(
   oauth?: OAuthAccess,
 ): ProtocolAdapter {
   const outage = createOutageWatch();
+  // These answers are complete, so the error handler does not see a failure.
+  const report: FailureReport = (request, failure, isOutage) => {
+    if (isOutage && !outage.failed(Date.now())) return;
+    telemetry().reportFault(failure, requestLogContext(request), {
+      method: request.method,
+      route: routeTemplate(request),
+    });
+  };
   return {
     protocol: betterAuthProtocol,
     routes: authRoutes,
@@ -55,6 +64,7 @@ export function createAuthProtocol(
           request,
           path,
           webRequest,
+          report,
         );
       let response: Response;
       // The database-backed rate limiter can fail before the route runs.
@@ -64,13 +74,8 @@ export function createAuthProtocol(
       } catch (error) {
         throw authStorageFailure(error) ?? error;
       }
-      // This answer is complete, so the error handler does not see its failure.
       const failure = answeredFailure(response);
-      if (failure !== null && outage.failed(Date.now()))
-        telemetry().reportFault(failure, requestLogContext(request), {
-          method: request.method,
-          route: routeTemplate(request),
-        });
+      if (failure !== null) report(request, failure, true);
       return authAnswer(request, path, await readLibraryAnswer(response));
     },
   };
