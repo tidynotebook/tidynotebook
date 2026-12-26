@@ -6,7 +6,7 @@
  * server gives the text without these words and does not say so.
  */
 import type { QueueState, WaitingWords } from '@tidynotebook/sync';
-import { hasUnwrittenWords, saveOpenNotes } from './save-open-notes.ts';
+import { versionOpenNotes, type SavedNotes } from './save-open-notes.ts';
 import { saveWaitingWords, waitForStore, within } from './waiting-words.ts';
 import type { WordsPlace, WordsStore } from './write-waiting-words.ts';
 
@@ -28,6 +28,7 @@ export type WordsQueue = {
     readonly {
       readonly state: QueueState;
       readonly input: {
+        readonly mutationId: string;
         readonly revisions: readonly { readonly fileId: string }[];
       };
     }[]
@@ -42,29 +43,35 @@ export type WordsQueue = {
 
 export type SendPorts = {
   readonly isOnline: () => boolean;
-  /** Saves the open notes. */
-  readonly saveOpen: () => Promise<void>;
-  /** Whether an open note shows words that this device does not hold. */
-  readonly unwritten: () => boolean;
-  /** Puts the words of the closed notes in the queue. */
-  readonly write: (signal: AbortSignal) => Promise<void>;
+  /** Makes a version of the open notes of this tab. */
+  readonly saveOpen: () => Promise<SavedNotes>;
+  /**
+   * Puts the words of closed notes in the queue. The answer names the notes
+   * that another tab has open, which makes their versions.
+   */
+  readonly write: (
+    fileIds: readonly string[],
+    signal: AbortSignal,
+  ) => Promise<readonly string[]>;
   readonly limitMs: number;
 };
 
-/** Puts the words of closed notes in the queue, in runs of a limited size. */
+/** Writes in runs of a limited size. */
 async function writeAll(
   store: WordsStore,
   place: WordsPlace,
-  fileIds: readonly string[] | undefined,
+  fileIds: readonly string[],
   signal: AbortSignal,
-): Promise<void> {
+): Promise<readonly string[]> {
   const mayWrite = () => Promise.resolve(!signal.aborted);
+  const open: string[] = [];
   let next = fileIds;
   for (;;) {
     const run = await saveWaitingWords(store, place, mayWrite, {
       fileIds: next,
     });
-    if (run.end !== 'more') return;
+    open.push(...run.open);
+    if (run.end !== 'more') return open;
     next = run.left;
   }
 }
@@ -84,7 +91,7 @@ export async function sendWordsWith(
   store: WordsQueue,
   { accountId, workspaceId }: WordsPlace,
   fileIds: readonly string[] | undefined,
-  { isOnline, saveOpen, unwritten, write, limitMs }: SendPorts,
+  { isOnline, saveOpen, write, limitMs }: SendPorts,
 ): Promise<UnsentWords | null> {
   const unsent = (reason: UnsentWords['reason']): UnsentWords => ({
     reason,
@@ -92,32 +99,66 @@ export async function sendWordsWith(
   });
   if (!isOnline()) return unsent('offline');
 
-  const named = fileIds === undefined ? null : new Set(fileIds);
-  let isRefused = false;
-  const isSent = async (): Promise<boolean> => {
-    // A version moves words from a note to the queue, so the queue comes last.
-    const notes = await store.waitingWords(accountId, workspaceId, fileIds);
-    const saves = (await store.pending(accountId, workspaceId)).filter(
-      ({ input }) =>
-        named === null ||
-        input.revisions.some(({ fileId }) => named.has(fileId)),
+  const limit = new AbortController();
+  const { signal } = limit;
+  const readWords = (notes: readonly string[] | undefined) =>
+    store.waitingWords(accountId, workspaceId, notes);
+
+  /** Puts the words in the queue. Answers whether some of them cannot go. */
+  const queueWords = async (): Promise<boolean> => {
+    const open = await saveOpen();
+    // An open note that has words now got them after its save.
+    const closed = (await readWords(fileIds)).filter(
+      (note) => !open.fileIds.has(note.fileId),
     );
     // In a whole workspace, these are also the words of notes in Trash.
-    isRefused =
-      (named !== null && notes.some((note) => !note.sendsAtStart)) ||
-      saves.some((save) => save.state === 'conflict');
-    return (
-      notes.every((note) => !note.sendsAtStart) &&
-      saves.every((save) => save.state === 'conflict')
+    const isKept =
+      fileIds !== undefined && closed.some((note) => !note.sendsAtStart);
+    const owed = closed.flatMap(({ fileId, sendsAtStart }) =>
+      sendsAtStart ? [fileId] : [],
     );
+    if (owed.length === 0) return open.isRefused || isKept;
+    const elsewhere = await write(owed, signal);
+    if (elsewhere.length > 0)
+      await waitForStore(
+        store,
+        async () => (await readWords(elsewhere)).length === 0,
+        signal,
+      );
+    return open.isRefused || isKept || (await readWords(owed)).length > 0;
   };
-  const limit = new AbortController();
+
+  /**
+   * Waits for the saves that the queue has now, so a person who types on does
+   * not hold the export. Answers whether the server refused one.
+   */
+  const emptyQueue = async (): Promise<boolean> => {
+    const named = fileIds === undefined ? null : new Set(fileIds);
+    const saves = (await store.pending(accountId, workspaceId)).flatMap(
+      ({ input }) =>
+        named === null ||
+        input.revisions.some(({ fileId }) => named.has(fileId))
+          ? [input.mutationId]
+          : [],
+    );
+    if (saves.length === 0) return false;
+    const asked = new Set(saves);
+    let isRefused = false;
+    const isSent = async (): Promise<boolean> => {
+      const left = (await store.pending(accountId, workspaceId)).filter(
+        ({ input }) => asked.has(input.mutationId),
+      );
+      isRefused = left.length > 0;
+      return left.every(({ state }) => state === 'conflict');
+    };
+    await waitForStore(store, isSent, signal);
+    return isRefused;
+  };
+
   const send = async (): Promise<UnsentWords | null> => {
-    await saveOpen();
-    if (unwritten()) return unsent('refused');
-    await write(limit.signal);
-    await waitForStore(store, isSent, limit.signal);
-    return isRefused ? unsent('refused') : null;
+    const isHeld = await queueWords();
+    const isRefused = await emptyQueue();
+    return isHeld || isRefused ? unsent('refused') : null;
   };
   const late = unsent('late');
   const answer = await within(
@@ -140,9 +181,8 @@ export function sendWords(
 ): Promise<UnsentWords | null> {
   return sendWordsWith(store, place, fileIds, {
     isOnline: () => navigator.onLine,
-    saveOpen: saveOpenNotes,
-    unwritten: hasUnwrittenWords,
-    write: (signal) => writeAll(store, place, fileIds, signal),
+    saveOpen: () => versionOpenNotes(fileIds),
+    write: (owed, signal) => writeAll(store, place, owed, signal),
     limitMs: sendLimitMs,
   });
 }

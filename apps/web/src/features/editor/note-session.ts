@@ -105,6 +105,19 @@ function hasUnwrittenWords(
   return facts.unwritten() || (work.lost() && sequence.current > held);
 }
 
+/** Saves, and answers whether a version holds the words up to this call. */
+async function saveVersionNow(
+  { sequence }: OpenNote,
+  { openedSequence, openedUnversioned }: NoteSource,
+  work: NoteWork,
+  save: () => Promise<void>,
+): Promise<boolean> {
+  const asked = sequence.current;
+  await save();
+  const opened = openedUnversioned ? -1 : openedSequence;
+  return (work.versionedSequence() ?? opened) >= asked;
+}
+
 /** Writes the draft now, or throws when the device did not take it. */
 async function keepDraftNow(
   work: NoteWork,
@@ -281,6 +294,7 @@ export function createNoteSession<Token>({
     versions.flushDraft();
     versions.flush();
   };
+  const save = () => saveNow(flush, versions, facts);
 
   return {
     name,
@@ -318,7 +332,9 @@ export function createNoteSession<Token>({
       if (outcome === 'renamed') changed();
       return outcome !== 'refused';
     },
-    save: () => saveNow(flush, versions, facts),
+    fileId: () => latest().fileId,
+    save,
+    saveVersion: () => saveVersionNow(note, latest(), work, save),
     unwritten: () => hasUnwrittenWords(note, latest(), work, facts),
     /** Writes everything that waits, for a page that is hidden or `ends`. */
     leavePage: (ends: boolean): void => {

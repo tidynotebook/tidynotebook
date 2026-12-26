@@ -8,27 +8,30 @@ import {
 
 const place = { accountId: 'me', workspaceId: 'area' };
 type Save = {
+  readonly id: string;
   readonly fileId: string;
   readonly state: 'pending' | 'conflict';
 };
+/** The notes with words that no version holds, and whether a start sends them. */
+type Words = Readonly<Record<string, boolean>>;
 
-/** The queue of a device, and `kept`, the notes that wait for an open. */
-function device(first: readonly Save[], kept: readonly string[] = []) {
-  let saves = first;
+function device(firstSaves: readonly Save[], firstWords: Words = {}) {
+  let saves = firstSaves;
+  let words = firstWords;
   const listeners = new Set<() => void>();
   const queue: WordsQueue = {
     pending: () =>
       Promise.resolve(
-        saves.map(({ fileId, state }) => ({
+        saves.map(({ id, fileId, state }) => ({
           state,
-          input: { revisions: [{ fileId }] },
+          input: { mutationId: id, revisions: [{ fileId }] },
         })),
       ),
     waitingWords: (_account, _workspace, named) =>
       Promise.resolve(
-        kept
-          .filter((fileId) => named?.includes(fileId) ?? true)
-          .map((fileId) => ({ fileId, sendsAtStart: false })),
+        Object.entries(words)
+          .filter(([fileId]) => named?.includes(fileId) ?? true)
+          .map(([fileId, sendsAtStart]) => ({ fileId, sendsAtStart })),
       ),
     subscribe: (listener) => {
       listeners.add(listener);
@@ -38,12 +41,18 @@ function device(first: readonly Save[], kept: readonly string[] = []) {
   return {
     queue,
     listeners,
-    set: (next: readonly Save[]) => {
-      saves = next;
+    set: (nextSaves: readonly Save[], nextWords: Words = {}) => {
+      saves = nextSaves;
+      words = nextWords;
       for (const listener of listeners) listener();
     },
   };
 }
+
+const openNotes = (...fileIds: readonly string[]) => ({
+  saveOpen: () =>
+    Promise.resolve({ fileIds: new Set(fileIds), isRefused: false }),
+});
 
 function send(
   queue: WordsQueue,
@@ -52,81 +61,98 @@ function send(
 ) {
   return sendWordsWith(queue, place, fileIds, {
     isOnline: () => true,
-    saveOpen: () => Promise.resolve(),
-    unwritten: () => false,
-    write: () => Promise.resolve(),
+    ...openNotes(),
+    write: () => Promise.resolve([]),
     limitMs: 60_000,
     ...ports,
   });
 }
 
-const plan = { fileId: 'plan', state: 'pending' } as const;
+/** Whether `sent` still waits after the reads that are on their way. */
+async function waits(sent: Promise<unknown>): Promise<boolean> {
+  const pause = new Promise((resolve) => setTimeout(resolve, 20, 'waits'));
+  return (await Promise.race([sent, pause])) === 'waits';
+}
+
+const plan = { id: 'one', fileId: 'plan', state: 'pending' } as const;
+const refusal = { id: 'no', fileId: 'list', state: 'conflict' } as const;
 
 await test('an export waits until the server has the last words', async () => {
   const { queue, set, listeners } = device([]);
-  let isDone = false;
   const sent = send(queue, ['plan'], {
-    // The save of the open note puts its words in the queue.
     saveOpen: () => {
       set([plan]);
-      return Promise.resolve();
+      return openNotes('plan').saveOpen();
     },
-  }).finally(() => {
-    isDone = true;
   });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(isDone, false);
+  assert.equal(await waits(sent), true);
   set([]);
   assert.equal(await sent, null);
   assert.equal(listeners.size, 0);
 });
 
+await test('a person who types on does not hold the export', async () => {
+  const typed = { plan: true };
+  const { queue, set } = device([plan], typed);
+  const sent = send(queue, ['plan'], openNotes('plan'));
+  assert.equal(await waits(sent), true);
+  set([plan, { ...plan, id: 'two' }], typed);
+  assert.equal(await waits(sent), true);
+  set([{ ...plan, id: 'two' }], typed);
+  assert.equal(await sent, null);
+});
+
+await test('the words of closed notes go first, also from another tab', async () => {
+  const { queue, set } = device([], { plan: true, list: true });
+  const sent = send(queue, ['plan', 'list'], {
+    write: (owed) => {
+      assert.deepEqual(owed, ['plan', 'list']);
+      set([plan], { list: true });
+      return Promise.resolve(['list']);
+    },
+  });
+  assert.equal(await waits(sent), true);
+  set([plan, { ...plan, id: 'two', fileId: 'list' }]);
+  assert.equal(await waits(sent), true);
+  set([]);
+  assert.equal(await sent, null);
+});
+
 await test('the words of another note do not hold the export', async () => {
-  const { queue } = device([plan], ['old']);
+  const { queue } = device([plan], { old: false });
   assert.equal(await send(queue, ['list']), null);
 });
 
 await test('no connection, a refused save or a slow server gives the reason', async () => {
-  const waits = device([plan]).queue;
-  const refused = device([{ ...plan, state: 'conflict' }]).queue;
   const limitMs = 20;
-  const reason = async (...args: Parameters<typeof send>) =>
-    (await send(...args))?.reason;
-  const nothing = device([]).queue;
-  assert.equal(
-    await reason(nothing, ['plan'], { isOnline: () => false }),
-    'offline',
-  );
-  assert.equal(await reason(refused, ['plan']), 'refused');
-  assert.equal(
-    await reason(nothing, ['plan'], { unwritten: () => true }),
-    'refused',
-  );
-  assert.equal(await reason(device([], ['plan']).queue, ['plan']), 'refused');
-  assert.equal(await reason(waits, ['plan'], { limitMs }), 'late');
+  const reason = async (
+    { queue }: ReturnType<typeof device>,
+    ports?: Partial<SendPorts>,
+  ) => (await send(queue, ['plan'], ports))?.reason;
+  const offline = { isOnline: () => false };
+  assert.equal(await reason(device([]), offline), 'offline');
+  const conflict = { ...plan, state: 'conflict' } as const;
+  assert.equal(await reason(device([conflict])), 'refused');
+  assert.equal(await reason(device([], { plan: false })), 'refused');
+  // A closed note whose name another note has gets no version.
+  assert.equal(await reason(device([], { plan: true })), 'refused');
+  const noVersion = () =>
+    Promise.resolve({ fileIds: new Set(['plan']), isRefused: true });
+  assert.equal(await reason(device([]), { saveOpen: noVersion }), 'refused');
+  assert.equal(await reason(device([plan]), { limitMs }), 'late');
+  const blocked = () => Promise.reject(new Error('blocked'));
+  assert.equal(await reason(device([]), { saveOpen: blocked }), 'late');
   let isOnline = true;
-  const write = () => {
-    isOnline = false;
-    return Promise.resolve();
-  };
-  assert.equal(
-    await reason(waits, ['plan'], { limitMs, write, isOnline: () => isOnline }),
-    'offline',
-  );
-  assert.equal(
-    await reason(nothing, ['plan'], {
-      write: () => Promise.reject(new Error('blocked')),
-    }),
-    'late',
-  );
+  const lost = reason(device([plan]), { limitMs, isOnline: () => isOnline });
+  isOnline = false;
+  assert.equal(await lost, 'offline');
 });
 
 await test('in a whole workspace, a refused save does not hide one that can go', async () => {
-  const refused = { fileId: 'list', state: 'conflict' } as const;
-  const { queue, set } = device([refused, plan], ['trash']);
+  const { queue, set } = device([refusal, plan], { trash: false });
   const sent = send(queue);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  set([refused]);
+  assert.equal(await waits(sent), true);
+  set([refusal], { trash: false });
   assert.equal((await sent)?.reason, 'refused');
-  assert.equal(await send(device([], ['trash']).queue), null);
+  assert.equal(await send(device([], { trash: false }).queue), null);
 });
