@@ -355,6 +355,26 @@ await test('write errors keep safe words and no contract detail', async () => {
   }
 });
 
+await test('a refused text names its cause and the next step', async () => {
+  const refuse = async (body: object) => {
+    const { content } = await tool('create_note').run(
+      { workspaceId, path: 'New.md', text: 'Text' },
+      { call: () => Promise.resolve({ status: 422, body }) },
+    );
+    return JSON.stringify(content);
+  };
+  const code = 'unrenderable_note';
+  assert.match(
+    await refuse({ code, noteRefusal: 'note_too_many_marks' }),
+    /too many formatting marks\. Divide the paragraph\. Nothing was changed\./,
+  );
+  assert.match(
+    await refuse({ code, noteRefusal: 'note_too_many_cells' }),
+    /Move some rows to another note\. Nothing was changed\./,
+  );
+  assert.match(await refuse({ code, noteRefusal: 'later' }), /is not valid/);
+});
+
 await test('write input bounds refuse work before a contract call and safe answers stay bounded', async () => {
   const { maxWriteTextUnits } = await import('./write-tools.ts');
   for (const [name, input] of [
@@ -763,6 +783,97 @@ await test('patch resolves original anchors once, preserves exact text and accep
     'Each accepted call makes a History version.',
   );
 });
+await test('an insert at the start stays below the properties of the note', async () => {
+  const start = (text: string) => ({
+    changes: [{ operation: 'insert_at_start', text }],
+  });
+  const properties = '---\ntags: [garden]\n---';
+  for (const [sourceText, text, expected] of [
+    [`${properties}\n\n# Plan\n`, 'Now\n', `${properties}\nNow\n\n# Plan\n`],
+    [
+      `\uFEFF${properties.replaceAll('\n', '\r\n')}\r\nPlan`,
+      'Now ',
+      `\uFEFF${properties.replaceAll('\n', '\r\n')}\r\nNow Plan`,
+    ],
+    [properties, 'Now', `${properties}\nNow`],
+    ['---\n\nPlan', 'Now', 'Now---\n\nPlan'],
+    ['Plan', `${properties}\n\n`, `${properties}\n\nPlan`],
+  ] as const) {
+    const { answer, saved } = await incremental(
+      'patch_note',
+      start(text),
+      sourceText,
+    );
+    assert.equal(answer.isError, undefined, JSON.stringify(answer));
+    assert.equal(saved, expected);
+  }
+  const twice = await incremental(
+    'patch_note',
+    start(`${properties}\n\nNow`),
+    `${properties}\n\nPlan`,
+  );
+  assert.equal(twice.answer.isError, true);
+  assert.match(JSON.stringify(twice.answer.content), /has properties already/);
+  assert.ok(!twice.calls.includes('commitChangeset'));
+});
+
+await test('a section text that starts with its own heading gives the heading one time', async () => {
+  for (const [heading, text, expected] of [
+    ['## One', '## One\n\nnew', '# A\n\n## One\n\nnew\n\n## Two\n\nb'],
+    ['## One', '\n## One  \r\nnew', '# A\n\n## One\nnew\n\n## Two\n\nb'],
+    ['## One', '## One', '# A\n\n## One\n## Two\n\nb'],
+    ['## One', '## Onelook\n', '# A\n\n## One\n## Onelook\n\n## Two\n\nb'],
+    ['## One', '# One\nnew', '# A\n\n## One\n# One\nnew\n\n## Two\n\nb'],
+    ['## Two', 'x\n## Two', '# A\n\n## One\n\na\n\n## Two\nx\n## Two'],
+  ] as const) {
+    const { answer, saved } = await incremental(
+      'patch_note',
+      { changes: [{ operation: 'replace_section', heading, text }] },
+      '# A\n\n## One\n\na\n\n## Two\n\nb',
+    );
+    assert.equal(answer.isError, undefined, JSON.stringify(answer));
+    assert.equal(saved, expected);
+  }
+});
+
+await test('a new table row must be a row of the table, with no cell that nobody sees', async () => {
+  const table = '| A | B |\n| - | - |\n| 1 | x |\n| 2 | y | z |';
+  const replace = (firstCell: string, text: string, sourceText = table) =>
+    incremental(
+      'patch_note',
+      { changes: [{ operation: 'replace_table_row', firstCell, text }] },
+      sourceText,
+    );
+  for (const [firstCell, text] of [
+    ['1', '| 1 | done |'],
+    ['1', '1 | done'],
+    ['1', '| 1 |'],
+    ['1', '| a\\|b | `c` |'],
+    ['2', '| 2 | y | done |'],
+  ] as const) {
+    const { answer, saved } = await replace(firstCell, text);
+    assert.equal(answer.isError, undefined, JSON.stringify(answer));
+    assert.ok(saved?.split('\n').includes(text));
+  }
+  const quoted = await replace(
+    '1',
+    '| 1 | done |',
+    table.replace(/^/gm, '> - ').replace(/\n> - /g, '\n>   '),
+  );
+  assert.equal(quoted.answer.isError, undefined);
+  for (const [text, reason] of [
+    ['# Done', /not a table row/],
+    ['- done', /not a table row/],
+    ['```', /not a table row/],
+    ['| 1 | a|b |', /has 3 cells and the table has 2 columns/],
+  ] as const) {
+    const { answer, calls } = await replace('1', text);
+    assert.equal(answer.isError, true, text);
+    assert.match(JSON.stringify(answer.content), reason);
+    assert.ok(!calls.includes('commitChangeset'));
+  }
+});
+
 await test('patch refuses missing, overlapping matches, intersecting ranges, pair splits and new anchors', async () => {
   for (const [sourceText, changes] of [
     ['aaa', [{ operation: 'replace', anchor: 'aa', text: 'x' }]],
