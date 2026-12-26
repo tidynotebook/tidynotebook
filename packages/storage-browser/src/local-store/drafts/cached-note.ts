@@ -253,6 +253,16 @@ function startedDocument(draft: DraftRow, document: NoteDocument): boolean {
   );
 }
 
+/** A stored state vector, or `null` for one that is damaged. */
+function readableVector(vector: Uint8Array): Uint8Array | null {
+  try {
+    stateVectorHasInserts(vector);
+    return vector;
+  } catch {
+    return null;
+  }
+}
+
 /** How a draft stands against the document and the accepted head. */
 function standingOf(
   draft: DraftRow,
@@ -284,13 +294,14 @@ function standingOf(
     stateVectorHasInserts(vector) &&
     live;
   const base = draftBase(draft);
-  const seen = draft.seenVector ?? null;
+  const seen = draft.seenVector ? readableVector(draft.seenVector) : null;
   const unseen =
     live &&
     covered === null &&
     seen !== null &&
     document !== null &&
-    !stateVectorCovers(seen, documentStateVector(document.bytes));
+    !stateVectorCovers(seen, documentStateVector(document.bytes)) &&
+    readDocumentText(document.bytes) !== draft.text;
   const stale =
     unseen ||
     (!merged &&

@@ -827,6 +827,34 @@ await test('the choice shows the text of the document, also when no version has 
   assert.equal(cached.acceptedText, '水と二つのテント。地図');
 });
 
+await test('a text that arrives after the choice asks again, also with no new version', async (t) => {
+  const { store, change } = await keptApart(t);
+  await store.rebaseDraft('me', 'area', 'copy');
+  const work = change('水と地図と二つのテント');
+  await store.appendNoteWork('me', 'area', 'note', 1, work, 'tab');
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.stale, true);
+  assert.equal(cached.acceptedText, '水と地図と二つのテント');
+});
+
+await test('a draft with the text of the document asks nothing', async (t) => {
+  const { store } = await keptApart(t, { text: '水と二つのテント' });
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.stale, false);
+  assert.equal(cached.text, '水と二つのテント');
+});
+
+for (const [name, seenVector] of [
+  ['an empty', new Uint8Array()],
+  ['a cut', new Uint8Array([3, 200, 200])],
+] as const)
+  await test(`a draft with ${name} state of its editor opens`, async (t) => {
+    const { store } = await keptApart(t, { seenVector });
+    const cached = await store.readCachedNote(...note);
+    assert.equal(cached?.stale, false);
+    assert.equal(cached.text, '二つのテントとストーブ');
+  });
+
 await test('a draft that the document holds asks nothing', async (t) => {
   const served = startDocument('');
   const { store } = await keptApart(t, {
