@@ -71,7 +71,6 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
         <SheetFailure message={page.failureOf(key)} />
       )}
       <TaskDetails
-        list={page.list.id}
         key={key}
         task={selected}
         zone={view.zoneOf(selected)}
@@ -83,12 +82,13 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
         selection={{
           context: page.completionContext,
           rows: page.rows,
-          knownCompletions: page.known.completions,
+          knownCompletions: open.completions ?? page.known.completions,
           detailOpener: page.selection.opener,
           addButton: page.addButton,
         }}
         checking={open.checking}
         overlay={side.overlay}
+        show={page.selection.show}
         close={page.selection.close}
         members={page.directory.get(selected.workspaceId) ?? []}
         readOnly={readOnly}

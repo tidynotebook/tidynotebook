@@ -105,7 +105,7 @@ export function useTaskList(input: TaskListInput) {
   const selection = useTaskSelection(
     workspaceId,
     list.id,
-    data.requestedTask,
+    data.requested,
     view.lastRead,
   );
   const completion = useTaskCompletion({
@@ -122,7 +122,12 @@ export function useTaskList(input: TaskListInput) {
     },
   });
   const code = useEditors(fail, settle);
-  const editor = useRowEditor(groups, code, { accountId, workspaceId });
+  const editor = useRowEditor(
+    groups,
+    code,
+    { accountId, workspaceId },
+    (task) => !commands.readOnly(task),
+  );
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const newestTasks = useNewest(known.tasks);
   const changes = useTaskChanges({

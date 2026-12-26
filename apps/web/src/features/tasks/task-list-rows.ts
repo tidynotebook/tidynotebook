@@ -92,11 +92,26 @@ export function taskListRows(
   order: ListOrder,
   open: ReturnType<typeof openTaskRows>,
   attempts: Attempts,
+  spaces?: ReadonlyMap<string, unknown>,
 ) {
   if (order.list === 'completed' || !attempts.size)
     return { ...open, openGroups: null };
+  // The list of another workspace loses the task at the answer of the server,
+  // which can come before the row left, and has it again only after Undo. The
+  // row of a workspace that the person lost goes at once.
+  const leaving = [...(spaces ? attempts : [])].flatMap(
+    ([key, { phase, task }]) =>
+      !order.known.tasks.has(key) &&
+      phase !== 'hidden' &&
+      spaces?.has(task.workspaceId)
+        ? [task]
+        : [],
+  );
   return {
-    ...rowsAndGroups(order, tasksDuringCompletion(order.known.tasks, attempts)),
+    ...rowsAndGroups(order, [
+      ...tasksDuringCompletion(order.known.tasks, attempts),
+      ...leaving,
+    ]),
     openGroups: new Map(open.groups),
   };
 }

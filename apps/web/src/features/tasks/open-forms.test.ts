@@ -94,7 +94,11 @@ function open(t: TestContext, form: ReactNode) {
   };
 }
 
-function openLine(t: TestContext, initialDate = '') {
+function openLine(
+  t: TestContext,
+  initialDate = '',
+  workspaces: readonly { id: string; name: string }[] = [],
+) {
   const saved: { body: CreateTaskInput; instant: number }[] = [];
   const form = open(
     t,
@@ -107,7 +111,7 @@ function openLine(t: TestContext, initialDate = '') {
       self: { accountId: 'me', name: 'Mia', timeZone: 'UTC' },
       zone: 'UTC',
       initialDate: () => initialDate,
-      workspaces: [],
+      workspaces,
       save: (_workspace, body, _words, instant) =>
         saved.push({ body, instant }),
       keep: () => Promise.resolve(),
@@ -275,4 +279,18 @@ await test('Add reminder says that a time ended while the form was open', (t) =>
   assert.notEqual(today(), before);
   form.press('Before deadline');
   assert.equal(isOver(), true);
+});
+
+await test('a form with a lost workspace keeps its words', (t) => {
+  const line = openLine(t, '', [{ id: 'b', name: 'Beta' }]);
+  line.type('Plan the garden');
+  assert.equal(line.add(), undefined);
+  assert.match(
+    document.body.textContent,
+    /You cannot add a task to this workspace\. Choose another one\./,
+  );
+  assert.equal(
+    document.querySelector<HTMLTextAreaElement>('#task-title')?.value,
+    'Plan the garden',
+  );
 });
