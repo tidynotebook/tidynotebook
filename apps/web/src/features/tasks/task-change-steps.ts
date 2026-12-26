@@ -5,12 +5,8 @@ import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
 import { currentTasks } from './current-tasks.ts';
 import { counted } from './lists.ts';
-import {
-  focusOrHeading,
-  pageHeading,
-  rowAfterRows,
-  rowFocusTarget,
-} from './row-focus.ts';
+import { rowAfterRows } from './row-after.ts';
+import { focusOrHeading, pageHeading, rowFocusTarget } from './row-focus.ts';
 import { occurrenceOf, type TaskCommands } from './task-commands.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
 

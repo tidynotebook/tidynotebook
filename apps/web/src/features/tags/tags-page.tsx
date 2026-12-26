@@ -28,11 +28,11 @@ import { findTag } from '../../lib/find-tag.ts';
 import { groupNotesByRecency } from '../../lib/note-groups.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteGroupSections } from '../../lib/note-group-sections.ts';
+import { noteCount } from '../../lib/note-count.ts';
 import {
   hasNoTags,
   missingNotes,
   missingNotesText,
-  noteCount,
   tagAbove,
   tagAddress,
   tagTextOfHash,

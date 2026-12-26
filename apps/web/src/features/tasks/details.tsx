@@ -37,8 +37,8 @@ import { sidePanelKeys } from '../../shell/frame-keys.ts';
 import { writableRepeat } from './input.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import { panelEscapeTarget } from './panel-escape.ts';
+import { taskAfterCompletion } from '../../lib/task-after-completion.ts';
 import {
-  taskAfterCompletion,
   taskRowElement,
   type TaskCompletionContext,
 } from '../../lib/task-completion-selection.ts';

@@ -1,6 +1,6 @@
 import type { RelatedNote } from '@tidynotebook/sync';
 import { baseNameOf, displayNoteName } from './note-name.ts';
-import { noteCount } from './tags.ts';
+import { noteCount } from './note-count.ts';
 
 /** Why a note is in the list of related notes, such as `#garden, tomatoes`. */
 export function relatedReason({ tags, words, links }: RelatedNote): string {

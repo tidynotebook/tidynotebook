@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  menuSheetKeyIndex,
-  readMenuSheet,
-  resolveMenuPath,
-  startsGroup,
-} from './menu-groups.ts';
+import { resolveMenuPath, startsGroup } from './menu-groups.ts';
+import { menuSheetKeyIndex, readMenuSheet } from './menu-sheet-navigation.ts';
 
 const starts = (
   items: readonly { readonly group?: string | undefined }[],

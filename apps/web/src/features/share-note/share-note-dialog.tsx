@@ -9,7 +9,8 @@ import {
   Segment,
   SegmentedControl,
 } from '@tidynotebook/ui';
-import { canShare, shareContent } from '../../platform.ts';
+import { shareContent } from '../../lib/share-content.ts';
+import { canShare } from '../../platform.ts';
 import {
   noteHtmlFile,
   noteMessageOf,
