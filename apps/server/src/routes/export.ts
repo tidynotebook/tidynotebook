@@ -30,11 +30,10 @@ import {
   maxArchiveEntries,
   readFile,
 } from '@tidynotebook/core';
-import type { Logger } from '@tidynotebook/logging';
+import type { ExportUncheckedReason, Logger } from '@tidynotebook/logging';
 import type {
   ArchivePlanRow,
   AttachmentStore,
-  UncheckedImages,
 } from '@tidynotebook/storage-server';
 import {
   ArchiveBackendUnconfirmedError,
@@ -46,6 +45,10 @@ import {
   workspaceManifest,
 } from './archive-manifest.ts';
 import { readableAreas, requireActor } from '../auth/actor.ts';
+import {
+  AttemptCounters,
+  type AttemptCounter,
+} from '../plugins/attempt-store.ts';
 import { createServerLogger } from '../logging.ts';
 import {
   exportFiles,
@@ -53,6 +56,7 @@ import {
   type ExportFiles,
   type ExportReader,
 } from './export-files.ts';
+import { exportLooks, isCheckedWhole } from './export-looks.ts';
 import { exportStopRecorder, recordedEntries } from './export-stops.ts';
 import { readOptionalText, readText } from './files.ts';
 import {
@@ -130,6 +134,14 @@ function readPart(part: string | null): {
   )
     return { after, number, cursor, digest };
   throw invalidPart();
+}
+
+/** Whether an export has more than this part. */
+function isOneOfMore(
+  part: { readonly number: number } | null,
+  next: string | null,
+): boolean {
+  return part !== null && (part.number > 1 || next !== null);
 }
 
 function invalidPart(): RequestContractError {
@@ -292,6 +304,20 @@ function partDigest(
     .digest('hex');
 }
 
+/** The cursor that names a checked part, or a refusal when it changed. */
+function checkedCursor(
+  method: string,
+  part: ReturnType<typeof readPart>,
+  digestOf: (cursor: string) => string,
+): string | null {
+  if (part === null || (method !== 'HEAD' && part.digest === undefined))
+    return null;
+  const digest = digestOf(part.cursor);
+  if (part.digest !== undefined && part.digest !== digest)
+    throw new ExportPartChangedError();
+  return `${part.cursor}.${digest}`;
+}
+
 /** The reads of the files of one export, for its person. */
 function exportReader(
   attachments: AttachmentStore,
@@ -340,7 +366,7 @@ const sizeOfNotice = ({ path, bytes }: NonNullable<ExportFiles['notice']>) => ({
 function recordLook(
   log: Pick<Logger, 'emit'>,
   look: {
-    readonly unchecked: UncheckedImages | null;
+    readonly unchecked: ExportUncheckedReason | null;
     readonly missingPictures: number;
   },
 ): void {
@@ -350,12 +376,42 @@ function recordLook(
     log.emit('export.incomplete', { count: look.missingPictures });
 }
 
+function release(lease: ArchiveJobLease, failure?: unknown) {
+  return lease
+    .release(
+      failure instanceof ArchiveBackendUnconfirmedError ? failure : undefined,
+    )
+    .catch(() => undefined);
+}
+
+async function closeAndRelease(
+  close: () => Promise<void> | undefined,
+  lease: ArchiveJobLease,
+) {
+  try {
+    await close();
+  } catch (error) {
+    await release(lease, error);
+    throw error;
+  }
+  await lease.release();
+}
+
 /** Builds the export handlers. */
 export function createExportHandlers(
   store: WorkspaceStore,
   attachments: AttachmentStore,
   jobs: ArchiveJobs,
+  options: {
+    /** Where the looks are counted. A test counts in its own memory. */
+    readonly attempts?: AttemptCounter;
+  } = {},
 ): HandlerMap {
+  const look = exportLooks(
+    attachments,
+    options.attempts ?? new AttemptCounters(),
+  );
+
   /** Every live file of the workspace with the size of its head. */
   async function planArchive(
     actor: Actor,
@@ -446,34 +502,27 @@ export function createExportHandlers(
             next: null,
           };
     // The look can take seconds, so it ends before the tasks open a transaction.
-    const { files, missing, unchecked, notice } = await exportFiles(
-      attachments,
-      workspaceId,
+    const digestOf = (missing: readonly ArchivePlanRow[]) => (cursor: string) =>
+      partDigest(workspaceId, cursor, includeTasks, planned, missing, next);
+    const gone = isCheckedWhole(request.method, part, digestOf([]))
+      ? new Set<string>()
+      : await look(
+          actor.accountId,
+          workspaceId,
+          planned,
+          request.method === 'GET' && part?.digest !== undefined,
+          signal,
+        );
+    const { files, missing, unchecked, notice } = exportFiles(
+      gone,
       planned,
-      part !== null && (part.number > 1 || next !== null),
-      signal,
+      isOneOfMore(part, next),
     );
     signal.throwIfAborted();
     lease.assertHeld();
     // HEAD and the native download are separate requests. The checked cursor
     // binds the download to the boundary that HEAD offered for the next part.
-    let checkedPart = null;
-    if (
-      part !== null &&
-      (request.method === 'HEAD' || part.digest !== undefined)
-    ) {
-      const digest = partDigest(
-        workspaceId,
-        part.cursor,
-        includeTasks,
-        planned,
-        missing,
-        next,
-      );
-      if (part.digest !== undefined && part.digest !== digest)
-        throw new ExportPartChangedError();
-      checkedPart = `${part.cursor}.${digest}`;
-    }
+    const checkedPart = checkedCursor(request.method, part, digestOf(missing));
     refuseOwnNames(files, includeTasks);
     const manifest = workspaceManifest(includeTasks);
     const entries = [
@@ -571,27 +620,6 @@ export function createExportHandlers(
     }
   }
 
-  function release(lease: ArchiveJobLease, failure?: unknown) {
-    return lease
-      .release(
-        failure instanceof ArchiveBackendUnconfirmedError ? failure : undefined,
-      )
-      .catch(() => undefined);
-  }
-
-  async function closeAndRelease(
-    close: () => Promise<void> | undefined,
-    lease: ArchiveJobLease,
-  ) {
-    try {
-      await close();
-    } catch (error) {
-      await release(lease, error);
-      throw error;
-    }
-    await lease.release();
-  }
-
   async function reserveExport(request: FastifyRequest, reply: FastifyReply) {
     refuseCrossSite(request);
     const actor = requireActor(request).actor;
@@ -656,6 +684,12 @@ export function createExportHandlers(
 
     inspectWorkspaceExport: async (request, reply): Promise<HandlerResult> => {
       const { lease, plan } = await reserveExport(request, reply);
+      // The download of a checked part does not look again, so the check tells
+      // that nobody looked. The download tells what is missing.
+      recordLook(createServerLogger(request.log), {
+        ...plan,
+        missingPictures: 0,
+      });
       await closeAndRelease(plan.close, lease);
       return {
         ...noContent(200),

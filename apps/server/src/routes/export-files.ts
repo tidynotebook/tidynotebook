@@ -2,11 +2,9 @@
 import { Buffer } from 'node:buffer';
 import type { Readable } from 'node:stream';
 import { missingPicturesPath } from '@tidynotebook/markdown';
-import type {
-  ArchivePlanRow,
-  AttachmentStore,
-  UncheckedImages,
-} from '@tidynotebook/storage-server';
+import type { ExportUncheckedReason } from '@tidynotebook/logging';
+import type { ArchivePlanRow } from '@tidynotebook/storage-server';
+import type { ExportLook } from './export-looks.ts';
 import { ExportStoppedError, imageReadFailure } from './export-stops.ts';
 import type { ZipEntry } from './zip.ts';
 
@@ -36,21 +34,18 @@ export type ExportFiles = {
   /** The files whose bytes the server holds. */
   readonly files: readonly ArchivePlanRow[];
   readonly missing: readonly ArchivePlanRow[];
-  /** Why the storage did not say which pictures it holds, or `null`. */
-  readonly unchecked: UncheckedImages | null;
+  /** Why nobody can say which pictures the storage holds, or `null`. */
+  readonly unchecked: ExportUncheckedReason | null;
   /** The entry that names the missing pictures, when there are some. */
   readonly notice: { readonly path: string; readonly bytes: Buffer } | null;
 };
 
 /** Leaves the pictures out that the server cannot find, and names them. */
-export async function exportFiles(
-  attachments: Pick<AttachmentStore, 'missingImages'>,
-  workspaceId: string,
+export function exportFiles(
+  gone: ExportLook,
   planned: readonly ArchivePlanRow[],
   isPart: boolean,
-  signal: AbortSignal,
-): Promise<ExportFiles> {
-  const gone = await attachments.missingImages(workspaceId, planned, signal);
+): ExportFiles {
   if (typeof gone === 'string')
     return { files: planned, missing: [], unchecked: gone, notice: null };
   if (gone.size === 0)

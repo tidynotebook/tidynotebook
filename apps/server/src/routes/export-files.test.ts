@@ -68,34 +68,22 @@ async function download(
 }
 
 await test('an export names the pictures that the server cannot find', async () => {
-  const lost = (...ids: readonly string[]) => ({
-    missingImages: () => Promise.resolve(new Set(ids)),
-  });
   const planned = [note, picture];
-  assert.deepEqual(await exportFiles(lost(), 'w', planned, false, signal), {
+  assert.deepEqual(exportFiles(new Set(), planned, false), {
     files: planned,
     missing: [],
     unchecked: null,
     notice: null,
   });
-  // A storage that refuses the look does not hold the export.
-  assert.deepEqual(
-    await exportFiles(
-      { missingImages: () => Promise.resolve('refused') },
-      'w',
-      planned,
-      false,
-      signal,
-    ),
-    { files: planned, missing: [], unchecked: 'refused', notice: null },
-  );
-  const { files, missing, notice } = await exportFiles(
-    lost('picture'),
-    'w',
-    planned,
-    false,
-    signal,
-  );
+  // An export with no look has each planned file.
+  assert.deepEqual(exportFiles('refused', planned, false), {
+    files: planned,
+    missing: [],
+    unchecked: 'refused',
+    notice: null,
+  });
+  const lost = new Set(['picture']);
+  const { files, missing, notice } = exportFiles(lost, planned, false);
   assert.deepEqual([files, missing], [[note], [picture]]);
   assert.ok(notice);
   assert.equal(notice.path, 'Missing pictures.txt');
@@ -103,7 +91,7 @@ await test('an export names the pictures that the server cannot find', async () 
     notice.bytes.toString(),
     /Your notes are complete\.[^]*\nPictures:\nattachments\/roof\.png\n$/,
   );
-  const part = await exportFiles(lost('picture'), 'w', planned, true, signal);
+  const part = exportFiles(lost, planned, true);
   assert.match(
     String(part.notice?.bytes),
     /one part of your export, and the notes of this part are complete\./,

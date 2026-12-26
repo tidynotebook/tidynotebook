@@ -401,7 +401,7 @@ export function createHandlers(
       config.limits,
       scratchFolder(config.storageRoot),
     ),
-    ...createExportHandlers(content, attachments, archiveJobs),
+    ...createExportHandlers(content, attachments, archiveJobs, dependencies),
     ...createImportHandlers(
       content,
       attachments,
