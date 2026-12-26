@@ -15,7 +15,9 @@ type FakeEvent = {
 const listeners = new Map<string, (event: FakeEvent) => void>();
 const device = { caches: new Map<string, Set<string>>(), claims: 0 };
 const addressOf = (request: unknown): string =>
-  request instanceof Request ? new URL(request.url).pathname : String(request);
+  request instanceof Request
+    ? request.url.slice(origin.length)
+    : String(request);
 const scope = {
   location: { origin },
   registration: {},
