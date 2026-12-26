@@ -271,8 +271,7 @@ class Run {
       this.renames.push(toPath);
       await store.moveFiles(...place, [{ fileId: 'note', toPath }]);
     } else if (action === 'trash') {
-      if (open !== null && !isUnwritten)
-        await store.trashFiles(...place, ['note']);
+      if (open !== null) await store.trashFiles(...place, ['note']);
     } else if (action === 'restore') await this.restore();
     else if (action === 'send') await this.send();
     else if (action === 'lost answer') await this.send(true);

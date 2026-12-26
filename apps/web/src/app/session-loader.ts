@@ -13,6 +13,7 @@ import {
   type SetStateAction,
 } from 'react';
 import {
+  failedStatus,
   getAccount,
   type Account,
   type Preferences,
@@ -226,7 +227,7 @@ export function useSessionLoader(
       const result = await read;
       if (isDropped()) return;
       if (result.error !== undefined || result.data === undefined) {
-        const responseStatus = result.response?.status ?? 0;
+        const responseStatus = failedStatus(result.response);
         if (responseStatus === 401) {
           if (generation === 0) disownOpenedShare();
           setEnded(keptAccountId() !== null);

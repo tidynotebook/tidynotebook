@@ -5,8 +5,9 @@ import {
   type DocumentRow,
   type FileRow,
 } from '../database.ts';
+import type { DocumentKey } from './documents.ts';
 import { showRestored } from './restored-name.ts';
-import type { LocalStoreContext } from './shared.ts';
+import { canHoldLostWords, type LocalStoreContext } from './shared.ts';
 
 export type TrashFeed = {
   /**
@@ -31,13 +32,62 @@ export type TrashFeed = {
 export const loadTrashWords = () =>
   guard('loading the code of Trash', () => import('./trash-words.ts'));
 
+/** The deleted notes whose drafts can hold words that have no copy yet. */
+const lostIn = new WeakMap<LocalStoreContext, Map<string, DocumentKey>>();
+
+/**
+ * Moves the lost words of each deleted note to Needs attention. A full browser
+ * can refuse a copy, and the next answer, the next read of the feed with no
+ * change or the next start then tries again. One refused copy does not hold
+ * back the others.
+ */
+export async function keepLost(
+  ctx: LocalStoreContext,
+  withLostWords: readonly DocumentKey[],
+): Promise<void> {
+  const notes = lostIn.get(ctx) ?? new Map<string, DocumentKey>();
+  for (const key of withLostWords) notes.set(JSON.stringify(key), key);
+  lostIn.set(ctx, notes);
+  for (const [id, key] of notes)
+    try {
+      const { keepLostWords } = await loadTrashWords();
+      if (await keepLostWords(ctx, key)) notes.delete(id);
+    } catch (failure: unknown) {
+      if (!isLocalStorageError(failure)) throw failure;
+    }
+}
+
+/** The notes of one workspace with such drafts. */
+async function notesWithLostWords(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<DocumentKey[]> {
+  const { serverOrigin, tables } = ctx;
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const drafts = await guard('finding the drafts of deleted notes', () =>
+    tables.drafts
+      .where('[serverOrigin+accountId+workspaceId+fileId]')
+      .between(range.lower, range.upper, true, true)
+      .filter(canHoldLostWords)
+      .toArray(),
+  );
+  return [...new Set(drafts.map((draft) => draft.fileId))].map((fileId) => ({
+    serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  }));
+}
+
 /** The workspaces that this store has compared with Trash. */
 const comparedIn = new WeakMap<LocalStoreContext, Set<string>>();
 
 /**
  * Takes each note off the list that the server has in Trash. An earlier
  * version of the app kept a note in the list when it had unsent words, and the
- * feed is past its deletion. One time for each start is sufficient.
+ * feed is past its deletion. It also moves the words that a full browser left
+ * in the drafts of a deleted note. One time for each start is sufficient.
  */
 async function leaveListed(
   ctx: LocalStoreContext,
@@ -65,6 +115,7 @@ async function leaveListed(
     const { keepAnswered } = await loadTrashWords();
     for (const change of await keepAnswered(ctx, notes)) publish(change);
   }
+  await keepLost(ctx, await notesWithLostWords(ctx, accountId, workspaceId));
   comparedIn.set(ctx, compared.add(place));
 }
 
@@ -116,9 +167,15 @@ export async function createTrashFeed(
           kind: 'file',
           restored: true,
         });
-      // A page with changes can have a later one, which brings a note back.
-      if (changes.length > 0) return;
       try {
+        if (restored.length > 0)
+          await keepLost(
+            ctx,
+            await notesWithLostWords(ctx, accountId, workspaceId),
+          );
+        // A page with changes can have a later one, which brings a note back.
+        if (changes.length > 0) return;
+        await keepLost(ctx, []);
         await leaveListed(ctx, accountId, workspaceId);
       } catch (failure: unknown) {
         // The page is stored, so its read does not fail. The next read of the

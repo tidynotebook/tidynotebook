@@ -7,7 +7,7 @@ import {
   useState,
   type RefObject,
 } from 'react';
-import type { Workspace } from '@tidynotebook/api-client';
+import { failedStatus, type Workspace } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 import { earlyFor } from '../lib/early-list.ts';
 import {
@@ -110,10 +110,6 @@ function keepWorkspaces(
 function keptWorkspaces(accountId: string): readonly Workspace[] {
   return parseCachedWorkspaces(readStored(workspaceListKey(accountId)));
 }
-
-/** The status of an answer, or 0 when none arrived. */
-const statusOf = (response: Response | undefined): number =>
-  response?.status ?? 0;
 
 /** Whether a failed read says nothing about the workspaces of the account. */
 const keepsList = (responseStatus: number): boolean =>
@@ -341,7 +337,7 @@ export function useWorkspaceLoader(
       let failure: string | null = null;
       let allowPrevious = false;
       if (result.error !== undefined || result.data === undefined) {
-        const responseStatus = statusOf(result.response);
+        const responseStatus = failedStatus(result.response);
         allowPrevious = !confirmed || keepsList(responseStatus);
         if (responseStatus === 401 && !request.published) recheck();
         workspaces = allowPrevious ? keptWorkspaces(activeAccount) : null;

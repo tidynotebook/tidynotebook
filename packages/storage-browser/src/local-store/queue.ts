@@ -9,11 +9,11 @@
  * parent (`parked.ts`).
  */
 import type { AcceptedChangeset, AcceptedRevision } from '@tidynotebook/core';
-import type {
-  LocalChange,
-  LocalConflict,
-  LocalStore,
-  QueueEntry,
+import {
+  type LocalChange,
+  type LocalConflict,
+  type LocalStore,
+  type QueueEntry,
 } from '@tidynotebook/sync';
 import {
   accountRange,
@@ -37,10 +37,12 @@ import {
   type DocumentKey,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
+import { workspacesWithLostTasks } from './lost-task-marks.ts';
 import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
+  canHoldLostWords,
   dropDeletedDrafts,
   dropSavedDrafts,
   draftsOfFile,
@@ -49,7 +51,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 import { takeParked } from './parked-retry.ts';
-import { loadTrashWords } from './trash-feed.ts';
+import { keepLost, loadTrashWords } from './trash-feed.ts';
 import { renameUnsentNote } from './unsent-name.ts';
 
 export type QueueSlice = Pick<
@@ -312,6 +314,14 @@ function takeSaved({ waiting }: ReadQueue, entry: QueueRow): QueueRow[] {
   return [...waiting.values()].filter((row) => row.sequence > entry.sequence);
 }
 
+/** The notes of an answer whose words need another place on this device. */
+type TrashedNotes = {
+  /** The server has them in Trash, and this device showed them live. */
+  readonly live: DocumentKey[];
+  /** A draft of their deletion can hold words that no document took. */
+  readonly withLostWords: DocumentKey[];
+};
+
 /** Settles the drafts of a file that an accepted version leaves without work. */
 const settleDrafts = async (
   ctx: LocalStoreContext,
@@ -319,6 +329,7 @@ const settleDrafts = async (
   before: FileRow | null,
   after: FileRow,
   isRead: boolean,
+  { withLostWords }: TrashedNotes,
 ): Promise<void> => {
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
   // A tombstone that the server accepted needs no draft. A leftover
@@ -338,6 +349,15 @@ const settleDrafts = async (
       if (draft.path === checkpoint.path && draft.path !== after.path)
         await ctx.tables.drafts.put({ ...draft, path: after.path });
   }
+  if (!checkpoint.deleted) return;
+  const left = await draftsOfFile(ctx, accountId, workspaceId, fileId);
+  if (left.some(canHoldLostWords))
+    withLostWords.push({
+      serverOrigin: ctx.serverOrigin,
+      accountId,
+      workspaceId,
+      fileId,
+    });
 };
 
 /** Notes that the answer to a save brought a note back, or put it in Trash. */
@@ -345,7 +365,7 @@ function noteMove(
   before: FileRow | null,
   after: FileRow,
   changes: LocalChange[],
-  trashed: DocumentKey[],
+  { live }: TrashedNotes,
 ): void {
   const { serverOrigin, accountId, workspaceId, fileId } = after;
   // Another device restored the note before a rename of this device arrived.
@@ -359,17 +379,8 @@ function noteMove(
     });
   // The server has the note in Trash, and this device showed it live.
   if (before?.deleted === false && after.acceptedPath === null)
-    trashed.push({ serverOrigin, accountId, workspaceId, fileId });
+    live.push({ serverOrigin, accountId, workspaceId, fileId });
 }
-
-/** Keeps the unsent words of each note that an answer put in Trash. */
-const keepWords = async (
-  ctx: LocalStoreContext,
-  notes: readonly DocumentKey[],
-): Promise<void> => {
-  const { keepAnswered } = await loadTrashWords();
-  for (const change of await keepAnswered(ctx, notes)) ctx.publish(change);
-};
 
 async function acceptedFileOf(
   { serverOrigin, tables }: LocalStoreContext,
@@ -409,6 +420,59 @@ async function forgetLeftOut(
   }
 }
 
+/** Keeps the unsent words of each note that an answer put in Trash. */
+const keepWords = async (
+  ctx: LocalStoreContext,
+  { live, withLostWords }: TrashedNotes,
+): Promise<void> => {
+  if (live.length > 0) {
+    const { keepAnswered } = await loadTrashWords();
+    for (const change of await keepAnswered(ctx, live)) ctx.publish(change);
+  }
+  await keepLost(ctx, withLostWords);
+};
+
+/** The workspaces with saves, task changes or lost to-dos that wait. */
+async function queuedWorkspaces(
+  ctx: LocalStoreContext,
+  accountId: string,
+): Promise<readonly string[]> {
+  const { serverOrigin, db, tables } = ctx;
+  const queued = await guard('reading the queued workspaces', () =>
+    db.transaction(
+      'r',
+      [tables.queue, tables.taskQueue, tables.legacySaves, tables.legacyDrafts],
+      async () => {
+        // The account wide index of the queue table answers this without a
+        // second index and without a scan of the whole store. The caller
+        // asks only which workspaces hold work, so the rows are reduced to
+        // their distinct workspace.
+        const range = accountRange(serverOrigin, accountId);
+        const rows: unknown[] = await tables.queue
+          .where('[serverOrigin+accountId+mutationId]')
+          .between(range.lower, range.upper, true, true)
+          .toArray();
+        const found = new Set<string>();
+        for (const key of await tables.taskQueue
+          .where('[serverOrigin+accountId+workspaceId]')
+          .between(range.lower, range.upper, true, true)
+          .uniqueKeys())
+          if (Array.isArray(key) && typeof key[2] === 'string')
+            found.add(key[2]);
+        for (const row of rows) found.add(validateQueueRow(row).workspaceId);
+        // Work of release 0.4 that waits for placement is a save as well,
+        // and only the engine of its workspace places it.
+        for (const workspaceId of await legacyWorkspaces(ctx, accountId))
+          found.add(workspaceId);
+        return found;
+      },
+    ),
+  );
+  // A read of the lost to-dos that fails must not hold back the saves.
+  const lost = await workspacesWithLostTasks(ctx, accountId).catch(() => []);
+  return [...new Set([...queued, ...lost])];
+}
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -436,7 +500,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     rebasedQueue: Map<string, QueueRow>,
     readQueue: ReturnType<typeof queueReader>,
     changes: LocalChange[],
-    trashed: DocumentKey[],
+    trashed: TrashedNotes,
   ): Promise<QueueRow | null> => {
     const entry =
       rebasedQueue.get(result.mutationId) ??
@@ -522,7 +586,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
       await tables.acceptedFiles.put(next);
       noteMove(file, next, changes, trashed);
-      await settleDrafts(ctx, checkpoint, file, next, isRead);
+      await settleDrafts(ctx, checkpoint, file, next, isRead, trashed);
 
       for (const row of advanceFollowers(
         entry,
@@ -565,44 +629,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
     },
 
-    queuedWorkspaces(accountId: string): Promise<readonly string[]> {
-      return guard('reading the queued workspaces', () =>
-        db.transaction(
-          'r',
-          [
-            tables.queue,
-            tables.taskQueue,
-            tables.legacySaves,
-            tables.legacyDrafts,
-          ],
-          async () => {
-            // The account wide index of the queue table answers this without a
-            // second index and without a scan of the whole store. The caller
-            // asks only which workspaces hold work, so the rows are reduced to
-            // their distinct workspace.
-            const range = accountRange(serverOrigin, accountId);
-            const rows: unknown[] = await tables.queue
-              .where('[serverOrigin+accountId+mutationId]')
-              .between(range.lower, range.upper, true, true)
-              .toArray();
-            const found = new Set<string>();
-            for (const key of await tables.taskQueue
-              .where('[serverOrigin+accountId+workspaceId]')
-              .between(range.lower, range.upper, true, true)
-              .uniqueKeys())
-              if (Array.isArray(key) && typeof key[2] === 'string')
-                found.add(key[2]);
-            for (const row of rows)
-              found.add(validateQueueRow(row).workspaceId);
-            // Work of release 0.4 that waits for placement is a save as well,
-            // and only the engine of its workspace places it.
-            for (const workspaceId of await legacyWorkspaces(ctx, accountId))
-              found.add(workspaceId);
-            return [...found];
-          },
-        ),
-      );
-    },
+    queuedWorkspaces: queuedWorkspaces.bind(null, ctx),
 
     async markSending(
       accountId: string,
@@ -754,7 +781,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       results: readonly AcceptedChangeset[],
     ): Promise<void> {
       const changes: LocalChange[] = [];
-      const trashed: DocumentKey[] = [];
+      const trashed: TrashedNotes = { live: [], withLostWords: [] };
       await guard('acknowledging a request', () =>
         db.transaction(
           'rw',
@@ -786,7 +813,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         ),
       );
       for (const change of changes) publish(change);
-      if (trashed.length > 0) await keepWords(ctx, trashed);
+      await keepWords(ctx, trashed);
     },
 
     listLocalConflicts(

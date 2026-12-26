@@ -8,6 +8,7 @@ import {
   type getAccount,
 } from '@tidynotebook/api-client';
 import { readCachedAccount } from '../lib/cached-account.ts';
+import { webLogger } from '../logging.ts';
 import { isConfirmedAccount } from './shown-account.ts';
 import { useSessionLoader } from './session-loader.ts';
 
@@ -103,6 +104,53 @@ for (const status of [403, 404, 408, 429, 502])
     assert.equal(tab.session().confirmed, false);
     assert.equal(tab.session().error, null);
     assert.equal(tab.session().ended, false);
+  });
+
+for (const [status, expected] of [
+  [200, 'signed-in'],
+  [401, 'signed-out'],
+] as const)
+  await test(`a start with a ${status} and no account is ${expected}`, async (t) => {
+    // The logger reads the build mode, which only the bundler sets.
+    t.mock.method(webLogger, 'emit', () => {});
+    page.localStorage.setItem(
+      'notesapp.cached-account',
+      JSON.stringify({
+        accountId: 'a',
+        preferences: { appearance: 'system' },
+      }),
+    );
+    const read = Promise.resolve<Awaited<AccountRead>>({
+      data: undefined,
+      error: {
+        type: 'about:blank',
+        title: 'No account',
+        status: status === 200 ? 0 : status,
+        code: 'no_account',
+        requestId: '',
+      },
+      request: new Request('https://notes.example.test/api/account'),
+      response: new Response(null, { status }),
+    });
+    let shown: ReturnType<typeof useSessionLoader> | null = null;
+    function Page(): ReactNode {
+      shown = useSessionLoader(0, read);
+      return null;
+    }
+    const session = () => {
+      assert.ok(shown);
+      return shown;
+    };
+    const root = createRoot(document.createElement('div'));
+    t.after(() => act(async () => root.unmount()));
+    await act(async () => root.render(createElement(Page)));
+    await act(async () => {
+      for (let turn = 0; turn < 50 && session().status === 'loading'; turn += 1)
+        await settle();
+    });
+    assert.equal(session().status, expected);
+    assert.equal(session().confirmed, false);
+    assert.equal(session().error, null);
   });
 
 await test('a late 401 goes to sign-in', async (t) => {

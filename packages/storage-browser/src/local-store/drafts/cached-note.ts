@@ -17,6 +17,7 @@ import {
 } from '../documents.ts';
 import {
   bodyOfDigest,
+  canHoldLostWords,
   draftBase,
   draftLeads,
   draftsOfFile,
@@ -165,9 +166,14 @@ function readNoteSnapshot(
           readStoredDocumentRow(tables, key),
           pendingDocumentUpdates(tables, key),
         ]).then(([drafts, storedFile, row, updates]) => {
-          const draft = drafts[0] ?? null;
           const file =
             storedFile === undefined ? null : validateAcceptedFile(storedFile);
+          // Words of an earlier deletion wait for Needs attention, and they
+          // are no version of a note that is live again.
+          const draft =
+            drafts.find(
+              (one) => file?.deleted !== false || !canHoldLostWords(one),
+            ) ?? null;
           const acceptedRevision = file?.acceptedHeadRevisionId ?? null;
           const digest = file?.acceptedHeadDigest ?? null;
           return Dexie.Promise.all([
@@ -253,6 +259,16 @@ function startedDocument(draft: DraftRow, document: NoteDocument): boolean {
   );
 }
 
+/** A stored state vector, or `null` for one that is damaged. */
+function readableVector(vector: Uint8Array): Uint8Array | null {
+  try {
+    stateVectorHasInserts(vector);
+    return vector;
+  } catch {
+    return null;
+  }
+}
+
 /** How a draft stands against the document and the accepted head. */
 function standingOf(
   draft: DraftRow,
@@ -262,6 +278,10 @@ function standingOf(
   /** The document, when it already holds the draft. */
   readonly covered: NoteDocument | null;
   readonly merged: boolean;
+  /** Whether the draft would remove insertions that its editor never had. */
+  readonly unseen: boolean;
+  /** Whether the draft builds on all of the document and has other text. */
+  readonly ahead: boolean;
   /** Whether the note offers a choice between the draft and the head. */
   readonly stale: boolean;
 } {
@@ -282,15 +302,26 @@ function standingOf(
     stateVectorHasInserts(vector) &&
     live;
   const base = draftBase(draft);
-  const stale =
-    !merged &&
+  const seen = draft.seenVector ? readableVector(draft.seenVector) : null;
+  const isApart =
     live &&
-    !accepted.isLocal &&
-    base !== null &&
-    accepted.revisionId !== null &&
-    accepted.text !== null &&
-    base !== accepted.revisionId;
-  return { covered, merged, stale };
+    covered === null &&
+    seen !== null &&
+    document !== null &&
+    readDocumentText(document.bytes) !== draft.text;
+  const ahead =
+    isApart && stateVectorCovers(seen, documentStateVector(document.bytes));
+  const unseen = isApart && !ahead;
+  const stale =
+    unseen ||
+    (!merged &&
+      live &&
+      !accepted.isLocal &&
+      base !== null &&
+      accepted.revisionId !== null &&
+      accepted.text !== null &&
+      base !== accepted.revisionId);
+  return { covered, merged, unseen, ahead, stale };
 }
 
 /** One note as the editor opens it, or `null` when this device lacks a body. */
@@ -343,13 +374,17 @@ export async function readCachedNote(
     return withHead(snapshot.head);
   }
 
-  const { covered, merged, stale } = standingOf(draft, accepted, document);
+  const { covered, merged, unseen, ahead, stale } = standingOf(
+    draft,
+    accepted,
+    document,
+  );
 
   // The draft no longer describes its file and holds no stale text to
   // choose from, so the accepted row is the newer statement of the path
   // and of the deletion state.
   const leads = draftLeads(snapshot.file, draft);
-  if (!leads && !stale && !merged) return withHead(snapshot.head);
+  if (!leads && !stale && !merged && !ahead) return withHead(snapshot.head);
 
   return withDocument({
     fileId,
@@ -361,7 +396,7 @@ export async function readCachedNote(
             draftBase(draft),
             snapshot.placed,
           )
-        : (accepted.path ?? draft.path),
+        : (snapshot.head?.path ?? accepted.path ?? draft.path),
     text: covered === null ? draft.text : readDocumentText(covered.bytes),
     deleted: draft.deleted,
     workingCopyId: draft.workingCopyId,
@@ -369,7 +404,12 @@ export async function readCachedNote(
     baseRevisionId: draftBase(draft),
     stale,
     ...(stale ? { draftText: draft.text } : {}),
-    acceptedText: stale ? accepted.text : null,
+    acceptedText:
+      unseen && document !== null
+        ? readDocumentText(document.bytes)
+        : stale
+          ? accepted.text
+          : null,
     acceptedPath: accepted.path,
     acceptedRevisionId: accepted.revisionId,
   });
