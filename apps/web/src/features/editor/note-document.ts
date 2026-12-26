@@ -137,7 +137,7 @@ export function createNoteDocument({
   // The work of the person that no write took before the close.
   let waiting: Uint8Array | null = null;
   let stopClosing: () => void = () => {};
-  let startEnded = true;
+  let start: 'runs' | 'held' | 'failed' = 'held';
   // A write at the end of the page cannot check that this device holds the
   // document of the note, so the editor knows it from its own start.
   let stored = source().openedStored;
@@ -170,6 +170,7 @@ export function createNoteDocument({
     sequence: () => note.sequence.current,
     draft: draftNow,
     started: () => started,
+    startRuns: () => start === 'runs',
     append: async (bytes) => {
       const { store, accountId, workspaceId, fileId, workingCopyId } = source();
       await store.appendNoteWork(
@@ -192,6 +193,7 @@ export function createNoteDocument({
         works,
         workingCopyId,
         ends,
+        work,
       );
     },
     stored: () => stored,
@@ -231,7 +233,7 @@ export function createNoteDocument({
     const held = work.versionedSequence() ?? source().openedSequence;
     // The store runs its writes in their order, so the document holds each
     // work that it was asked to take before this draft.
-    const states = startEnded && waiting === null && !work.lost();
+    const states = start === 'held' && waiting === null && !work.lost();
     if (!work.frozen() && note.sequence.current > held)
       source()
         .store.saveDraft(
@@ -256,14 +258,15 @@ export function createNoteDocument({
       closed = null;
       if (bound.startWork !== null) {
         const draft = stating(draftNow(false), bound.stateVector());
-        startEnded = false;
+        start = 'runs';
         started = mergeWork(source(), note.epoch, bound.startWork, false).then(
           () => {
             stored = true;
-            startEnded = true;
+            start = 'held';
             return stateDraft(draft);
           },
           (failure: unknown) => {
+            start = 'failed';
             // A note that the server holds and whose document this device
             // lacks refuses the work. The working copy keeps the text, and a
             // later write of the whole document would add the text again.

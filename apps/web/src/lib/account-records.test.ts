@@ -52,6 +52,7 @@ const choicesOf = (account: string) => ({
 const unsentOf = (account: string) => ({
   [`notesapp.app-access:${account}:one`]: 'x',
   [`notesapp.folder-moves:${account}:one`]: 'x',
+  [`notesapp.note-words:${account}:one`]: 'x',
   [`notesapp.returned-kept:${account}:one`]: 'x',
   [`notesapp.returned-notes:${account}:one`]: 'x',
   [`notesapp.returned-tasks:${account}:one`]: 'x',
