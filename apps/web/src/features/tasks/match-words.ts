@@ -1,7 +1,7 @@
-import type { TaskPart } from "@tidynotebook/core";
-import type { taskTitleMatches } from "../../lib/task-title-matches.ts";
-import { repeatLabel } from "./repeat-label.ts";
-import { dayLabel } from "./date-labels.ts";
+import type { TaskPart } from '@tidynotebook/core';
+import type { taskTitleMatches } from '../../lib/task-title-matches.ts';
+import { repeatLabel } from './repeat-label.ts';
+import { dayLabel } from './date-labels.ts';
 
 function matchValue(part: TaskPart, memberName: (id: string) => string) {
   switch (part.kind) {

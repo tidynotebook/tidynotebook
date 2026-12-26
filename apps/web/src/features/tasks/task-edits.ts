@@ -3,6 +3,7 @@ import {
   floatingTimeAt,
   generateUUID,
   taskDueState,
+  type RepeatPattern,
   type Task,
 } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
@@ -25,11 +26,29 @@ export type SavedEdit = {
 };
 type Commands = Pick<TaskCommands, 'readOnly' | 'update'>;
 
+/** The days of a rule as text, so that two rules can be compared. */
+function daysOf(pattern: RepeatPattern) {
+  switch (pattern.frequency) {
+    case 'daily':
+    case 'weekdays':
+      return '';
+    case 'weekly':
+      return pattern.weekdays.toSorted((a, b) => a - b).join();
+    case 'monthly':
+      return 'day' in pattern.on
+        ? `day ${pattern.on.day}`
+        : `${pattern.on.ordinal} weekday ${pattern.on.weekday}`;
+    case 'yearly':
+      return `${pattern.month}-${pattern.day}`;
+  }
+}
+
 const isSameRepeat = (one: Task['repeat'], other: Task['repeat']) =>
   one?.anchor === other?.anchor &&
   one?.interval === other?.interval &&
   one?.until === other?.until &&
-  one?.pattern.frequency === other?.pattern.frequency;
+  one?.pattern.frequency === other?.pattern.frequency &&
+  (one && daysOf(one.pattern)) === (other && daysOf(other.pattern));
 
 /** Whether the task still has the values that the change gave it. */
 function holds(task: Task, { due, priority, repeat, assigneeId }: UndoFields) {
