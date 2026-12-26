@@ -806,6 +806,10 @@ function errorName(value: unknown): string {
   return '';
 }
 
+/** Whether a transaction ended early, as at the end of a page. */
+export const isAbort = (failure: unknown): boolean =>
+  ['AbortError', 'TransactionInactiveError'].includes(errorName(failure));
+
 /**
  * Maps a browser database failure to a typed local failure.
  *
@@ -824,7 +828,7 @@ export function toLocalStorageError(
     return new LocalStorageError('quota', `${operation} ran out of space`, {
       cause: value,
     });
-  if (name === 'AbortError' || name === 'TransactionInactiveError')
+  if (isAbort(value))
     return new LocalStorageError('aborted', `${operation} did not commit`, {
       cause: value,
     });

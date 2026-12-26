@@ -94,7 +94,16 @@ export type Draft = {
    * the text of the draft would remove them.
    */
   readonly seenVector?: Uint8Array | null | undefined;
+  /**
+   * The document of the editor, stated with `seenVector`. The store keeps it
+   * until the stored document has all of it, also when a later write of the
+   * same draft does not state it.
+   */
+  readonly work?: DraftWork | null | undefined;
 };
+
+/** Work for the stored document of one generation. */
+export type DraftWork = { readonly epoch: number; readonly bytes: Uint8Array };
 
 /**
  * Where one queued mutation stands.
@@ -338,6 +347,18 @@ export type LocalFileKind = 'note' | 'attachment';
 export type FileMove = {
   readonly fileId: string;
   readonly toPath: string;
+  /** The file moves only from one of these paths. Absent, from each path. */
+  readonly from?: readonly string[];
+};
+
+/** A new name that an editor gave a note, which no write confirmed. */
+export type UnconfirmedName = {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly fileId: string;
+  readonly path: string;
+  /** The paths that this device can hold while the name is not there. */
+  readonly from: readonly string[];
 };
 
 /**
@@ -627,6 +648,11 @@ export type SnapshotRevision = {
 export type NoteDocument = {
   readonly bytes: Uint8Array;
   readonly epoch: number;
+  /**
+   * Work of a draft that the stored document lacks, when the text of the read
+   * holds it. The open joins it, and the editor writes it to the store.
+   */
+  readonly work?: Uint8Array | undefined;
 };
 
 /**
@@ -1558,6 +1584,14 @@ export type LocalStore = {
     pageEnds: boolean,
     editor?: object,
   ): Promise<void>;
+
+  /**
+   * Copies a new name outside of the database while its page ends, before the
+   * call returns. The next open gives it to the note, unless the note got
+   * another name in the meantime. Answers what to call when the database holds
+   * the name.
+   */
+  keepNoteName(name: UnconfirmedName): () => void;
 
   /**
    * Merges a whole piece of work into the stored document of a note.

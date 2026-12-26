@@ -73,6 +73,9 @@ const draftOf = (text: string, sequence: number): Draft => ({
   sequence,
 });
 
+/** The document that each editor of these tests has. */
+const wholeWork = { epoch: 1, bytes: new Uint8Array([2]) };
+
 /** Lets every settled promise run its handlers. */
 const settle = () => new Promise<void>((done) => setImmediate(done));
 
@@ -181,6 +184,10 @@ function openNote({
   const store: EditorStore = {
     appendNoteWork: async () => void log.push('append'),
     keepNoteWork: async () => void log.push('keep'),
+    keepNoteName: ({ path }) => {
+      log.push(`keep name ${path}`);
+      return () => log.push(`drop name ${path}`);
+    },
     mergeNoteWork: async (_account, _area, _file, epoch, bytes) => ({
       bytes,
       epoch,
@@ -875,6 +882,7 @@ await test('an editor that gives up claims no work that the store lacks', async 
     assert.equal(held.draft?.text, 'Text a');
     assert.equal(held.draft.documentVector, undefined);
     assert.deepEqual(held.draft.seenVector, new Uint8Array([3]));
+    assert.deepEqual(held.draft.work, wholeWork);
   }
   // The draft holds the words now, so the document must not get them too.
   started.resolve();
@@ -1059,6 +1067,7 @@ for (const [kind, isLost] of [
     assert.equal(draft?.text, 'Text a');
     assert.deepEqual(draft.seenVector, isLost ? vector : undefined);
     assert.deepEqual(draft.documentVector, isLost ? undefined : vector);
+    assert.deepEqual(draft.work, isLost ? wholeWork : undefined);
   });
 
 await test('text typed before the access went gets one version when it is back', async () => {
@@ -1565,4 +1574,23 @@ await test('a frozen editor takes no input, and the next one takes it again', as
   const next = openNote();
   assert.equal(input(next), false);
   assert.equal(input(next, true), true);
+});
+
+await test('a page that ends copies a new name until the store took it', async () => {
+  const { session, clock, log } = openNote();
+  session.leavePage(true);
+  assert.equal(log.includes('keep name Work/Plan.md'), false);
+  session.name.type('New');
+  assert.equal(session.commitName(), true);
+  session.leavePage(false);
+  assert.equal(log.includes('keep name Work/New.md'), true);
+  assert.equal(log.includes('drop name Work/New.md'), false);
+  await clock.pass(3000);
+  assert.equal(log.includes('drop name Work/New.md'), true);
+  log.length = 0;
+  session.leavePage(true);
+  assert.deepEqual(
+    log.filter((entry) => entry.includes('name')),
+    [],
+  );
 });

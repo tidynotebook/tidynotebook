@@ -100,6 +100,20 @@ export function createExitCopyWriter(copies: ExitCopies, newId: () => string) {
   };
 }
 
+/** Copies the new name of a note that its page did not write yet. */
+export const createKeepNoteName =
+  (
+    { serverOrigin, newId }: Pick<LocalStoreContext, 'serverOrigin' | 'newId'>,
+    copies: ExitCopies,
+  ): LocalStore['keepNoteName'] =>
+  (name) => {
+    const value = JSON.stringify({ ...name, serverOrigin });
+    const key = copies.write(name, newId(), value);
+    return () => {
+      if (key !== null) copies.remove(key);
+    };
+  };
+
 /** How long an open waits for the work of an earlier page. */
 const restoreLimitMs = 3000;
 

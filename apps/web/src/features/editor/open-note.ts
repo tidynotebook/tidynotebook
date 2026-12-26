@@ -7,6 +7,7 @@ export type EditorStore = Pick<
   | 'appendNoteWork'
   | 'checkpoint'
   | 'dropDraft'
+  | 'keepNoteName'
   | 'keepNoteWork'
   | 'listCheckpoints'
   | 'mergeNoteWork'

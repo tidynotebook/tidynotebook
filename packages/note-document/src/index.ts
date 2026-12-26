@@ -26,6 +26,7 @@ export {
   mergeStateVectors,
   noteTextRoot,
   readDocumentText,
+  readSeenText,
   replaceDocumentText,
   startDocument,
   stateVectorCovers,
