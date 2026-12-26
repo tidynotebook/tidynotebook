@@ -104,8 +104,10 @@ export function NoteHeader({
             event.currentTarget.select();
             event.currentTarget.scrollLeft = 0;
           }}
-          onBlur={(): void => {
-            onNameCommit();
+          onBlur={(event): void => {
+            // The field also hears a blur when the person goes to another tab
+            // or window. It is still the active element of the page then.
+            if (event.currentTarget !== document.activeElement) onNameCommit();
           }}
           onKeyDown={(event): void => {
             const action = noteNameKey(
