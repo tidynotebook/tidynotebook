@@ -156,7 +156,7 @@ export async function moveDraftWork(
         db.transaction(
           'rw',
           [tables.drafts, tables.documents, tables.documentUpdates],
-          () => joinDraftWork(ctx, key),
+          async () => joinDraftWork(ctx, key),
         ),
       );
     } catch (failure: unknown) {
