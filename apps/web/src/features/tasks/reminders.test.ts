@@ -11,6 +11,11 @@ for (const [name, value] of Object.entries({
   navigator: page.navigator,
   HTMLElement: page.HTMLElement,
   localStorage: page.localStorage,
+  requestAnimationFrame: page.requestAnimationFrame.bind(page),
+  cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
+  getComputedStyle: page.getComputedStyle.bind(page),
+  ResizeObserver: page.ResizeObserver,
+  MutationObserver: page.MutationObserver,
   IS_REACT_ACT_ENVIRONMENT: true,
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
@@ -86,4 +91,54 @@ await test('the focus stays with the reminders after one is removed', async () =
   await remove(/1 day before/);
   assert.equal(focused(), 'Add reminder');
   act(() => root.unmount());
+});
+
+await test('the reason that a reminder cannot be added comes into view', async (t) => {
+  const seen: (string | null)[] = [];
+  t.mock.method(
+    page.HTMLElement.prototype,
+    'scrollIntoView',
+    function (this: { readonly textContent: string | null }) {
+      seen.push(this.textContent);
+    },
+  );
+  const box = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(box);
+  t.after(() => act(() => root.unmount()));
+  act(() =>
+    root.render(
+      createElement(TaskReminders, {
+        task: {
+          ...task,
+          reminders: [
+            {
+              kind: 'absolute',
+              id: 'same',
+              date: '2099-12-28',
+              time: '20:00',
+              occurrenceId: 'one',
+              spent: false,
+            },
+          ],
+        },
+        zone: 'UTC',
+        now: 0,
+        automaticMinutes: 0,
+        readOnly: false,
+        write: () => Promise.resolve(true),
+      }),
+    ),
+  );
+  const press = (label: string) =>
+    act(async () => {
+      const button = Array.from(document.querySelectorAll('button')).find(
+        ({ textContent }) => textContent === label,
+      );
+      assert.ok(button);
+      button.click();
+      await Promise.resolve();
+    });
+  await press('Add reminder');
+  await press('At a time');
+  assert.deepEqual(seen, ['The task has this reminder already.']);
 });

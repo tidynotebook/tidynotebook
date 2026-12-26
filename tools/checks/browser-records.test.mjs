@@ -100,6 +100,7 @@ await test('only the known files write in a store of the browser', async () => {
     [
       'src/app/display-sync.ts',
       'src/app/kept-account.ts',
+      'src/app/refused-removal.ts',
       'src/app/stored-value.ts',
       'src/app/theme-loader.ts',
       'src/app/theme-painter.ts',
