@@ -24,6 +24,7 @@ import {
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
+import { noteTitles } from '../plugins/note-problems.ts';
 import { closestLines, hintList, linesWith } from './note-hints.ts';
 import { notePath } from './note-path.ts';
 import { NoteStateFailure } from './note-sections.ts';
@@ -77,6 +78,15 @@ const conflicts = new Map<unknown, string>([
   ],
 ]);
 
+/** The cause of a refused text, in the words that the web shows for it. */
+function refusedText(body: unknown): string {
+  const refusal = record(body).noteRefusal;
+  const cause = Object.entries(noteTitles).find(([code]) => code === refusal);
+  return cause === undefined
+    ? 'The change is not valid. Check the input and try again.'
+    : `${cause[1]} Nothing was changed.`;
+}
+
 /** Map only safe status words. Never pass a contract or engine error to a client. */
 export async function writeContract(
   call: ContractCall,
@@ -104,7 +114,7 @@ export async function writeContract(
                     : answer.status === 400 ||
                         answer.status === 422 ||
                         answer.status === 428
-                      ? 'The change is not valid. Check the input and try again.'
+                      ? refusedText(answer.body)
                       : 'The server cannot change the note. Try again later.',
     );
   }
