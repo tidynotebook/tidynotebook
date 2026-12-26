@@ -63,3 +63,30 @@ await test('each write names a new name until the store took one', () => {
   assert.deepEqual(name.forWrite(), first);
   assert.equal(first.knownPath, 'Plan.md');
 });
+
+await test('the copy of a name states each path that the store can hold', () => {
+  const name = createNoteNameState('Plan.md');
+  const copies = new Map<string, readonly string[]>();
+  const keep = () =>
+    name.keep(({ path, from }) => {
+      copies.set(path, from);
+      return () => copies.delete(path);
+    });
+  keep();
+  assert.equal(copies.size, 0);
+  name.rename('First.md');
+  const first = name.forWrite();
+  name.rename('Second.md');
+  keep();
+  assert.deepEqual([...copies], [['Second.md', ['Plan.md', 'First.md']]]);
+  name.stored(first);
+  assert.equal(copies.size, 1);
+  name.stored(name.forWrite());
+  assert.equal(copies.size, 0);
+  // The person goes back while the write of the other name runs.
+  name.rename('Third.md');
+  name.forWrite();
+  name.rename('Second.md');
+  keep();
+  assert.deepEqual([...copies], [['Second.md', ['Second.md', 'Third.md']]]);
+});

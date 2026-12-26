@@ -88,8 +88,21 @@ await test('the answer to a batch applies to every save or to none', async (t) =
   );
   assert.deepEqual(await pending(), waiting);
 
+  const accepted = (workspace: string) =>
+    store.acceptedSaves(
+      accountId,
+      workspace,
+      waiting.map(({ input }) => input.mutationId),
+    );
+  assert.equal((await accepted(workspaceId)).size, 0);
+
   await store.acknowledge(accountId, [first, second]);
   assert.deepEqual(await pending(), []);
+  assert.deepEqual(
+    [...(await accepted(workspaceId))],
+    [first.mutationId, second.mutationId],
+  );
+  assert.equal((await accepted('workspace-2')).size, 0);
   const saved = await store.readFileSaveSnapshot(
     accountId,
     workspaceId,
@@ -195,6 +208,21 @@ await test('the answer to a batch reads a long queue one time', async (t) => {
     await store.pending(accountId, workspaceId),
     saves.slice(20),
   );
+});
+
+await test('a save that is taken out of the queue does not count as accepted', async (t) => {
+  const { store, save, refuse } = await savedNote(t);
+  await save();
+  const [asked] = await store.pending(accountId, workspaceId);
+  assert.ok(asked);
+  const { mutationId } = asked.input;
+  await refuse();
+  await store.discardQueueEntry(accountId, mutationId);
+  assert.deepEqual(await store.pending(accountId, workspaceId), []);
+  const accepted = await store.acceptedSaves(accountId, workspaceId, [
+    mutationId,
+  ]);
+  assert.equal(accepted.size, 0);
 });
 
 await test('no answer of a batch brings back a save that another one removed', async (t) => {

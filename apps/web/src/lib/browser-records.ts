@@ -20,6 +20,7 @@ export const accountRecords = [
   'folder-moves',
   'has-tags',
   'note-places',
+  'note-words',
   'open-folders',
   'opened-notes',
   'plan-storage',

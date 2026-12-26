@@ -538,27 +538,12 @@ export const moveOffRemoved = async (
   }
 };
 
-/** The stored form of a draft the caller supplied. */
-export const draftRow = (
-  ctx: LocalStoreContext,
-  draft: Draft,
-  lastCheckpointId: string | null,
-): DraftRow => ({
-  serverOrigin: ctx.serverOrigin,
-  accountId: draft.accountId,
-  workspaceId: draft.workspaceId,
-  workingCopyId: draft.workingCopyId,
-  fileId: draft.fileId,
-  baseRevisionId: draft.baseRevisionId,
-  text: draft.text,
-  path: draft.path,
-  deleted: draft.deleted,
-  sequence: draft.sequence,
-  documentVector: draft.documentVector ?? null,
-  seenVector: draft.seenVector ?? null,
-  lastCheckpointId,
-  savedAt: ctx.nowIso(),
-});
+/**
+ * Whether a draft has work that can join the document. The words of a note in
+ * Trash go to Needs attention as text.
+ */
+export const hasWork = (draft: DraftRow): boolean =>
+  !draft.deleted && (draft.work ?? null) !== null;
 
 /** Every stored draft of one file, newest first. */
 export const draftsOfFile = (
@@ -622,6 +607,7 @@ export const dropSavedDrafts = async (
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
     if (
       !canHoldLostWords(draft) &&
+      !hasWork(draft) &&
       draft.lastCheckpointId === version.revisionId &&
       draft.path === version.path &&
       draft.deleted === version.deleted &&

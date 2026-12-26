@@ -94,7 +94,16 @@ export type Draft = {
    * the text of the draft would remove them.
    */
   readonly seenVector?: Uint8Array | null | undefined;
+  /**
+   * The document of the editor, stated with `seenVector`. The store keeps it
+   * until the stored document has all of it, also when a later write of the
+   * same draft does not state it.
+   */
+  readonly work?: DraftWork | null | undefined;
 };
+
+/** Work for the stored document of one generation. */
+export type DraftWork = { readonly epoch: number; readonly bytes: Uint8Array };
 
 /**
  * Where one queued mutation stands.
@@ -338,6 +347,18 @@ export type LocalFileKind = 'note' | 'attachment';
 export type FileMove = {
   readonly fileId: string;
   readonly toPath: string;
+  /** The file moves only from one of these paths. Absent, from each path. */
+  readonly from?: readonly string[];
+};
+
+/** A new name that an editor gave a note, which no write confirmed. */
+export type UnconfirmedName = {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly fileId: string;
+  readonly path: string;
+  /** The paths that this device can hold while the name is not there. */
+  readonly from: readonly string[];
 };
 
 /**
@@ -627,6 +648,11 @@ export type SnapshotRevision = {
 export type NoteDocument = {
   readonly bytes: Uint8Array;
   readonly epoch: number;
+  /**
+   * Work of a draft that the stored document lacks, when the text of the read
+   * holds it. The open joins it, and the editor writes it to the store.
+   */
+  readonly work?: Uint8Array | undefined;
 };
 
 /**
@@ -1107,6 +1133,18 @@ export type LocalStore = {
   ): Promise<readonly QueueEntry[]>;
 
   /**
+   * The saves of `mutationIds` that the server accepted.
+   *
+   * A save also leaves the queue without the server, for example when its
+   * words go to a recovered note.
+   */
+  acceptedSaves(
+    accountId: string,
+    workspaceId: string,
+    mutationIds: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+
+  /**
    * Every workspace of one account that still holds a queued mutation.
    *
    * A save is durable when it reaches this store and it reaches the server
@@ -1530,6 +1568,11 @@ export type LocalStore = {
    * it. With `pageEnds` the store therefore aborts its transactions first. They
    * could not commit without the page. When the person stays, each of them fails
    * as `aborted`, and its owner tries again.
+   *
+   * The browser can drop the write all the same, so the store also copies the
+   * work outside of the database until the write arrives. An open editor whose
+   * `updates` always hold all of its work that no write confirmed gives itself
+   * as `editor`. The store then keeps only its newest copy.
    */
   keepNoteWork(
     accountId: string,
@@ -1539,7 +1582,16 @@ export type LocalStore = {
     updates: readonly Uint8Array[],
     writer: string,
     pageEnds: boolean,
+    editor?: object,
   ): Promise<void>;
+
+  /**
+   * Copies a new name outside of the database while its page ends, before the
+   * call returns. The next open gives it to the note, unless the note got
+   * another name in the meantime. Answers what to call when the database holds
+   * the name.
+   */
+  keepNoteName(name: UnconfirmedName): () => void;
 
   /**
    * Merges a whole piece of work into the stored document of a note.

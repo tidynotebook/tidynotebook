@@ -14,6 +14,7 @@ import {
   type TreeTarget,
 } from '../lib/tree-actions.ts';
 import type { TreeMessage } from '../lib/tree-state.ts';
+import { useSendWords } from '../app/use-send-words.ts';
 import { copyText } from '../platform.ts';
 import { useFavourites } from './favourites-context.ts';
 import { useFiles } from './files-context.ts';
@@ -24,11 +25,14 @@ import type { NoteTreeProps } from './use-note-tree.ts';
 async function exportNote(
   workspaceId: string,
   fileId: string,
+  sendWords: ReturnType<typeof useSendWords>,
 ): Promise<string | null> {
   const load = import('../features/export/export.ts');
   const module = await load.catch(() => null);
   if (module === null) return 'The download could not start. Try again.';
   try {
+    const unsent = await sendWords([fileId]);
+    if (unsent !== null) return unsent.message;
     await module.downloadNote(workspaceId, fileId);
     return null;
   } catch (failure: unknown) {
@@ -62,6 +66,7 @@ export function useTreeActions({
   const navigate = useNavigate();
   const { store } = useLocalStore();
   const files = useFiles();
+  const sendWords = useSendWords(workspaceId);
   const favourites = useFavourites();
   const requestSync = useRequestSync();
   const { announce } = useDeleteNotice();
@@ -139,8 +144,10 @@ export function useTreeActions({
         ).then((text) => say({ tone: 'status', text }));
         return;
       case 'export':
-        void exportNote(workspaceId, fileId).then((problem) => {
-          if (problem !== null) fail(problem);
+        say({ tone: 'status', text: 'Preparing the Markdown file…' });
+        void exportNote(workspaceId, fileId, sendWords).then((problem) => {
+          if (problem === null) say(null);
+          else fail(problem);
         });
     }
   }

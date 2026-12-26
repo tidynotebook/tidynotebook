@@ -210,6 +210,10 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
+  keepNoteName(): () => void {
+    return () => {};
+  }
+
   mergeNoteWork(
     _account: string,
     _workspace: string,
@@ -356,6 +360,16 @@ export class FakeStore implements LocalStore {
         found.push(entry);
     }
     return Promise.resolve(found);
+  }
+
+  acceptedSaves(
+    _account: string,
+    _workspace: string,
+    mutationIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    return Promise.resolve(
+      new Set(mutationIds.filter((id) => !this.entries.has(id))),
+    );
   }
 
   queuedWorkspaces(account: string): Promise<readonly string[]> {

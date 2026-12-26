@@ -16,6 +16,7 @@ export type {
   CheckpointSource,
   AccessRecoveryCopy,
   Draft,
+  DraftWork,
   FileMove,
   HeldPath,
   LeaseState,
@@ -53,6 +54,7 @@ export type {
   SnapshotFile,
   StagedSnapshot,
   WaitingWords,
+  UnconfirmedName,
 } from './local-port.ts';
 export {
   accountWide,

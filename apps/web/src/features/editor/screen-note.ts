@@ -105,7 +105,7 @@ export function useScreenNote(
   // read of the loader with the same key opens nothing.
   const life = useRef<ScreenNote | null>(null);
   life.current ??= createScreenNote(() =>
-    openBoundNote(document?.bytes ?? null, text),
+    openBoundNote(document?.bytes ?? null, text, document?.work),
   );
   return life.current;
 }
