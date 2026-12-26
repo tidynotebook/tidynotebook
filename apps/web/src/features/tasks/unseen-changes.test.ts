@@ -4,7 +4,7 @@
  * other one that the person never saw.
  */
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { mock, type TestContext } from 'node:test';
 import {
   applyTaskCommand,
   generateUUID,
@@ -23,6 +23,9 @@ import type {
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { currentTasks } from './current-tasks.ts';
 import type { ShownTask } from './pending.ts';
+
+// The day of this device is the day of the server in these tests.
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T10:00:00Z') });
 
 const area = ['me', 'workspace'] as const;
 type Command = Extract<

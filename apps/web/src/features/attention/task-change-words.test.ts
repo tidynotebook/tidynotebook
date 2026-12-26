@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import {
   lostTaskRefusal,
   type QueuedTaskCommand,
@@ -11,6 +11,9 @@ import {
   taskChangeWords,
   waitingChanges,
 } from './task-change-words.ts';
+
+// The words have no year only while the day is in the year of the clock.
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T10:00:00Z') });
 
 type Edit = Extract<
   Extract<QueuedTaskCommand, { operation: 'updateTask' }>['body']['command'],

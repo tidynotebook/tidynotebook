@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { mock, type TestContext } from 'node:test';
 import { configureClient, type Workspace } from '@tidynotebook/api-client';
 import { recoveryText, recoveryWords } from '../app/recovery-text.ts';
 import { showAccount } from '../app/shown-account.ts';
@@ -8,6 +8,9 @@ import {
   noteLeaving,
   recoverWorkspaceAccess,
 } from './workspace-recovery.ts';
+
+// The words have no year only while the day is in the year of the clock.
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T10:00:00Z') });
 
 const store = {
   workspaceAccessCopies: () => Promise.resolve([]),
