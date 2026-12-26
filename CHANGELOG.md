@@ -66,6 +66,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- An import has a limit of sends for each account, and the page says how long to wait. ([PR 1505](https://github.com/tidynotebook/tidynotebook/pull/1505))
 - **Fold this section**, **Fold all sections** and **Open all sections** are in the search only when they change something. ([PR 1449](https://github.com/tidynotebook/tidynotebook/pull/1449))
 - A published folder link follows its folder when you rename or move it. If all notes leave the folder and you put another note in it, the link closes and the app tells you. ([PR 1405](https://github.com/tidynotebook/tidynotebook/pull/1405))
 - **Published links** shows when each link stops, and **Revoke** asks before it stops a link. Only owners and admins, who can publish, see the page. ([PR 1437](https://github.com/tidynotebook/tidynotebook/pull/1437))
@@ -108,6 +109,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- When you reload at the moment you save a task, the change is kept, or a message says that it was not saved. In Trash, an old message goes away when a later restore works. ([PR 1500](https://github.com/tidynotebook/tidynotebook/pull/1500))
+- The export of a workspace no longer stops when the server cannot find a picture. The zip file names the missing pictures. ([PR 1502](https://github.com/tidynotebook/tidynotebook/pull/1502))
+- A note opens faster while other notes of the workspace change, and it no longer says for a moment that editing is unavailable. ([PR 1504](https://github.com/tidynotebook/tidynotebook/pull/1504))
+- A note that you put in Trash in one tab does not come back when another tab moves it at the same time. ([PR 1501](https://github.com/tidynotebook/tidynotebook/pull/1501))
+- In Safari, the notice about offline data also says that the browser can remove it if you do not use the app for 7 days. ([PR 1506](https://github.com/tidynotebook/tidynotebook/pull/1506))
+- When the server answers a sign-out, the browser also clears its HTTP cache of the site. The files of the app stay, so the app still opens offline. ([PR 1508](https://github.com/tidynotebook/tidynotebook/pull/1508))
+- A new name of a note is kept when you reload or close the page before you press Enter. ([PR 1507](https://github.com/tidynotebook/tidynotebook/pull/1507))
+- A second fast change of a task is no longer refused when the page reloaded after the first one. ([PR 1509](https://github.com/tidynotebook/tidynotebook/pull/1509))
 - Words that you type just before the page closes or reloads are no longer lost in Safari. ([PR 1487](https://github.com/tidynotebook/tidynotebook/pull/1487))
 - Words that a full browser could not store in a note stay when a second tab or another device changes the same note, and removed text does not come back. ([PR 1485](https://github.com/tidynotebook/tidynotebook/pull/1485))
 - An export of a note or a workspace and a new published link have the last words that you typed. When the server does not have them, a message says why, and there is no old file and no link. ([PR 1492](https://github.com/tidynotebook/tidynotebook/pull/1492))
