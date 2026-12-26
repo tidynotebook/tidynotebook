@@ -6,8 +6,9 @@
  * take a value before the call returns, so they hold the work until a page that
  * runs puts it in the database.
  */
-import { base64 } from '@tidynotebook/sync';
+import { base64, type LocalStore } from '@tidynotebook/sync';
 import type { DocumentUpdateRow } from '../database.ts';
+import type { LocalStoreContext } from './shared.ts';
 
 /** The settings of the browser, as this store uses them. */
 export type ExitCopies = {
@@ -51,4 +52,74 @@ export function writeExitCopy(
     id,
     JSON.stringify({ ...key, updates: updates.map(base64) }),
   );
+}
+
+/** How long an open waits for the work of an earlier page. */
+const restoreLimitMs = 3000;
+
+/** The wait for the tab that wrote a copy, which removes it after its write. */
+const otherTabMs = 2000;
+
+/** The reads that decide what stays and what goes to the server. */
+type LastWorkReads = Pick<
+  LocalStore,
+  'waitingWords' | 'clearIdleAccounts' | 'workspaceAccessCopies'
+>;
+
+/**
+ * Puts the copies of earlier pages into the database, and later those of the
+ * other tabs. Settles when the first readers can start.
+ */
+export async function takeExitCopies(
+  ctx: LocalStoreContext,
+  copies: ExitCopies,
+): Promise<{
+  /** The same reads, which first take the last work of each page. */
+  readonly before: (reads: LastWorkReads) => LastWorkReads;
+  readonly stop: () => void;
+}> {
+  const restore = async (): Promise<void> => {
+    if (copies.all().length === 0) return;
+    const { restoreExitCopies } = await import('./restore-exit-copies.ts');
+    await restoreExitCopies(ctx, copies);
+  };
+  // The copies stay after a failure, and the next restore tries again.
+  const tryRestore = (): Promise<void> => restore().catch(() => {});
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopHearing = copies.onWrite(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void tryRestore(), otherTabMs);
+  });
+  if (copies.all().length > 0) {
+    // Each reader must see this work, and a blocked database must not keep the
+    // application closed.
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      tryRestore(),
+      new Promise((resolve) => {
+        limit = setTimeout(resolve, restoreLimitMs);
+      }),
+    ]);
+    clearTimeout(limit);
+  }
+  return {
+    before: (reads) => ({
+      async waitingWords(...args) {
+        await tryRestore();
+        return reads.waitingWords(...args);
+      },
+      async clearIdleAccounts(...args) {
+        await restore();
+        return reads.clearIdleAccounts(...args);
+      },
+      async workspaceAccessCopies(...args) {
+        await restore();
+        return reads.workspaceAccessCopies(...args);
+      },
+    }),
+    stop: () => {
+      clearTimeout(timer);
+      stopHearing();
+    },
+  };
 }

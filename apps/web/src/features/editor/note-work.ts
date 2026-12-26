@@ -175,6 +175,16 @@ const wholeDocument = (ports: NoteWorkPorts, losses: number) => {
   };
 };
 
+/** Appends work to the document, unless the writes ended before its start. */
+const appendAfterStart = async (
+  ports: Pick<NoteWorkPorts, 'started' | 'append'>,
+  work: Uint8Array,
+  gone: () => boolean,
+): Promise<void> => {
+  await ports.started();
+  if (!gone()) await ports.append(work);
+};
+
 /** The writes of rows, which remove a row that came after the note left. */
 const undoingLateWrites = (
   ports: Pick<NoteWorkPorts, 'saveDraft' | 'checkpoint' | 'remove'>,
@@ -272,20 +282,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     // The append starts at once, so the key is on the disk one frame after
     // it reached the editor. The store runs the appends in the order they
     // start.
-    return follow(work, async () => {
-      await ports.started();
-      if (!gone()) await ports.append(work);
-    });
-  };
-
-  /** Writes the whole document after a loss, for a page that ends. */
-  const keepWhole = (ends: boolean): void => {
-    const repair = wholeNow();
-    const written = ports.keep([repair.whole], ends).then(() => {
-      repaired = Math.max(repaired, repair.losses);
-      if (!isLost()) taken = repair.vector;
-    }, countLoss);
-    appends = Promise.all([appends, written]).then(() => undefined);
+    return follow(work, () => appendAfterStart(ports, work, gone));
   };
 
   const leavePage = (ends: boolean): void => {
@@ -294,18 +291,16 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       return;
     }
     stop();
-    if (isLost()) {
-      keepWhole(ends);
-      return;
-    }
-    const again = [...unsettled];
-    const work = ports.takeWork();
+    const repair = isLost() ? wholeNow() : null;
+    const again = repair === null ? [...unsettled] : [];
+    const work = repair?.whole ?? ports.takeWork();
     if (work !== null)
-      void follow(work, () => ports.keep([...again, work], ends));
-    else if (again.length > 0)
-      ports.keep(again, ends).catch(() => {
-        // The append of each work states its own result.
+      void follow(work, async () => {
+        await ports.keep([...again, work], ends);
+        repaired = Math.max(repaired, repair?.losses ?? 0);
       });
+    // The append of each work states its own result.
+    else if (again.length > 0) ports.keep(again, ends).catch(() => {});
   };
 
   return {

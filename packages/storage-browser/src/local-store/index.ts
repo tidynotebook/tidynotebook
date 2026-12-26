@@ -33,7 +33,11 @@ import {
 import { createDatabase, defaultDatabaseName, guard } from '../database.ts';
 import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
-import { noExitCopies, type ExitCopies } from './exit-copies.ts';
+import {
+  noExitCopies,
+  takeExitCopies,
+  type ExitCopies,
+} from './exit-copies.ts';
 import { createFilesSlice } from './files.ts';
 import { createLegacySlice } from './legacy.ts';
 import { createOnDemandSlices, loadFirstSyncCode } from './on-demand.ts';
@@ -52,14 +56,17 @@ type FallbackBus = {
 /** In-process invalidation buses used when browser messaging is unavailable. */
 const fallbackBuses = new Map<string, FallbackBus>();
 
+function fallbackBusOf(channelName: string): FallbackBus {
+  const bus = fallbackBuses.get(channelName) ?? {
+    listeners: new Set(),
+    stores: 0,
+  };
+  fallbackBuses.set(channelName, bus);
+  return bus;
+}
+
 /** The wait before another try to open a connection that the browser closed. */
 const reopenRetryMs = 2000;
-
-/** How long an open waits for the work of an earlier page. */
-const restoreLimitMs = 3000;
-
-/** The wait for the tab that wrote a copy, which removes it after its write. */
-const otherTabMs = 2000;
 
 /** What `openLocalStore` accepts. */
 export type LocalStoreOptions = {
@@ -98,14 +105,7 @@ export async function openLocalStore(
   const channelName = `tidynotebook-local-${options.databaseName ?? defaultDatabaseName}`;
   const canBroadcast =
     typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined';
-  const fallbackBus = !canBroadcast
-    ? (fallbackBuses.get(channelName) ??
-      (() => {
-        const created: FallbackBus = { listeners: new Set(), stores: 0 };
-        fallbackBuses.set(channelName, created);
-        return created;
-      })())
-    : null;
+  const fallbackBus = canBroadcast ? null : fallbackBusOf(channelName);
   if (fallbackBus !== null) fallbackBus.stores += 1;
   const listeners =
     fallbackBus?.listeners ?? new Set<(change: LocalChange) => void>();
@@ -217,31 +217,7 @@ export async function openLocalStore(
   };
 
   const copies = options.exitCopies ?? noExitCopies;
-  const restore = async (): Promise<void> => {
-    if (copies.all().length === 0) return;
-    const { restoreExitCopies } = await import('./restore-exit-copies.ts');
-    await restoreExitCopies(ctx, copies);
-  };
-  // The copies stay after a failure, and the next restore tries again.
-  const tryRestore = (): Promise<void> => restore().catch(() => {});
-  let restoreTimer: ReturnType<typeof setTimeout> | undefined;
-  const restoreLater = (): void => {
-    clearTimeout(restoreTimer);
-    restoreTimer = setTimeout(() => void tryRestore(), otherTabMs);
-  };
-  const stopHearing = copies.onWrite(restoreLater);
-  if (copies.all().length > 0) {
-    // Each reader must see this work, and a blocked database must not keep the
-    // application closed.
-    let limit: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      tryRestore(),
-      new Promise((resolve) => {
-        limit = setTimeout(resolve, restoreLimitMs);
-      }),
-    ]);
-    clearTimeout(limit);
-  }
+  const exitWork = await takeExitCopies(ctx, copies);
 
   const onDemand = createOnDemandSlices(ctx);
   const store: LocalStore = {
@@ -258,20 +234,7 @@ export async function openLocalStore(
     },
 
     ...onDemand,
-    // These three decide what stays and what goes to the server, so they must
-    // know the last work of each page.
-    async waitingWords(...args) {
-      await tryRestore();
-      return onDemand.waitingWords(...args);
-    },
-    async clearIdleAccounts(...args) {
-      await restore();
-      return onDemand.clearIdleAccounts(...args);
-    },
-    async workspaceAccessCopies(...args) {
-      await restore();
-      return onDemand.workspaceAccessCopies(...args);
-    },
+    ...exitWork.before(onDemand),
     keepNoteWork: createKeepNoteWork(ctx, abortAll, copies),
     tasks: createTaskQueue(ctx),
     ...createReviewsSlice(ctx),
@@ -282,8 +245,7 @@ export async function openLocalStore(
     close(): Promise<void> {
       finished = true;
       clearTimeout(timer);
-      clearTimeout(restoreTimer);
-      stopHearing();
+      exitWork.stop();
       globalThis.removeEventListener?.('pageshow', reopen);
       globalThis.document?.removeEventListener('visibilitychange', reopen);
       closeMessaging();
