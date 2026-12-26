@@ -37,6 +37,7 @@ import {
   type ImportChoices,
   type LeftFile,
 } from './plan.ts';
+import { runningLine } from './running-line.ts';
 import type { ImportInput } from './sources.ts';
 import {
   useImport,
@@ -313,22 +314,19 @@ function RunningStep({
   readonly state: Extract<ImportState, { step: 'running' }>;
   readonly onStop: () => void;
 }): ReactNode {
-  const percent = total === 0 ? 0 : Math.floor((done / total) * 100);
-  const text = {
-    prepare:
-      total === 0
-        ? 'Reading the files'
-        : `Reading the files: ${String(done)} of ${String(total)}`,
-    send: `Sending the files: ${String(percent)}%`,
-    store: 'The server stores the notes. This can take a few minutes.',
-    tasks: `Adding the tasks: ${String(done)} of ${String(total)}`,
-    stop: 'Stopping the import',
-  }[phase];
+  const { text, percent } = runningLine({ phase, done, total });
   const canStop = phase !== 'store' && phase !== 'stop';
   return (
     <>
       <DialogBody>
-        {canStop ? (
+        {percent === null ? (
+          <>
+            <p className="text-secondary text-muted" aria-hidden="true">
+              {text}
+            </p>
+            <LoadingState shape="list" rows={2} label={text} />
+          </>
+        ) : (
           <Meter
             kind="progress"
             label="Import"
@@ -336,8 +334,6 @@ function RunningStep({
             max={100}
             text={text}
           />
-        ) : (
-          <LoadingState shape="list" rows={2} label={text} />
         )}
         <p className="text-secondary text-muted">
           You can close this window and continue to work. Keep the app open

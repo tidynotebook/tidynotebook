@@ -993,3 +993,23 @@ await test('a note that the server never answered for names the lost connection'
       'The server could not be reached. Connect to the network and try again.',
   });
 });
+
+await test('an import that the server never answered for names the lost connection', async (t) => {
+  configureClient('https://notes.example.test', undefined);
+  const place = placeOf('10000000-0000-4000-8000-000000000000');
+  const importId = '20000000-0000-4000-8000-000000000000';
+  let lost = 'imports';
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1);
+    if (action === lost) throw new TypeError('Failed to fetch');
+    return Response.json({ importId, partBytes: 10 });
+  });
+  const message =
+    'The server could not be reached. Connect to the network and try again.';
+  await assert.rejects(importAll(place, new Blob(['abc'])), { message });
+  lost = 'complete';
+  await assert.rejects(importAll(place, new Blob(['abc'])), {
+    name: 'ResumableImportError',
+    message,
+  });
+});
