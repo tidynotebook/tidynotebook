@@ -52,7 +52,7 @@ await test('the focus goes to the next row when an action removes a row', (t) =>
   assert.equal(document.activeElement?.id, 'c');
   assert.ok(
     !document.activeElement?.hasAttribute('tabindex'),
-    'a place with a tabindex of -1 shows no focus ring',
+    'the button keeps its place in the order of Tab',
   );
   press('c');
   show('a');
