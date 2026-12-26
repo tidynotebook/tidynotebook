@@ -249,6 +249,11 @@ function FixedTime({
   );
 }
 
+/** On a phone the fields can fill the sheet down to its footer. */
+function bringIntoView(message: HTMLElement | null): void {
+  message?.scrollIntoView({ block: 'nearest' });
+}
+
 function AddReminder({
   task,
   zone,
@@ -365,7 +370,11 @@ function AddReminder({
             change={setMoment}
           />
         )}
-        {problem && <Notice compact message={problem} />}
+        {problem && (
+          <div key={problem} ref={bringIntoView}>
+            <Notice compact message={problem} />
+          </div>
+        )}
       </Stack>
     </Picker>
   );

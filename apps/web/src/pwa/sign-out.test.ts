@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import type { Account } from '@tidynotebook/api-client';
 import { openAccount, sessionEnded, writeRecord } from '../app/kept-account.ts';
+import { refusedRemoval } from '../app/refused-removal.ts';
 import { addAppAccess } from '../lib/app-access-kept.ts';
 import { readCachedAccount } from '../lib/cached-account.ts';
 import { writeFolderList } from '../lib/folder-lists.ts';
@@ -15,7 +16,11 @@ import { recordOpenedNote } from '../lib/opened-notes.ts';
 import { noteReturn } from '../lib/returned-notes.ts';
 import { addFolderMove } from '../shell/folder-moves-kept.ts';
 import { tellHasTags } from '../shell/tag-knowledge.ts';
-import { signOutKeepingWork, signOutRemovingWork } from './sign-out.ts';
+import {
+  removeWorkAgain,
+  signOutKeepingWork,
+  signOutRemovingWork,
+} from './sign-out.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
 for (const [name, value] of Object.entries({
@@ -155,6 +160,29 @@ await test('a part that the browser refuses does not stop the others, and a new 
   await signOutRemovingWork(store, 'a');
   assert.deepEqual(keys(), []);
   assert.equal(cleared.mock.callCount(), 4);
+});
+
+await test('a new try after a refusal removes the data and leaves the sessions as they are', async (t) => {
+  const sent = t.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new TypeError()),
+  );
+  const cleared = t.mock.fn<() => Promise<void>>(() =>
+    Promise.reject(new Error('Refused.')),
+  );
+  const store = { clearPrivateData: cleared };
+  page.localStorage.clear();
+  await assert.rejects(signOutRemovingWork(store, 'a'));
+  assert.equal(refusedRemoval(), 'a');
+  sessionEnded();
+  const requests = sent.mock.callCount();
+  await assert.rejects(removeWorkAgain(null, 'a'));
+  await assert.rejects(removeWorkAgain(store, 'a'));
+  assert.equal(refusedRemoval(), 'a');
+  cleared.mock.mockImplementation(() => Promise.resolve());
+  await removeWorkAgain(store, 'a');
+  assert.equal(refusedRemoval(), null);
+  assert.equal(page.localStorage.getItem('notesapp.open-account'), 'none');
+  assert.equal(sent.mock.callCount(), requests);
 });
 
 for (const [name, signOut, left] of [
