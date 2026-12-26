@@ -3,6 +3,7 @@ import test from 'node:test';
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { identityDatabaseHooks } from './better-auth.ts';
+import { replacePassword } from './reset-links.ts';
 
 const origin = 'https://notes.example.com';
 
@@ -64,6 +65,7 @@ function installation() {
       )
     ).status;
   return {
+    auth,
     tables,
     ask: async (id: string): Promise<string> => {
       await post('/request-password-reset', { email: `${id}@example.com` });
@@ -114,4 +116,17 @@ await test('an expired or unknown link changes no other link', async () => {
   assert.equal(await use(old), 400);
   assert.equal(await use('unknown'), 400);
   assert.equal(await use(open), 200);
+});
+
+await test('a new password from the server command leaves the links of other accounts', async () => {
+  const { auth, ask, use, tables } = installation();
+  const link = await ask('ann');
+  const other = await ask('bea');
+  await replacePassword(auth, 'ann', 'new hash');
+  assert.deepEqual(
+    tables.account?.map((row) => row.password),
+    ['new hash', 'hash'],
+  );
+  assert.equal(await use(link), 400);
+  assert.equal(await use(other), 200);
 });

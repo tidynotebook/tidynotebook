@@ -1,7 +1,51 @@
-import { getCurrentAdapter } from '@better-auth/core/context';
 import type { GenericEndpointContext } from '@better-auth/core';
+import {
+  getCurrentAdapter,
+  runWithTransaction,
+} from '@better-auth/core/context';
+import type { Auth, BetterAuthOptions } from 'better-auth';
+
+type Adapter<Options extends BetterAuthOptions> = Awaited<
+  Auth<Options>['$context']
+>['adapter'];
 
 const resetPrefix = 'reset-password:';
+
+/** Removes the reset links of one person, other than the link in use. */
+async function removeResetLinks<Options extends BetterAuthOptions>(
+  adapter: Adapter<Options>,
+  authUserId: string,
+  usedId?: string,
+): Promise<void> {
+  const current = await getCurrentAdapter(adapter);
+  await current.deleteMany({
+    model: 'verification',
+    where: [
+      { field: 'value', value: authUserId },
+      { field: 'identifier', operator: 'starts_with', value: resetPrefix },
+      ...(usedId === undefined
+        ? []
+        : [{ field: 'id', operator: 'ne' as const, value: usedId }]),
+    ],
+  });
+}
+
+/**
+ * Sets the password of a person without a reset link, and ends the sessions
+ * and the reset links of the old one.
+ */
+export async function replacePassword<Options extends BetterAuthOptions>(
+  auth: Pick<Auth<Options>, '$context'>,
+  authUserId: string,
+  hash: string,
+): Promise<void> {
+  const { adapter, internalAdapter } = await auth.$context;
+  await runWithTransaction(adapter, async () => {
+    await internalAdapter.updatePassword(authUserId, hash);
+    await internalAdapter.deleteUserSessions(authUserId);
+    await removeResetLinks<Options>(adapter, authUserId);
+  });
+}
 
 /**
  * Keeps one reset link for each use.
@@ -19,13 +63,5 @@ export async function removeOtherResetLinks(
     link.expiresAt <= new Date()
   )
     return;
-  const adapter = await getCurrentAdapter(context.context.adapter);
-  await adapter.deleteMany({
-    model: 'verification',
-    where: [
-      { field: 'value', value: link.value },
-      { field: 'identifier', operator: 'starts_with', value: resetPrefix },
-      { field: 'id', operator: 'ne', value: link.id },
-    ],
-  });
+  await removeResetLinks(context.context.adapter, link.value, link.id);
 }
