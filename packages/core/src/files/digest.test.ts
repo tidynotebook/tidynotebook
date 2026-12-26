@@ -4,9 +4,10 @@ import {
   CanonicalJsonError,
   canonicalJson,
   contentDigest,
+  prepareDigests,
   requestDigest,
-  sha256Fallback,
 } from './digest.ts';
+import { sha256Fallback } from './digest-fallback.ts';
 
 /**
  * Known answers, so a later change of the algorithm cannot pass unnoticed.
@@ -61,26 +62,58 @@ await test('sha256Fallback matches known answers exactly', () => {
   }
 });
 
-await test('contentDigest falls back when crypto.subtle is unavailable', async () => {
+/** Runs one step as a browser does on a page without HTTPS. */
+async function withoutSubtle(step: () => Promise<void>): Promise<void> {
   const originalCrypto = globalThis.crypto;
+  const define = (value: unknown): void => {
+    Object.defineProperty(globalThis, 'crypto', {
+      value,
+      configurable: true,
+      writable: true,
+    });
+  };
   try {
-    // Insecure browser context where subtle is undefined
-    Object.defineProperty(globalThis, 'crypto', {
-      value: {
-        getRandomValues: originalCrypto.getRandomValues.bind(originalCrypto),
-      },
-      configurable: true,
-      writable: true,
+    define({
+      getRandomValues: originalCrypto.getRandomValues.bind(originalCrypto),
     });
-    for (const [text, expected] of knownDigests) {
-      assert.equal(await contentDigest(text), expected, JSON.stringify(text));
-    }
+    await step();
   } finally {
-    Object.defineProperty(globalThis, 'crypto', {
-      value: originalCrypto,
-      configurable: true,
-      writable: true,
+    define(originalCrypto);
+  }
+}
+
+await test('a runtime with WebCrypto has nothing to load', () => {
+  assert.equal(prepareDigests(), undefined);
+});
+
+await test('contentDigest falls back when crypto.subtle is unavailable', async () => {
+  await withoutSubtle(async () => {
+    for (const [text, expected] of knownDigests)
+      assert.equal(await contentDigest(text), expected, JSON.stringify(text));
+  });
+});
+
+await test('a digest waits for no file after the start prepared it', async () => {
+  await withoutSubtle(async () => {
+    await prepareDigests();
+    let digest: string | undefined;
+    void contentDigest('# Title\n').then((value) => {
+      digest = value;
     });
+    // Only promises run before the next tick of the event loop, no load.
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    assert.equal(digest, knownDigests[1]?.[1]);
+  });
+});
+
+await test('contentDigest falls back when crypto.subtle fails', async () => {
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  try {
+    crypto.subtle.digest = () => Promise.reject(new Error('No digest.'));
+    for (const [text, expected] of knownDigests)
+      assert.equal(await contentDigest(text), expected, JSON.stringify(text));
+  } finally {
+    crypto.subtle.digest = digest;
   }
 });
 

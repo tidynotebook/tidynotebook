@@ -244,6 +244,7 @@ export {
   CanonicalJsonError,
   canonicalJson,
   contentDigest,
+  prepareDigests,
   requestDigest,
 } from './files/digest.ts';
 export type {
@@ -505,8 +506,7 @@ export type {
   PublishedAttachmentRequest,
 } from './publications/attachment-reference.ts';
 export { resolvePublishedAttachment } from './publications/attachment-reference.ts';
-export type { DailyNoteSettings } from './daily-notes/model.ts';
-export { defaultDailyNoteSettings } from './daily-notes/model.ts';
+export * from './daily-notes/model.ts';
 export type { CalendarDate, Weekday } from './dates/calendar.ts';
 export {
   addDays,
