@@ -33,6 +33,7 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { resetTokenOf } from '../../lib/accounts.ts';
 import { forgotPasswordRoute } from '../../lib/account-routes.ts';
+import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
@@ -62,7 +63,9 @@ function ForgotPasswordForm({
 }: {
   readonly documents: LegalDocuments | null;
 }): ReactNode {
+  const focusInvalid = useAuthValidationFocus();
   const [email, setEmail] = useState('');
+  const [addressError, setAddressError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -116,15 +119,20 @@ function ForgotPasswordForm({
       }
     >
       <Form
+        noValidate
         gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {
           event.preventDefault();
-          void submit();
+          const problem = emailError(email);
+          setAddressError(problem);
+          if (problem === '') void submit();
+          else focusInvalid(event.currentTarget);
         }}
       >
         <Stack gap={3}>
           <TextField
             id="forgot-email"
+            error={addressError}
             label="Email address"
             value={email}
             inputType="email"

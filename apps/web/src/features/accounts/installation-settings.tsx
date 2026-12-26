@@ -13,6 +13,7 @@ import {
   SelectField,
   TextAreaField,
   TextField,
+  useValidationFocus,
 } from '@tidynotebook/ui';
 
 import { FormResult, ListResult } from './result-notice.tsx';
@@ -41,11 +42,13 @@ import {
   blankFields,
   blanksOf,
   defaultMailPort,
+  legalAddressError,
   legalDocumentRows,
   legalRemovedText,
   mailFailureReasonOf,
   mailFailureText,
   mailFormChanged,
+  mailFormErrors,
   mailPortOf,
   mailSecurityOf,
   mailSecurityOptions,
@@ -54,6 +57,7 @@ import {
   unfinishedText,
   type LegalDocumentRowName,
   type MailForm,
+  type MailFormErrors,
 } from '../../lib/installation-settings.ts';
 import { productName } from '@tidynotebook/core';
 
@@ -142,14 +146,8 @@ function MailSettingsForm({
 }): ReactNode {
   const saved = formOf(mail);
   const [form, setForm] = useState<MailForm>(saved);
-  const [fieldErrors, setFieldErrors] = useState<
-    Readonly<{
-      host?: string;
-      sender?: string;
-      port?: string;
-      password?: string;
-    }>
-  >({});
+  const [fieldErrors, setFieldErrors] = useState<MailFormErrors>({});
+  const focusInvalid = useValidationFocus();
   const [outcome, setOutcome] = useState<Outcome>(noOutcome);
   const [working, setWorking] = useState<'save' | 'test' | 'remove' | null>(
     null,
@@ -189,23 +187,15 @@ function MailSettingsForm({
     });
   };
 
-  const save = (): void => {
+  const save = (scope: HTMLFormElement): void => {
     const port = mailPortOf(form.port);
     const name = form.username.trim();
-    // A new user name needs its password. A saved one is kept when the field
-    // stays empty.
-    const needsPassword = name !== '' && form.password === '' && !keepsPassword;
-    const hostMissing = form.host.trim() === '';
-    const senderMissing = form.sender.trim() === '';
-    setFieldErrors({
-      ...(hostMissing ? { host: 'Enter the mail server name.' } : {}),
-      ...(senderMissing ? { sender: 'Enter the sender address.' } : {}),
-      ...(port === null ? { port: 'Enter a port from 1 to 65535.' } : {}),
-      ...(needsPassword
-        ? { password: 'Enter the password of the user name.' }
-        : {}),
-    });
-    if (port === null || needsPassword || hostMissing || senderMissing) return;
+    const errors = mailFormErrors(form, keepsPassword);
+    setFieldErrors(errors);
+    if (port === null || Object.keys(errors).length > 0) {
+      focusInvalid(scope);
+      return;
+    }
     run('save', async () => {
       const result = await updateMailSettings({
         body: {
@@ -256,7 +246,7 @@ function MailSettingsForm({
       {...(changed ? {} : allWordsSaved)}
       onSubmit={(event): void => {
         event.preventDefault();
-        save();
+        save(event.currentTarget);
       }}
     >
       <DialogBody>
@@ -412,17 +402,19 @@ function MailSettingsForm({
   );
 }
 
-/** The small dialog that confirms a removal that cannot be undone. */
+/** The small dialog before saved or typed words go for good. */
 function ConfirmRemoval({
   title,
   message,
   action,
+  cancel = 'Cancel',
   onCancel,
   onConfirm,
 }: {
   readonly title: string;
   readonly message: string;
   readonly action: string;
+  readonly cancel?: string;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactNode {
@@ -437,9 +429,12 @@ function ConfirmRemoval({
       <DialogBody>
         <p className="m-0 text-body text-strong">{message}</p>
       </DialogBody>
-      <DialogFooter>
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
+      <DialogFooter fullSecondary>
+        <Button
+          variant={cancel === 'Cancel' ? 'ghost' : 'secondary'}
+          onClick={onCancel}
+        >
+          {cancel}
         </Button>
         <Button variant="danger" onClick={onConfirm}>
           {action}
@@ -458,7 +453,20 @@ export function LegalDocumentsBody({
   readonly onSaved: () => void;
 }): ReactNode {
   const [editing, setEditing] = useState<LegalDocumentRowName | null>(null);
+  const [typed, setTyped] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const locked = legal.source === 'environment';
+  const title =
+    legalDocumentRows.find((row) => row.name === editing)?.title ?? 'Document';
+  const end = (): void => {
+    setEditing(null);
+    setTyped(false);
+    setLeaving(false);
+  };
+  const close = (): void => {
+    if (typed) setLeaving(true);
+    else end();
+  };
   return (
     <Card responsive>
       {legalDocumentRows.map((row) => (
@@ -474,24 +482,32 @@ export function LegalDocumentsBody({
       {editing === null ? null : (
         <SettingsDialog
           open
-          title={
-            legalDocumentRows.find((row) => row.name === editing)?.title ??
-            'Document'
-          }
+          title={title}
           titleId="legal-document-title"
           level
-          onClose={() => setEditing(null)}
+          onClose={close}
         >
           <LegalDocumentEditor
             name={editing}
-            onClose={() => setEditing(null)}
+            onTyped={() => setTyped(true)}
+            onClose={close}
             onSaved={() => {
-              setEditing(null);
+              end();
               onSaved();
             }}
           />
         </SettingsDialog>
       )}
+      {leaving ? (
+        <ConfirmRemoval
+          title="Close without saving?"
+          message={`Your changes in ${title} are not saved.`}
+          action="Close without saving"
+          cancel="Keep editing"
+          onCancel={() => setLeaving(false)}
+          onConfirm={end}
+        />
+      ) : null}
     </Card>
   );
 }
@@ -511,13 +527,54 @@ function todayVersion(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** One field for each blank that the text of a document still has. */
+function BlankFields({
+  fields,
+  values,
+  onChange,
+}: {
+  readonly fields: ReturnType<typeof blankFields>;
+  readonly values: Readonly<Record<string, string>>;
+  readonly onChange: (blank: string, value: string) => void;
+}): ReactNode {
+  if (fields.length === 0) return null;
+  return (
+    <Stack gap={1} pad={0} as="fieldset" className="min-w-0 border-0">
+      <legend className="ui-settings-form-legend text-label text-strong">
+        Facts of your service
+      </legend>
+      <Stack gap={3}>
+        <p className="m-0 text-secondary text-muted">
+          Each fact fills its place in the text below.
+        </p>
+        <Stack gap={3}>
+          {fields.map((field, index) => (
+            <div key={field.blank}>
+              <TextField
+                id={`legal-blank-${String(index)}`}
+                label={field.label}
+                value={values[field.blank] ?? ''}
+                autoComplete="off"
+                onChange={(value) => onChange(field.blank, value)}
+              />
+            </div>
+          ))}
+        </Stack>
+      </Stack>
+    </Stack>
+  );
+}
+
 /** The editor of one legal document, in place of the list of the section. */
 function LegalDocumentEditor({
   name,
+  onTyped,
   onClose,
   onSaved,
 }: {
   readonly name: LegalDocumentRowName;
+  /** The form has words that no save has. */
+  readonly onTyped: () => void;
   readonly onClose: () => void;
   readonly onSaved: (title: string) => void;
 }): ReactNode {
@@ -527,6 +584,8 @@ function LegalDocumentEditor({
   const [loadFailure, setLoadFailure] = useState('');
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [failure, setFailure] = useState('');
+  const [addressError, setAddressError] = useState<string>();
+  const focusInvalid = useValidationFocus();
   const [existing, setExisting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -576,10 +635,19 @@ function LegalDocumentEditor({
   const update = (change: Partial<LegalForm>): void => {
     setForm({ ...form, ...change });
     setFailure('');
+    setAddressError(undefined);
+    onTyped();
   };
 
-  const save = (): void => {
+  const save = (scope: HTMLFormElement): void => {
     if (busy) return;
+    const problem =
+      form.kind === 'address' ? legalAddressError(form.url) : undefined;
+    setAddressError(problem);
+    if (problem !== undefined) {
+      focusInvalid(scope);
+      return;
+    }
     if (form.kind === 'text') {
       const left = blankFields(text);
       if (left.length > 0) {
@@ -616,7 +684,7 @@ function LegalDocumentEditor({
       aria-label={title}
       onSubmit={(event): void => {
         event.preventDefault();
-        save();
+        save(event.currentTarget);
       }}
     >
       <DialogBody>
@@ -640,43 +708,22 @@ function LegalDocumentEditor({
             placeholder="https://example.com/terms"
             autoComplete="off"
             required
+            error={addressError}
             onChange={(url) => {
               update({ url });
             }}
           />
         ) : (
           <>
-            {fields.length === 0 ? null : (
-              <Stack gap={1} pad={0} as="fieldset" className="min-w-0 border-0">
-                <legend className="ui-settings-form-legend text-label text-strong">
-                  Facts of your service
-                </legend>
-                <Stack gap={3}>
-                  <p className="m-0 text-secondary text-muted">
-                    Each fact fills its place in the text below.
-                  </p>
-                  <Stack gap={3}>
-                    {fields.map((field, index) => (
-                      <div key={field.blank}>
-                        <TextField
-                          id={`legal-blank-${String(index)}`}
-                          label={field.label}
-                          value={values[field.blank] ?? ''}
-                          autoComplete="off"
-                          onChange={(value) => {
-                            setValues((current) => ({
-                              ...current,
-                              [field.blank]: value,
-                            }));
-                            setFailure('');
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </Stack>
-                </Stack>
-              </Stack>
-            )}
+            <BlankFields
+              fields={fields}
+              values={values}
+              onChange={(blank, value) => {
+                setValues((current) => ({ ...current, [blank]: value }));
+                setFailure('');
+                onTyped();
+              }}
+            />
             <TextAreaField
               id="legal-text"
               label="Text in Markdown"
