@@ -8,10 +8,11 @@
  * local head, and drops a draft that says nothing the accepted head does not
  * already say.
  */
+import { documentStateVector } from '@tidynotebook/note-document';
 import type { Draft, LocalStore } from '@tidynotebook/sync';
 import { guard, type DraftRow } from '../database.ts';
 import { validateAcceptedFile, validateDraft } from '../migrations.ts';
-import { refuseMissing } from './documents.ts';
+import { readDocumentRow, refuseMissing } from './documents.ts';
 import { readCachedNote } from './drafts/cached-note.ts';
 import { dropDraft } from './drafts/drop-draft.ts';
 import {
@@ -46,8 +47,55 @@ async function refuseAfterClear(
   if (document === undefined) refuseMissing(null);
 }
 
+/**
+ * Moves one draft to the accepted head. The caller runs inside a transaction
+ * that covers the drafts, the files, the versions and the documents.
+ */
+async function rebasedDraft(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  workingCopyId: string,
+): Promise<DraftRow | null> {
+  const { serverOrigin, tables, nowIso } = ctx;
+  const stored: unknown = await tables.drafts.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    workingCopyId,
+  ]);
+  if (stored === undefined) return null;
+  const draft = validateDraft(stored);
+  const storedFile: unknown = await tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    draft.fileId,
+  ]);
+  if (storedFile === undefined) return null;
+  const file = validateAcceptedFile(storedFile);
+  const local = await localVersion(ctx, file);
+  // On the accepted head, a path that this device only carried
+  // would undo a rename of another device.
+  const carried =
+    draft.path === file.path && (local === null || local.accepted);
+  const document = await readDocumentRow(tables, draft);
+  const next: DraftRow = {
+    ...draft,
+    path: (carried ? file.acceptedPath : null) ?? draft.path,
+    baseRevisionId: file.acceptedHeadRevisionId,
+    // The draft keeps its text and drops its old local parent, so
+    // the next checkpoint names the accepted head the server has.
+    lastCheckpointId: null,
+    seenVector: document === null ? null : documentStateVector(document.bytes),
+    savedAt: nowIso(),
+  };
+  await tables.drafts.put(next);
+  return next;
+}
+
 export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
-  const { serverOrigin, db, tables, nowIso, publish } = ctx;
+  const { serverOrigin, db, tables, publish } = ctx;
 
   /** The editor view of a stored draft. */
   const draftOf = (row: DraftRow): Draft => ({
@@ -158,41 +206,14 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       const rebased = await guard('rebasing a draft', () =>
         db.transaction(
           'rw',
-          [tables.drafts, tables.acceptedFiles, tables.checkpoints],
-          async (): Promise<DraftRow | null> => {
-            const stored: unknown = await tables.drafts.get([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              workingCopyId,
-            ]);
-            if (stored === undefined) return null;
-            const draft = validateDraft(stored);
-            const storedFile: unknown = await tables.acceptedFiles.get([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              draft.fileId,
-            ]);
-            if (storedFile === undefined) return null;
-            const file = validateAcceptedFile(storedFile);
-            const local = await localVersion(ctx, file);
-            // On the accepted head, a path that this device only carried
-            // would undo a rename of another device.
-            const carried =
-              draft.path === file.path && (local === null || local.accepted);
-            const next: DraftRow = {
-              ...draft,
-              path: (carried ? file.acceptedPath : null) ?? draft.path,
-              baseRevisionId: file.acceptedHeadRevisionId,
-              // The draft keeps its text and drops its old local parent, so
-              // the next checkpoint names the accepted head the server has.
-              lastCheckpointId: null,
-              savedAt: nowIso(),
-            };
-            await tables.drafts.put(next);
-            return next;
-          },
+          [
+            tables.drafts,
+            tables.acceptedFiles,
+            tables.checkpoints,
+            tables.documents,
+            tables.documentUpdates,
+          ],
+          async () => rebasedDraft(ctx, accountId, workspaceId, workingCopyId),
         ),
       );
       if (rebased === null) return;

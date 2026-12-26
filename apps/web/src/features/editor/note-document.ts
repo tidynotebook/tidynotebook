@@ -11,6 +11,7 @@ import {
   type BoundNote,
 } from '@tidynotebook/editor';
 import {
+  isLocalStorageError,
   LocalStorageError,
   saveCheckpointMessage,
   type Draft,
@@ -234,7 +235,9 @@ export function createNoteDocument({
     if (!work.frozen() && note.sequence.current > held)
       source()
         .store.saveDraft(
-          stating(draftNow(note.deleted), states ? closed?.vector : undefined),
+          states
+            ? stating(draftNow(note.deleted), closed?.vector)
+            : { ...draftNow(note.deleted), seenVector: closed?.vector },
           stored,
         )
         .catch(() => {
@@ -260,10 +263,12 @@ export function createNoteDocument({
             startEnded = true;
             return stateDraft(draft);
           },
-          () => {
+          (failure: unknown) => {
             // A note that the server holds and whose document this device
-            // lacks refuses the work. The working copy keeps the text, and the
-            // draft write reports a failed store.
+            // lacks refuses the work. The working copy keeps the text, and a
+            // later write of the whole document would add the text again.
+            if (!isLocalStorageError(failure) || failure.kind !== 'stale')
+              work.storeLacksWork();
           },
         );
       }

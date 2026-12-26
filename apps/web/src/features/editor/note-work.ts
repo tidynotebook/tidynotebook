@@ -195,6 +195,19 @@ const undoingLateWrites = (
   },
 });
 
+/**
+ * The draft with the vector of its text. After a loss the store does not hold
+ * that work, so the vector only states what the editor had.
+ */
+const withVector = (
+  draft: Draft,
+  vector: Uint8Array | null,
+  isLost: boolean,
+): Draft => {
+  if (vector === null) return draft;
+  return { ...draft, [isLost ? 'seenVector' : 'documentVector']: vector };
+};
+
 /** Builds the writes of one open editor. */
 export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   const initialSequence = ports.sequence();
@@ -244,9 +257,8 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     return appends;
   };
 
-  /** The draft with the vector of its text, when the store holds that work. */
   const stated = (draft: Draft, vector: Uint8Array | null): Draft =>
-    isLost() || vector === null ? draft : { ...draft, documentVector: vector };
+    withVector(draft, vector, isLost());
 
   /** Takes the work that waits and appends it. Settles with every append. */
   const flush = (): Promise<void> => {
