@@ -11,6 +11,7 @@ import type { DraftRow, FileRow } from '../database.ts';
 import {
   bodyOfDigest,
   byteLength,
+  canHoldLostWords,
   draftsOfFile,
   type HeadState,
   type LocalStoreContext,
@@ -110,6 +111,9 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
    * A draft that one of the two heads already contains is not work: the
    * arriving head either states it or supersedes it, so the file follows the
    * server and `readCachedNote` removes the draft on the next open.
+   *
+   * A draft that an accepted deletion left with lost words is no work on the
+   * note. It waits for Needs attention, and it must not hide the server.
    */
   const hasDivergentDraft = async (
     accountId: string,
@@ -118,7 +122,9 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
     heads: readonly HeadState[],
   ): Promise<boolean> => {
     const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
-    return drafts.some((draft) => draftIsUnsentWork(draft, heads));
+    return drafts.some(
+      (draft) => !canHoldLostWords(draft) && draftIsUnsentWork(draft, heads),
+    );
   };
 
   /**
@@ -132,7 +138,8 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
    * that asked for it.
    *
    * The caller runs this only where the accepted head follows the server, so
-   * every surviving draft is one the dirty test named as real work.
+   * every surviving draft is one the dirty test named as real work, or one that
+   * waits for Needs attention.
    */
   const dropSettledDrafts = async (
     accountId: string,
@@ -141,7 +148,7 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
     heads: readonly HeadState[],
   ): Promise<void> => {
     for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-      if (!draftIsUnsentWork(draft, heads))
+      if (!canHoldLostWords(draft) && !draftIsUnsentWork(draft, heads))
         await tables.drafts.delete([
           serverOrigin,
           accountId,

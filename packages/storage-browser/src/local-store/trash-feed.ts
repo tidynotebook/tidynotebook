@@ -6,7 +6,7 @@ import {
   type FileRow,
 } from '../database.ts';
 import { showRestored } from './restored-name.ts';
-import type { LocalStoreContext } from './shared.ts';
+import { canHoldLostWords, type LocalStoreContext } from './shared.ts';
 
 export type TrashFeed = {
   /**
@@ -37,7 +37,8 @@ const comparedIn = new WeakMap<LocalStoreContext, Set<string>>();
 /**
  * Takes each note off the list that the server has in Trash. An earlier
  * version of the app kept a note in the list when it had unsent words, and the
- * feed is past its deletion. One time for each start is sufficient.
+ * feed is past its deletion. It also moves the words that a full browser left
+ * in the drafts of a deleted note. One time for each start is sufficient.
  */
 async function leaveListed(
   ctx: LocalStoreContext,
@@ -64,6 +65,23 @@ async function leaveListed(
   if (notes.length > 0) {
     const { keepAnswered } = await loadTrashWords();
     for (const change of await keepAnswered(ctx, notes)) publish(change);
+  }
+  const drafts = await guard('finding the drafts of deleted notes', () =>
+    tables.drafts
+      .where('[serverOrigin+accountId+workspaceId+fileId]')
+      .between(range.lower, range.upper, true, true)
+      .filter(canHoldLostWords)
+      .toArray(),
+  );
+  if (drafts.length > 0) {
+    const { keepLostWords } = await loadTrashWords();
+    for (const fileId of new Set(drafts.map((draft) => draft.fileId)))
+      await keepLostWords(ctx, {
+        serverOrigin,
+        accountId,
+        workspaceId,
+        fileId,
+      });
   }
   comparedIn.set(ctx, compared.add(place));
 }

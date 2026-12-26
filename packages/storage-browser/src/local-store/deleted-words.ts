@@ -46,6 +46,7 @@ import { proveWaitingVersion } from './new-names.ts';
 import { queueRowsOf } from './parked.ts';
 import {
   bodyOfDigest,
+  canHoldLostWords,
   draftHoldsWork,
   draftsOfFile,
   forgetFileRows,
@@ -177,7 +178,7 @@ export async function queuedTexts(
 }
 
 /** The texts of the recovery area that belong to one note. */
-async function keptCopies(
+export async function keptCopies(
   tables: Tables,
   { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
 ): Promise<RecoveryRecord[]> {
@@ -197,6 +198,41 @@ type DraftWords = {
   /** Whether the document holds words of a draft that the server can lack. */
   readonly areInDocument: boolean;
 };
+
+/** The text of each version of one note that this device holds. */
+async function versionTexts(
+  ctx: LocalStoreContext,
+  { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
+): Promise<ReadonlySet<string | null>> {
+  const versions: unknown[] = await ctx.tables.checkpoints
+    .where(inNote)
+    .equals([serverOrigin, accountId, workspaceId, fileId])
+    .toArray();
+  const texts = new Set<string | null>();
+  for (const row of versions)
+    texts.add(
+      await bodyOfDigest(
+        ctx,
+        accountId,
+        workspaceId,
+        validateCheckpoint(row).digest,
+      ),
+    );
+  return texts;
+}
+
+/** Whether only a draft of a deletion has its words. */
+export const isLostText = async (
+  ctx: LocalStoreContext,
+  draft: DraftRow,
+  row: DocumentRow | null,
+): Promise<boolean> =>
+  canHoldLostWords(draft) &&
+  draft.text.trim() !== '' &&
+  (row === null || !readDocumentText(row.bytes).includes(draft.text)) &&
+  ![...(await versionTexts(ctx, draft))].some((held) =>
+    held?.includes(draft.text),
+  );
 
 /** Where the words of `drafts` are that the server can lack. */
 export async function draftWords(
@@ -219,7 +255,8 @@ export async function draftWords(
       vector === null ||
       !stateVectorCovers(held, vector)
     ) {
-      if (!draft.deleted) outside.push(draft.text);
+      if (!draft.deleted || (await isLostText(ctx, draft, row)))
+        outside.push(draft.text);
     } else if (!stateVectorCovers(accepted, vector)) areInDocument = true;
   }
   return { outside, areInDocument };
@@ -401,22 +438,12 @@ async function forgetDeletedFile(
 }
 
 /** Whether each version of the note on this device holds only `text`. */
-async function eachVersionHolds(
+const eachVersionHolds = async (
   ctx: LocalStoreContext,
-  { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
+  key: DocumentKey,
   text: string,
-): Promise<boolean> {
-  const versions: unknown[] = await ctx.tables.checkpoints
-    .where(inNote)
-    .equals([serverOrigin, accountId, workspaceId, fileId])
-    .toArray();
-  for (const row of versions) {
-    const { digest } = validateCheckpoint(row);
-    if ((await bodyOfDigest(ctx, accountId, workspaceId, digest)) !== text)
-      return false;
-  }
-  return true;
-}
+): Promise<boolean> =>
+  [...(await versionTexts(ctx, key))].every((held) => held === text);
 
 /** Removes one note that the server never held and in which no person wrote. */
 export async function dropUnsentNote(

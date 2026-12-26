@@ -581,7 +581,17 @@ export const draftsOfFile = (
         }),
     );
 
-/** Removes each draft of one file that records its deletion. */
+/**
+ * Whether a draft of a deletion can hold words that no document took, because
+ * the browser refused that write.
+ */
+export const canHoldLostWords = (draft: DraftRow): boolean =>
+  draft.deleted && (draft.documentVector ?? null) === null;
+
+/**
+ * Removes each draft of one file that records its deletion. One that can hold
+ * words that no document took stays.
+ */
 export const dropDeletedDrafts = async (
   ctx: LocalStoreContext,
   accountId: string,
@@ -589,7 +599,7 @@ export const dropDeletedDrafts = async (
   fileId: string,
 ): Promise<void> => {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-    if (draft.deleted)
+    if (draft.deleted && !canHoldLostWords(draft))
       await ctx.tables.drafts.delete([
         ctx.serverOrigin,
         accountId,
@@ -609,6 +619,7 @@ export const dropSavedDrafts = async (
 ): Promise<void> => {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
     if (
+      !canHoldLostWords(draft) &&
       draft.lastCheckpointId === version.revisionId &&
       draft.path === version.path &&
       draft.deleted === version.deleted &&
@@ -939,15 +950,17 @@ export const matchesPartition = (
   row.accountId === accountId &&
   row.workspaceId === workspaceId;
 
-/** Marks each draft of one file as part of its deletion. */
-async function markDraftsDeleted(
+/** Marks each draft of one file as part of its deletion, or as live again. */
+export async function markDrafts(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   fileId: string,
+  deleted: boolean,
 ): Promise<void> {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-    await ctx.tables.drafts.put({ ...draft, deleted: true });
+    if (draft.deleted !== deleted)
+      await ctx.tables.drafts.put({ ...draft, deleted });
 }
 
 /** One revision of a mutation that leaves this device. */
@@ -1065,7 +1078,7 @@ export const forgetMutationWork = async (
         ? await deletionAfter(ctx, file, revisions)
         : null;
       if (ended !== null)
-        await markDraftsDeleted(ctx, accountId, workspaceId, fileId);
+        await markDrafts(ctx, accountId, workspaceId, fileId, true);
       await tables.acceptedFiles.put({
         ...file,
         deleted: ended !== null || (!wasDeletion && file.deleted),
@@ -1088,9 +1101,12 @@ export const forgetMutationWork = async (
     // A refused deletion keeps the note live, because it was changed
     // on another device. The tombstone draft that recorded the
     // deletion is stale now, and a leftover would shadow the live
-    // note, so it goes with the deletion it recorded.
-    if (wasDeletion)
+    // note, so it goes with the deletion it recorded. One with words that no
+    // document took is a draft of the live note again.
+    if (wasDeletion) {
       await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
+      await markDrafts(ctx, accountId, workspaceId, fileId, false);
+    }
     changes.push({
       accountId,
       workspaceId,

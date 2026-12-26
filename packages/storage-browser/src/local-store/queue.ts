@@ -9,11 +9,12 @@
  * parent (`parked.ts`).
  */
 import type { AcceptedChangeset, AcceptedRevision } from '@tidynotebook/core';
-import type {
-  LocalChange,
-  LocalConflict,
-  LocalStore,
-  QueueEntry,
+import {
+  isLocalStorageError,
+  type LocalChange,
+  type LocalConflict,
+  type LocalStore,
+  type QueueEntry,
 } from '@tidynotebook/sync';
 import {
   accountRange,
@@ -41,6 +42,7 @@ import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
+  canHoldLostWords,
   dropDeletedDrafts,
   dropSavedDrafts,
   draftsOfFile,
@@ -309,14 +311,17 @@ function takeSaved({ waiting }: ReadQueue, entry: QueueRow): QueueRow[] {
   return [...waiting.values()].filter((row) => row.sequence > entry.sequence);
 }
 
-/** Settles the drafts of a file that an accepted version leaves without work. */
+/**
+ * Settles the drafts of a file that an accepted version leaves without work.
+ * Answers whether a draft of its deletion can hold words that no document took.
+ */
 const settleDrafts = async (
   ctx: LocalStoreContext,
   checkpoint: CheckpointRow,
   before: FileRow | null,
   after: FileRow,
   isRead: boolean,
-): Promise<void> => {
+): Promise<boolean> => {
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
   // A tombstone that the server accepted needs no draft. A leftover
   // deleted draft would shadow a later restore of the same file, so
@@ -335,6 +340,12 @@ const settleDrafts = async (
       if (draft.path === checkpoint.path && draft.path !== after.path)
         await ctx.tables.drafts.put({ ...draft, path: after.path });
   }
+  return (
+    checkpoint.deleted &&
+    (await draftsOfFile(ctx, accountId, workspaceId, fileId)).some(
+      canHoldLostWords,
+    )
+  );
 };
 
 /** Notes that the answer to a save brought a note back, or put it in Trash. */
@@ -406,6 +417,30 @@ async function forgetLeftOut(
   }
 }
 
+/** The deleted notes whose drafts can hold words that have no copy yet. */
+const lostIn = new WeakMap<LocalStoreContext, Map<string, DocumentKey>>();
+
+/**
+ * Moves the lost words of each deleted note to Needs attention. A full browser
+ * can refuse a copy, and the next answer or the next start then tries again.
+ */
+async function keepLost(
+  ctx: LocalStoreContext,
+  deleted: readonly DocumentKey[],
+): Promise<void> {
+  const notes = lostIn.get(ctx) ?? new Map<string, DocumentKey>();
+  for (const key of deleted) notes.set(JSON.stringify(key), key);
+  if (notes.size === 0) return;
+  lostIn.set(ctx, notes);
+  try {
+    const { keepLostWords } = await loadTrashWords();
+    for (const [id, key] of notes)
+      if (await keepLostWords(ctx, key)) notes.delete(id);
+  } catch (failure: unknown) {
+    if (!isLocalStorageError(failure)) throw failure;
+  }
+}
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -434,6 +469,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     readQueue: ReturnType<typeof queueReader>,
     changes: LocalChange[],
     trashed: DocumentKey[],
+    lost: DocumentKey[],
   ): Promise<QueueRow | null> => {
     const entry =
       rebasedQueue.get(result.mutationId) ??
@@ -519,7 +555,8 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
       await tables.acceptedFiles.put(next);
       noteMove(file, next, changes, trashed);
-      await settleDrafts(ctx, checkpoint, file, next, isRead);
+      if (await settleDrafts(ctx, checkpoint, file, next, isRead))
+        lost.push({ serverOrigin, accountId, workspaceId, fileId });
 
       for (const row of advanceFollowers(
         entry,
@@ -752,6 +789,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     ): Promise<void> {
       const changes: LocalChange[] = [];
       const trashed: DocumentKey[] = [];
+      const lost: DocumentKey[] = [];
       await guard('acknowledging a request', () =>
         db.transaction(
           'rw',
@@ -768,6 +806,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
                 readQueue,
                 changes,
                 trashed,
+                lost,
               );
               if (entry !== null) applied.push(entry);
             }
@@ -784,6 +823,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
       for (const change of changes) publish(change);
       if (trashed.length > 0) await keepWords(ctx, trashed);
+      await keepLost(ctx, lost);
     },
 
     listLocalConflicts(
