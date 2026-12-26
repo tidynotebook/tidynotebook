@@ -1685,3 +1685,36 @@ await test('a page that comes back shows the kept name and takes another one', a
   await clock.pass(5000);
   assert.equal(otherPaths(versions).at(-1), 'Work/Newer.md');
 });
+
+await test('a page that comes back writes at once what its end dropped', async () => {
+  const taken: string[] = [];
+  let ending = true;
+  const write = async ({ path }: Draft): Promise<void> => {
+    if (ending) throw new LocalStorageError('aborted', 'the page ended');
+    taken.push(path);
+  };
+  const { session } = openNote({
+    store: {
+      saveDraft: write,
+      checkpoint: (draft) => write(draft).then(() => null),
+    },
+  });
+  session.name.type('New');
+  session.endPage();
+  await settle();
+  assert.equal(taken.length, 0);
+  ending = false;
+  session.comeBack();
+  await settle();
+  assert.equal(taken.includes('Work/New.md'), true);
+  assert.equal(session.unwritten(), false);
+});
+
+await test('a page that comes back with nothing to write writes nothing', async () => {
+  const { session, log } = openNote();
+  await settle();
+  log.length = 0;
+  session.comeBack();
+  await settle();
+  assert.deepEqual(log, []);
+});

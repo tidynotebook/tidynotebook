@@ -211,6 +211,18 @@ function leaveNameField(
   if (!commitNameNow(input, name, changed)) name.revert();
 }
 
+/**
+ * Writes what the end of a page dropped, when the page comes back. The copy of
+ * a name can move the note past the version of this editor, and then its next
+ * name is lost.
+ */
+function writeDroppedWork(
+  facts: NoteSaveFacts,
+  save: () => Promise<void>,
+): void {
+  if (facts.unwritten()) void save();
+}
+
 /** Drops the work that waits for a quiet time. */
 function stopWaitingWork(
   documentWork: { readonly cancel: () => void },
@@ -387,6 +399,7 @@ export function createNoteSession<Token>({
       leaveNameField(latest(), name, work, changed);
       leavePageNow(latest(), name, work, flush, true);
     },
+    comeBack: () => writeDroppedWork(facts, save),
     stopWaiting: () => stopWaitingWork(documentWork, left),
     /**
      * Opens the note for writes. The answer leaves the note: it writes the
