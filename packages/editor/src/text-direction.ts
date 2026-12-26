@@ -11,7 +11,7 @@
  * script has the same elements as before.
  */
 import { syntaxTree } from '@codemirror/language';
-import type { EditorState, Extension, Range } from '@codemirror/state';
+import type { EditorState, Extension, Line, Range } from '@codemirror/state';
 import {
   Decoration,
   Direction,
@@ -25,6 +25,7 @@ import { alertToneOf } from '@tidynotebook/markdown';
 import { gripPointerQuery } from './editor-theme.ts';
 import { footnoteLabelNode } from './footnote-syntax.ts';
 import type { PreviewRange } from './live-preview/canvas.ts';
+import { alertMarkerAt } from './live-preview/quotes.ts';
 import { unspelledNodes } from './spell-check.ts';
 
 /** The blocks of Unicode whose letters run from right to left. */
@@ -44,6 +45,8 @@ const plainBlocks: ReadonlySet<string> = new Set([
   'Table',
 ]);
 
+const isPlainBlock = ({ name }: SyntaxNode): boolean => plainBlocks.has(name);
+
 /** Whether the letters of a node are notation, which says no direction. */
 const isNotation = ({ name }: SyntaxNode): boolean =>
   name === 'TaskMarker' ||
@@ -55,11 +58,27 @@ function outermost(
   state: EditorState,
   position: number,
   accepts: (node: SyntaxNode) => boolean,
+  side: -1 | 1 = 1,
 ): SyntaxNode | null {
   let found: SyntaxNode | null = null;
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(position, 1);
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(position, side);
   for (; node !== null; node = node.parent) if (accepts(node)) found = node;
   return found;
+}
+
+const isQuote = ({ name }: SyntaxNode): boolean => name === 'Blockquote';
+
+/** Whether the text of a line is the marker of an alert, which is notation. */
+function isAlertMarker(state: EditorState, { from, text }: Line): boolean {
+  const marker = text.replace(/^[\s>]*/, '');
+  if (alertToneOf(marker) === null) return false;
+  const start = from + text.length - marker.length;
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(start, 1);
+  while (node !== null && !isQuote(node)) node = node.parent;
+  return (
+    node !== null &&
+    alertMarkerAt(state.doc, node.from, node.to)?.from === start
+  );
 }
 
 /** Whether the first letter of a range runs from right to left. */
@@ -72,9 +91,8 @@ export function startsRightToLeft(
     const text = state.sliceDoc(line.from, Math.min(line.to, to));
     const letters = /\p{L}/gu;
     letters.lastIndex = Math.max(0, from - line.from);
-    const isAlert = alertToneOf(text.replace(/^[\s>]*/, '')) !== null;
     for (
-      let letter = isAlert ? null : letters.exec(text);
+      let letter = isAlertMarker(state, line) ? null : letters.exec(text);
       letter !== null;
       letter = letters.exec(text)
     ) {
@@ -86,8 +104,6 @@ export function startsRightToLeft(
     line = state.doc.lineAt(line.to + 1);
   }
 }
-
-const isQuote = ({ name }: SyntaxNode): boolean => name === 'Blockquote';
 
 /** The quote or the line at a position, which can start out of view. */
 const blockAt = (state: EditorState, position: number): PreviewRange =>
@@ -126,8 +142,10 @@ export function rightToLeftLines(
       at = line.to + 1;
       const text =
         line.from + (line.text.length - line.text.trimStart().length);
-      if (outermost(state, text, ({ name }) => plainBlocks.has(name)) !== null)
-        continue;
+      // The first line of a block in a quote or in a list starts with the mark
+      // of the quote or of the list, so the end of the line names the block.
+      const end = line.from + line.text.trimEnd().length;
+      if (outermost(state, end, isPlainBlock, -1) !== null) continue;
       const quote = outermost(state, text, isQuote);
       const isRightToLeft =
         quote === null
