@@ -22,6 +22,7 @@ export {
   faultCode,
   lastingMs,
   networkCodes,
+  readSafely,
   type FaultCode,
 } from './faults.ts';
 

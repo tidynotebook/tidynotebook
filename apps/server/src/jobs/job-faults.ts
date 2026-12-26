@@ -6,6 +6,7 @@ import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
 import {
   createFailureStreaks,
   createOutageWatch,
+  readSafely,
 } from '@tidynotebook/logging/sentry';
 import {
   isDatabaseTimeout,
@@ -17,7 +18,10 @@ import { WorkspaceErasureFailedError } from './workspace-erasure.ts';
 const isOutage = (failure: unknown): boolean =>
   failure instanceof WorkspaceErasureFailedError
     ? isOutage(failure.cause)
-    : isDatabaseUnavailable(failure) || isDatabaseTimeout(failure);
+    : readSafely(
+        () => isDatabaseUnavailable(failure) || isDatabaseTimeout(failure),
+        false,
+      );
 
 const report = (job: MaintenanceJob, failure: unknown): void => {
   telemetry().reportFault(failure, { jobName: job, clientKind: 'job' });

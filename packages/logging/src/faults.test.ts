@@ -78,6 +78,25 @@ await test('a short outage is not reported, and one that lasts or comes back is'
   const apart = createOutageWatch();
   assert.equal(apart.failed(0), false);
   assert.equal(apart.failed(60 * minute), false);
+
+  const late = createOutageWatch();
+  assert.equal(late.failed(0), false);
+  assert.equal(late.failed(3 * minute - 1), false);
+  assert.equal(late.failed(60 * minute), true);
+});
+
+await test('the outage watch agrees with a memory of each failure', () => {
+  const watch = createOutageWatch();
+  const all: number[] = [];
+  let now = 0;
+  for (let step = 1; step < 3000; step += 1) {
+    now += ((step * 7919) % 97) ** 3;
+    const expected = all.some(
+      (time) => now - time >= 3 * minute && now - time < 60 * minute,
+    );
+    assert.equal(watch.failed(now), expected, String(now));
+    all.push(now);
+  }
 });
 
 await test('an outage that never ends is reported at each failure after its start', () => {

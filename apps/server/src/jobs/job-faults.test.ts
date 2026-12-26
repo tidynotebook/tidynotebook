@@ -108,3 +108,18 @@ await test('a stop or a run without the lock does not end the failures of a job'
   assert.deepEqual(found, ['sync']);
   assert.equal(failures, 3);
 });
+
+await test('a failure that throws when it is read is reported at once', (t) => {
+  const found = reports(t);
+  const failure = Object.defineProperty(new Error('x'), 'code', {
+    get: () => {
+      throw new Error('person@example.com');
+    },
+  });
+  createJobFaults().failed('sync', failure);
+  createReminderFaults(createLogger({ write: () => undefined }))(
+    'sender',
+    new WorkspaceErasureFailedError(failure),
+  );
+  assert.deepEqual(found, ['sync', 'sender']);
+});

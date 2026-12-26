@@ -102,6 +102,18 @@ function errorsOf(error: unknown): readonly object[] {
 }
 
 /**
+ * What `read` finds in an error, or `otherwise`. An error can throw when it is
+ * read, and its report must still leave.
+ */
+export function readSafely<Found>(read: () => Found, otherwise: Found): Found {
+  try {
+    return read();
+  } catch {
+    return otherwise;
+  }
+}
+
+/**
  * The code of a fault, or `null` when it has none that can leave the process.
  *
  * `own` names the faults of one service. It answers a code that the service
@@ -111,17 +123,15 @@ export function faultCode(
   error: unknown,
   own: (error: object) => FaultCode | null = () => null,
 ): FaultCode | null {
-  try {
+  return readSafely(() => {
     const errors = errorsOf(error);
     for (const read of [sharedCode, own])
       for (const next of errors) {
         const found = read(next);
         if (found !== null) return found;
       }
-  } catch {
-    // An error can throw when it is read, and its report must still leave.
-  }
-  return null;
+    return null;
+  }, null);
 }
 
 const minuteMs = 60_000;
@@ -141,14 +151,16 @@ const watchedMs = 60 * minuteMs;
 export function createOutageWatch(): {
   readonly failed: (now: number) => boolean;
 } {
-  let failures: readonly number[] = [];
+  // One group holds the failures of `lastingMs`, so the memory has an end. The
+  // last one still counts after the first one left the hour.
+  let groups: { readonly first: number; last: number }[] = [];
   return {
     failed: (now) => {
-      failures = failures.filter((time) => now - time < watchedMs);
-      const lasts = failures.some((time) => now - time >= lastingMs);
-      const last = failures.at(-1);
-      if (last === undefined || now - last >= lastingMs)
-        failures = [...failures, now];
+      groups = groups.filter(({ last }) => now - last < watchedMs);
+      const lasts = groups.some(({ first }) => now - first >= lastingMs);
+      const open = groups.at(-1);
+      if (open !== undefined && now - open.first < lastingMs) open.last = now;
+      else groups.push({ first: now, last: now });
       return lasts;
     },
   };

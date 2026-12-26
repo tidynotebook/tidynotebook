@@ -19,7 +19,7 @@ export const storageUnavailableMessage =
 const isDatabaseAway = (error: unknown): boolean =>
   isDatabaseUnavailable(error) || isDatabaseTimeout(error);
 
-/** The database failure behind each error that this module gives the library. */
+/** The database failure behind each error and each answer of this module. */
 const failures = new WeakMap<object, unknown>();
 
 function authStorageUnavailable(error: unknown): OperationalError {
@@ -104,9 +104,19 @@ export function answerDatabaseFailures<
     )
       return response;
     if (oauth) throw authStorageUnavailable(work.failure);
-    return Response.json({ code: storageUnavailableCode }, { status: 503 });
+    const answer = Response.json(
+      { code: storageUnavailableCode },
+      { status: 503 },
+    );
+    failures.set(answer, work.failure);
+    return answer;
   };
   return { ...auth, handler };
+}
+
+/** The failure behind a finished answer of `answerDatabaseFailures`. */
+export function answeredFailure(answer: Response): OperationalError | null {
+  return failures.has(answer) ? authStorageUnavailable(answer) : null;
 }
 
 function preserveAuthDatabaseFailure(

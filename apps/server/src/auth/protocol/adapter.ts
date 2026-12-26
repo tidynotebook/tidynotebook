@@ -1,13 +1,17 @@
+import { createOutageWatch } from '@tidynotebook/logging/sentry';
 import type { FastifyRequest } from 'fastify';
 import type { ServerConfig } from '../../config.ts';
+import { requestLogContext } from '../../log-context.ts';
 import type { ProtocolAdapter } from '../../plugins/register.ts';
+import { routeTemplate } from '../../request-log.ts';
+import { telemetry } from '../../telemetry.ts';
 import {
   authRoutes,
   betterAuthProtocol,
   oauthRoutes,
   type TidyNotebookAuth,
 } from '../better-auth.ts';
-import { authStorageFailure } from '../storage-failure.ts';
+import { answeredFailure, authStorageFailure } from '../storage-failure.ts';
 import { authAnswer, readLibraryAnswer } from './answers.ts';
 import { handleOAuth } from './oauth.ts';
 import type { OAuthAccess } from './transaction-auth.ts';
@@ -32,6 +36,7 @@ export function createAuthProtocol(
   before?: (request: FastifyRequest) => Promise<void>,
   oauth?: OAuthAccess,
 ): ProtocolAdapter {
+  const outage = createOutageWatch();
   return {
     protocol: betterAuthProtocol,
     routes: authRoutes,
@@ -59,6 +64,13 @@ export function createAuthProtocol(
       } catch (error) {
         throw authStorageFailure(error) ?? error;
       }
+      // This answer is complete, so the error handler does not see its failure.
+      const failure = answeredFailure(response);
+      if (failure !== null && outage.failed(Date.now()))
+        telemetry().reportFault(failure, requestLogContext(request), {
+          method: request.method,
+          route: routeTemplate(request),
+        });
       return authAnswer(request, path, await readLibraryAnswer(response));
     },
   };
