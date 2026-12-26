@@ -50,6 +50,10 @@ await test('the focus goes to the next row when an action removes a row', (t) =>
   assert.equal(document.activeElement?.id, 'b', 'a row that stays');
   show('a', 'c');
   assert.equal(document.activeElement?.id, 'c');
+  assert.ok(
+    !document.activeElement?.hasAttribute('tabindex'),
+    'a place with a tabindex of -1 shows no focus ring',
+  );
   press('c');
   show('a');
   assert.equal(document.activeElement?.id, 'a', 'the last row was removed');

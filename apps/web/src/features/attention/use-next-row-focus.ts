@@ -21,9 +21,10 @@ export function useNextRowFocus(): () => void {
     if (document.activeElement !== document.body) return;
     const page = document.querySelector('main');
     const next = rowsOf(page).at(at) ?? rowsOf(page).at(-1);
-    const target =
-      next?.querySelector<HTMLElement>('button') ?? page?.querySelector('h1');
-    if (target) focusPlace(target);
+    const button = next?.querySelector('button');
+    const heading = page?.querySelector('h1');
+    if (button) button.focus();
+    else if (heading) focusPlace(heading);
   });
   return () => {
     const row = document.activeElement?.closest<HTMLElement>('main li');
