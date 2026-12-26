@@ -224,6 +224,12 @@ for (const status of [200, 502])
     assert.deepEqual(tab.shown(), ['a3']);
   });
 
+await test('a list answer that nobody can read opens the list of the device', async (t) => {
+  const tab = openPage(t);
+  await tab.show('a', true, lateList('a', { status: 200 }));
+  assert.deepEqual(tab.shown(), ['of-a']);
+});
+
 await test('a session that ended reads the account again and keeps the list of the device', async (t) => {
   const tab = openPage(t);
   await tab.show('a', false, lateList('a', { status: 401 }));
