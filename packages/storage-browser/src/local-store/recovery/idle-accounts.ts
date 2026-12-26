@@ -3,6 +3,7 @@ import { accountWide } from '@tidynotebook/sync';
 import { partitionRange } from '../../database.ts';
 import { validateAcceptedFile, validateDraft } from '../../migrations.ts';
 import { notesWithUnversionedWork } from '../documents.ts';
+import type { CopyWaits } from '../exit-copies.ts';
 import { lostTaskRows } from '../lost-task-rows.ts';
 import { draftHoldsWork, type LocalStoreContext } from '../shared.ts';
 import {
@@ -122,12 +123,14 @@ export type IdleAccountsCleared = {
 
 /**
  * Erases each partition of an absent account that holds no work. The caller
- * opens the transaction.
+ * opens the transaction. `copyWaits` names the partitions whose last words the
+ * database does not hold yet.
  */
 export async function clearIdlePartitions(
   ctx: LocalStoreContext,
   signedInAccountId: string | null,
   stillSignedIn: () => boolean = () => true,
+  copyWaits: CopyWaits = () => false,
 ): Promise<IdleAccountsCleared> {
   const kept: string[] = [];
   const cleared: { accountId: string; workspaceId: string }[] = [];
@@ -139,7 +142,10 @@ export async function clearIdlePartitions(
     let keeps = false;
     for (const workspaceId of workspaces) {
       if (workspaceId === accountWide) continue;
-      if (await partitionHoldsWork(ctx, accountId, workspaceId)) {
+      if (
+        copyWaits(accountId, workspaceId) ||
+        (await partitionHoldsWork(ctx, accountId, workspaceId))
+      ) {
         keeps = true;
         continue;
       }
