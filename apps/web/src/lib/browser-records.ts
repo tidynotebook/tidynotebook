@@ -93,12 +93,12 @@ export const cacheNames = {
   'notesapp-app-': 'holds the files of the app',
   'notesapp-failed-updates': 'holds the names of builds',
   'notesapp-images-v1': 'clearAccount',
-  'notesapp-pinned-v1': 'clearDevice',
+  'notesapp-pinned-v1': 'dropPinnedImages',
   'notesapp-shared-v1': 'clearAccount',
 } as const;
 
 /** The databases, and what removes the data of an account from each of them. */
 export const databaseNames = {
   notesapp: 'clearPrivateData and clearIdleAccounts of the local store',
-  'tidy-notebook-reminder-displays': 'clearDevice',
+  'tidy-notebook-reminder-displays': 'clearDisplays',
 } as const;

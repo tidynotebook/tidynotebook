@@ -10,11 +10,11 @@ import {
   DialogFooter,
   Notice,
 } from '@tidynotebook/ui';
-import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { signOutRemovingWork } from '../pwa/sign-out.ts';
 import {
+  removalRefused,
   signOutQuestion,
   type Besides,
   type Waiting,
@@ -32,7 +32,9 @@ export function SignOutDialog({
 }): ReactNode {
   const session = useSession();
   const store = useLocalStore();
-  const [problem, setProblem] = useState('');
+  /** How many times the browser refused to remove a part of the data. */
+  const [refusals, setRefusals] = useState(0);
+  const isRefused = refusals > 0;
   const titleId = useId();
   const accountId = session.account?.accountId ?? null;
   const { lines, canRemove, losesWork, label } = signOutQuestion(
@@ -45,43 +47,46 @@ export function SignOutDialog({
    * reached the server; without it the work waits for the next sign-in.
    */
   function finish(discard: boolean): void {
-    setProblem('');
     const activeStore = store.store;
     if (!discard || activeStore === null || accountId === null) {
       onClose();
       void session.signOut();
       return;
     }
-    void signOutRemovingWork(activeStore, accountId)
-      .then(() => {
-        onClose();
-        session.refresh();
-      })
-      .catch((failure: unknown) => {
-        setProblem(problemMessage(failure));
-      });
+    void signOutRemovingWork(activeStore, accountId).then(leave, () => {
+      setRefusals((count) => count + 1);
+    });
+  }
+
+  /** The account is closed, so the page goes to the sign-in. */
+  function leave(): void {
+    onClose();
+    session.refresh();
   }
 
   return (
     <Dialog
       open
-      onClose={onClose}
-      title="Sign out?"
+      onClose={isRefused ? leave : onClose}
+      title={isRefused ? 'Signed out' : 'Sign out?'}
       titleId={titleId}
       width="small"
       align="center"
     >
       <DialogBody>
-        {lines.map((line) => (
-          <p key={line} className="m-0 text-body text-strong">
-            {line}
-          </p>
-        ))}
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
+        {isRefused ? (
+          <Notice key={refusals} tone="problem" message={removalRefused} />
+        ) : (
+          lines.map((line) => (
+            <p key={line} className="m-0 text-body text-strong">
+              {line}
+            </p>
+          ))
+        )}
       </DialogBody>
       <DialogFooter fullSecondary>
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
+        <Button variant="ghost" onClick={isRefused ? leave : onClose}>
+          {isRefused ? 'Close' : 'Cancel'}
         </Button>
         {canRemove ? (
           <Button
@@ -91,18 +96,20 @@ export function SignOutDialog({
               finish(true);
             }}
           >
-            Remove and sign out
+            {isRefused ? 'Try again' : 'Remove and sign out'}
           </Button>
         ) : null}
-        <Button
-          variant={losesWork ? 'secondary' : 'primary'}
-          {...(losesWork ? { tone: 'danger' } : {})}
-          onClick={() => {
-            finish(false);
-          }}
-        >
-          {label}
-        </Button>
+        {isRefused ? null : (
+          <Button
+            variant={losesWork ? 'secondary' : 'primary'}
+            {...(losesWork ? { tone: 'danger' } : {})}
+            onClick={() => {
+              finish(false);
+            }}
+          >
+            {label}
+          </Button>
+        )}
       </DialogFooter>
     </Dialog>
   );
