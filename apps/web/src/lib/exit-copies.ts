@@ -3,8 +3,8 @@
  * store writes these records and takes them at its next open.
  */
 import type { ExitCopies } from '@tidynotebook/storage-browser';
-import { writeRecord } from '../app/kept-account.ts';
-import { readStored } from '../app/stored-value.ts';
+import { isWorkRemoved } from '../app/kept-account.ts';
+import { readStored, writeStored } from '../app/stored-value.ts';
 
 const prefix = 'notesapp.note-words:';
 
@@ -24,7 +24,8 @@ export const exitCopies: ExitCopies = {
     }),
   write: ({ accountId, workspaceId }, id, value) => {
     const key = `${prefix}${accountId}:${workspaceId}:${id}`;
-    writeRecord(accountId, key, value);
+    // A sign-out in another tab can keep the work, and then these words stay.
+    if (!isWorkRemoved(accountId)) writeStored(key, value);
     return readStored(key) === null ? null : key;
   },
   remove: (key) => {
