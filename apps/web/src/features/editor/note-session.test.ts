@@ -1650,8 +1650,9 @@ await test('the end of the page keeps no name that the field refuses', async () 
   for (const words of ['', '   ', 'Taken', '..']) {
     const { session, versions, clock, tab } = openNote();
     session.name.type(words);
-    session.hidePage();
     session.endPage();
+    session.hidePage();
+    assert.equal(session.name.view.get().name, 'Plan');
     await clock.pass(5000);
     assert.equal(session.name.path.current, 'Work/Plan.md', words);
     assert.deepEqual(otherPaths(versions), [], words);
@@ -1722,6 +1723,16 @@ await test('the same tab keeps the name of a hidden page that the device ended',
   await next.clock.pass(5000);
   assert.equal(next.versions[0]?.path, 'Work/New.md');
   assert.equal(first.tab.size(), 0);
+});
+
+await test('a refused name of a hidden page leaves the name of the note in the field', () => {
+  for (const words of ['', 'Taken']) {
+    const first = openNote();
+    first.session.name.type(words);
+    first.session.hidePage();
+    const { session } = openNote({ tab: first.tab });
+    assert.deepEqual(session.name.view.get(), { name: 'Plan', problem: '' });
+  }
 });
 
 await test('the name of a hidden page does not replace a newer name', async () => {

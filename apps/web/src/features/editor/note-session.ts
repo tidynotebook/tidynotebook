@@ -239,7 +239,8 @@ function createNotePage(
     showPage: (): void => typedNames.drop(latest()),
     endPage: (): void => {
       typedNames.drop(latest());
-      if (isTyping()) commitName();
+      // A page that ends hides after this, and must not keep refused words.
+      if (isTyping() && !commitName()) name.revert();
       leavePage(true);
     },
     /**
@@ -252,7 +253,7 @@ function createNotePage(
       const words = typedNames.take(latest(), name.path.current);
       if (words !== null && canName()) {
         name.type(words);
-        commitName();
+        if (!commitName()) name.revert();
       }
       return leave;
     },
