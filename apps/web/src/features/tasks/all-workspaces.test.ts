@@ -121,7 +121,9 @@ function watchOffline(
     const tasks = await new Promise<readonly Task[]>((resolve) => {
       shown = resolve;
     });
-    return tasks.map(({ title, due }) => [title, due?.date]);
+    return tasks
+      .filter(({ state }) => state === 'open')
+      .map(({ title, due }) => [title, due?.date]);
   };
   const first = next();
   watchAllWorkspaces({
