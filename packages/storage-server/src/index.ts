@@ -117,6 +117,7 @@ export {
   s3CallKind,
   type ObjectCallCounter,
   type ObjectCallKind,
+  givenNames,
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,

@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import test, { type TestContext } from 'node:test';
 import { missingImages } from '../attachments/missing-images.ts';
 import type { ArchivePlanRow } from '../attachments/port.ts';
+import { reportedDeletions } from '../attachments/reclaim.ts';
 import {
   IncompleteListError,
   openS3ObjectStore,
@@ -73,6 +74,29 @@ await test('a deletion below a prefix removes the names of a cut page before it 
   );
   await assert.rejects(store.removePrefix(prefix), IncompleteListError);
   assert.equal(deleted.length, 2);
+});
+
+await test('a group deletion that the store refuses says so', async (t) => {
+  const prefix = 'workspaces/00000000-0000-4000-8000-000000000001/';
+  for (const [code, reason] of [
+    ['AccessDenied', 'refused'],
+    ['InternalError', 'unavailable'],
+  ] as const) {
+    // One answer serves the list and the deletion, and each reads its own part.
+    const store = await answering(
+      t,
+      200,
+      `<Result><Contents><Key>${prefix}a</Key></Contents><Error><Key>${prefix}a</Key><Code>${code}</Code></Error></Result>`,
+    );
+    const told: string[] = [];
+    const deleteObjects = reportedDeletions((failure) =>
+      told.push(failure.reason),
+    );
+    await assert.rejects(
+      deleteObjects('workspace', () => store.removePrefix(prefix)),
+    );
+    assert.deepEqual(told, [reason]);
+  }
 });
 
 const objectId = '00000000-0000-4000-9000-000000000001';

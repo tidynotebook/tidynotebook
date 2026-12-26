@@ -11,7 +11,7 @@ import {
 } from '@aws-sdk/client-s3';
 import type { ObjectStore, StoredObject } from '../port.ts';
 import { checkedKey, checkedPrefix, type S3Bucket } from './bucket.ts';
-import { IncompleteListError, isMissing } from './errors.ts';
+import { IncompleteListError, isMissing, KeptObjectsError } from './errors.ts';
 import { guardedBody } from './guarded-body.ts';
 
 /** The most keys that one call of DeleteObjects takes. */
@@ -58,8 +58,8 @@ async function removeKeys(
       Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
     }),
   );
-  if ((answer.Errors ?? []).length > 0)
-    throw new Error('Tidy Notebook: the object store kept objects to remove.');
+  const kept = answer.Errors ?? [];
+  if (kept.length > 0) throw new KeptObjectsError(kept.map(({ Code }) => Code));
 }
 
 async function sizeOf(

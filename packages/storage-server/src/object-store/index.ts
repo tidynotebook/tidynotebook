@@ -45,6 +45,7 @@ export {
   workspacePrefix,
 } from './keys.ts';
 export {
+  givenNames,
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,
