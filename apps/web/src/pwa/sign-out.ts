@@ -8,11 +8,17 @@ import { dropKeptImagesOf } from '../lib/kept-images.ts';
 import { closeAccount, withPageImages } from './account-tabs.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
 
-/** Removes what the device shows or holds outside the records of an account. */
-async function clearDevice(): Promise<void> {
+/** A page with no secure origin has none, and then it holds nothing in them. */
+const pageCaches = (): CacheStorage | undefined => globalThis.caches;
+
+async function dropPinnedImages(): Promise<void> {
+  await pageCaches()?.delete('notesapp-pinned-v1');
+}
+
+/** Removes what the device shows of the account outside the app. */
+async function clearDisplays(): Promise<void> {
   try {
     globalThis.indexedDB.deleteDatabase('tidy-notebook-reminder-displays');
-    await globalThis.caches.delete('notesapp-pinned-v1');
     const worker = await navigator.serviceWorker.getRegistration();
     for (const notification of (await worker?.getNotifications()) ?? [])
       notification.close();
@@ -21,35 +27,49 @@ async function clearDevice(): Promise<void> {
   }
 }
 
+/** The records of the browser, or nothing when it gives a page none. */
+function pageRecords(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Removes the private data of an account, the shared items it can see, its
  * images that are not in a note yet and its records, also with a change that
- * waits.
+ * waits. A part that the browser refuses does not stop the others, and the
+ * error comes at the end.
  */
 async function clearAccount(
-  store: LocalStore | null,
+  store: Pick<LocalStore, 'clearPrivateData'> | null,
   accountId: string,
 ): Promise<void> {
-  try {
-    await removeSharedItemsOf(globalThis.caches, accountId);
-  } catch {
-    // A page with no cache storage holds no item. An item that stays here
-    // belongs to its account, so no other person sees it.
-  }
+  const caches = pageCaches();
+  const records = pageRecords();
   await withPageImages((images) => images.removeAccount(accountId));
-  await dropKeptImagesOf(globalThis.caches, accountId).catch(() => {});
-  try {
-    forgetAccountRecords(accountId);
-  } catch {
-    // A page with no local storage holds none of them.
-  }
-  await clearDevice();
-  await store?.clearPrivateData(accountId);
+  await clearDisplays();
+  const parts = [
+    async () => caches && removeSharedItemsOf(caches, accountId),
+    async () => caches && dropKeptImagesOf(caches, accountId),
+    async () => records && forgetAccountRecords(accountId, records),
+    dropPinnedImages,
+    async () => store?.clearPrivateData(accountId),
+  ];
+  const refused: unknown[] = [];
+  for (const part of parts)
+    await part().catch((failure: unknown) => refused.push(failure));
+  if (refused.length > 0)
+    throw new AggregateError(refused, 'The browser kept a part of the data.');
 }
 
-/** Signs out and removes everything of the account from this device. */
+/**
+ * Signs out and removes everything of the account from this device. The account
+ * is closed also when the browser refuses a part, and a new call tries again.
+ */
 export async function signOutRemovingWork(
-  store: LocalStore | null,
+  store: Pick<LocalStore, 'clearPrivateData'> | null,
   accountId: string,
 ): Promise<void> {
   closeAccount(true);
@@ -77,7 +97,8 @@ export async function signOutKeepingWork(
   });
   try {
     forgetIdleRecords(null);
-    await clearDevice();
+    await clearDisplays();
+    await dropPinnedImages().catch(() => {});
     await store?.clearIdleAccounts(null);
   } catch {
     // Stated above.

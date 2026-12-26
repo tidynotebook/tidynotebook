@@ -554,6 +554,7 @@ export const draftRow = (
   deleted: draft.deleted,
   sequence: draft.sequence,
   documentVector: draft.documentVector ?? null,
+  seenVector: draft.seenVector ?? null,
   lastCheckpointId,
   savedAt: ctx.nowIso(),
 });

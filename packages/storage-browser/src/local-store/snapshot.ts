@@ -145,6 +145,16 @@ async function writeServedDocument(
   await writeDocumentRow(tables, row);
 }
 
+/** The tables of the to-dos that a page of the feed writes. */
+const taskTables = (
+  { tasks, completions, preferences }: LocalStoreContext['tables'],
+  hasTasks: boolean,
+  looksForLoss: boolean,
+) => [
+  ...(hasTasks || looksForLoss ? [tasks, completions] : []),
+  ...(looksForLoss ? [preferences] : []),
+];
+
 /** The code that looks for lost tasks, when it is needed and it loads. */
 const answerKeeper = async (isNeeded: boolean) =>
   isNeeded
@@ -327,7 +337,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           // feed are empty, so each read locks only what it writes.
           [
             tables.cursors,
-            ...(hasTasks || keepLost ? [tables.tasks, tables.completions] : []),
+            ...taskTables(tables, hasTasks, keepLost !== undefined),
             ...(hasTasks || taskAnswers.length > 0 ? [tables.taskQueue] : []),
             ...deleted.tablesFor(changes),
           ],

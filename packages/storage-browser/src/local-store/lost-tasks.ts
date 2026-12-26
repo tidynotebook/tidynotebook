@@ -23,6 +23,7 @@ import {
   type TaskRow,
   type Tables,
 } from '../database.ts';
+import { markLostTasks } from './lost-task-marks.ts';
 import { lostTaskRows } from './lost-task-rows.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { keepForPerson, keepReplacedTexts } from './refused-returns.ts';
@@ -213,6 +214,7 @@ async function keepLostTasks(
   }
   return async () => {
     await tables.tasks.bulkPut(rows);
+    if (rows.length > 0) await markLostTasks(tables, partition);
     await tables.completions.bulkPut(
       kept.map((completion) => ({ ...partition, completion })),
     );
@@ -306,6 +308,7 @@ export async function keepLostAnswers(
         ...(served && { served }),
       },
     });
+    await markLostTasks(tables, partition);
   }
 }
 
@@ -352,8 +355,9 @@ export async function showServedTasks(
       return rows.length > 0;
     }),
   );
-  if (isChanged)
-    publish({ accountId, workspaceId, fileId: null, kind: 'task' });
+  if (!isChanged) return;
+  for (const kind of ['task', 'queue'] as const)
+    publish({ accountId, workspaceId, fileId: null, kind });
 }
 
 export function readLostTasks(

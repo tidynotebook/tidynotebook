@@ -124,6 +124,39 @@ function memoryCaches(): ImageCaches {
   };
 }
 
+await test('a part that the browser refuses does not stop the others, and a new try removes it', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+  const refusal = () => Promise.reject(new Error('Refused.'));
+  const cleared = t.mock.fn<() => Promise<void>>(refusal);
+  const store = { clearPrivateData: cleared };
+  Object.defineProperty(globalThis, 'caches', {
+    value: { ...memoryCaches(), has: refusal },
+    configurable: true,
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, 'caches'));
+  page.localStorage.clear();
+  page.localStorage.setItem('notesapp.workspaces:a', '[]');
+  await assert.rejects(signOutRemovingWork(store, 'a'));
+  assert.deepEqual(keys(), []);
+  assert.equal(cleared.mock.callCount(), 1);
+
+  cleared.mock.mockImplementation(() => Promise.resolve());
+  await assert.rejects(signOutRemovingWork(store, 'a'));
+  Object.defineProperty(globalThis, 'caches', {
+    value: memoryCaches(),
+    configurable: true,
+  });
+  const removeItem = t.mock.method(page.localStorage, 'removeItem', () => {
+    throw new Error('Refused.');
+  });
+  page.localStorage.setItem('notesapp.workspaces:a', '[]');
+  await assert.rejects(signOutRemovingWork(store, 'a'));
+  removeItem.mock.restore();
+  await signOutRemovingWork(store, 'a');
+  assert.deepEqual(keys(), []);
+  assert.equal(cleared.mock.callCount(), 4);
+});
+
 for (const [name, signOut, left] of [
   ['removes', () => signOutRemovingWork(null, 'a'), 0],
   ['keeps', () => signOutKeepingWork(null), 2],

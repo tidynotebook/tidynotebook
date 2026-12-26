@@ -223,12 +223,14 @@ await test('a draft states its vector only when the store holds its keys', async
   assert.ok(written);
   assert.deepEqual(editor.stored, ['a']);
   assert.deepEqual(written.documentVector, new Uint8Array([1]));
+  assert.equal(written.seenVector, undefined);
   editor.appendFails = true;
   editor.type('b');
   const lost = await editor.work.writeDraft(false);
   assert.ok(lost);
   assert.equal(lost.text, 'ab');
   assert.equal(lost.documentVector, undefined);
+  assert.deepEqual(lost.seenVector, new Uint8Array([2]));
 });
 
 await test('a flush appends at once, with no frame', async () => {

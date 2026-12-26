@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { requestDigest, type DocumentRangeEdit } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
+import { frontMatterLines } from '@tidynotebook/markdown';
 import type { Tool } from '@modelcontextprotocol/server';
 import type { ContractCall, ContractAnswer } from './registry.ts';
 import {
@@ -15,6 +16,7 @@ import {
   ToolFailure,
 } from './read-support.ts';
 import {
+  assertTableRow,
   headingSchema,
   headingOccurrenceSchema,
   headingSelection,
@@ -133,6 +135,29 @@ function exactOffset(source: string, anchor: string): number {
     throw error;
   }
 }
+/** Text for the start of a note goes below its properties, which stay first. */
+function startInsert(source: string, value: string): DocumentRangeEdit {
+  const properties = frontMatterLines(source);
+  if (properties === null) return { offset: 0, length: 0, text: value };
+  if (frontMatterLines(value) !== null)
+    throw new NoteStateFailure(
+      'The note has properties already, so the new text cannot start with properties. To change the properties, replace their exact text. To add other text, leave out the properties.',
+    );
+  const lineBreak = /\r?\n/g;
+  lineBreak.lastIndex = properties.close;
+  return lineBreak.test(source)
+    ? { offset: lineBreak.lastIndex, length: 0, text: value }
+    : { offset: source.length, length: 0, text: `\n${value}` };
+}
+
+/** The new body of a section. An app can also give the heading that stays. */
+function sectionBody(heading: string, value: string): string {
+  const text = value.replace(/^(?:[ \t]*\r?\n)+/, '');
+  const rest = text.startsWith(heading) ? text.slice(heading.length) : null;
+  const end = rest === null ? null : /^[ \t]*(?:\r?\n|$)/.exec(rest);
+  return rest === null || end === null ? value : rest.slice(end[0].length);
+}
+
 function patchRanges(
   input: Record<string, unknown>,
   source: string,
@@ -141,20 +166,20 @@ function patchRanges(
   return rows(input, 'changes').map((change) => {
     const operation = text(change, 'operation');
     const value = text(change, 'text');
-    if (operation === 'insert_at_start')
-      return { offset: 0, length: 0, text: value };
+    if (operation === 'insert_at_start') return startInsert(source, value);
     if (operation === 'insert_at_end')
       return { offset: source.length, length: 0, text: value };
     if (operation === 'replace_section') {
       const { occurrence } = headingSelection(change);
-      const { headingEnd, end } = selection.section(
+      const { start, headingEnd, end } = selection.section(
         text(change, 'heading'),
         occurrence,
       );
       const newline =
         /^\r\n|^[\r\n]/.exec(source.slice(headingEnd))?.[0] ?? '\n';
-      let body = newline + value;
-      if (end < source.length && value !== '') {
+      const given = sectionBody(source.slice(start, headingEnd), value);
+      let body = newline + given;
+      if (end < source.length && given !== '') {
         const trailing = /(?:\r\n|[\r\n])$/.exec(body);
         if (trailing === null) body += newline + newline;
         else if (!/[\r\n][\t ]*$/.test(body.slice(0, trailing.index)))
@@ -168,11 +193,13 @@ function patchRanges(
           'Give the replacement table row as one line of Markdown.',
         );
       const { heading, occurrence } = headingSelection(change);
-      const { start, end } = selection.tableRow(
+      const row = selection.tableRow(
         text(change, 'firstCell'),
         heading,
         occurrence,
       );
+      assertTableRow(row, value);
+      const { start, end } = row;
       return { offset: start, length: end - start, text: value };
     }
     const anchor = text(change, 'anchor');
