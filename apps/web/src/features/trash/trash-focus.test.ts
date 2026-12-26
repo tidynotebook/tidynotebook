@@ -1,6 +1,6 @@
-/** Where the focus goes in Trash after Restore of a task. */
+/** Where the focus goes in Trash after Restore of a task, also a failed one. */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, useContext, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -58,13 +58,19 @@ const taskOf = (id: string): Task => ({
   trashToken: `${id}-token`,
 });
 
-await test('Restore gives the focus to the next task, then to the page', async (t) => {
+async function openTrash(t: TestContext) {
   t.mock.method(globalThis, 'fetch', () =>
     Promise.resolve(Response.json({ files: [], nextCursor: null })),
   );
   configureClient('https://notes.example.test', undefined);
   let tasks = ['Apple', 'Berry', 'Cake'].map(taskOf);
+  let broken = false;
   const listeners = new Set<(change: LocalChange) => void>();
+  const leave = (gone: string, accountId = 'me', workspaceId = 'alpha') => {
+    tasks = tasks.filter(({ id }) => id !== gone);
+    for (const listener of listeners)
+      listener({ accountId, workspaceId, fileId: null, kind: 'queue' });
+  };
   const fake: unknown = {
     deviceId: 'device',
     subscribe: (listener: (change: LocalChange) => void) => {
@@ -86,9 +92,8 @@ await test('Restore gives the focus to the next task, then to the page', async (
         workspaceId: string,
         { taskId }: { taskId: string },
       ) => {
-        tasks = tasks.filter(({ id }) => id !== taskId);
-        for (const listener of listeners)
-          listener({ accountId, workspaceId, fileId: null, kind: 'queue' });
+        if (broken) return Promise.reject(new Error('The disk is full.'));
+        leave(taskId, accountId, workspaceId);
         return Promise.resolve();
       },
     },
@@ -183,7 +188,35 @@ await test('Restore gives the focus to the next task, then to the page', async (
           activeElement?.textContent,
         ];
   };
+  return {
+    restore,
+    breakStore: () => {
+      broken = true;
+    },
+    leaveElsewhere: (title: string) =>
+      act(async () => {
+        leave(title);
+        await settled();
+      }),
+  };
+}
+
+await test('Restore gives the focus to the next task, then to the page', async (t) => {
+  const { restore } = await openTrash(t);
   assert.deepEqual(await restore('Apple'), ['Berry', 'Restore']);
   assert.deepEqual(await restore('Cake'), ['Berry', 'Restore']);
   assert.equal(await restore('Berry'), 'the page');
+});
+
+await test('a failed Restore does not take the focus at a later change', async (t) => {
+  const { restore, breakStore, leaveElsewhere } = await openTrash(t);
+  breakStore();
+  assert.deepEqual(await restore('Berry'), ['Berry', 'Restore']);
+  assert.match(document.body.textContent, /The task could not be restored/);
+  const { activeElement } = document;
+  assert.ok(activeElement instanceof HTMLElement);
+  activeElement.blur();
+  await leaveElsewhere('Apple');
+  assert.equal(document.querySelectorAll('li').length, 2);
+  assert.ok(document.activeElement === document.body);
 });
