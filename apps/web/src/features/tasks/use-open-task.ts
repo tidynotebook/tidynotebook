@@ -87,6 +87,8 @@ export function useOpenTask({
 }) {
   const [attempt, retry] = useState(0);
   const [answer, setAnswer] = useState<LinkedTask | null>(null);
+  // An answer from before the person lost the workspace says nothing later.
+  if (!role && answer) setAnswer(null);
   const linked = role ? answerFor(answer, navigation, accountId) : null;
   const { cached, reading, isOld, completions } = useDeviceCopy({
     pageWorkspaceId,

@@ -53,7 +53,7 @@ export function useTaskListData({
     zone: view.zone,
     zoneOf: view.zoneOf,
     sort: sort.sort,
-    all: scope.all,
+    spaces: scope.all ? scope.roles : undefined,
   });
   useLayoutEffect(() => {
     feedback.observe(known.tasks, scope.unapplied);

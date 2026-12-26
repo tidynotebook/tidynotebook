@@ -26,7 +26,7 @@ export function useTaskRows({
   zone,
   zoneOf,
   sort,
-  all,
+  spaces,
 }: {
   list: TaskListId;
   tasks: readonly Task[];
@@ -39,8 +39,8 @@ export function useTaskRows({
   zone: string;
   zoneOf: (task: Task) => string;
   sort: TaskListSort;
-  /** Whether the list has the tasks of all workspaces. */
-  all: boolean;
+  /** The workspaces of the person, for a list with the tasks of all. */
+  spaces: ReadonlyMap<string, unknown> | undefined;
 }) {
   const known = useMemo(
     () => knownTaskRecords(tasks, completions, older),
@@ -51,7 +51,7 @@ export function useTaskRows({
     [list, known, account, now, zone, zoneOf, sort],
   );
   const open = useMemo(() => openTaskRows(order), [order]);
-  return { known, ...taskListRows(order, open, attempts, all) };
+  return { known, ...taskListRows(order, open, attempts, spaces) };
 }
 
 /** The number that the sidebar shows for a list, or `null` for none. */

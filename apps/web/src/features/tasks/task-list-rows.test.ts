@@ -122,7 +122,10 @@ await test('a row of another workspace that the list lost stays also during Undo
     zoneOf: () => 'UTC',
     sort: 'default',
   } as const;
-  const count = (phase: 'checked' | 'leaving' | 'restoring' | 'hidden') =>
+  const count = (
+    phase: 'checked' | 'leaving' | 'restoring' | 'hidden',
+    space = 'workspace',
+  ) =>
     taskListRows(
       order,
       openTaskRows(order),
@@ -142,12 +145,13 @@ await test('a row of another workspace that the list lost stays also during Undo
           },
         ],
       ]),
-      true,
+      new Map([[space, 'owner']]),
     ).rows.length;
   assert.deepEqual(
     [count('checked'), count('leaving'), count('restoring'), count('hidden')],
     [1, 1, 1, 0],
   );
+  assert.equal(count('restoring', 'other'), 0, 'the person lost the workspace');
 });
 
 await test('the list always has one tab stop', () => {

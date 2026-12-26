@@ -510,6 +510,22 @@ await test('a task of a lost workspace is unavailable, and its row goes at once'
   assert.equal(list.asked('/gamma/tasks/Grape'), 0);
 });
 
+await test('the server is asked again when a lost workspace comes back', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  await list.step(() => list.row('betaBerry')?.click());
+  await list.step(() =>
+    list.changedElsewhere('Berry', { title: 'Blackberry' }),
+  );
+  assert.ok(list.side.textContent.includes('Blackberry'));
+  await list.show('alpha', 'gamma');
+  await list.step(() => list.changedElsewhere('Berry', null));
+  await list.show('alpha', 'beta', 'gamma');
+  assert.equal(list.asked('/beta/tasks/Berry'), 2);
+  assert.ok(document.body.textContent.includes('This task is unavailable.'));
+  assert.ok(!list.side.textContent.includes('Blackberry'));
+});
+
 await test('a form that opens again keeps the workspace that the person lost', async (t) => {
   const list = await openToday(t);
   const words = openNewTask({
