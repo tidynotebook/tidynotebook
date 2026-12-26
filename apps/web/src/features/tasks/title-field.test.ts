@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadTaskParser } from '@tidynotebook/core';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
-import { matchWords } from './title-field.tsx';
+import { matchWords } from './match-words.ts';
 
 const parser = await loadTaskParser();
 

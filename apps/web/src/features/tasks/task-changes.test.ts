@@ -340,7 +340,11 @@ await test('quick changes of the steps each keep the one before', async () => {
 
 await test('the undo of a move takes back the date, the repeat and the person', async () => {
   const due = { date: '2030-12-09' };
-  const repeat = { ...daily.repeat, anchor: due.date } as const;
+  const repeat = {
+    anchor: due.date,
+    interval: 1,
+    pattern: { frequency: 'daily' },
+  } as const;
   for (const [before, fields, back] of [
     [task, { due }, { due: task.due }],
     [

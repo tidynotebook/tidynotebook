@@ -31,7 +31,7 @@ function Rows({ rows }: { rows: readonly string[] }) {
   );
 }
 
-await test('the focus goes to the next row when an action removes a row', async (t) => {
+await test('the focus goes to the next row when an action removes a row', (t) => {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -44,16 +44,16 @@ await test('the focus goes to the next row when an action removes a row', async 
       button?.focus();
       button?.click();
     });
-  await show('a', 'b', 'c');
-  await press('b');
-  await show('a', 'b', 'c');
+  show('a', 'b', 'c');
+  press('b');
+  show('a', 'b', 'c');
   assert.equal(document.activeElement?.id, 'b', 'a row that stays');
-  await show('a', 'c');
+  show('a', 'c');
   assert.equal(document.activeElement?.id, 'c');
-  await press('c');
-  await show('a');
+  press('c');
+  show('a');
   assert.equal(document.activeElement?.id, 'a', 'the last row was removed');
-  await press('a');
-  await show();
+  press('a');
+  show();
   assert.equal(document.activeElement?.tagName, 'H1');
 });
