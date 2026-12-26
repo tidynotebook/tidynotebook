@@ -315,10 +315,7 @@ function TrashList({
         item.fileId,
       );
       setBusy(false);
-      if (!done.ok) {
-        setFailure(done.message);
-        return;
-      }
+      if (!done.ok) return setFailure(done.message);
       restored(item.fileId);
       requestSync();
       void navigate(`/w/${workspaceId}/notes/${item.fileId}`, {
@@ -581,6 +578,7 @@ function TrashList({
                       size="compact"
                       onClick={() => {
                         if (!store) return;
+                        setFailure(null);
                         const write = () => restoreTask(store, accountId, task);
                         leaveRow(items.length + at, write, 0).catch(() =>
                           setFailure('The task could not be restored.'),
