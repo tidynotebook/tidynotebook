@@ -18,6 +18,7 @@ import {
   exportNote,
   getAccount,
   exportWorkspaceAddress,
+  failedStatus,
   inspectWorkspaceExport,
   sendWorkspaceImportPart,
   startWorkspaceImport,
@@ -163,9 +164,16 @@ export function transferFailureMessage(failure: unknown): string {
     : 'The request did not finish. Try again.';
 }
 
+/** Why one step of an import failed. An answer that nobody can read has no code. */
+function importStepMessage({ error, response }: ImportAnswer): string {
+  return failedStatus(response) === 0
+    ? unreachable
+    : importRefusalMessage(error);
+}
+
 /** The error of a refused import. */
-function refuseImport(error: unknown): Error {
-  return new Error(importRefusalMessage(error));
+function refuseImport(answer: ImportAnswer): Error {
+  return new Error(importStepMessage(answer));
 }
 
 /**
@@ -528,8 +536,8 @@ export class ResumableImportError extends Error {
 }
 
 export class ReplacementImportError extends Error {
-  constructor(error: unknown) {
-    super(importRefusalMessage(error));
+  constructor(answer: ImportAnswer) {
+    super(importStepMessage(answer));
     this.name = 'ReplacementImportError';
   }
 }
@@ -604,11 +612,8 @@ export async function resumeImport(
   if (answer.error !== undefined || answer.data === undefined) {
     const { action } = importResponse('complete', answer);
     if (action === 'retry' || action === 'offer-retry')
-      throw new ResumableImportError(
-        importId,
-        importRefusalMessage(answer.error),
-      );
-    const refusal = refuseImport(answer.error);
+      throw new ResumableImportError(importId, importStepMessage(answer));
+    const refusal = refuseImport(answer);
     if (action === 'delete') await discardImport(place, importId, refusal);
     throw refusal;
   }
@@ -650,8 +655,8 @@ export async function importAll(
   }).catch((error: unknown) => ({ error, data: undefined }));
   if (started.error !== undefined || started.data === undefined) {
     if (importResponse('start', started).action === 'keep-previous')
-      throw new ReplacementImportError(started.error);
-    throw refuseImport(started.error);
+      throw new ReplacementImportError(started);
+    throw refuseImport(started);
   }
   const { importId, partBytes } = started.data;
   const parts = importPartRanges(file.size, partBytes);
@@ -683,7 +688,7 @@ export async function importAll(
           'The upload stopped. Retry the import to continue.',
           () => sendFrom(part.partNumber),
         );
-      const refusal = refuseImport(sent.error);
+      const refusal = refuseImport(sent);
       if (action === 'delete') await discardImport(place, importId, refusal);
       throw refusal;
     }

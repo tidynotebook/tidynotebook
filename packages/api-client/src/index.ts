@@ -10,6 +10,7 @@ export * from './generated/socket.gen.ts';
 export * from './generated/addresses.gen.ts';
 export * from './generated/beacons.gen.ts';
 export { observeResponseProgress } from './response-progress.ts';
+export { failedStatus } from './usable-answer.ts';
 export {
   connectSyncNotices,
   policyCloseCode,

@@ -15,6 +15,8 @@ import {
   deletedFileTables,
   draftWords,
   forgetUnlisted,
+  isLostText,
+  keptCopies,
   queuedTexts,
   textBreak,
 } from './deleted-words.ts';
@@ -27,6 +29,7 @@ import {
 import { queueRowsOf } from './parked.ts';
 import { showRestored } from './restored-name.ts';
 import {
+  canHoldLostWords,
   draftsOfFile,
   unknownPath,
   writeRecovery,
@@ -254,6 +257,73 @@ export async function keepAnswered(
       return changes;
     }),
   );
+}
+
+/**
+ * Moves the words of one deleted note that only its drafts have to Needs
+ * attention, after the server took the deletion. Answers `false` when a save of
+ * the note still waits, because the note can come back with its drafts.
+ *
+ * It has its own transaction. A full browser can refuse this copy, and it must
+ * not refuse the answer of the server with it. The drafts stay then.
+ */
+export async function keepLostWords(
+  ctx: LocalStoreContext,
+  key: DocumentKey,
+): Promise<boolean> {
+  const { serverOrigin, db, tables, publish } = ctx;
+  const { accountId, workspaceId, fileId } = key;
+  let hasEntry = false;
+  const isDone = await guard('keeping the words of a deleted note', () =>
+    db.transaction('rw', deletedFileTables(tables), async () => {
+      const saves = await queueRowsOf(ctx, accountId, workspaceId);
+      if (
+        saves.some(({ input }) =>
+          input.revisions.some((revision) => revision.fileId === fileId),
+        )
+      )
+        return false;
+      const drafts = (
+        await draftsOfFile(ctx, accountId, workspaceId, fileId)
+      ).filter(canHoldLostWords);
+      const row = await readDocumentRow(tables, key);
+      const copies = await keptCopies(tables, key);
+      const texts: string[] = [];
+      for (const draft of drafts)
+        if (
+          (await isLostText(ctx, draft, row)) &&
+          ![...texts, ...copies.map(({ text }) => text)].some((text) =>
+            text.includes(draft.text),
+          )
+        )
+          texts.push(draft.text);
+      if (texts.length > 0) {
+        const file = await readFile(ctx, key);
+        await writeRecovery(ctx, accountId, workspaceId, {
+          fileId,
+          path: file?.path ?? drafts[0]?.path ?? unknownPath,
+          text: texts.join(textBreak),
+          ...(file?.deleted === false
+            ? { reason: 'stale_draft' }
+            : { reason: 'save_refused', code: 'in_trash' }),
+        });
+        hasEntry = true;
+      }
+      await tables.drafts.bulkDelete(
+        drafts.map(({ workingCopyId }) => [
+          serverOrigin,
+          accountId,
+          workspaceId,
+          workingCopyId,
+        ]),
+      );
+      return true;
+    }),
+  );
+  if (hasEntry)
+    for (const kind of ['draft', 'conflict'] as const)
+      publish({ accountId, workspaceId, fileId, kind });
+  return isDone;
 }
 
 /**

@@ -361,6 +361,33 @@ await test('a note in Trash on this device is not sent as a live note', async (t
   assert.equal(server.text('fresh'), null);
 });
 
+await test('words that only a deleted draft has go to Needs attention when the server lost the note', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await type(store, 'fresh', 'A new note\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+  await store.saveDraft({
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'late',
+    fileId: 'fresh',
+    baseRevisionId: null,
+    text: 'A new note\nLast words\n',
+    path: 'fresh.md',
+    deleted: false,
+    sequence: 1,
+  });
+  await store.trashFiles(...place, ['fresh']);
+
+  server.state = backup;
+  await takeSnapshot(store, server);
+  assert.deepEqual(
+    (await store.recover(...place)).map(({ text, code }) => [text, code]),
+    [['A new note\nLast words\n', 'not_found']],
+  );
+  assert.equal(await store.readDraft(...place, 'late'), null);
+});
+
 await test('words that wait go out on the state that the server went back to', async (t) => {
   const { server, store, backup } = await synced(t);
   await type(store, 'note', 'Old\nNew\n');

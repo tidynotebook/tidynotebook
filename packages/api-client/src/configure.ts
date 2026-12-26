@@ -15,6 +15,7 @@ import {
   ResponseReadError,
   responseWithProgress,
 } from './response-progress.ts';
+import { failedStatus, serviceAnswer } from './usable-answer.ts';
 
 /** Returns the current bearer token, or undefined for a cookie session. */
 export type TokenProvider = () => Promise<string | undefined>;
@@ -73,10 +74,8 @@ export function normalizeProblem(
       requestId: '',
     };
   const aborted = error instanceof Error && error.name === 'AbortError';
-  // Headers can say 200 while the body never finishes. That remains a
-  // transport failure, rather than a permanent successful-status refusal.
   const status =
-    error instanceof ResponseReadError ? 0 : (response?.status ?? 0);
+    error instanceof ResponseReadError ? 0 : failedStatus(response);
   return {
     type: 'about:blank',
     title: aborted
@@ -112,8 +111,11 @@ export function configureClient(
   client.setConfig({ baseUrl, credentials: 'include' });
   if (interceptorsInstalled) return;
   interceptorsInstalled = true;
-  client.interceptors.response.use((response, _request, options) =>
-    responseWithProgress(response, options.signal),
+  client.interceptors.response.use((response, request, options) =>
+    responseWithProgress(
+      serviceAnswer(response, request.method, new URL(request.url).pathname),
+      options.signal,
+    ),
   );
   client.interceptors.request.use(async (request) => {
     const path = new URL(request.url).pathname;
