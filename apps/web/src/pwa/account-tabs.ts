@@ -15,8 +15,8 @@ import { endLeftSession } from './end-session.ts';
  * Closes the account in every tab and ends its session. Without a connection
  * the session ends later, and until then no request of the app uses it.
  */
-export function closeAccount(): void {
-  leaveAccount();
+export function closeAccount(removesWork = false): void {
+  leaveAccount(removesWork);
   forgetTab();
   endLeftSession().catch(() => {});
 }

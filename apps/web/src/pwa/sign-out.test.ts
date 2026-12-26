@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
-import { writeRecord } from '../app/kept-account.ts';
+import type { Account } from '@tidynotebook/api-client';
+import { openAccount, sessionEnded, writeRecord } from '../app/kept-account.ts';
+import { addAppAccess } from '../lib/app-access-kept.ts';
+import { readCachedAccount } from '../lib/cached-account.ts';
 import { writeFolderList } from '../lib/folder-lists.ts';
 import {
   keepImage,
@@ -9,6 +12,8 @@ import {
   type ImageCaches,
 } from '../lib/kept-images.ts';
 import { recordOpenedNote } from '../lib/opened-notes.ts';
+import { noteReturn } from '../lib/returned-notes.ts';
+import { addFolderMove } from '../shell/folder-moves-kept.ts';
 import { tellHasTags } from '../shell/tag-knowledge.ts';
 import { signOutKeepingWork, signOutRemovingWork } from './sign-out.ts';
 
@@ -21,6 +26,14 @@ for (const [name, value] of Object.entries({
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
 const { imageQueue } = await import('../features/editor/image-queue.ts');
+
+function accountOf(accountId: string): Account {
+  const account = readCachedAccount(
+    JSON.stringify({ accountId, preferences: { appearance: 'system' } }),
+  );
+  assert.ok(account);
+  return account;
+}
 
 const waits = JSON.stringify({
   items: [],
@@ -58,6 +71,36 @@ await test('late work of a page brings no record back and still changes the ones
   assert.deepEqual(keys(), ['notesapp.workspace:a']);
   assert.equal(page.localStorage.getItem('notesapp.workspace:a'), 'two');
 });
+
+for (const [name, signOut, left] of [
+  ['removes', () => signOutRemovingWork(null, 'a'), []],
+  [
+    'keeps',
+    () => signOutKeepingWork(null),
+    ['app-access', 'folder-moves', 'returned-notes', 'returned-words'],
+  ],
+] as const)
+  await test(`a sign-out that ${name} the work does so for late work too, until the next sign-in`, async (t) => {
+    t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+    page.localStorage.clear();
+    openAccount(accountOf('a'));
+    const news = { opened: [], markedFolders: ['Plans'] };
+    const write = (accountId: string) => {
+      addAppAccess(accountId, 'one', news);
+      noteReturn({ accountId, workspaceId: 'one' }, 1);
+      addFolderMove(accountId, 'one', { from: 'Plans', to: 'Trips' });
+    };
+    await signOut();
+    write('a');
+    assert.deepEqual(
+      keys().toSorted(),
+      left.map((record) => `notesapp.${record}:a:one`),
+    );
+    sessionEnded();
+    openAccount(accountOf('a'));
+    write('a');
+    assert.equal(keys().length, 4);
+  });
 
 /** A cache storage with one cache. */
 function memoryCaches(): ImageCaches {

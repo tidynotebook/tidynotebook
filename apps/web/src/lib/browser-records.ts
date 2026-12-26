@@ -58,6 +58,8 @@ export const deviceRecords = [
   'notesapp.persistence-asked',
   'notesapp.persistence-notice-closed',
   'notesapp.reading-time',
+  // Says that the last sign-out removed the work too. It names no account.
+  'notesapp.removed-work',
   'notesapp.sidebar',
   'notesapp.sidebar-view',
   'notesapp.sideRegion',

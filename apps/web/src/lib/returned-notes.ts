@@ -6,6 +6,7 @@
  * settings thus keep that the words wait, until a tab made all versions, and
  * the two numbers, until a tab shows them to the person.
  */
+import { isWorkRemoved } from '../app/kept-account.ts';
 import type { AccountRecord } from './browser-records.ts';
 import { memberSettingsKey, readKeptSetting } from './member-settings.ts';
 import type { WordsPlace } from './write-waiting-words.ts';
@@ -48,7 +49,7 @@ export function noteReturn(
   count: number,
   kind: Kind = 'notes',
 ): void {
-  if (count === 0) return;
+  if (count === 0 || isWorkRemoved(place.accountId)) return;
   change(() => {
     const key = countKey(place, kind);
     const total = countOf(readKeptSetting(key)) + count;

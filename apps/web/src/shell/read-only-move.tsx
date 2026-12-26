@@ -61,7 +61,7 @@ export function ReadOnlyMoves({
   useEffect(() => {
     if (accountId === null) return;
     return onFolderMoved((moved) => {
-      addFolderMove(folderMovesKey(accountId, moved.workspaceId), moved.folder);
+      addFolderMove(accountId, moved.workspaceId, moved.folder);
       setFolderMoves((count) => count + 1);
     });
   }, [accountId]);
