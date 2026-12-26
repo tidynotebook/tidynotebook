@@ -12,7 +12,14 @@ import type {
   MailSecurity,
   MailSettings,
 } from '@tidynotebook/api-client';
-import { blankLabel, fillBlanks, templateBlanks } from '@tidynotebook/core';
+import {
+  blankLabel,
+  documentAddress,
+  fillBlanks,
+  mailHost,
+  mailSender,
+  templateBlanks,
+} from '@tidynotebook/core';
 
 /** The two legal documents, in the order of the page. */
 export const legalDocumentRows = [
@@ -105,6 +112,48 @@ export function mailPortOf(text: string): number | null {
   if (!/^[0-9]{1,5}$/.test(text.trim())) return null;
   const port = Number(text.trim());
   return port >= 1 && port <= 65535 ? port : null;
+}
+
+/** What is wrong in the mail form, by its field. */
+export type MailFormErrors = Readonly<
+  Partial<Record<'host' | 'port' | 'password' | 'sender', string>>
+>;
+
+/** The errors of the mail form, with the rules of the server. */
+export function mailFormErrors(
+  form: MailForm,
+  keepsPassword: boolean,
+): MailFormErrors {
+  return {
+    ...(form.host.trim() === ''
+      ? { host: 'Enter the mail server name.' }
+      : mailHost(form.host) === null
+        ? { host: 'Enter only the server name, such as smtp.example.com.' }
+        : {}),
+    ...(mailPortOf(form.port) === null
+      ? { port: 'Enter a port from 1 to 65535.' }
+      : {}),
+    // A new user name needs its password. A saved one is kept when the field
+    // stays empty.
+    ...(form.username.trim() !== '' && form.password === '' && !keepsPassword
+      ? { password: 'Enter the password of the user name.' }
+      : {}),
+    ...(form.sender.trim() === ''
+      ? { sender: 'Enter the sender address.' }
+      : mailSender(form.sender) === null
+        ? {
+            sender:
+              'Enter an email address, or a name and an address, such as Notes <no-reply@example.com>.',
+          }
+        : {}),
+  };
+}
+
+/** What is wrong with the address of a legal document, or nothing. */
+export function legalAddressError(url: string): string | undefined {
+  return documentAddress(url) === null
+    ? 'Enter the full address, such as https://example.com/terms.'
+    : undefined;
 }
 
 /** The sentence under the heading of the mail section. */

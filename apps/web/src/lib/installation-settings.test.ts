@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   blankFields,
   blanksOf,
+  legalAddressError,
   legalDescription,
   legalDocumentFact,
   legalRemovedText,
@@ -10,6 +11,7 @@ import {
   mailDescription,
   mailFacts,
   mailFormChanged,
+  mailFormErrors,
   mailFailureReasonOf,
   mailFailureText,
   mailPortOf,
@@ -214,4 +216,35 @@ await test('each document takes its own verb', () => {
     legalRemovedText('privacy notice'),
     /^The privacy notice is removed\./,
   );
+});
+
+await test('the mail form names each wrong field with the rules of the server', () => {
+  const form = {
+    host: 'smtp.example.com',
+    security: 'starttls',
+    port: '587',
+    username: '',
+    password: '',
+    sender: 'Notes <no-reply@example.com>',
+  } as const;
+  assert.deepEqual(mailFormErrors(form, false), {});
+  assert.deepEqual(mailFormErrors({ ...form, username: 'notes' }, true), {});
+  const wrong = {
+    ...form,
+    host: 'smtp://smtp.example.com',
+    port: '0',
+    username: 'notes',
+    sender: 'no address',
+  };
+  assert.deepEqual(Object.keys(mailFormErrors(wrong, false)), [
+    'host',
+    'port',
+    'password',
+    'sender',
+  ]);
+});
+
+await test('the address of a legal document is a full address', () => {
+  assert.equal(legalAddressError('https://example.com/terms'), undefined);
+  assert.match(legalAddressError('example.com/terms') ?? '', /full address/);
 });

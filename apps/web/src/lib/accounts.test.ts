@@ -10,6 +10,7 @@ import {
   enabledAdministrators,
   gigabytesOf,
   invitationFacts,
+  lifetimeWords,
   invitationTokenOf,
   registrationPolicyLocked,
   registrationPolicyText,
@@ -246,14 +247,23 @@ await test('a verification link reads its token from the fragment only', () => {
   assert.equal(verificationTokenOf(`#${'a'.repeat(513)}`), null);
 });
 
+await test('the time of an invitation reads in days or in hours', () => {
+  assert.deepEqual([24, 168, 1, 36].map(lifetimeWords), [
+    '1 day',
+    '7 days',
+    '1 hour',
+    '36 hours',
+  ]);
+});
+
 await test('a refused open policy names each missing part in words', () => {
   assert.equal(
     openRegistrationMissingText(['legal-documents']),
-    'Anybody can sign up only when the installation has the terms and the privacy notice. Set up the legal documents on this page.',
+    'Anybody can sign up only when the installation has the terms and the privacy notice. Open the Legal documents page to set this up.',
   );
   assert.equal(
     openRegistrationMissingText(['mail', 'legal-documents']),
-    'Anybody can sign up only when the installation has a mail server and the terms and the privacy notice. Set up the mail server and the legal documents on this page.',
+    'Anybody can sign up only when the installation has a mail server and the terms and the privacy notice. Open the Mail page and the Legal documents page to set this up.',
   );
   // Open registration needs no address for published pages, so the page never
   // sends the administrator to the operator for one.
