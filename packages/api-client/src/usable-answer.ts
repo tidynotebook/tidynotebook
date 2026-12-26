@@ -30,8 +30,11 @@ export function serviceAnswer(
     return response;
   const { headers } = response;
   const type = headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  // A stored file can hold no bytes, but a JSON answer always holds some.
   const isEmpty =
-    response.status === 200 && headers.get('content-length') === '0';
+    response.status === 200 &&
+    headers.get('content-length') === '0' &&
+    (type === undefined || type === '' || /[/+]json$/.test(type));
   if (!isEmpty && !pageTypes.has(type ?? '')) return response;
   response.body?.cancel().catch(() => {});
   throw new ForeignAnswerError();

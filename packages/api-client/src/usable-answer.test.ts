@@ -34,6 +34,8 @@ const noAnswer = {
     new Response('', {
       headers: { 'content-type': 'application/json', 'content-length': '0' },
     }),
+  'no body and no type': () =>
+    new Response(null, { headers: { 'content-length': '0' } }),
 };
 
 for (const [name, answer] of Object.entries(noAnswer))
@@ -84,4 +86,20 @@ await test('an answer that is not JSON still arrives', async (t) => {
   });
   assert.equal(error, undefined);
   assert.ok(data instanceof Blob);
+});
+
+await test('a stored file with no bytes still arrives', async (t) => {
+  answerWith(
+    t,
+    () =>
+      new Response('', {
+        headers: { 'content-type': 'image/png', 'content-length': '0' },
+      }),
+  );
+  const { data, error } = await getAttachmentRevision({
+    path: { workspaceId: 'w', revisionId: 'r' },
+  });
+  assert.equal(error, undefined);
+  assert.ok(data instanceof Blob);
+  assert.equal(data.size, 0);
 });
