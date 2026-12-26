@@ -42,7 +42,7 @@ import {
  * pressed has just left the screen, and a keyboard then starts at the one
  * value that this moment exists to hand over.
  */
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   createPublishedLink,
   listPublishedLinks,
@@ -50,6 +50,7 @@ import {
 import type { PublicationScope } from '@tidynotebook/core';
 
 import { copyText } from '../../platform.ts';
+import { useSendWords } from '../../app/use-send-words.ts';
 import { useOnline } from '../editor/use-online.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import {
@@ -57,6 +58,7 @@ import {
   expiryChoices,
   expiryInstant,
   folderScopeSentences,
+  fileIdsInScope,
   linkPasswordProblem,
   linkPasswordRule,
   noteScopeSentence,
@@ -135,6 +137,29 @@ function ConnectionNotice(): ReactNode {
   );
 }
 
+/** Makes the link, or says why there is none. */
+async function makeLink(
+  workspaceId: string,
+  scope: PublicationScope,
+  password: string,
+  expiry: ExpiryChoice,
+): Promise<
+  | { readonly address: string }
+  | { readonly failure: string; readonly blockedByPlan: boolean }
+> {
+  const expiresAt = expiryInstant(expiry, Date.now());
+  const { data, error } = await createPublishedLink({
+    path: { workspaceId },
+    body: { scope, password, ...(expiresAt === null ? {} : { expiresAt }) },
+  });
+  if (error !== undefined || data === undefined)
+    return {
+      failure: publishFailureSentence(problemCode(error), problemStatus(error)),
+      blockedByPlan: problemCode(error) === 'publishing_off',
+    };
+  return { address: publishedLinkAddress(window.location.origin, data.token) };
+}
+
 /** The buttons are direct children, so a phone finds Publish as the main one. */
 function PublishFooter({
   busy,
@@ -177,6 +202,8 @@ export function PublishDialog({
   /** The notes of the workspace, which state the reach of a folder link. */
   readonly notes: readonly { readonly fileId: string; readonly path: string }[];
 }): ReactNode {
+  const sendWords = useSendWords(workspaceId);
+  const asked = useRef<object | null>(null);
   const fieldId = useId();
   const titleId = `${fieldId}-title`;
   const scopeId = `${fieldId}-scope`;
@@ -194,6 +221,7 @@ export function PublishDialog({
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
+    asked.current = null;
     if (!open) return;
     setExpiry('never');
     setPassword('');
@@ -236,34 +264,26 @@ export function PublishDialog({
     if (problem !== null) return;
     setBusy(true);
     setFailure('');
-    const expiresAt = expiryInstant(expiry, Date.now());
+    const request = {};
+    asked.current = request;
     void (async (): Promise<void> => {
-      const result = await createPublishedLink({
-        path: { workspaceId },
-        body: {
-          scope,
-          password,
-          ...(expiresAt === null ? {} : { expiresAt }),
-        },
-      });
+      const unsent = await sendWords(fileIdsInScope(scope, notes));
+      // The person closed the dialog in this time, so no page opens.
+      if (asked.current !== request) return;
+      const made =
+        unsent === null
+          ? await makeLink(workspaceId, scope, password, expiry)
+          : { failure: unsent.message, blockedByPlan: false };
       setBusy(false);
-      if (result.error !== undefined || result.data === undefined) {
-        const blockedByPlan = problemCode(result.error) === 'publishing_off';
-        setPlanLimit(blockedByPlan);
-        if (blockedByPlan && hosted && role !== 'owner') {
-          setFailure('Ask the workspace owner to manage publishing.');
-          return;
-        }
-        setFailure(
-          publishFailureSentence(
-            problemCode(result.error),
-            problemStatus(result.error),
-          ),
-        );
+      if ('address' in made) {
+        setAddress(made.address);
         return;
       }
-      setAddress(
-        publishedLinkAddress(window.location.origin, result.data.token),
+      setPlanLimit(made.blockedByPlan);
+      setFailure(
+        made.blockedByPlan && hosted && role !== 'owner'
+          ? 'Ask the workspace owner to manage publishing.'
+          : made.failure,
       );
     })();
   };

@@ -4,12 +4,20 @@ import {
   hasUnwrittenWords,
   registerOpenNote,
   saveOpenNotes,
+  versionOpenNotes,
 } from './save-open-notes.ts';
 
 const channelName = 'notesapp-save-open-notes';
 
+const note = {
+  fileId: () => 'plan',
+  save: () => Promise.resolve(),
+  saveVersion: () => Promise.resolve(true),
+  unwritten: () => false,
+};
+
 const register = (save: () => Promise<void>): (() => void) =>
-  registerOpenNote({ save, unwritten: () => false });
+  registerOpenNote({ ...note, save });
 
 await test('each open note saves, and a failed save stops no other', async () => {
   const saved: string[] = [];
@@ -44,11 +52,23 @@ await test('a note tells that this device does not hold its words', () => {
   let isWritten = true;
   const save = (): Promise<void> => Promise.resolve();
   const closeWritten = register(save);
-  const close = registerOpenNote({ save, unwritten: () => !isWritten });
+  const close = registerOpenNote({ ...note, unwritten: () => !isWritten });
   assert.equal(hasUnwrittenWords(), false);
   isWritten = false;
   assert.equal(hasUnwrittenWords(), true);
   close();
   assert.equal(hasUnwrittenWords(), false);
   closeWritten();
+});
+
+await test('an export asks only the notes in it for a version', async (t) => {
+  t.after(registerOpenNote(note));
+  const full = () => Promise.reject(new Error('full'));
+  t.after(
+    registerOpenNote({ ...note, fileId: () => 'list', saveVersion: full }),
+  );
+  const plan = await versionOpenNotes(['plan']);
+  assert.deepEqual(plan, { fileIds: new Set(['plan']), isRefused: false });
+  assert.equal((await versionOpenNotes(['list'])).isRefused, true);
+  assert.equal((await versionOpenNotes()).isRefused, true);
 });
