@@ -215,6 +215,9 @@ function asBlob(data: unknown, mediaType: string): Blob {
   });
 }
 
+/** How long the bytes of a saved file stay for the browser. */
+const savedFileMs = 60_000;
+
 /** Hands one blob to the browser as a saved file. */
 export function save(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
@@ -225,8 +228,8 @@ export function save(blob: Blob, name: string): void {
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  // The click is queued before this runs, so the browser keeps the bytes.
-  URL.revokeObjectURL(url);
+  // Safari on an iPhone reads the bytes only after the person agrees.
+  setTimeout(() => URL.revokeObjectURL(url), savedFileMs);
 }
 
 /** Saves one note as a Markdown file on this device. */

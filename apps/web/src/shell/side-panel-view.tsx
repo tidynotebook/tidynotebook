@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
+  followSideSheetViewport,
   frameSideClass,
   frameSideSheetClass,
   PhoneSheetHeader,
@@ -18,6 +19,12 @@ export function SidePanel({
 }): ReactNode {
   const title = sidePanelTitle(side.page);
   const { size } = geometry.right;
+  const panel = useRef<HTMLElement>(null);
+  const { sheetOpen } = side;
+  useLayoutEffect(() => {
+    if (sheetOpen && panel.current)
+      return followSideSheetViewport(panel.current);
+  }, [sheetOpen]);
   return (
     <>
       {side.sheetOpen && (
@@ -30,6 +37,7 @@ export function SidePanel({
         />
       )}
       <aside
+        ref={panel}
         id="frame-side"
         aria-label={title}
         inert={sidebar.modal}
