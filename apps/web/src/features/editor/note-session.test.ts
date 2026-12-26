@@ -1615,3 +1615,106 @@ await test('an opened draft with only a new name gets its version at once', asyn
     );
   }
 });
+
+/** The paths of these versions that are not the path of the note. */
+const otherPaths = (versions: readonly Draft[]): readonly string[] =>
+  versions.map(({ path }) => path).filter((path) => path !== 'Work/Plan.md');
+
+await test('the end of the page keeps a name that the person still types', async () => {
+  const { session, log } = openNote();
+  session.name.type('New');
+  session.endPage();
+  assert.equal(log.includes('keep name Work/New.md'), true);
+  assert.equal(session.name.typing(), false);
+});
+
+await test('the end of the page keeps no name that the field refuses', async () => {
+  for (const words of ['', '   ', 'Taken', '..']) {
+    const { session, versions, clock } = openNote();
+    session.name.type(words);
+    session.endPage();
+    assert.equal(session.name.view.get().name, 'Plan');
+    await clock.pass(5000);
+    assert.equal(session.name.path.current, 'Work/Plan.md', words);
+    assert.deepEqual(otherPaths(versions), [], words);
+  }
+});
+
+await test('a member who can only read names no note', async () => {
+  const { session, latest, drafts, clock } = openNote();
+  session.name.type('New');
+  latest.readOnly = true;
+  session.endPage();
+  await clock.pass(5000);
+  assert.equal(session.name.path.current, 'Work/Plan.md');
+  assert.deepEqual(drafts, []);
+});
+
+await test('a note that left the device takes no name at the end of the page', async () => {
+  const { session, tell, log } = openNote();
+  session.reads.mount();
+  await settle();
+  session.name.type('New');
+  await tell('purge');
+  log.length = 0;
+  session.endPage();
+  await settle();
+  assert.deepEqual(log, []);
+});
+
+await test('a page that can still stay keeps the typed name in the field', () => {
+  const { session } = openNote();
+  session.name.type('Half');
+  session.leavePage(true);
+  assert.equal(session.name.typing(), true);
+  assert.equal(session.name.path.current, 'Work/Plan.md');
+});
+
+await test('a page that comes back shows the kept name and takes another one', async () => {
+  const { session, versions, clock } = openNote();
+  session.name.type('New');
+  session.endPage();
+  await clock.pass(5000);
+  assert.deepEqual(session.name.view.get(), { name: 'New', problem: '' });
+  assert.deepEqual(otherPaths(versions), ['Work/New.md']);
+  session.name.type('Newer');
+  session.name.revert();
+  assert.equal(session.name.view.get().name, 'New');
+  session.name.type('Newer');
+  assert.equal(session.commitName(), true);
+  await clock.pass(5000);
+  assert.equal(otherPaths(versions).at(-1), 'Work/Newer.md');
+});
+
+await test('a page that comes back writes at once what its end dropped', async () => {
+  const taken: string[] = [];
+  let ending = true;
+  const write = async ({ path }: Draft): Promise<void> => {
+    if (ending) throw new LocalStorageError('aborted', 'the page ended');
+    taken.push(path);
+  };
+  const { session } = openNote({
+    store: {
+      saveDraft: write,
+      checkpoint: (draft) => write(draft).then(() => null),
+    },
+  });
+  session.name.type('New');
+  session.endPage();
+  await settle();
+  assert.equal(taken.length, 0);
+  ending = false;
+  session.comeBack();
+  await settle();
+  assert.equal(taken.includes('Work/New.md'), true);
+  assert.equal(session.unwritten(), false);
+});
+
+await test('a page that comes back with nothing to write writes nothing', async () => {
+  const { session, log } = openNote();
+  await settle();
+  log.length = 0;
+  session.comeBack();
+  await settle();
+  assert.deepEqual(log, []);
+});

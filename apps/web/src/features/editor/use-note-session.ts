@@ -163,14 +163,16 @@ export function useNoteSaving(
     const onVisibility = (): void => {
       if (document.visibilityState === 'hidden') session.leavePage(false);
     };
-    const onPageHide = (): void => {
-      session.leavePage(true);
+    const onPageShow = ({ persisted }: PageTransitionEvent): void => {
+      if (persisted) session.comeBack();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pagehide', session.endPage);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pagehide', session.endPage);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, [session]);
 

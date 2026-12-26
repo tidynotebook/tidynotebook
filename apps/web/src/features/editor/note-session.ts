@@ -175,6 +175,7 @@ function leavePageNow(
   { store, accountId, workspaceId, fileId }: NoteSource,
   name: NoteNameState,
   work: NoteWork,
+  flush: () => void,
   ends: boolean,
 ): void {
   if (!work.frozen())
@@ -182,6 +183,44 @@ function leavePageNow(
       store.keepNoteName({ accountId, workspaceId, fileId, ...kept }),
     );
   work.leavePage(ends);
+  flush();
+}
+
+/** Keeps the typed name, and answers whether the note has it. */
+function commitNameNow(
+  { notesInUse, fileId }: NoteSessionInput,
+  name: NoteNameState,
+  changed: () => void,
+): boolean {
+  const outcome = name.commit(notesInUse(), fileId);
+  if (outcome === 'renamed') changed();
+  return outcome !== 'refused';
+}
+
+/**
+ * The end of the page is a move out of the name field, which gets no blur
+ * then. A refused name goes, so a page that comes back shows the real one.
+ */
+function leaveNameField(
+  input: NoteSessionInput,
+  name: NoteNameState,
+  work: NoteWork,
+  changed: () => void,
+): void {
+  if (!name.typing() || input.readOnly || work.frozen()) return;
+  if (!commitNameNow(input, name, changed)) name.revert();
+}
+
+/**
+ * Writes what the end of a page dropped, when the page comes back. The copy of
+ * a name can move the note past the version of this editor, and then its next
+ * name is lost.
+ */
+function writeDroppedWork(
+  facts: NoteSaveFacts,
+  save: () => Promise<void>,
+): void {
+  if (facts.unwritten()) void save();
 }
 
 /** Drops the work that waits for a quiet time. */
@@ -345,20 +384,22 @@ export function createNoteSession<Token>({
      * field shows. A new name saves as a change of the text does: a rename
      * that wrote a draft alone would stop at this device.
      */
-    commitName: (): boolean => {
-      const outcome = name.commit(latest().notesInUse(), latest().fileId);
-      if (outcome === 'renamed') changed();
-      return outcome !== 'refused';
-    },
+    commitName: () => commitNameNow(latest(), name, changed),
     fileId: () => latest().fileId,
     save,
     saveVersion: () => saveVersionNow(note, latest(), work, save),
     unwritten: () => hasUnwrittenWords(note, latest(), work, facts),
-    /** Writes everything that waits, for a page that is hidden or `ends`. */
-    leavePage: (ends: boolean): void => {
-      leavePageNow(latest(), name, work, ends);
-      flush();
+    /**
+     * Writes everything that waits, for a page that is hidden or `ends`. The
+     * person can still stay on a page that asks before it ends.
+     */
+    leavePage: (ends: boolean): void =>
+      leavePageNow(latest(), name, work, flush, ends),
+    endPage: (): void => {
+      leaveNameField(latest(), name, work, changed);
+      leavePageNow(latest(), name, work, flush, true);
     },
+    comeBack: () => writeDroppedWork(facts, save),
     stopWaiting: () => stopWaitingWork(documentWork, left),
     /**
      * Opens the note for writes. The answer leaves the note: it writes the
