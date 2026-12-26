@@ -8,6 +8,7 @@ import {
   type getAccount,
 } from '@tidynotebook/api-client';
 import { readCachedAccount } from '../lib/cached-account.ts';
+import { webLogger } from '../logging.ts';
 import { isConfirmedAccount } from './shown-account.ts';
 import { useSessionLoader } from './session-loader.ts';
 
@@ -110,6 +111,8 @@ for (const [status, expected] of [
   [401, 'signed-out'],
 ] as const)
   await test(`a start with a ${status} and no account is ${expected}`, async (t) => {
+    // The logger reads the build mode, which only the bundler sets.
+    t.mock.method(webLogger, 'emit', () => {});
     page.localStorage.setItem(
       'notesapp.cached-account',
       JSON.stringify({
