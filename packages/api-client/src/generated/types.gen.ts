@@ -14374,6 +14374,10 @@ export type SendWorkspaceImportPartErrors = {
      */
     423: ProblemDetails;
     /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
+     */
+    429: ProblemDetails;
+    /**
      * The service failed to complete the request.
      */
     500: ProblemDetails;

@@ -378,3 +378,29 @@ await test('an image of the disk goes into the archive without a copy', async ()
   );
   assert.equal(drawn[0], file);
 });
+
+await test('the text about missing pictures stays out of an import of our export only', () => {
+  const text = 'Missing pictures.txt';
+  const manifest = '.tidynotebook/manifest.json';
+  assert.deepEqual(
+    paths([
+      source(manifest, 'x', 1),
+      source(text, 'x', 1),
+      source('A.md', 'x', 1),
+    ]),
+    ['A.md'],
+  );
+  // The same export after the person unpacked it into a folder.
+  assert.deepEqual(
+    paths([source(`Home/${manifest}`), source(`Home/${text}`)]),
+    [],
+  );
+  assert.deepEqual(
+    paths([
+      source(manifest, 'x', 1),
+      source(text, 'x', 2),
+      source(`Work/${text}`, 'x', 1),
+    ]),
+    ['Missing pictures.md', 'Work/Missing pictures.md'],
+  );
+});

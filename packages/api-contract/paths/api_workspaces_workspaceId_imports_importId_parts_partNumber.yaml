@@ -10,7 +10,9 @@ put:
     the part is not stored. An import that does not exist, or that another
     account started, answers not_found. When the server keeps the parts on its
     own disk, a part that its free space cannot hold answers 507 storage_full
-    before a byte of it is read.
+    before a byte of it is read. An account, and each import by its declared
+    size, sends a bounded number of parts in an hour. A part past it answers 429
+    rate_limited with Retry-After, and the import can go on after that time.
   tags:
     - files
   parameters:
@@ -39,6 +41,8 @@ put:
       $ref: '../components/responses/UnsupportedMediaType.yaml'
     '423':
       $ref: '../components/responses/AccountLocked.yaml'
+    '429':
+      $ref: '../components/responses/RateLimited.yaml'
     '500':
       $ref: '../components/responses/ServerError.yaml'
     '503':

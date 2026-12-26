@@ -454,3 +454,73 @@ await test('a page that ends while a name returns does not lose the name', async
     assert.equal(cached?.path, 'New.md');
   }
 });
+
+await test('tabs that open together write one move for a name', async (t) => {
+  const { kept, open, store } = await device(t);
+  store.keepNoteName(newName);
+  await store.close();
+  const [next] = await Promise.all([open(), open(), open()]);
+  assert.equal((await next.pending(...place)).length, 1);
+  assert.equal((await next.readCachedNote(...note))?.path, 'New.md');
+  assert.equal(kept.size, 0);
+});
+
+/** Runs `run` one time between the read and the write of the next move. */
+function whileMoving(t: TestContext, run: () => Promise<unknown>): void {
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  const wait = t.mock.method(
+    crypto.subtle,
+    'digest',
+    async (...args: Parameters<typeof digest>) => {
+      wait.mock.restore();
+      await run();
+      return digest(...args);
+    },
+  );
+}
+
+await test('a move that waits for another tab does not bring a note back', async (t) => {
+  const { open, store } = await device(t);
+  const other = await open();
+  whileMoving(t, () => other.trashFiles(...place, ['note']));
+  await store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  assert.equal((await store.readCachedNote(...note))?.deleted, true);
+  assert.equal((await store.pending(...place)).length, 1);
+});
+
+await test('a new version of the server during the import keeps the name', async (t) => {
+  const { kept, store } = await device(t);
+  const held = await store.readNoteDocument(...note);
+  assert.ok(held);
+  const served = replaceDocumentText(held.bytes, 'Text two');
+  assert.ok(served.ok);
+  const file = {
+    fileId: 'note',
+    revisionId: 'head-2',
+    path: 'note.md',
+    fileKind: 'note' as const,
+    deleted: false,
+    digest: await contentDigest('Text two'),
+    document: {
+      kind: 'document' as const,
+      bytes: served.value.document,
+      epoch: 1,
+    },
+    text: null,
+  };
+  store.keepNoteName(newName);
+  whileMoving(t, () =>
+    store.applyRemoteChanges(
+      ...place,
+      [{ file, purgedFileId: null }],
+      '1',
+      null,
+    ),
+  );
+  await store.waitingWords(...place);
+  const cached = await store.readCachedNote(...note);
+  assert.deepEqual([cached?.path, cached?.text], ['New.md', 'Text two']);
+  const [move] = await store.pending(...place);
+  assert.deepEqual(move?.input.expectedHeads, { note: 'head-2' });
+  assert.equal(kept.size, 0);
+});

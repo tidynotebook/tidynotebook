@@ -690,7 +690,7 @@ export default defineConfig(({ command }) => ({
             // them. One file saves a note six small requests.
             {
               name: 'ui-page',
-              test: /\/packages\/ui\/dist\/(?:choice-controls|fields|note-classes|page-icons|strip-classes)\.js$/,
+              test: /\/packages\/ui\/dist\/(?:choice-controls|fields|form-field-classes|menu-choice|meta-facts|note-classes|page-icons|page-primitives|strip-classes)\.js$/,
               includeDependenciesRecursively: false,
             },
             // An open note and the palette draw the glyphs that no start needs.

@@ -13,7 +13,7 @@ import {
   TextField,
 } from '@tidynotebook/ui';
 import { displayNoteName } from '../../lib/note-name.ts';
-import { noteCount } from '../../lib/tags.ts';
+import { noteCount } from '../../lib/note-count.ts';
 import {
   joinText,
   newNameProblem,

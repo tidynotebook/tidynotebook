@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { noteCount } from './note-count.ts';
 import {
   hasNoTags,
   missingNotes,
   missingNotesText,
-  noteCount,
   tagAbove,
   tagAddress,
   tagTextOfHash,

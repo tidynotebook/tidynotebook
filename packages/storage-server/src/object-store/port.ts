@@ -15,9 +15,10 @@
 import type { Readable } from 'node:stream';
 import type { FileHandle } from 'node:fs/promises';
 
-/** One object of the store and when it was last written. */
+/** One object of the store, its bytes and when it was last written. */
 export type StoredObject = {
   readonly key: string;
+  readonly size: number;
   readonly modifiedAt: Date;
 };
 

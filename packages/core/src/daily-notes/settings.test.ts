@@ -12,7 +12,7 @@ import type {
   WorkspaceTransaction,
 } from '../files/ports.ts';
 import { defaultDailyNoteSettings, type DailyNoteSettings } from './model.ts';
-import { defaultDailyNoteLayout } from './path.ts';
+import { defaultDailyNoteLayout } from './layout.ts';
 import {
   isTemplateNote,
   readDailyNoteSettings,

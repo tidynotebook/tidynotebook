@@ -13,6 +13,7 @@ import {
   uploadMarkerSuffix,
 } from './keys.ts';
 import type { ObjectStore } from './port.ts';
+import { IncompleteListError } from './s3-store/errors.ts';
 
 export type ArchiveDelete = {
   readonly key: string;
@@ -60,9 +61,37 @@ export type StaleObjectsRemoved = {
   readonly uploads: number;
 };
 
+/**
+ * The names that a list gives. A list that ends too early ends here without a
+ * failure, so a clean-up can remove what it gave, and then throw `cut()`. The
+ * next run then starts with a shorter list.
+ */
+export function givenNames<T>(list: AsyncIterable<T>): {
+  readonly items: AsyncIterable<T>;
+  readonly cut: () => IncompleteListError | null;
+} {
+  let cut: IncompleteListError | null = null;
+  async function* items(): AsyncGenerator<T> {
+    try {
+      yield* list;
+    } catch (error) {
+      if (!(error instanceof IncompleteListError)) throw error;
+      cut = error;
+    }
+  }
+  return { items: items(), cut: () => cut };
+}
+
 /** Removes every staged object and every open upload older than a day. */
 export async function removeStaleObjects(
-  store: ObjectStore,
+  store: Pick<
+    ObjectStore,
+    | 'abortUpload'
+    | 'list'
+    | 'listUploads'
+    | 'remove'
+    | 'removeStaleArchiveTrash'
+  >,
   now: Date,
   deferArchiveIntakes = false,
   signal?: AbortSignal,
@@ -71,7 +100,8 @@ export async function removeStaleObjects(
   // Each list is read whole before the first removal, so a store that pages
   // its list never skips an entry that a removal moved.
   const uploads: string[] = [];
-  for await (const upload of store.listUploads(stagingPrefix, signal)) {
+  const uploadList = givenNames(store.listUploads(stagingPrefix, signal));
+  for await (const upload of uploadList.items) {
     signal?.throwIfAborted();
     if (
       upload.startedAt.getTime() < cutoff &&
@@ -84,7 +114,8 @@ export async function removeStaleObjects(
     await store.abortUpload(key, signal);
   }
   const objects: string[] = [];
-  for await (const item of store.list(stagingPrefix, signal)) {
+  const objectList = givenNames(store.list(stagingPrefix, signal));
+  for await (const item of objectList.items) {
     signal?.throwIfAborted();
     const key = item.key.endsWith(uploadMarkerSuffix)
       ? item.key.slice(0, -uploadMarkerSuffix.length)
@@ -97,9 +128,14 @@ export async function removeStaleObjects(
   }
   for (const key of objects) {
     signal?.throwIfAborted();
+    // An upload that the cut list did not give is still open, and nothing finds
+    // it again without its marker.
+    if (uploadList.cut() !== null && key.endsWith(uploadMarkerSuffix)) continue;
     await store.remove(key, signal);
   }
   const detached =
     (await store.removeStaleArchiveTrash?.(new Date(cutoff), signal)) ?? 0;
+  const cut = uploadList.cut() ?? objectList.cut();
+  if (cut !== null) throw cut;
   return { objects: objects.length + detached, uploads: uploads.length };
 }

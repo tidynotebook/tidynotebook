@@ -5,6 +5,7 @@ import {
   persistenceAskedKey,
   persistenceNoticeClosedKey,
   persistenceNotice,
+  removesUnusedData,
 } from '../pwa/persistence.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { requestPersistentStorage } from '../pwa/lifecycle.ts';
@@ -25,6 +26,16 @@ function writeSetting(key: string, value: string): void {
   } catch {
     // Stated above.
   }
+}
+
+function tabRemovesUnusedData(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    removesUnusedData(
+      navigator.userAgent,
+      window.matchMedia('(display-mode: standalone)').matches,
+    )
+  );
 }
 
 /**
@@ -51,6 +62,7 @@ export function usePersistentStorage(input: {
   const [outcome, setOutcome] = useState<PersistenceRequest | null>(() =>
     readPersistenceOutcome(readSetting(persistenceAskedKey)),
   );
+  const [removesUnused] = useState(tabRemovesUnusedData);
   const [closed, setClosed] = useState(
     () => readSetting(persistenceNoticeClosedKey) === 'closed',
   );
@@ -93,7 +105,13 @@ export function usePersistentStorage(input: {
   }, []);
 
   return {
-    notice: persistenceNotice({ outcome, closed, unsentWork, sending }),
+    notice: persistenceNotice({
+      outcome,
+      closed,
+      unsentWork,
+      sending,
+      removesUnused,
+    }),
     close,
   };
 }
