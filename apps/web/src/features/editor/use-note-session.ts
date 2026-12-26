@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import { createFactStore } from '../../lib/fact-store.ts';
+import { onPageEnd } from '../../lib/page-hidden.ts';
 import { registerOpenNote } from '../../lib/save-open-notes.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
@@ -163,16 +164,11 @@ export function useNoteSaving(
     const onVisibility = (): void => {
       if (document.visibilityState === 'hidden') session.leavePage(false);
     };
-    const onPageShow = ({ persisted }: PageTransitionEvent): void => {
-      if (persisted) session.comeBack();
-    };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', session.endPage);
-    window.addEventListener('pageshow', onPageShow);
+    const stopPageEnd = onPageEnd(session.endPage, session.comeBack);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', session.endPage);
-      window.removeEventListener('pageshow', onPageShow);
+      stopPageEnd();
     };
   }, [session]);
 

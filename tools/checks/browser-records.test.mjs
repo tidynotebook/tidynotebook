@@ -18,6 +18,7 @@ import {
 /** Names in the source that are no store of the browser. */
 const notStored = [
   // Events and channels.
+  'notesapp:page-end',
   'notesapp:second-day-notes',
   'notesapp:shared-items-changed',
   'notesapp-save-open-notes',

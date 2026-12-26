@@ -13,9 +13,15 @@ import {
   IDBObjectStore,
   IDBTransaction,
 } from 'fake-indexeddb';
-import { defaultDatabaseName } from '../database.ts';
-import { largestCopies, largestCopy, type ExitCopies } from './exit-copies.ts';
+import { createDatabase, defaultDatabaseName } from '../database.ts';
+import {
+  largestCopies,
+  largestCopy,
+  noExitCopies,
+  type ExitCopies,
+} from './exit-copies.ts';
 import { openLocalStore } from './index.ts';
+import { createKeepNoteWork } from './page-exit.ts';
 
 const note = ['me', 'area', 'note'] as const;
 const place = ['me', 'area'] as const;
@@ -523,4 +529,50 @@ await test('a new version of the server during the import keeps the name', async
   const [move] = await store.pending(...place);
   assert.deepEqual(move?.input.expectedHeads, { note: 'head-2' });
   assert.equal(kept.size, 0);
+});
+
+/** The steps of the last write of a page over a fake connection. */
+function lastWrite(t: TestContext, connection: object | null) {
+  const { db, tables } = createDatabase('fake');
+  t.mock.method(db, 'backendDB', () => connection);
+  const steps: string[] = [];
+  const keep = createKeepNoteWork(
+    {
+      serverOrigin: 'https://notes.example.test',
+      db,
+      tables,
+      newId: () => 'id',
+      publish: () => {},
+    },
+    () => steps.push('abort the others'),
+    noExitCopies,
+  );
+  return { steps, keep };
+}
+
+await test('a page that ends aborts its other writes only after the start of its last one', (t) => {
+  for (const pageEnds of [true, false]) {
+    const { steps, keep } = lastWrite(t, {
+      transaction: () => {
+        steps.push('start');
+        return {
+          objectStore: () => ({ put: () => steps.push('put') }),
+          commit: () => steps.push('commit'),
+        };
+      },
+    });
+    void keep(...note, 1, [new Uint8Array([1])], 'copy', pageEnds);
+    assert.deepEqual(
+      steps,
+      pageEnds
+        ? ['start', 'abort the others', 'put', 'commit']
+        : ['start', 'put', 'commit'],
+    );
+  }
+});
+
+await test('a page whose connection is closed aborts nothing', async (t) => {
+  const { steps, keep } = lastWrite(t, null);
+  await assert.rejects(keep(...note, 1, [new Uint8Array([1])], 'copy', true));
+  assert.deepEqual(steps, []);
 });

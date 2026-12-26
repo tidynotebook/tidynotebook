@@ -18,10 +18,17 @@ type PageExitContext = Pick<
 /** Loads the check on demand, because the write at a page exit needs none. */
 const strays = () => import('./stray-updates.ts');
 
-/** Commits updates of one note in one step, which needs no later answer. */
+/**
+ * Commits updates of one note in one step, which needs no later answer.
+ *
+ * `started` runs when the write exists. A page that ends aborts its other
+ * writes there and at no other place: WebKit tells no transaction about its
+ * abort when the connection closes next and no later write is on the way.
+ */
 function commitUpdates(
   { db }: PageExitContext,
   rows: readonly DocumentUpdateRow[],
+  started: () => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const table = 'documentUpdates';
@@ -30,6 +37,7 @@ function commitUpdates(
     const write = db.backendDB().transaction(table, 'readwrite');
     write.oncomplete = () => resolve();
     write.onabort = () => reject(write.error);
+    started();
     for (const row of rows) write.objectStore(table).put(row);
     write.commit();
   });
@@ -62,10 +70,12 @@ export function createKeepNoteWork(
       const key = { serverOrigin, accountId, workspaceId, fileId };
       // The copy comes first, because it does not wait for the database.
       const isKept = writeCopy({ ...key, epoch }, updates, editor);
-      if (pageEnds) abortAll();
       const kept = commitUpdates(
         ctx,
         updates.map((bytes) => ({ ...key, updateId: newId(), epoch, bytes })),
+        () => {
+          if (pageEnds) abortAll();
+        },
       );
       publish({ accountId, workspaceId, fileId, kind: 'document', writer });
       await kept;
