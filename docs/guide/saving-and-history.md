@@ -79,7 +79,7 @@ The app asks what to do with changes that are not on the server yet:
 
 If the browser does not remove everything, the app tells you. Select **Try
 again**. If the message comes back, clear the data of this site in the settings of
-your browser. This also deletes work of other people that is only in this browser.
+your browser. This also deletes work of other accounts that is only in this browser.
 
 You can also sign out without a connection. The app closes your account at once.
 The next time that the app is open with a connection, it ends the session on the
