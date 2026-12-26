@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorSelection, EditorState } from '@codemirror/state';
+import { Direction } from '@codemirror/view';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import {
   drawnPrefixAt,
@@ -14,6 +15,7 @@ import {
   listMarkerOnLine,
   homeTarget,
   lineTextStart,
+  marginSide,
   selectionShowsMarker,
 } from './list-marker.ts';
 
@@ -213,4 +215,12 @@ await test('the prefix that a tap hands to the text holds both its ends', () => 
   assert.equal(drawnPrefixAt(state, 9), null);
   assert.equal(drawnPrefixAt(state, 1), null);
   assert.equal(drawnPrefixAt(stateOf('1. one\n', 0), 0), null);
+});
+
+await test('a tap in a margin is beside the lines that start there', () => {
+  const box = { left: 24, right: 336 };
+  assert.equal(marginSide(10, box), Direction.LTR);
+  assert.equal(marginSide(24, box), null);
+  assert.equal(marginSide(335, box), null);
+  assert.equal(marginSide(336, box), Direction.RTL);
 });
