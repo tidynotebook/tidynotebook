@@ -38,12 +38,12 @@ await test('the normal text size keeps its layout', () => {
   }
 });
 
-const component = (name) =>
+const component = (/** @type {string} */ name) =>
   readFileSync(
     new URL(`../../packages/ui/src/${name}`, import.meta.url),
     'utf8',
   );
-const remOf = (name) =>
+const remOf = (/** @type {string} */ name) =>
   Number(new RegExp(`\\n  ${name}: ([\\d.]+)rem;`).exec(theme)?.[1]);
 
 await test('a row of choices becomes a list for a large text size only', () => {
