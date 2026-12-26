@@ -112,7 +112,7 @@ async function device(t: TestContext) {
   /** Ends the page, and the browser drops its last write. */
   const endPage = async (
     works: readonly Uint8Array[],
-    { epoch = 1, fileId = 'note', writer = 'copy' } = {},
+    { epoch = 1, fileId = 'note', editor = {} } = {},
   ) => {
     const drop = t.mock.method(
       IDBTransaction.prototype,
@@ -122,7 +122,7 @@ async function device(t: TestContext) {
       },
     );
     await assert.rejects(
-      store.keepNoteWork(...place, fileId, epoch, works, writer, true),
+      store.keepNoteWork(...place, fileId, epoch, works, 'copy', true, editor),
     );
     drop.mock.restore();
   };
@@ -233,10 +233,10 @@ await test('a copy that no document can take goes', async (t) => {
 await test('a copy that the document refuses does not take a good one with it', async (t) => {
   const { kept, open, store, type, endPage } = await device(t);
   const first = type('Text a');
-  await endPage([type('Text a b')], { writer: 'one' });
-  await endPage([first], { writer: 'two' });
+  await endPage([type('Text a b')]);
+  await endPage([first]);
   type('Text a b c');
-  await endPage([type('Text a b c d')], { writer: 'three' });
+  await endPage([type('Text a b c d')]);
   assert.equal(kept.size, 3);
   await store.close();
   const next = await open();
@@ -298,11 +298,12 @@ await test('a note that cannot be read does not stop the words of the others', a
 await test('a page keeps one copy of a note, with its last word', async (t) => {
   const { kept, open, store, type, endPage } = await device(t);
   const work = type('Text word');
-  await endPage([work]);
+  const editor = {};
+  await endPage([work], { editor });
   const before = [...kept.keys()];
-  for (let hides = 0; hides < 60; hides += 1) await endPage([work]);
+  for (let hides = 0; hides < 60; hides += 1) await endPage([work], { editor });
   assert.deepEqual([...kept.keys()], before);
-  await endPage([work, type('Text word last')]);
+  await endPage([work, type('Text word last')], { editor });
   assert.equal(kept.size, 1);
   await store.close();
   const next = await open();
@@ -311,18 +312,19 @@ await test('a page keeps one copy of a note, with its last word', async (t) => {
 
 await test('a new copy takes the space of the older one, which else stays', async (t) => {
   const { kept, space, type, endPage } = await device(t);
+  const editor = {};
   const works = [type('Text word')];
-  await endPage(works);
+  await endPage(works, { editor });
   const [first] = kept.values();
   assert.ok(first);
   space.characters = first.length + 100;
   works.push(type('Text word a'));
-  await endPage(works);
+  await endPage(works, { editor });
   const [second] = kept.values();
   assert.equal(kept.size, 1);
   assert.notEqual(second, first);
   works.push(type(`Text word a ${'b'.repeat(200)}`));
-  await endPage(works);
+  await endPage(works, { editor });
   assert.deepEqual([...kept.values()], [second]);
 });
 

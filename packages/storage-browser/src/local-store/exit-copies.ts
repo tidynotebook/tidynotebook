@@ -46,51 +46,56 @@ export const largestCopies = 1024 * 1024;
 
 type CopyPlace = Omit<DocumentUpdateRow, 'updateId' | 'bytes'>;
 
+type HeldCopy = {
+  readonly place: string;
+  readonly key: string;
+  readonly value: string;
+  readonly turn: number;
+};
+
 /**
- * Keeps one copy for each note, generation and editor of this page. `updates`
- * holds all the work that no write confirmed, so a new copy replaces the older
- * one. Answers what to call when the database holds the updates.
+ * Copies the work of this page. A new copy of an editor replaces its older one,
+ * because `updates` holds all of its work that no write confirmed. Answers
+ * what to call when the database holds the updates.
  */
 export function createExitCopyWriter(copies: ExitCopies, newId: () => string) {
-  const held = new Map<string, { key: string; value: string; turn: number }>();
+  const held = new WeakMap<object, HeldCopy>();
   let turns = 0;
-  const write = (place: CopyPlace, value: string): string | null => {
-    let size = value.length;
-    for (const copy of copies.all()) size += copy.value.length;
-    return size > largestCopies ? null : copies.write(place, newId(), value);
-  };
   return (
     place: CopyPlace,
-    writer: string,
     updates: readonly Uint8Array[],
+    editor: object,
   ): (() => void) => {
     const turn = (turns += 1);
-    const name = JSON.stringify([place, writer]);
-    const hold = (key: string | null, value: string, from: number): boolean => {
-      if (key === null) held.delete(name);
-      else held.set(name, { key, value, turn: from });
-      return key !== null;
+    const inPlace = JSON.stringify(place);
+    const write = (value: string, from: number): boolean => {
+      let size = value.length;
+      for (const copy of copies.all()) size += copy.value.length;
+      const key =
+        size > largestCopies ? null : copies.write(place, newId(), value);
+      if (key === null) return false;
+      held.set(editor, { place: inPlace, key, value, turn: from });
+      return true;
     };
     let bytes = 0;
     for (const update of updates) bytes += update.byteLength;
     if (bytes <= largestCopy) {
-      const older = held.get(name);
+      const last = held.get(editor);
+      const older = last?.place === inPlace ? last : undefined;
       const value = JSON.stringify({ ...place, updates: updates.map(base64) });
-      if (older?.value !== value) {
-        const isKept = hold(write(place, value), value, turn);
-        if (older !== undefined) {
-          copies.remove(older.key);
-          // The older copy can hold the space that this one needs.
-          if (!isKept && !hold(write(place, value), value, turn))
-            hold(write(place, older.value), older.value, older.turn);
-        }
+      if (older === undefined) write(value, turn);
+      else if (older.value !== value) {
+        const isKept = write(value, turn);
+        copies.remove(older.key);
+        // The older copy can hold the space that this one needs.
+        if (!isKept && !write(value, turn)) write(older.value, older.turn);
       }
     }
     return () => {
-      const copy = held.get(name);
-      if (copy === undefined || copy.turn > turn) return;
+      const copy = held.get(editor);
+      if (copy?.place !== inPlace || copy.turn > turn) return;
       copies.remove(copy.key);
-      held.delete(name);
+      held.delete(editor);
     };
   };
 }

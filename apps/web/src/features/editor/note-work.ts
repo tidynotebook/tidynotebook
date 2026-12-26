@@ -43,6 +43,8 @@ export type NoteWorkPorts = {
   readonly draft: (deleted: boolean) => Draft;
   /** The write of the start of the document, which every write follows. */
   readonly started: () => Promise<void>;
+  /** Whether that write runs, so the store lacks what the work builds on. */
+  readonly startRuns: () => boolean;
   readonly append: (work: Uint8Array) => Promise<void>;
   /** Writes work with no answer of the store, for a page that ends. */
   readonly keep: (works: readonly Uint8Array[], ends: boolean) => Promise<void>;
@@ -78,8 +80,9 @@ export type NoteWork = {
   readonly flush: () => Promise<void>;
   /**
    * Writes the work that waits, and again each work whose append did not
-   * settle, in a way that completes after the page ended. After a loss it writes
-   * the whole document. `ends` is false for a page that is only hidden.
+   * settle, in a way that completes after the page ended. After a loss, or
+   * before the store took the start, it writes the whole document. `ends` is
+   * false for a page that is only hidden.
    */
   readonly leavePage: (ends: boolean) => void;
   /**
@@ -291,7 +294,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       return;
     }
     stop();
-    const repair = isLost() ? wholeNow() : null;
+    const repair = isLost() || ports.startRuns() ? wholeNow() : null;
     const again = repair === null ? [...unsettled] : [];
     const work = repair?.whole ?? ports.takeWork();
     if (work !== null)

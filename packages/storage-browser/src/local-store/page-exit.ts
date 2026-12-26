@@ -48,11 +48,20 @@ export function createKeepNoteWork(
     .catch(() => {
       // The next open of the store tries again.
     });
-  return (accountId, workspaceId, fileId, epoch, updates, writer, pageEnds) =>
+  return (
+    accountId,
+    workspaceId,
+    fileId,
+    epoch,
+    updates,
+    writer,
+    pageEnds,
+    editor = {},
+  ) =>
     guard('keeping the work of a note', async () => {
       const key = { serverOrigin, accountId, workspaceId, fileId };
       // The copy comes first, because it does not wait for the database.
-      const isKept = writeCopy({ ...key, epoch }, writer, updates);
+      const isKept = writeCopy({ ...key, epoch }, updates, editor);
       if (pageEnds) abortAll();
       const kept = commitUpdates(
         ctx,
