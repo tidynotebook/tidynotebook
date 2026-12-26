@@ -360,7 +360,7 @@ export type HeldSaves = {
  * `last_administrator` refuses a change that leaves the installation with no
  * enabled administrator. `invitation_invalid` refuses an expired, a revoked and an
  * unknown invitation alike, so the answer states nothing about the invitation.
- * `invitation_used` refuses the token of an invitation that made an account. `account_exists` refuses an invitation to an
+ * `invitation_used` refuses an invitation that an account used. `account_exists` refuses an invitation to an
  * address that already signs in. `open_registration_unavailable` refuses the open
  * policy while the installation lacks a part that the policy needs.
  * `password_breached` refuses a new password that the breach service lists.

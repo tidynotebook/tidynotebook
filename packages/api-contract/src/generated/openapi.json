@@ -14334,7 +14334,7 @@
         }
       },
       "InvitationUnavailable": {
-        "description": "The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when the invitation made an account already.",
+        "description": "The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when an account that still exists used the invitation, also after its time ended.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -14592,7 +14592,7 @@
         }
       },
       "RegistrationInvitationForbidden": {
-        "description": "The invitation is invalid (invitation_invalid) or made an account already (invitation_used), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).",
+        "description": "The invitation is invalid (invitation_invalid) or an account that still exists used it (invitation_used), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).",
         "content": {
           "application/problem+json": {
             "schema": {

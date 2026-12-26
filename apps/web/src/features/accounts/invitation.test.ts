@@ -31,7 +31,7 @@ const documentsOf = (version: string) => ({
 /** Opens the invitation, and answers each request with `answer`. */
 async function open(
   t: TestContext,
-  answer: (path: string, body: unknown) => Response,
+  answer: (path: string, body: unknown) => Response | Promise<Response>,
 ) {
   startClient(origin);
   t.mock.method(webLogger, 'emit', () => {});
@@ -124,6 +124,43 @@ await test('new documents ask for a new consent and keep the typed text', async 
     { termsVersion: '1', privacyVersion: '1' },
     { termsVersion: '2', privacyVersion: '1' },
   ]);
+});
+
+await test('a check mark during the read of new documents does not count for them', async (t) => {
+  for (const readFails of [false, true]) {
+    const second = Promise.withResolvers<Response>();
+    const setup = (version: string) =>
+      Response.json({
+        newAccountTrialSeconds: null,
+        legalDocuments: documentsOf(version),
+      });
+    const sent: unknown[] = [];
+    const form = await open(t, (path, body) => {
+      if (path === '/api/registrations/invitation')
+        return Response.json({ email: 'ann@example.com' });
+      if (path !== '/api/registrations')
+        return sent.length === 0 ? setup('1') : second.promise;
+      sent.push(body);
+      return problem('consent_required', 409);
+    });
+    await form.write('invite-password', password);
+    await form.write('invite-password-again', password);
+    await form.press('#invite-consent');
+    await form.press('button[type=submit]');
+    assert.equal(sent.length, 1);
+    if (!form.field('invite-consent').checked)
+      await form.press('#invite-consent');
+    assert.equal(form.field('invite-consent').checked, true);
+    await act(async () => {
+      second.resolve(
+        readFails ? problem('storage_unavailable', 503) : setup('2'),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    assert.equal(form.field('invite-consent').checked, false);
+    await form.press('button[type=submit]');
+    assert.equal(sent.length, 1);
+  }
 });
 
 await test('a second try after a lost answer offers the sign-in', async (t) => {

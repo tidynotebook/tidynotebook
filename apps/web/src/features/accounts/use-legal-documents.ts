@@ -45,8 +45,10 @@ export function useRegistrationConsent(shown: LegalDocuments | null): {
     setAccepted,
     renew: async (refusal) => {
       if (problemCode(refusal) !== 'consent_required') return;
-      setAccepted(false);
       const status = await getSetupStatus();
+      // The check box works during the read, and that check mark is for the
+      // old documents.
+      setAccepted(false);
       if (status.data !== undefined) setDocuments(status.data.legalDocuments);
     },
   };

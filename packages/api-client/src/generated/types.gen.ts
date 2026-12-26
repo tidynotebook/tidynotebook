@@ -11149,7 +11149,7 @@ export type RegisterAccountErrors = {
      */
     400: ProblemDetails;
     /**
-     * The invitation is invalid (invitation_invalid) or made an account already (invitation_used), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).
+     * The invitation is invalid (invitation_invalid) or an account that still exists used it (invitation_used), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).
      */
     403: ProblemDetails;
     /**
@@ -11246,7 +11246,7 @@ export type ReadInvitationErrors = {
      */
     400: ProblemDetails;
     /**
-     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when the invitation made an account already.
+     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when an account that still exists used the invitation, also after its time ended.
      */
     403: ProblemDetails;
     /**
@@ -11468,7 +11468,7 @@ export type ReadWorkspaceInviteErrors = {
      */
     400: ProblemDetails;
     /**
-     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when the invitation made an account already.
+     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when an account that still exists used the invitation, also after its time ended.
      */
     403: ProblemDetails;
     /**
