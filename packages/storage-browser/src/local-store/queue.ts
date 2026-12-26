@@ -41,6 +41,7 @@ import { legacyWorkspaces } from './legacy.ts';
 import { workspacesWithLostTasks } from './lost-task-marks.ts';
 import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
+import { showDrafts } from './restored-name.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
   canHoldLostWords,
@@ -324,7 +325,10 @@ type TrashedNotes = {
   readonly withLostWords: DocumentKey[];
 };
 
-/** Settles the drafts of a file that an accepted version leaves without work. */
+/**
+ * Settles the drafts of a file that an accepted version leaves without work, and
+ * shows those of a note that the answer brought back.
+ */
 const settleDrafts = async (
   ctx: LocalStoreContext,
   checkpoint: CheckpointRow,
@@ -334,6 +338,7 @@ const settleDrafts = async (
   { withLostWords }: TrashedNotes,
 ): Promise<void> => {
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
+  if (before?.deleted === true && !after.deleted) await showDrafts(ctx, after);
   // A tombstone that the server accepted needs no draft. A leftover
   // deleted draft would shadow a later restore of the same file, so
   // it goes once this checkpoint is the local head and no later

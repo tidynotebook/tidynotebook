@@ -202,6 +202,41 @@ async function device(t: TestContext) {
     assert.equal(await all.modify({ documentVector: null }), 1);
     db.close();
   };
+  /**
+   * A new name waits, another device moves the note to Trash, and the editor
+   * writes its draft after that. Answers the save of the name.
+   */
+  const draftInTrash = async (): Promise<QueueEntry> => {
+    const [rename] = await store.moveFiles(...place, [
+      { fileId: 'note', toPath: 'New.md' },
+    ]);
+    const revision = rename?.input.revisions[0];
+    assert.ok(rename && revision);
+    await type('Text mine');
+    const held = await store.readNoteDocument(...note);
+    assert.ok(held);
+    await feed('trash', true);
+    await store.saveDraft(
+      draft('Text mine', {
+        baseRevisionId: revision.id,
+        path: 'New.md',
+        documentVector: documentStateVector(held.bytes),
+      }),
+    );
+    assert.equal((await store.readCachedNote(...note))?.deleted, true);
+    return rename;
+  };
+  /** Marks the draft of a live note, as an earlier version left it. */
+  const markDraft = async (): Promise<void> => {
+    const { db, tables } = createDatabase(defaultDatabaseName, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    await db.open();
+    const all = tables.drafts.toCollection();
+    assert.equal(await all.modify({ deleted: true }), 1);
+    db.close();
+  };
   /** Makes one draft the newest of all. */
   const saveLast = async (workingCopyId: string): Promise<void> => {
     const { db, tables } = createDatabase(defaultDatabaseName, {
@@ -277,6 +312,8 @@ async function device(t: TestContext) {
     change,
     asEarlier,
     asEarlierDraft,
+    draftInTrash,
+    markDraft,
     renameEarlier,
     nameParent,
     dropVersions,
@@ -572,6 +609,65 @@ for (const isAnswerFirst of [true, false])
       { fileId: 'note', sendsAtStart: true },
     ]);
   });
+
+for (const isAnswerFirst of [true, false])
+  await test(`a draft written in Trash does not hide the note that another device restores, ${isAnswerFirst ? 'answer' : 'feed'} first`, async (t) => {
+    const d = await device(t);
+    const rename = await d.draftInTrash();
+    if (!isAnswerFirst) await d.feed('restored', false);
+    await d.store.acknowledge('me', [answer(rename, '9', false)]);
+    const back = await d.store.readCachedNote(...note);
+    assert.equal(back?.deleted, false);
+    assert.equal(back.path, 'New.md');
+    assert.equal(back.text, 'Text mine');
+    const [listed] = await d.store.listLocalFiles(...place);
+    assert.equal(listed?.deleted, false);
+    assert.deepEqual(await d.store.waitingWords(...place), [
+      { fileId: 'note', sendsAtStart: true },
+    ]);
+  });
+
+await test('a note that an earlier version hid behind its draft comes back at the start', async (t) => {
+  const d = await device(t);
+  const rename = await d.draftInTrash();
+  await d.store.acknowledge('me', [answer(rename, '9', false)]);
+  await d.markDraft();
+  const updated = await d.open();
+  assert.equal((await updated.readCachedNote(...note))?.deleted, true);
+
+  const changes: LocalChange[] = [];
+  updated.subscribe((change) => changes.push(change));
+  const cursor = await updated.readCursor(...place);
+  assert.ok(cursor !== null);
+  await updated.applyRemoteChanges(...place, [], cursor, cursor);
+  const back = await updated.readCachedNote(...note);
+  assert.equal(back?.deleted, false);
+  assert.equal(back.text, 'Text mine');
+  assert.equal(changes.filter(({ restored }) => restored === true).length, 1);
+  assert.deepEqual(await updated.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+await test('a deletion that waits stays after a start, with the draft of an editor', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  const held = await d.store.readNoteDocument(...note);
+  assert.ok(held);
+  const documentVector = documentStateVector(held.bytes);
+  await d.store.saveDraft(d.draft('Text mine', { documentVector }));
+  await d.store.trashFiles(...place, ['note']);
+  await d.store.saveDraft(d.draft('Text mine', { documentVector }));
+  const updated = await d.open();
+  const cursor = await updated.readCursor(...place);
+  await updated.applyRemoteChanges(...place, [], '0', cursor);
+  for (const store of [d.store, updated]) {
+    assert.equal((await store.readCachedNote(...note))?.deleted, true);
+    const [listed] = await store.listLocalFiles(...place);
+    assert.equal(listed?.deleted, true);
+  }
+  assert.equal((await updated.pending(...place)).length, 1);
+});
 
 await test('a name that another device gave a note before Trash stays with a restore here', async (t) => {
   const d = await device(t);

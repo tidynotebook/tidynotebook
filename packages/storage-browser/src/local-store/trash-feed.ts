@@ -3,10 +3,12 @@ import {
   guard,
   partitionRange,
   type DocumentRow,
+  type DraftRow,
   type FileRow,
 } from '../database.ts';
+import { validateAcceptedFile } from '../migrations.ts';
 import type { DocumentKey } from './documents.ts';
-import { showRestored } from './restored-name.ts';
+import { hidesNote, showDrafts, showRestored } from './restored-name.ts';
 import { canHoldLostWords, type LocalStoreContext } from './shared.ts';
 
 export type TrashFeed = {
@@ -57,11 +59,12 @@ export async function keepLost(
     }
 }
 
-/** The notes of one workspace with such drafts. */
-async function notesWithLostWords(
+/** The notes of one workspace with a draft that `isMeant` takes. */
+async function notesWithDraft(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
+  isMeant: (draft: DraftRow) => boolean,
 ): Promise<DocumentKey[]> {
   const { serverOrigin, tables } = ctx;
   const range = partitionRange(serverOrigin, accountId, workspaceId);
@@ -69,7 +72,7 @@ async function notesWithLostWords(
     tables.drafts
       .where('[serverOrigin+accountId+workspaceId+fileId]')
       .between(range.lower, range.upper, true, true)
-      .filter(canHoldLostWords)
+      .filter(isMeant)
       .toArray(),
   );
   return [...new Set(drafts.map((draft) => draft.fileId))].map((fileId) => ({
@@ -78,6 +81,39 @@ async function notesWithLostWords(
     workspaceId,
     fileId,
   }));
+}
+
+/**
+ * Makes the drafts of live notes live. An earlier version of the app left the
+ * mark of the deletion on them, and such a draft hides its note. A deletion of
+ * this device marks the note and its drafts in one transaction, so no deletion
+ * that waits looks like this.
+ */
+async function showLiveNotes(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<void> {
+  const { db, tables, publish } = ctx;
+  const notes = await notesWithDraft(ctx, accountId, workspaceId, hidesNote);
+  for (const { serverOrigin, fileId } of notes) {
+    const isShown = await guard('showing the drafts of a live note', () =>
+      db.transaction('rw', [tables.drafts, tables.acceptedFiles], async () => {
+        const stored: unknown = await tables.acceptedFiles.get([
+          serverOrigin,
+          accountId,
+          workspaceId,
+          fileId,
+        ]);
+        const file = stored === undefined ? null : validateAcceptedFile(stored);
+        if (file?.deleted !== false || file.acceptedPath === null) return false;
+        await showDrafts(ctx, file);
+        return true;
+      }),
+    );
+    if (isShown)
+      publish({ accountId, workspaceId, fileId, kind: 'file', restored: true });
+  }
 }
 
 /** The workspaces that this store has compared with Trash. */
@@ -115,7 +151,11 @@ async function leaveListed(
     const { keepAnswered } = await loadTrashWords();
     for (const change of await keepAnswered(ctx, notes)) publish(change);
   }
-  await keepLost(ctx, await notesWithLostWords(ctx, accountId, workspaceId));
+  await showLiveNotes(ctx, accountId, workspaceId);
+  await keepLost(
+    ctx,
+    await notesWithDraft(ctx, accountId, workspaceId, canHoldLostWords),
+  );
   comparedIn.set(ctx, compared.add(place));
 }
 
@@ -171,7 +211,7 @@ export async function createTrashFeed(
         if (restored.length > 0)
           await keepLost(
             ctx,
-            await notesWithLostWords(ctx, accountId, workspaceId),
+            await notesWithDraft(ctx, accountId, workspaceId, canHoldLostWords),
           );
         // A page with changes can have a later one, which brings a note back.
         if (changes.length > 0) return;
