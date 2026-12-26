@@ -76,3 +76,22 @@ await test('a failed shared counter falls back to the local budget', async () =>
     shareErrorBudget(null);
   }
 });
+
+for (const [name, make] of [
+  ['shared', () => createSharedBudget(new AttemptCounters())],
+  ['local', createLocalBudget],
+] as const)
+  await test(`errors that the hour refuses use no day of the ${name} budget`, async () => {
+    const budget = make();
+    for (let index = 0; index < errorBudget.hour; index += 1)
+      assert.equal(await budget(index), null);
+    for (let index = 0; index < 35; index += 1)
+      assert.equal(await budget(1000 + index), 'hourly_limit');
+    assert.equal(await budget(hour + 1000), null);
+  });
+
+await test('a browser over the share of its account uses no hour', async () => {
+  const budget = createSharedBudget(new AttemptCounters());
+  for (let index = 0; index < 35; index += 1) await budget(index, 'account-1');
+  assert.equal(await budget(100), null);
+});

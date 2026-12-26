@@ -349,6 +349,10 @@ await test('a storage failure names its fault or its kind, and not its message',
       exception: { values: [{ type: 'Error', value: fault }] },
       fingerprint: ['Error', fault],
     });
+  assert.deepEqual(event('query_timeout'), {
+    exception: { values: [{ type: 'Error', value: 'query_timeout' }] },
+    fingerprint: ['{{ default }}', 'query_timeout'],
+  });
   assert.deepEqual(event(null), {
     exception: { values: [{ type: 'Error', value: 'storage_unavailable' }] },
     fingerprint: ['{{ default }}', 'storage_unavailable'],

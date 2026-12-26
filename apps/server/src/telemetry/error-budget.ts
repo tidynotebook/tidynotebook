@@ -51,46 +51,44 @@ export function createErrorBudget(
   };
 }
 
-/** The budget of one process, for a process without a shared counter. */
+/**
+ * The budget of one process, for a process without a shared counter. The hour
+ * comes first, because an error that it refuses must not use the day.
+ */
 export function createLocalBudget(): (now: number) => ErrorRefusal {
   const withinDay = createErrorBudget(errorBudget.day, dayMs);
   const withinHour = createErrorBudget(errorBudget.hour, hourMs);
   return (now) => {
-    if (!withinDay(now)) return 'daily_limit';
-    return withinHour(now) ? null : 'hourly_limit';
+    if (!withinHour(now)) return 'hourly_limit';
+    return withinDay(now) ? null : 'daily_limit';
   };
 }
 
 /**
  * The budget in a shared counter. An account counts only for a browser
- * report, because a server fault of one account is not a browser in a loop.
+ * report, because a server fault of one account is not a browser in a loop. It
+ * comes first, so such a browser cannot use the hour of the other errors.
  */
 export function createSharedBudget(
   counter: AttemptCounter,
 ): (now: number, accountId?: string) => Promise<ErrorRefusal> {
   return async (now, accountId) => {
-    const daily = await counter.admit(
-      [
-        { key: 'sentry-errors:day', max: errorBudget.day },
-        ...(accountId === undefined
-          ? []
-          : [
-              {
-                key: `sentry-errors-account:${accountId}`,
-                max: errorBudget.accountDay,
-              },
-            ]),
-      ],
-      dayMs,
-      now,
-    );
-    if (!daily.admitted) return 'daily_limit';
-    const hourly = await counter.admit(
-      [{ key: 'sentry-errors:hour', max: errorBudget.hour }],
-      hourMs,
-      now,
-    );
-    return hourly.admitted ? null : 'hourly_limit';
+    const admits = async (key: string, max: number, windowMs: number) =>
+      (await counter.admit([{ key, max }], windowMs, now)).admitted;
+    if (
+      accountId !== undefined &&
+      !(await admits(
+        `sentry-errors-account:${accountId}`,
+        errorBudget.accountDay,
+        dayMs,
+      ))
+    )
+      return 'daily_limit';
+    if (!(await admits('sentry-errors:hour', errorBudget.hour, hourMs)))
+      return 'hourly_limit';
+    return (await admits('sentry-errors:day', errorBudget.day, dayMs))
+      ? null
+      : 'daily_limit';
   };
 }
 

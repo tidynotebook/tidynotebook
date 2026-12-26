@@ -29,6 +29,7 @@ await test('a job reports a lasting outage, and any other fault at once', (t) =>
   let now = 0;
   const faults = createJobFaults(() => now);
   faults.failed('oauth-repeats', away);
+  faults.failed('trials', { code: '57014' });
   faults.failed('workspace-erasure', new WorkspaceErasureFailedError(away));
   now = 2 * minute;
   faults.succeeded('oauth-repeats');
