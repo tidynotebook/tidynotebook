@@ -190,13 +190,17 @@ const fileAfterFeed = (
   file: FileRow,
   { fileId, revisionId }: CheckpointRow,
   { input }: QueueRow,
+  acceptedPath: string | null,
 ): FileRow => ({
   ...file,
-  // The feed is past this save, but the note is still at the version that the
-  // save named. So a full download left the note out of the list.
-  ...(file.acceptedHeadRevisionId === input.expectedHeads[fileId] && {
-    isLeftOut: true,
-  }),
+  // The feed is past this deletion, but the note is still at the version that
+  // the deletion named. So a full download left the note out of the list. A
+  // server that was restored from a backup gives its cursors again, so a live
+  // note proves nothing here.
+  ...(acceptedPath === null &&
+    file.acceptedHeadRevisionId === input.expectedHeads[fileId] && {
+      isLeftOut: true,
+    }),
   ...(file.localHeadRevisionId === revisionId && {
     localHeadRevisionId: file.acceptedHeadRevisionId,
     path: file.acceptedPath ?? file.trashPath ?? file.path,
@@ -218,7 +222,7 @@ function fileAfterAnswer(
   const acceptedPath = acceptedPathOf(result, checkpoint);
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
   if (late !== null && file !== null && file.acceptedHeadRevisionId !== null)
-    return fileAfterFeed(file, checkpoint, late);
+    return fileAfterFeed(file, checkpoint, late, acceptedPath);
   // The path and the deletion state follow the accepted checkpoint while it is
   // still the local head. Later local work moves the local head past it, and
   // that work keeps whatever it set, so a checkpoint created after the
