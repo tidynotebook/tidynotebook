@@ -1,16 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 import { onPageEnd } from './page-hidden.ts';
 
 type PageEvent = { readonly persisted: boolean; readonly detail?: PageEvent };
 type Listener = (event: PageEvent) => void;
-
-const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-const pageScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map(([, script]) => script ?? '')
-  .find((script) => script.includes('notesapp:page-end'));
 
 /**
  * A window with the listener of the database library, which closes the
@@ -55,29 +48,11 @@ function openPage({
       );
     },
   };
-  if (hasScript) {
-    assert.ok(pageScript);
-    runInNewContext(pageScript, {
-      window: {
-        ...page,
-        dispatchEvent: ({
-          type,
-          detail,
-        }: {
-          type: string;
-          detail: PageEvent;
-        }) => send(type, { persisted: false, detail }),
-      },
-      CustomEvent: class {
-        type: string;
-        detail: PageEvent;
-        constructor(type: string, { detail }: { detail: PageEvent }) {
-          this.type = type;
-          this.detail = detail;
-        }
-      },
-    });
-  }
+  // As the inline script of `index.html`, see `tools/checks/page-end.test.mjs`.
+  if (hasScript)
+    page.addEventListener('pagehide', (event) =>
+      send('notesapp:page-end', { persisted: false, detail: event }),
+    );
   page.addEventListener('pagehide', () => log.push('close'));
   const stop = onPageEnd(
     (isCached) => log.push(`end ${isCached}`),
