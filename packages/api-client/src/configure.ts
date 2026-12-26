@@ -91,6 +91,26 @@ export function normalizeProblem(
   };
 }
 
+/** A picture has the address of its revision, so its kept copy is never old. */
+const pictureAddress = /^\/api\/workspaces\/[^/]+\/attachments\/[^/]+$/;
+
+/**
+ * A read that takes no kept answer of the browser.
+ *
+ * Firefox gives a kept answer for each read while it has no connection, also
+ * for one that asks to check it first. Only `no-store` stops that. A caller
+ * that chose a rule keeps it.
+ */
+export function readFromServer(request: Request): Request {
+  if (
+    request.method !== 'GET' ||
+    request.cache !== 'default' ||
+    pictureAddress.test(new URL(request.url).pathname)
+  )
+    return request;
+  return new Request(request, { cache: 'no-store' });
+}
+
 /**
  * Points the generated client at one origin.
  *
@@ -125,7 +145,7 @@ export function configureClient(
     const value = await tokenProvider?.();
     if (value !== undefined && value !== '')
       request.headers.set('authorization', `Bearer ${value}`);
-    return request;
+    return readFromServer(request);
   });
   client.interceptors.error.use((error, response, request) =>
     normalizeProtocolError(error, response, request),
