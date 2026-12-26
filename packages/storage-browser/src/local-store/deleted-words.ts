@@ -42,6 +42,7 @@ import {
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
+import { proveWaitingVersion } from './new-names.ts';
 import { queueRowsOf } from './parked.ts';
 import {
   bodyOfDigest,
@@ -209,6 +210,7 @@ export async function draftWords(
   const outside: string[] = [];
   let areInDocument = false;
   for (const draft of drafts) {
+    await proveWaitingVersion(ctx, file, draft.lastCheckpointId);
     if (!(await draftHoldsWork(ctx, draft, file))) continue;
     const vector = draft.documentVector ?? null;
     if (

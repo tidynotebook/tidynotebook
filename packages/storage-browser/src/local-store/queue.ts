@@ -37,6 +37,7 @@ import {
   type DocumentKey,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
+import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
@@ -147,6 +148,25 @@ function advanceFollowers(
     });
   }
   return advanced;
+}
+
+/** The versions of one save, with the texts that the server has for them. */
+async function sentVersions(
+  ctx: LocalStoreContext,
+  { accountId, workspaceId, mutationId, input }: QueueRow,
+): Promise<readonly CheckpointRow[]> {
+  const rows: unknown[] = await ctx.tables.checkpoints
+    .where('[serverOrigin+accountId+workspaceId+mutationId]')
+    .equals([ctx.serverOrigin, accountId, workspaceId, mutationId])
+    .toArray();
+  const versions: CheckpointRow[] = [];
+  for (const row of rows) {
+    const version = validateCheckpoint(row);
+    const { fileId } = version;
+    const file = await acceptedFileOf(ctx, accountId, workspaceId, fileId);
+    versions.push(await provenVersion(ctx, file, version, input));
+  }
+  return versions;
 }
 
 /** One version once the server accepted it, at the path that it stored. */
@@ -440,10 +460,6 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       workspaceId,
       entry.mutationId,
     ]);
-    const rows: unknown[] = await tables.checkpoints
-      .where('[serverOrigin+accountId+workspaceId+mutationId]')
-      .equals([serverOrigin, accountId, workspaceId, entry.mutationId])
-      .toArray();
     const laterQueue = takeSaved(await readQueue(workspaceId), entry);
     const accepted = new Set(result.revisionIds);
     const readTo = await storedCursor(ctx, accountId, workspaceId);
@@ -469,8 +485,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         );
     }
     const newest = new Map<string, CheckpointRow>();
-    for (const row of rows) {
-      const checkpoint = validateCheckpoint(row);
+    for (const checkpoint of await sentVersions(ctx, entry)) {
       if (!accepted.has(checkpoint.revisionId)) continue;
       await tables.checkpoints.put(acceptedRow(result, checkpoint));
       const seen = newest.get(checkpoint.fileId);
