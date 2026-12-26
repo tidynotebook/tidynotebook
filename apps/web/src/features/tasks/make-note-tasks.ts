@@ -100,7 +100,7 @@ export function noteTaskFields(
   let parsed = parser.parseTaskInput(words, context);
   let read = partFields(parsed.parts, context, accountId);
   // A note tells about past days. They stay words and are no deadline. A
-  // repeating task keeps its rule, also when its time of today has passed.
+  // repeating task keeps its rule.
   const past: TaskPart[] = [];
   while (!read.repeat && isPast(read.due, context.instant, read.zone)) {
     past.push(

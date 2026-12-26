@@ -5,7 +5,7 @@ import {
   type CalendarDate,
 } from '../../dates/calendar.ts';
 import { floatingTimeAt } from '../time.ts';
-import type { RepeatRule } from '../repeat.ts';
+import { nextOccurrence, type RepeatRule } from '../repeat.ts';
 import type { Priority } from '../model.ts';
 import {
   dateLead,
@@ -411,6 +411,27 @@ function readDates(
   }
 }
 
+/** A rule with no date beside it starts at the first time that is not over. */
+function startAfterNow({ parts }: Line, { local }: Clock) {
+  const index = parts.findIndex((part) => part.kind === 'repeat');
+  const repeat = parts[index];
+  const time = parts.find((part) => part.kind === 'time');
+  if (
+    repeat?.kind !== 'repeat' ||
+    repeat.value.anchor !== local.date ||
+    time?.kind !== 'time' ||
+    time.value > local.time ||
+    parts.some((part) => part.kind === 'date')
+  )
+    return;
+  const anchor = nextOccurrence(
+    { ...repeat.value, interval: 1 },
+    local.date,
+    local.date,
+  );
+  if (anchor) parts[index] = { ...repeat, value: { ...repeat.value, anchor } };
+}
+
 function readRepeatEnd(
   line: Line,
   { today, order }: Clock,
@@ -457,6 +478,7 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
   readRelativeTime(line, clock);
   readTimes(line, clock, repeats.found);
   readDates(line, clock, repeats);
+  startAfterNow(line, clock);
   readRepeatEnd(line, clock, repeats.ending);
   for (const span of repeats.pending) line.invalidRepeat(span);
   for (const span of line.find(phrases.priority)) {

@@ -95,6 +95,7 @@ export {
   railBadgeClassName,
   sidebarViewClassName,
   taskBoxClassName,
+  taskPickedDotClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
   taskRowActionsClassName,
