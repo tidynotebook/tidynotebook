@@ -5,10 +5,12 @@ import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
+import type { Task } from '@tidynotebook/core';
 import { TaskDeadline } from './deadline.tsx';
 import { TaskComposer } from './editor.tsx';
 import { openNewTask } from './kept-row-draft.ts';
 import { prepareTaskParser } from './parser.ts';
+import { TaskReminders } from './reminders.tsx';
 import { TaskDatePicker } from './task-date-picker.tsx';
 
 const page = new Window({ url: 'https://notes.example/w/a/tasks/inbox' });
@@ -226,4 +228,51 @@ await test('Reschedule offers the days of the new day', (t) => {
   form.wait(20);
   form.press('Tomorrow');
   assert.deepEqual(saved, ['2027-01-14', '2027-01-15']);
+});
+
+const water: Task = {
+  id: 'water',
+  title: 'Water',
+  description: '',
+  workspaceId: 'a',
+  position: 'b',
+  occurrenceId: 'one',
+  revision: 1,
+  state: 'open',
+  assigneeId: 'me',
+  createdBy: 'me',
+  createdByGrant: null,
+  due: { date: '2027-01-14', time: '01:00' },
+  repeat: null,
+  priority: 4,
+  reminders: [],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+};
+
+await test('Add reminder says that a time ended while the form was open', (t) => {
+  const form = open(
+    t,
+    createElement(TaskReminders, {
+      task: water,
+      zone: 'UTC',
+      now: evening,
+      automaticMinutes: null,
+      readOnly: false,
+      write: () => Promise.resolve(true),
+    }),
+  );
+  const today = () =>
+    document.querySelector('[aria-current=date]')?.getAttribute('aria-label');
+  const isOver = () => document.body.textContent.includes('This time is over');
+  form.press('Add reminder');
+  assert.equal(isOver(), false);
+  form.press('At a time');
+  const before = today();
+  assert.ok(before);
+  form.sleep(20);
+  assert.notEqual(today(), before);
+  form.press('Before deadline');
+  assert.equal(isOver(), true);
 });
