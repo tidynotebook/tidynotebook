@@ -106,6 +106,7 @@ import {
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
 import { secretDigest } from './publication-secrets.ts';
+import { removeOtherResetLinks } from './reset-links.ts';
 import {
   answerDatabaseFailures,
   authStorageFailure,
@@ -536,6 +537,7 @@ export function identityDatabaseHooks(
           Promise.resolve(withoutProviderTokens(account)),
       },
     },
+    verification: { delete: { before: removeOtherResetLinks } },
     session: {
       create: {
         before: async (
