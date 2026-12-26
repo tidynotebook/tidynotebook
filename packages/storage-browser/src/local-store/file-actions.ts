@@ -39,6 +39,7 @@ import {
 import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
 import { readDocumentRow } from './documents.ts';
 import { restoreFile, saveOfAction, type ReadDeletion } from './restore.ts';
+import { readWithWork } from './draft-work.ts';
 import { servedNamesOf } from './restored-name.ts';
 import {
   anchorOfDraft,
@@ -47,6 +48,7 @@ import {
   canHoldLostWords,
   draftLeads,
   draftsOfFile,
+  hasWork,
   expectedHeadOfNextSave,
   localVersion,
   nextCheckpointSequence,
@@ -157,6 +159,10 @@ async function stateOfDraft(
   };
 }
 
+/** Whether a move has nothing to do for a file with this path. */
+const staysInPlace = (path: string, { toPath, from }: FileMove): boolean =>
+  path === toPath || from?.includes(path) === false;
+
 /** What the transaction of an action reads about one file before it writes. */
 type Ground = {
   readonly action: PlannedAction;
@@ -191,23 +197,32 @@ function deletedDrafts(
   });
 }
 
+/** The row of one file, inside the transaction of the caller. */
+async function readFile(
+  { serverOrigin, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileId: string,
+): Promise<FileRow | null> {
+  const stored: unknown = await tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  ]);
+  return stored === undefined ? null : validateAcceptedFile(stored);
+}
+
 /** Reads the ground of one file, and refuses a file that changed meanwhile. */
 async function readGround(
   ctx: LocalStoreContext,
   partition: AccountRow,
   action: PlannedAction,
 ): Promise<Ground> {
-  const { serverOrigin, accountId, workspaceId } = partition;
+  const { accountId, workspaceId } = partition;
   const { state } = action;
   const key = { ...partition, fileId: state.fileId };
-  const stored: unknown = await ctx.tables.acceptedFiles.get([
-    serverOrigin,
-    accountId,
-    workspaceId,
-    state.fileId,
-  ]);
-  const file: FileRow | null =
-    stored === undefined ? null : validateAcceptedFile(stored);
+  const file = await readFile(ctx, accountId, workspaceId, state.fileId);
   const drafts = await draftsOfFile(ctx, accountId, workspaceId, state.fileId);
   // A sign-out in another tab can remove a note that the server never had. The
   // action must not write its text again.
@@ -375,6 +390,19 @@ function rowsOfAction(
   };
 }
 
+/**
+ * Whether an action takes the name and the text of a draft. The words of a
+ * deletion that the server accepted wait for Needs attention. Their draft has
+ * the name before it, which another device can have changed.
+ */
+const namesFile = (file: FileRow | null, draft: DraftRow): boolean =>
+  draftLeads(file, draft) &&
+  !(
+    file?.deleted === true &&
+    file.localHeadRevisionId === file.acceptedHeadRevisionId &&
+    canHoldLostWords(draft)
+  );
+
 export function createFileActionsSlice(
   ctx: LocalStoreContext,
 ): FileActionsSlice {
@@ -398,21 +426,16 @@ export function createFileActionsSlice(
     accountId: string,
     workspaceId: string,
     fileId: string,
+    refused: string[] = [],
   ): Promise<FileState | null> => {
-    const stored: unknown = await tables.acceptedFiles.get([
-      serverOrigin,
-      accountId,
-      workspaceId,
-      fileId,
-    ]);
-    const file: FileRow | null =
-      stored === undefined ? null : validateAcceptedFile(stored);
+    const file = await readFile(ctx, accountId, workspaceId, fileId);
     // An attachment has no editor and no name a person chose, so no whole-file
     // action of this port applies to it.
     if (file !== null && file.kind !== 'note') return null;
     const head = file?.localHeadRevisionId ?? file?.acceptedHeadRevisionId;
     const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
-    const leading = drafts.find((draft) => draftLeads(file, draft)) ?? null;
+    if (drafts.some(hasWork)) refused.push(fileId);
+    const leading = drafts.find((draft) => namesFile(file, draft)) ?? null;
 
     if (leading !== null) return stateOfDraft(ctx, file, leading);
     if (file === null) return null;
@@ -476,19 +499,24 @@ export function createFileActionsSlice(
         'aborted',
         'one action names the same file twice',
       );
-    const states = await guard('reading a file', () =>
-      db.transaction(
-        'r',
-        [
-          tables.acceptedFiles,
-          tables.drafts,
-          tables.checkpoints,
-          tables.contents,
-        ],
-        async () =>
-          Promise.all(
-            fileIds.map((fileId) => readState(accountId, workspaceId, fileId)),
-          ),
+    const place = { accountId, workspaceId };
+    const states = await readWithWork(ctx, place, (refused) =>
+      guard('reading a file', () =>
+        db.transaction(
+          'r',
+          [
+            tables.acceptedFiles,
+            tables.drafts,
+            tables.checkpoints,
+            tables.contents,
+          ],
+          async () =>
+            Promise.all(
+              fileIds.map((fileId) =>
+                readState(accountId, workspaceId, fileId, refused),
+              ),
+            ),
+        ),
       ),
     );
     return states.map((state) => {
@@ -608,7 +636,7 @@ export function createFileActionsSlice(
             'stale',
             'a file of this move is in Trash',
           );
-        if (state.path === move.toPath) continue;
+        if (staysInPlace(state.path, move)) continue;
         // A move writes a version that keeps the text, so this device must
         // hold the body. Without it the move would have to guess the content.
         const text = state.text;

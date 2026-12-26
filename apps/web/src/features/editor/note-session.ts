@@ -20,7 +20,11 @@ import { openedGeneration, remoteChangeWritesDraft } from './head-replaced.ts';
 import { createNoteDocument, type SessionDocument } from './note-document.ts';
 import { createHeadingName } from './heading-name.ts';
 import { trackLeftWork } from './left-work.ts';
-import { createNoteNameState, type NamedNote } from './note-name-state.ts';
+import {
+  createNoteNameState,
+  type NamedNote,
+  type NoteNameState,
+} from './note-name-state.ts';
 import {
   createNoteSaveFacts,
   type NoteSaveFacts,
@@ -105,6 +109,19 @@ function hasUnwrittenWords(
   return facts.unwritten() || (work.lost() && sequence.current > held);
 }
 
+/** Saves, and answers whether a version holds the words up to this call. */
+async function saveVersionNow(
+  { sequence }: OpenNote,
+  { openedSequence, openedUnversioned }: NoteSource,
+  work: NoteWork,
+  save: () => Promise<void>,
+): Promise<boolean> {
+  const asked = sequence.current;
+  await save();
+  const opened = openedUnversioned ? -1 : openedSequence;
+  return (work.versionedSequence() ?? opened) >= asked;
+}
+
 /** Writes the draft now, or throws when the device did not take it. */
 async function keepDraftNow(
   work: NoteWork,
@@ -151,6 +168,20 @@ function handOverNow(
     ended: versions.saveForAccess(),
     giveUp: work.giveUp,
   });
+}
+
+/** Writes the work, and copies a name that no write took yet. */
+function leavePageNow(
+  { store, accountId, workspaceId, fileId }: NoteSource,
+  name: NoteNameState,
+  work: NoteWork,
+  ends: boolean,
+): void {
+  if (!work.frozen())
+    name.keep((kept) =>
+      store.keepNoteName({ accountId, workspaceId, fileId, ...kept }),
+    );
+  work.leavePage(ends);
 }
 
 /** Drops the work that waits for a quiet time. */
@@ -281,6 +312,7 @@ export function createNoteSession<Token>({
     versions.flushDraft();
     versions.flush();
   };
+  const save = () => saveNow(flush, versions, facts);
 
   return {
     name,
@@ -318,11 +350,13 @@ export function createNoteSession<Token>({
       if (outcome === 'renamed') changed();
       return outcome !== 'refused';
     },
-    save: () => saveNow(flush, versions, facts),
+    fileId: () => latest().fileId,
+    save,
+    saveVersion: () => saveVersionNow(note, latest(), work, save),
     unwritten: () => hasUnwrittenWords(note, latest(), work, facts),
     /** Writes everything that waits, for a page that is hidden or `ends`. */
     leavePage: (ends: boolean): void => {
-      work.leavePage(ends);
+      leavePageNow(latest(), name, work, ends);
       flush();
     },
     stopWaiting: () => stopWaitingWork(documentWork, left),

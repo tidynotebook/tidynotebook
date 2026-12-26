@@ -33,6 +33,12 @@ import {
 import { createDatabase, defaultDatabaseName, guard } from '../database.ts';
 import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
+import {
+  createKeepNoteName,
+  noExitCopies,
+  takeExitCopies,
+  type ExitCopies,
+} from './exit-copies.ts';
 import { createFilesSlice } from './files.ts';
 import { createLegacySlice } from './legacy.ts';
 import { createOnDemandSlices, loadFirstSyncCode } from './on-demand.ts';
@@ -51,6 +57,15 @@ type FallbackBus = {
 /** In-process invalidation buses used when browser messaging is unavailable. */
 const fallbackBuses = new Map<string, FallbackBus>();
 
+function fallbackBusOf(channelName: string): FallbackBus {
+  const bus = fallbackBuses.get(channelName) ?? {
+    listeners: new Set(),
+    stores: 0,
+  };
+  fallbackBuses.set(channelName, bus);
+  return bus;
+}
+
 /** The wait before another try to open a connection that the browser closed. */
 const reopenRetryMs = 2000;
 
@@ -68,6 +83,8 @@ export type LocalStoreOptions = {
   readonly id?: () => string;
   /** The device identity. The stored one is used when this is absent. */
   readonly deviceId?: string;
+  /** Where a page that ends copies its last note work. */
+  readonly exitCopies?: ExitCopies;
 };
 
 /**
@@ -89,14 +106,7 @@ export async function openLocalStore(
   const channelName = `tidynotebook-local-${options.databaseName ?? defaultDatabaseName}`;
   const canBroadcast =
     typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined';
-  const fallbackBus = !canBroadcast
-    ? (fallbackBuses.get(channelName) ??
-      (() => {
-        const created: FallbackBus = { listeners: new Set(), stores: 0 };
-        fallbackBuses.set(channelName, created);
-        return created;
-      })())
-    : null;
+  const fallbackBus = canBroadcast ? null : fallbackBusOf(channelName);
   if (fallbackBus !== null) fallbackBus.stores += 1;
   const listeners =
     fallbackBus?.listeners ?? new Set<(change: LocalChange) => void>();
@@ -206,7 +216,10 @@ export async function openLocalStore(
     nowIso,
     publish,
   };
+  const copies = options.exitCopies ?? noExitCopies;
+  const exitWork = await takeExitCopies(ctx, copies);
 
+  const onDemand = createOnDemandSlices(ctx);
   const store: LocalStore = {
     serverOrigin,
     deviceId,
@@ -220,8 +233,10 @@ export async function openLocalStore(
       };
     },
 
-    ...createOnDemandSlices(ctx),
-    keepNoteWork: createKeepNoteWork(ctx, abortAll),
+    ...onDemand,
+    ...exitWork.before(onDemand),
+    keepNoteWork: createKeepNoteWork(ctx, abortAll, copies),
+    keepNoteName: createKeepNoteName(ctx, copies),
     tasks: createTaskQueue(ctx),
     ...createReviewsSlice(ctx),
     ...createPreferencesSlice(ctx),
@@ -231,6 +246,7 @@ export async function openLocalStore(
     close(): Promise<void> {
       finished = true;
       clearTimeout(timer);
+      exitWork.stop();
       globalThis.removeEventListener?.('pageshow', reopen);
       globalThis.document?.removeEventListener('visibilitychange', reopen);
       closeMessaging();

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { LocalStore } from '@tidynotebook/sync';
+import { exitCopies } from '../lib/exit-copies.ts';
 import { whenIdle } from '../lib/when-idle.ts';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
 import { keptAccountId } from './kept-account.ts';
@@ -16,7 +17,7 @@ export function useStoreLoader(origin: string): StoreValue {
     let cancelled = false;
     async function open(): Promise<void> {
       try {
-        const opened = await openLocalStore(origin);
+        const opened = await openLocalStore(origin, { exitCopies });
         if (!cancelled) setStore(opened);
         else await opened.close();
       } catch (failure: unknown) {

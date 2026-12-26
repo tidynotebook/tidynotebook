@@ -38,10 +38,10 @@ async function isSending(
   );
 }
 
-/** Waits until nothing is on its way to the server, or until `signal`. */
-async function allSent(
-  store: WordsStore,
-  place: WordsPlace,
+/** Waits until `isDone`, which each change asks again, or until `signal`. */
+export async function waitForStore(
+  store: { readonly subscribe: (listener: () => void) => () => void },
+  isDone: () => Promise<boolean>,
   signal: AbortSignal,
 ): Promise<void> {
   let next = Promise.withResolvers<void>();
@@ -51,7 +51,7 @@ async function allSent(
   try {
     while (!signal.aborted) {
       next = Promise.withResolvers<void>();
-      if (!(await isSending(store, place))) return;
+      if (await isDone()) return;
       await next.promise;
     }
   } finally {
@@ -131,7 +131,11 @@ export async function findWaitingWork(
       await openNotes.save();
       await saveWaitingWords(store, place, mayWrite);
     }
-    await allSent(store, place, signal);
+    await waitForStore(
+      store,
+      async () => !(await isSending(store, place)),
+      signal,
+    );
   };
   // Work that did not go out stays, and the reads below find it.
   await within(

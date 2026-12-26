@@ -30,6 +30,7 @@ import {
 } from '@codemirror/state';
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import {
+  applyDocumentUpdate,
   documentStateVector,
   encodeDocumentDelta,
   mergeDocumentUpdates,
@@ -347,12 +348,18 @@ export type BoundNote = {
  * not hold that text yet, because an earlier release kept a text draft or
  * the note is new, gets the difference as `startWork`, so nothing a person
  * wrote is lost and the store holds the one document this open started.
+ *
+ * `work` is the part of that text that the device keeps as document work. It
+ * joins first and keeps its characters, so the difference has none of it.
  */
 export function openBoundNote(
   stored: Uint8Array | null,
   text: string,
+  work?: Uint8Array,
 ): BoundNote {
-  const bytes = stored ?? startDocument('');
+  const before = stored ?? startDocument('');
+  const joined = work ? applyDocumentUpdate(before, work) : null;
+  const bytes = joined?.ok ? joined.value.document : before;
   const written =
     readDocumentText(bytes) === text ? null : replaceDocumentText(bytes, text);
   const opened =
@@ -367,9 +374,9 @@ export function openBoundNote(
   let released: Uint8Array | null = null;
   const note: BoundNote = {
     startWork:
-      opened === bytes
+      opened === before
         ? null
-        : encodeDocumentDelta(opened, documentStateVector(bytes)),
+        : encodeDocumentDelta(opened, documentStateVector(before)),
     extension: binding.extension,
     text: () => session.text(),
     work: () => released ?? session.encode(),

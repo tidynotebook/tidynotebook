@@ -114,6 +114,17 @@ export function notesInScope(
   ).length;
 }
 
+/** The notes that a link of this scope opens. A new note is not in a list yet. */
+export function fileIdsInScope(
+  scope: PublicationScope,
+  notes: readonly { readonly fileId: string; readonly path: string }[],
+): readonly string[] {
+  if (scope.kind === 'note') return [scope.fileId];
+  return notes
+    .filter((note) => isNoteInScope(scope, { ...note, deleted: false }))
+    .map(({ fileId }) => fileId);
+}
+
 /**
  * What a folder link publishes, stated before the person confirms it.
  *
