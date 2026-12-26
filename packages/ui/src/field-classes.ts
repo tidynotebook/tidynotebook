@@ -69,6 +69,7 @@ export function bareFieldClassName(): string {
  */
 export function selectClassName(): string {
   return fieldClassName({
-    className: 'ui-select cursor-pointer appearance-none pe-select-edge',
+    className:
+      'ui-select cursor-pointer appearance-none pe-select-edge aria-disabled:cursor-not-allowed aria-disabled:text-muted',
   });
 }
