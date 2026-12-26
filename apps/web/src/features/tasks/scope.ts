@@ -50,17 +50,18 @@ export function useTaskScope(
   }, [store, accountId, workspaceId, request, key, spaces, zoneOf]);
   const current = request && page?.key === key ? page : undefined;
   // The list stays while it reads again after a change of the workspaces.
+  const others = useMemo(() => {
+    const isOpen = (of: { workspaceId: string }) =>
+      spaces.some((space) => space.workspaceId === of.workspaceId);
+    return {
+      tasks: current?.tasks.filter(isOpen) ?? [],
+      refusals: current?.refusals.filter(isOpen) ?? [],
+    };
+  }, [current, spaces]);
   const tasks = useMemo(
     () =>
-      current
-        ? [
-            ...local.tasks,
-            ...current.tasks.filter((task) =>
-              spaces.some((space) => space.workspaceId === task.workspaceId),
-            ),
-          ]
-        : local.tasks,
-    [local.tasks, current, spaces],
+      others.tasks.length ? [...local.tasks, ...others.tasks] : local.tasks,
+    [local.tasks, others],
   );
   return {
     tasks,
@@ -68,7 +69,7 @@ export function useTaskScope(
     roles: new Map(spaces.map((s) => [s.workspaceId, s.role])),
     refusals: [
       ...(local.refused ? [{ workspaceId, count: local.refused }] : []),
-      ...(current?.refusals ?? []),
+      ...others.refusals,
     ],
     unapplied: (task: Task) =>
       (task.workspaceId === workspaceId

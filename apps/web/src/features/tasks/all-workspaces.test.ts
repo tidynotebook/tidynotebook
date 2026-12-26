@@ -68,8 +68,11 @@ function watchOffline(
   t: TestContext,
   list: RemoteList & keyof typeof kept,
   refusal: string | null = null,
+  answer?: () => Response,
 ) {
-  t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+  t.mock.method(globalThis, 'fetch', () =>
+    answer ? Promise.resolve(answer()) : Promise.reject(new TypeError()),
+  );
   configureClient('https://notes.example.test', undefined);
   const move: unknown = {
     mutationId: 'move',
@@ -95,14 +98,18 @@ function watchOffline(
   let queue = [move];
   let stored = [...kept.today, ...kept.upcoming];
   let completions: readonly TaskCompletion[] = [];
+  let cursor = 0;
+  let isSynced = false;
+  let last: readonly Task[] = [];
   const listeners = new Set<(change: LocalChange) => void>();
   const fake: unknown = {
     subscribe: (listener: (change: LocalChange) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    readCursor: () => Promise.resolve(null),
+    readCursor: () => Promise.resolve(String(isSynced ? cursor++ : cursor)),
     tasks: {
+      cacheList: () => Promise.resolve(),
       readView: (_account: string, _workspace: string, of?: typeof list) =>
         Promise.resolve({
           tasks: of ? kept[of] : stored,
@@ -134,10 +141,20 @@ function watchOffline(
     list,
     zoneOf: () => 'UTC',
     signal: stop.signal,
-    show: (page) => shown(page.tasks),
+    show: (page) => {
+      last = page.tasks;
+      shown(last);
+    },
   });
   return {
     first,
+    /** What shows after all answers, when a sync moves the cursor or not. */
+    settle: async (isMoving: boolean) => {
+      isSynced = isMoving;
+      window.dispatchEvent(new window.Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return last.map(({ title }) => title);
+    },
     /** The store has other tasks and changes, but the same lists. */
     change: (
       tasks: readonly Task[],
@@ -224,4 +241,14 @@ await test('a completion that the person undoes offline gives its row back', asy
     ['Later', day(3)],
     ['Late', day(-1)],
   ]);
+});
+
+await test('a task that moved stays when the list of the server was not kept', async (t) => {
+  const list = watchOffline(t, 'upcoming', null, () =>
+    Response.json({ tasks: [], nextCursor: null }),
+  );
+  await list.first;
+  await list.change([taskOf('Late', day(1), late)]);
+  assert.deepEqual(await list.settle(true), ['Later', 'Late']);
+  assert.deepEqual(await list.settle(false), ['Later']);
 });

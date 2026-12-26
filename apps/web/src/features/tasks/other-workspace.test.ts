@@ -116,11 +116,21 @@ async function openToday(t: TestContext) {
   const unlisted = new Set<string>();
   /** Whether each read of the store still runs. */
   let isStalled = false;
+  /** Whether each read of the store fails. */
+  let isBroken = false;
+  let notePath = 'Food/Jam recipe.md';
   const queue: (TaskQueueEntry & { workspaceId: string })[] = [];
   const listeners = new Set<(change: LocalChange) => void>();
-  const tell = (accountId: string, workspaceId: string) => {
+  const tell = (
+    accountId: string,
+    workspaceId: string,
+    change: Pick<LocalChange, 'fileId' | 'kind'> = {
+      fileId: null,
+      kind: 'queue',
+    },
+  ) => {
     for (const listener of listeners)
-      listener({ accountId, workspaceId, fileId: null, kind: 'queue' });
+      listener({ accountId, workspaceId, ...change });
   };
   const fake: unknown = {
     deviceId: 'device',
@@ -131,30 +141,35 @@ async function openToday(t: TestContext) {
     readCursor: () => Promise.resolve(null),
     readWorkspaceFiles: (_account: string, workspaceId: string) =>
       Promise.resolve({
-        files: workspaceId === 'beta' ? [{ path: 'Food/Jam recipe.md' }] : [],
+        files: workspaceId === 'beta' ? [{ path: notePath }] : [],
       }),
     tasks: {
       readView: (_account: string, workspaceId: string, list?: string) =>
-        isStalled
-          ? new Promise(() => undefined)
-          : Promise.resolve({
-              tasks: tasks.filter(
-                (task) =>
-                  task.workspaceId === workspaceId &&
-                  (!list || (task.state === 'open' && !unlisted.has(task.id))),
-              ),
-              completions: list
-                ? []
-                : completions.filter((item) =>
-                    tasks.some(
-                      (task) =>
-                        task.id === item.taskId &&
-                        task.workspaceId === workspaceId,
+        isBroken
+          ? Promise.reject(new Error('No storage'))
+          : isStalled
+            ? new Promise(() => undefined)
+            : Promise.resolve({
+                tasks: tasks.filter(
+                  (task) =>
+                    task.workspaceId === workspaceId &&
+                    (!list ||
+                      (task.state === 'open' && !unlisted.has(task.id))),
+                ),
+                completions: list
+                  ? []
+                  : completions.filter((item) =>
+                      tasks.some(
+                        (task) =>
+                          task.id === item.taskId &&
+                          task.workspaceId === workspaceId,
+                      ),
                     ),
-                  ),
-              queue: queue.filter((entry) => entry.workspaceId === workspaceId),
-              source: 'synced',
-            }),
+                queue: queue.filter(
+                  (entry) => entry.workspaceId === workspaceId,
+                ),
+                source: 'synced',
+              }),
       enqueue: (
         accountId: string,
         workspaceId: string,
@@ -288,6 +303,28 @@ async function openToday(t: TestContext) {
     asked: (part: string) => asked.filter((url) => url.includes(part)).length,
     stall: () => {
       isStalled = true;
+    },
+    /** The reads of the store fail, and then a change asks for one. */
+    breakReads: () => {
+      isBroken = true;
+      tell('me', 'beta');
+    },
+    renameNote: (path: string) => {
+      notePath = path;
+      tell('me', 'beta', { fileId: 'jam', kind: 'file' });
+    },
+    refuse: (workspaceId: string, command: TaskQueueEntry['command']) => {
+      queue.push({
+        workspaceId,
+        command,
+        mutationId: command.body.mutationId,
+        createdAt: new Date().toISOString(),
+        sequence: queue.length,
+        refusal: 'conflict',
+        digest: '',
+        conflicts: [],
+      });
+      tell('me', workspaceId);
     },
     enqueue: (command: TaskQueueEntry['command']) =>
       store.tasks.enqueue('me', 'beta', command),
@@ -526,6 +563,40 @@ await test('a new task that waits on this device opens with no question to the s
   assert.ok(list.side.textContent.includes('Make jam'));
   assert.ok(list.side.textContent.includes('Jam recipe'));
   assert.equal(list.asked('/beta/tasks/Jam'), 0);
+  await list.step(() => list.renameNote('Food/Plum jam.md'));
+  assert.ok(list.side.textContent.includes('Plum jam'));
+});
+
+await test('a waiting change still shows after a read of this device that failed', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  await list.step(() => list.row('betaBerry')?.click());
+  await list.step(() =>
+    list.changedElsewhere('Berry', { due: { date: '2030-01-05' } }),
+  );
+  await list.step(() => inPanel(list.side, 'Add source link')?.click());
+  await list.step(() => type(linkField(list.side), 'https://one.example.com'));
+  await list.step(() => enter(linkField(list.side)));
+  assert.ok(list.side.textContent.includes('one.example.com'));
+  await list.step(list.breakReads);
+  assert.ok(list.side.textContent.includes('one.example.com'));
+});
+
+await test('the notice of a refused change goes with its workspace', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  await list.step(() =>
+    list.refuse('gamma', {
+      operation: 'purgeTask',
+      taskId: 'Grape',
+      body: { deviceId: 'device', mutationId: 'purge', seenRevision: 1 },
+    }),
+  );
+  const notice = 'A task change could not be saved in gamma.';
+  assert.ok(document.body.textContent.includes(notice));
+  list.stall();
+  await list.show('alpha', 'beta');
+  assert.ok(!document.body.textContent.includes(notice));
 });
 
 await test('a task that only the server has in Trash gives one message', async (t) => {

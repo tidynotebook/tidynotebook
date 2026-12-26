@@ -111,6 +111,45 @@ await test('a row that leaves stays in its group and out of the group action', (
   assert.deepEqual(idsOf(openGroups?.get('Overdue')), ['b']);
 });
 
+await test('a row of another workspace that the list lost stays also during Undo', () => {
+  const lost = task('a', { date: '2026-12-01' });
+  const order = {
+    list: 'today',
+    known: knownTaskRecords([], [], []),
+    account: 'account',
+    now,
+    zone: 'UTC',
+    zoneOf: () => 'UTC',
+    sort: 'default',
+  } as const;
+  const count = (phase: 'checked' | 'leaving' | 'restoring' | 'hidden') =>
+    taskListRows(
+      order,
+      openTaskRows(order),
+      new Map([
+        [
+          taskKey(lost),
+          {
+            task: lost,
+            phase,
+            completionId: 'done-a',
+            mutationId: 'complete-a',
+            save: () => Promise.resolve(true),
+            reopen: () => Promise.resolve(true),
+            onExit() {},
+            saved: Promise.resolve(true),
+            ready: true,
+          },
+        ],
+      ]),
+      true,
+    ).rows.length;
+  assert.deepEqual(
+    [count('checked'), count('leaving'), count('restoring'), count('hidden')],
+    [1, 1, 1, 0],
+  );
+});
+
 await test('the list always has one tab stop', () => {
   const first = { task: task('first') };
   const done = completed(task('second'));

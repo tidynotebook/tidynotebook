@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useWorkspace } from '../../app/workspace.ts';
+import { createCoalescedRead } from '../../lib/coalesced-read.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
+import { changesFiles } from '../../lib/workspace-files.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import type { SourceNote } from './note-source.ts';
 
@@ -15,16 +17,26 @@ function useOtherPath({ workspaceId, fileId }: SourceNote) {
   const [found, setFound] = useState<{ fileId: string; path: string }>();
   useEffect(() => {
     if (!isOther || !store || !accountId) return;
-    let stopped = false;
-    store.readWorkspaceFiles(accountId, workspaceId, [fileId]).then(
-      ({ files }) => {
-        const [file] = files;
-        if (!stopped && file) setFound({ fileId, path: file.path });
-      },
-      () => undefined,
-    );
+    const read = createCoalescedRead(async () => {
+      const all = await store.readWorkspaceFiles(accountId, workspaceId, [
+        fileId,
+      ]);
+      const [file] = all.files;
+      if (file) setFound({ fileId, path: file.path });
+    });
+    read.ask();
+    const unsubscribe = store.subscribe((change) => {
+      if (
+        change.accountId === accountId &&
+        change.workspaceId === workspaceId &&
+        (change.fileId ?? fileId) === fileId &&
+        changesFiles(change)
+      )
+        read.ask();
+    });
     return () => {
-      stopped = true;
+      read.stop();
+      unsubscribe();
     };
   }, [isOther, store, accountId, workspaceId, fileId]);
   return found?.fileId === fileId ? found.path : undefined;

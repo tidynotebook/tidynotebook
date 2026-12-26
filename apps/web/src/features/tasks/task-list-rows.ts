@@ -97,13 +97,10 @@ export function taskListRows(
   if (order.list === 'completed' || !attempts.size)
     return { ...open, openGroups: null };
   // The list of another workspace loses the task at the answer of the server,
-  // which can come before the row left.
+  // which can come before the row left, and has it again only after Undo.
   const leaving = [...(all ? attempts : [])].flatMap(
     ([key, { phase, task }]) =>
-      !order.known.tasks.has(key) &&
-      (phase === 'checked' || phase === 'leaving')
-        ? [task]
-        : [],
+      !order.known.tasks.has(key) && phase !== 'hidden' ? [task] : [],
   );
   return {
     ...rowsAndGroups(order, [

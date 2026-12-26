@@ -6,7 +6,12 @@ import { copyOfOther, type LinkedTask } from './open-task.ts';
 import type { TaskAddress } from './task-path.ts';
 import type { useTasks } from './use-tasks.ts';
 
-const nothing = { task: undefined, completions: new Map(), isNew: false };
+const nothing = {
+  task: undefined,
+  completions: new Map(),
+  isNew: false,
+  isUnread: true,
+};
 
 /**
  * The open task of another workspace, which the list of the page can lose
@@ -41,7 +46,12 @@ function useOtherTask({
     const controller = new AbortController();
     const { signal } = controller;
     const show = (task: OtherTask) => {
-      if (!signal.aborted) setView({ key, ...task });
+      if (signal.aborted) return;
+      setView((last) =>
+        task.isUnread && last?.key === key && !last.isUnread
+          ? last
+          : { key, ...task },
+      );
     };
     void import('./all-workspaces.ts')
       .then(({ watchTask }) =>

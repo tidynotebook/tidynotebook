@@ -43,9 +43,10 @@ export function watchAllWorkspaces({
 }): void {
   if (signal.aborted) return;
   let generation = 0;
-  // A task that this device moved here stays until the next list of the
-  // server. Its row would otherwise go and come back, and lose the focus.
-  const moved = new Set<string>();
+  // A task that this device moved here, with its workspace, stays until the
+  // next list of the server. Its row would otherwise go and come back, and
+  // lose the focus.
+  const moved = new Map<string, string>();
   async function read() {
     const pass = ++generation;
     const pages = await Promise.all(
@@ -121,8 +122,13 @@ export function watchAllWorkspaces({
         tasks.filter((t) => t.workspaceId === space.workspaceId),
         cursors[index] ?? null,
       );
+      if (refreshAgain || !before.length) continue;
+      // A sync that moved the cursor in the meantime kept the list from the store.
+      const now = await store.readCursor(accountId, space.workspaceId, 2);
+      if (now === cursors[index])
+        for (const [id, workspaceId] of before)
+          if (workspaceId === space.workspaceId) moved.delete(id);
     }
-    if (!refreshAgain) for (const id of before) moved.delete(id);
     await read();
   }
   void read().catch(() => {});
@@ -163,14 +169,15 @@ async function readListed(
   accountId: string,
   workspaceId: string,
   list: RemoteList,
-  moved: Set<string>,
+  moved: Map<string, string>,
 ) {
   const page = await store.tasks.readView(accountId, workspaceId, list);
   const listed = new Set(page.tasks.map(({ id }) => id));
   for (const { command, refusal } of page.queue)
     if ('taskId' in command) {
       if (refusal !== null) moved.delete(command.taskId);
-      else if (!listed.has(command.taskId)) moved.add(command.taskId);
+      else if (!listed.has(command.taskId))
+        moved.set(command.taskId, workspaceId);
     }
   if (moved.size === 0) return page;
   const { tasks, completions } = await store.tasks.readView(
@@ -193,6 +200,8 @@ export type OtherTask = {
   readonly completions: ReadonlyMap<string, TaskCompletion>;
   /** Only a waiting change has the task, which the server can lack. */
   readonly isNew: boolean;
+  /** The store gave no answer, so a waiting change can be missing. */
+  readonly isUnread?: boolean;
 };
 
 /**
@@ -223,9 +232,12 @@ export function watchTask({
 }): void {
   if (signal.aborted) return;
   const read = createCoalescedRead(async () => {
-    const { tasks, completions, queue } = await store.tasks
+    const { tasks, completions, queue, isUnread } = await store.tasks
       .readView(accountId, workspaceId)
-      .catch(() => ({ tasks: [], completions: [], queue: [] }));
+      .then(
+        (view) => ({ ...view, isUnread: false }),
+        () => ({ tasks: [], completions: [], queue: [], isUnread: true }),
+      );
     const mine = tasks.find(({ id }) => id === taskId);
     const held =
       served && served.revision >= (mine?.revision ?? 0) ? served : mine;
@@ -245,6 +257,7 @@ export function watchTask({
         task,
         completions: new Map(view.completions.map((item) => [item.id, item])),
         isNew: !held && !!task,
+        isUnread,
       });
   });
   read.ask();
