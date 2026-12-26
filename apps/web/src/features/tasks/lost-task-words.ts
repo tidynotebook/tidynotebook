@@ -19,7 +19,7 @@ import { readTypedSteps } from './kept-steps.ts';
 import { linesSlot, readTasks } from './kept-tasks.ts';
 import { dropStrandedTasks, strandedTasks } from './unsaved-tasks.ts';
 
-type TaskView = Pick<
+export type TaskView = Pick<
   Awaited<ReturnType<LocalStore['tasks']['readView']>>,
   'tasks' | 'source'
 > & {

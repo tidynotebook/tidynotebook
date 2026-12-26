@@ -8,6 +8,7 @@ import type { TaskRow } from './lists.ts';
 import { editorBase, saveTask, type LivePage } from './new-tasks.ts';
 import type { KeptRowDraft } from './row-draft.ts';
 import { mayTakeFocus } from './task-focus.ts';
+import { holdTask, settleTask } from './unsaved-tasks.ts';
 import { dayOfList } from './use-early-lines.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import type { TaskListModel } from './use-task-list.ts';
@@ -86,6 +87,7 @@ export function TaskRowEditor({
   const base = editorBase(page);
   const key = taskKey(task);
   if (!base || !editor.edit?.draft) return null;
+  const { draft, done } = editor.edit;
   return (
     <TaskInlineEditor
       {...base}
@@ -100,10 +102,27 @@ export function TaskRowEditor({
       addButton={() => page.addButton.current}
       task={page.known.tasks.get(key) ?? task}
       taskZone={view.zoneOf(task)}
-      draft={editor.edit.draft}
+      draft={draft}
       write={async (seen, command) => {
         const mutationId = generateUUID();
-        if (!(await page.update(seen, command, { mutationId }))) return false;
+        const { line, description } = draft.read();
+        const words = {
+          accountId: page.accountId,
+          workspaceId: page.workspaceId,
+          line,
+          description,
+          id: seen.id,
+          isEdit: true,
+          start: seen,
+          ...(command.kind === 'edit' && { fields: command.fields }),
+        };
+        holdTask(words);
+        if (done) settleTask(done);
+        try {
+          if (!(await page.update(seen, command, { mutationId }))) return false;
+        } finally {
+          settleTask(words);
+        }
         saved.current = mutationId;
         // The row shows the edit when the editor closes.
         await view.lastRead.current;
@@ -123,7 +142,7 @@ export function TaskRowEditor({
       focus={!editor.edit.caret || mayTakeFocus('[aria-label="Edit task"]')}
       focusTitle={editor.edit.focusTitle}
       caret={editor.edit.caret}
-      isDone={!!editor.edit.done}
+      isDone={!!done}
       selected={page.selected ? taskKey(page.selected) === key : false}
     />
   );
