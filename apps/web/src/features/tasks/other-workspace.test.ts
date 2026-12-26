@@ -80,10 +80,11 @@ const allTasks = [
   taskOf('Berry', 'beta'),
   taskOf('Grape', 'gamma'),
 ];
-const workspace = (workspaceId: string): Workspace => ({
-  workspaceId,
-  name: workspaceId,
-  role: 'owner',
+/** A workspace of the person, or `<id>:viewer` when the person only reads it. */
+const workspace = (words: string): Workspace => ({
+  workspaceId: words.replace(':viewer', ''),
+  name: words.replace(':viewer', ''),
+  role: words.endsWith(':viewer') ? 'viewer' : 'owner',
   personal: false,
 });
 
@@ -335,7 +336,7 @@ await test('the details of a completed task that the list keeps ask the server',
   assert.ok(!list.details().includes('Berry'), list.details());
 });
 
-await test('a new task for another day keeps the workspace that the person lost', async (t) => {
+await test('a form that opens again keeps the workspace that the person lost', async (t) => {
   const list = await openToday(t);
   const words = openNewTask({
     workspaceId: 'gamma',
@@ -346,7 +347,6 @@ await test('a new task for another day keeps the workspace that the person lost'
   });
   words.type('Water the plants', '');
   await list.show('alpha', 'beta', 'gamma');
-  await list.go('/w/alpha/tasks/upcoming');
   const press = (name: RegExp) =>
     list.step(() => {
       const found = [...document.querySelectorAll('button')].find((button) =>
@@ -363,11 +363,8 @@ await test('a new task for another day keeps the workspace that the person lost'
   assert.equal(workspaceOfForm(), 'Workspace, gamma');
   await press(/^Add task$/);
   assert.equal(workspaceOfForm(), 'Workspace, gamma');
+  await list.show('alpha:viewer', 'beta');
+  assert.equal(workspaceOfForm(), undefined);
   await list.show('alpha', 'beta');
-  await list.step(() =>
-    [...document.querySelectorAll<HTMLElement>('[aria-label="Days"] button')]
-      .at(-1)
-      ?.click(),
-  );
   assert.equal(workspaceOfForm(), 'Workspace, Workspace');
 });
