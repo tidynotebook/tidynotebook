@@ -9,7 +9,7 @@
 import { isLegalPath } from '../lib/legal-path.ts';
 import { isReaderPath } from '../lib/reader-path.ts';
 import { sharePath } from './app-entries.ts';
-import { isAssetPath } from './asset-kinds.ts';
+import { isAssetPath, kindOf } from './asset-kinds.ts';
 import { isRootIcon } from './icons.ts';
 
 /** What a routing decision reads from one request. */
@@ -28,6 +28,19 @@ export function isCacheableAsset(
   const url = new URL(request.url);
   if (url.origin !== origin) return false;
   return !isRootIcon(url.pathname) && isAssetPath(url.pathname);
+}
+
+/**
+ * Whether an answer can hold the file of an address.
+ *
+ * A proxy or a sign-in portal can answer with a page of its own and the status
+ * 200. A stored file has no expiry, so such a page in place of a script would
+ * keep the application closed also after the network is good again.
+ */
+export function holdsFile(path: string, answer: Response): boolean {
+  if (!answer.ok) return false;
+  const type = answer.headers.get('content-type') ?? '';
+  return kindOf(path) === 'html' || !/^\s*text\/html\b/i.test(type);
 }
 
 /** Whether a request is a share of another app, which stays on the device. */

@@ -51,6 +51,7 @@ import {
   sharedItemOfForm,
 } from './shared-items.ts';
 import {
+  holdsFile,
   isCacheableAsset,
   isShare,
   notificationAddress,
@@ -219,7 +220,7 @@ async function serveAsset(request: Request): Promise<Response> {
     cache = null;
   }
   const network = await fetch(request);
-  if (cache !== null && network.ok) {
+  if (cache !== null && holdsFile(new URL(request.url).pathname, network)) {
     try {
       await cache.put(request, network.clone());
     } catch {

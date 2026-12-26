@@ -13,7 +13,11 @@ type FakeEvent = {
 };
 
 const listeners = new Map<string, (event: FakeEvent) => void>();
-const device = { caches: new Map<string, ReadonlySet<string>>(), claims: 0 };
+const device = { caches: new Map<string, Set<string>>(), claims: 0 };
+const addressOf = (request: unknown): string =>
+  request instanceof Request
+    ? request.url.slice(origin.length)
+    : String(request);
 const scope = {
   location: { origin },
   registration: {},
@@ -28,9 +32,12 @@ const scope = {
     open: async (name: string) => ({
       keys: async () => [],
       match: async (url: unknown) =>
-        device.caches.get(name)?.has(String(url)) === true
+        device.caches.get(name)?.has(addressOf(url)) === true
           ? new Response()
           : undefined,
+      put: async (url: unknown) => {
+        device.caches.get(name)?.add(addressOf(url));
+      },
     }),
   },
   addEventListener: (type: string, listener: (event: FakeEvent) => void) => {
@@ -101,4 +108,29 @@ await test('a page that the worker took keeps its own way to the server', () => 
     assert.equal(answers(path), false, path);
     assert.equal(answers(path, 'POST'), false, path);
   }
+});
+
+await test('a page of the network is not stored as a file of the build', async (t) => {
+  await activateOn({ [build]: ['/index.html'] });
+  let type = 'text/html; charset=utf-8';
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response('', { headers: { 'content-type': type } }),
+  );
+  const load = async () => {
+    let answer: Promise<unknown> | undefined;
+    listeners.get('fetch')?.({
+      request: new Request(`${origin}${main}`),
+      waitUntil: () => {},
+      respondWith: (one) => {
+        answer = one;
+      },
+    });
+    await answer;
+    return device.caches.get(build)?.has(main);
+  };
+  assert.equal(await load(), false);
+  type = 'text/javascript';
+  assert.equal(await load(), true);
 });
