@@ -35,6 +35,8 @@ import {
 } from '../../lib/template-note.ts';
 import { effectiveTemplateId } from '../../lib/daily-note.ts';
 import { dailyNotePreview } from '../../lib/daily-note-settings.ts';
+import { dailyTemplateHint } from '../../lib/daily-template-hint.ts';
+import { closeHint } from '../../lib/hint-memory.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
 import { SettingsDialog } from '../accounts/settings-dialog.tsx';
@@ -58,6 +60,7 @@ export function DailyTemplatePicker({
   readonly onSave: (settings: DailyNoteSettings) => void;
 }): ReactNode {
   const files = useFiles();
+  const accountId = useSession().account?.accountId ?? '';
   const current = effectiveTemplateId(settings, files.notes);
   const note = files.notes.find((note) => note.fileId === current);
   const [open, setOpen] = useState(false);
@@ -81,6 +84,7 @@ export function DailyTemplatePicker({
           selected={current}
           onClose={() => setOpen(false)}
           onSave={(templateFileId) => {
+            closeHint(dailyTemplateHint, accountId);
             onSave({ ...settings, templateFileId });
             setOpen(false);
           }}

@@ -44,6 +44,8 @@ import {
   type CalendarMonth,
 } from '../../lib/calendar-month.ts';
 
+export { DailyTemplateHint } from './daily-template-hint.tsx';
+
 /** The key of one day, for a list and for the button to focus. */
 function dayKey(date: CalendarDate): string {
   return `${String(date.year)}-${String(date.month)}-${String(date.day)}`;
