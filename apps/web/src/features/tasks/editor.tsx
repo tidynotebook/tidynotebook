@@ -6,7 +6,6 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
@@ -40,13 +39,10 @@ import {
   observeHorizontalScrollEdges,
   PanelLeftIcon,
 } from '@tidynotebook/ui';
-import {
-  useRowDraft,
-  type DraftDescription,
-  type KeptRowDraft,
-  type RowDraft,
-} from './row-draft.ts';
-import type { EarlyText } from './early-editor.tsx';
+import { useRowDraft, type KeptRowDraft } from './row-draft.ts';
+import { LengthNotes, LineIssues } from './line-notes.tsx';
+import { isTooLong } from '../../lib/task-limits.ts';
+import type { EarlyCaret } from './early-editor.tsx';
 import type { SavedEdit } from './task-edits.ts';
 import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
@@ -84,7 +80,6 @@ type ExistingTask = {
   update: (seen: Task, fields: EditFields) => Promise<boolean>;
   /** Writes `fields` as a change of `seen`, with no other effect. */
   keep: (seen: Task, fields: EditFields) => Promise<boolean>;
-  draft?: KeptRowDraft;
   /** Closes the editor and completes the task. */
   complete: () => void;
   /** Shows a field of the task, or the whole side panel, to the person. */
@@ -107,8 +102,6 @@ function TaskEditor({
   self,
   zone,
   initialDate,
-  initialWords,
-  workspaceId,
   workspaces,
   save,
   keep,
@@ -116,40 +109,36 @@ function TaskEditor({
   caret,
   focus,
   existing,
+  draft: keptDraft,
 }: {
   accountId: string;
   deviceId: string;
   self: TaskMember;
   zone: string;
   initialDate: string;
-  initialWords: { title: string; description: string };
-  workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
   /** Takes a new task over, with the words that the person typed. */
   save: (workspace: string, body: CreateTaskInput, words: TaskWords) => void;
   keep: (workspace: string, body: CreateTaskInput) => Promise<unknown>;
   close: (restoreFocus: boolean) => void;
   /** The place of the caret in the name. It is at the end without it. */
-  caret?: EarlyText | undefined;
+  caret?: EarlyCaret | undefined;
   focus?: boolean;
   existing?: ExistingTask | undefined;
+  draft: KeptRowDraft;
 }) {
   // The task that the draft started from. Save sends only the fields that the
   // person changed from it, with its revision, so the server refuses a field
   // that another device changed after it.
-  const [kept] = useState(() => existing?.draft?.read());
-  const [original, setOriginal] = useState(kept?.original ?? existing?.task);
-  const [line, setLine] = useState(
-      kept?.line ?? original?.title ?? initialWords.title,
-    ),
-    [description, setDescription] = useState(
-      kept?.description ?? original?.description ?? initialWords.description,
-    );
-  const [date, setDate] = useState<string | null>(kept?.date ?? null),
-    [time, setTime] = useState<string | null>(kept?.time ?? null),
-    [assignee, setAssignee] = useState<string | null>(kept?.assignee ?? null),
-    [priority, setPriority] = useState<Priority | null>(kept?.priority ?? null);
-  const lineRanges = useLineRanges(kept?.ranges);
+  const [kept] = useState(() => keptDraft.read());
+  const [original, setOriginal] = useState(kept.original);
+  const [line, setLine] = useState(kept.line),
+    [description, setDescription] = useState(kept.description);
+  const [date, setDate] = useState<string | null>(kept.date),
+    [time, setTime] = useState<string | null>(kept.time),
+    [assignee, setAssignee] = useState<string | null>(kept.assignee),
+    [priority, setPriority] = useState<Priority | null>(kept.priority);
+  const lineRanges = useLineRanges(kept.ranges);
   const { ranges } = lineRanges;
   const [hideChoices, setHideChoices] = useState(false);
   const choiceList = useRef<HTMLDivElement>(null);
@@ -165,27 +154,28 @@ function TaskEditor({
     [failure, setFailure] = useState('');
   const { parser, failed: parserFailed } = useTaskParser();
   const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>(
-    kept?.repeat,
+    kept.repeat,
   );
-  const [workspace, setWorkspace] = useState(
-    original?.workspaceId ?? workspaceId,
+  const [workspace, setWorkspace] = useState(kept.workspaceId);
+  useRowDraft(
+    keptDraft,
+    {
+      original,
+      workspaceId: workspace,
+      line,
+      description,
+      date,
+      time,
+      assignee,
+      priority,
+      ranges,
+      repeat: manualRepeat,
+    },
+    (task, words) => {
+      setOriginal(task);
+      setDescription(words);
+    },
   );
-  const rowDraft: RowDraft = {
-    original,
-    workspaceId: workspace,
-    line,
-    description,
-    date,
-    time,
-    assignee,
-    priority,
-    ranges,
-    repeat: manualRepeat,
-  };
-  useRowDraft(existing?.draft, rowDraft, (task, words) => {
-    setOriginal(task);
-    setDescription(words);
-  });
   const [occurrenceId] = useState(generateUUID);
   const directory = useTaskDirectory();
   const members = directory.get(workspace);
@@ -228,7 +218,9 @@ function TaskEditor({
   const ambiguous = parsed?.issues.find(
     (issue) => issue.reason === 'ambiguous_member',
   );
-  const canAdd = !!parsed?.title.trim() && !ambiguous && !busy;
+  const title = parsed?.title ?? '';
+  const tooLong = isTooLong(title, description);
+  const canAdd = !!title.trim() && !ambiguous && !busy && !tooLong;
   const parts = parsed?.parts ?? [];
   const relative = parts.find((part) => part.kind === 'relativeTime'),
     repeat = parts.find((part) => part.kind === 'repeat');
@@ -364,11 +356,18 @@ function TaskEditor({
     if (description === original.description)
       setDescription(liveTask.description);
   });
-  const draft = { existing, original, line, description, edited };
+  const draft = {
+    existing,
+    original,
+    line,
+    description,
+    edited,
+    end: keptDraft.end,
+  };
   useKeptDraft(workspace, draft, (words) => keep(workspace, newTask(words)));
   /** Writes the draft to the store as one edit. False keeps the editor open. */
   async function saveEdit({ task, update }: ExistingTask) {
-    if (busy || !parsed || ambiguous) return false;
+    if (busy || !parsed || ambiguous || tooLong) return false;
     setFailure('');
     if ((timed || repeatRule) && !day) {
       setFailure('Set a deadline date.');
@@ -548,6 +547,7 @@ function TaskEditor({
             readOnly={saving}
             change={setDescription}
           />
+          <LengthNotes name={title} description={description} />
           {ambiguous && !hideChoices && (
             <Stack gap={1}>
               <span role="status">Choose a member</span>
@@ -582,15 +582,7 @@ function TaskEditor({
               </Stack>
             </Stack>
           )}
-          {parsed?.issues
-            .filter((issue) => issue.reason !== 'ambiguous_member')
-            .map((issue) => (
-              <p key={issue.start} className="text-secondary text-muted">
-                {issue.reason === 'invalid_repeat'
-                  ? 'The repeat rule has no deadline in this period.'
-                  : 'One part conflicts with another part.'}
-              </p>
-            ))}
+          <LineIssues issues={parsed?.issues ?? []} />
           {parserFailed && (
             <Notice
               tone="problem"
@@ -719,8 +711,6 @@ export function TaskComposer({
 export function TaskInlineEditor({
   task,
   taskZone,
-  drafts,
-  draftDescription,
   write,
   destinationOf,
   moved,
@@ -734,25 +724,13 @@ export function TaskInlineEditor({
   ...props
 }: Omit<
   ComponentProps<typeof TaskEditor>,
-  | 'initialDate'
-  | 'initialWords'
-  | 'workspaces'
-  | 'save'
-  | 'keep'
-  | 'existing'
-  | 'close'
+  'initialDate' | 'workspaces' | 'save' | 'keep' | 'existing' | 'close'
 > & {
   close: () => void;
   complete: (row: HTMLElement | undefined) => void;
   task: Task;
   /** The time zone of the task in the list: its assignee's, or its creator's. */
   taskZone: string;
-  /**
-   * Keeps the draft outside the editor, so a sync change that moves the row
-   * to another group and mounts a new editor keeps it.
-   */
-  drafts: { current: { key: string; draft: RowDraft } | null };
-  draftDescription: RefObject<DraftDescription | null>;
   write: (seen: Task, command: UpdateTaskInput['command']) => Promise<boolean>;
   /** The list that a saved task moves to, when it leaves this one. */
   destinationOf: (task: Task) => { label: string } | null | undefined;
@@ -765,10 +743,7 @@ export function TaskInlineEditor({
 }) {
   const key = task.workspaceId + task.id;
   const left = useRef(false);
-  const closed = useRef(false);
   function closeEditor(restoreFocus: boolean) {
-    closed.current = true;
-    drafts.current = null;
     if (!restoreFocus) {
       close();
       return;
@@ -799,16 +774,6 @@ export function TaskInlineEditor({
         focusTitle,
         selected,
         isDone,
-        draft: {
-          description: draftDescription,
-          read: () =>
-            drafts.current?.key === key ? drafts.current.draft : undefined,
-          write: (draft) => {
-            // React can run the last effect of the editor after it closes. A
-            // draft from it would give the next edit an old revision.
-            if (!closed.current) drafts.current = { key, draft };
-          },
-        },
         keep: (seen, fields) => write(seen, { kind: 'edit', fields }),
         update: async (seen, fields) => {
           const saved = await write(seen, {
@@ -845,7 +810,6 @@ export function TaskInlineEditor({
         },
       }}
       initialDate=""
-      initialWords={{ title: '', description: '' }}
       workspaces={[]}
       save={() => undefined}
       keep={async () => undefined}

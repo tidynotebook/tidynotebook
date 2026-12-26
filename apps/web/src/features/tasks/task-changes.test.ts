@@ -333,7 +333,7 @@ await test('quick changes of the steps each keep the one before', async () => {
     await device.changes.describe(described, () => ({
       description: 'a'.repeat(10_001),
     })),
-    'The description is too long. Remove some of its text.',
+    'The description can have 10,000 characters at most. Remove some of its text.',
   );
   assert.equal((await device.queue()).length, 2);
 });
@@ -341,13 +341,14 @@ await test('quick changes of the steps each keep the one before', async () => {
 await test('the undo of a move takes back the date, the repeat and the person', async () => {
   const due = { date: '2030-12-09' };
   const repeat = { ...daily.repeat, anchor: due.date } as const;
-  for (const [before, fields] of [
-    [task, { due }],
+  for (const [before, fields, back] of [
+    [task, { due }, { due: task.due }],
     [
       { ...task, due: null },
       { due, repeat },
+      { due: null, repeat: null },
     ],
-    [task, { assigneeId: 'kim' }],
+    [task, { assigneeId: 'kim' }, { assigneeId: task.assigneeId }],
   ] as const) {
     const device = await setUp([before]);
     const mutationId = 'c8b9ab0e-3bd2-4b3b-9d5c-0c0f5e0d8a11';
@@ -356,7 +357,9 @@ await test('the undo of a move takes back the date, the repeat and the person', 
       {
         kind: 'edit',
         fields: { title: 'Send it', ...fields },
-        ...('due' in fields && { nextOccurrenceId: daily.occurrenceId }),
+        ...('due' in fields && {
+          nextOccurrenceId: '0f0f8f5e-6a51-4d0b-8a57-3f4e6a3c1b22',
+        }),
       },
       { mutationId },
     );
@@ -371,14 +374,16 @@ await test('the undo of a move takes back the date, the repeat and the person', 
       command?.operation === 'updateTask' &&
         command.body.command.kind === 'edit' &&
         command.body.command.fields,
-      Object.fromEntries(
-        Object.keys(fields).map((key) => [
-          key,
-          before[key as keyof typeof fields],
-        ]),
-      ),
+      back,
     );
   }
+});
+
+await test('a move that adds the first time has no undo', async () => {
+  const device = await setUp([task]);
+  const fields = { due: { date: '2030-12-09', time: '09:00' } };
+  device.changes.moved({ task, fields, mutationId: 'edit' }, 'Upcoming');
+  assert.equal(device.shown[0]?.undo, undefined);
 });
 
 await test('the undo of a reopened task completes it again, one time', async () => {
