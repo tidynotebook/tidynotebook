@@ -121,7 +121,7 @@ import {
   otherSessionsEndedText,
   sessionFacts,
 } from '../../lib/sessions.ts';
-import { downloadAll, transferFailureMessage } from '../export/export.ts';
+import { useWorkspaceExport } from '../export/use-workspace-export.ts';
 import { DailyNoteSettingsFields } from '../daily-notes/daily-note-settings.tsx';
 import { TemplateSettingsFields } from '../templates/template-settings.tsx';
 import {
@@ -623,8 +623,11 @@ export function SettingsModal({
   readonly initial: string;
   /** The open section, or an empty string for the section list. */
   readonly value: string;
-  /** Opens one section, or the section list for an empty string. */
-  readonly onChoose: (page: string) => void;
+  /**
+   * Opens one section, or the section list for an empty string. `fromList`
+   * when the list was the whole screen, so Back goes to it.
+   */
+  readonly onChoose: (page: string, fromList?: boolean) => void;
   readonly onClose: () => void;
   readonly returnFocus: (() => void) | undefined;
   readonly onImport: (() => void) | undefined;
@@ -637,15 +640,12 @@ export function SettingsModal({
   );
   const session = useSession();
   const store = useLocalStore();
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
-  const [exportPart, setExportPart] = useState<{
-    workspaceId: string;
-    current: string;
-    next: string | null;
-  } | null>(null);
-  const workspaceExport =
-    exportPart?.workspaceId === workspaceId ? exportPart : null;
+  const {
+    isExporting,
+    problem: exportError,
+    part: workspaceExport,
+    start: startExport,
+  } = useWorkspaceExport(workspaceId);
   const nextExportPart = workspaceExport?.next ?? null;
   const [removing, setRemoving] = useState(false);
   const [actionHeaderTarget, setActionHeaderTarget] =
@@ -792,19 +792,6 @@ export function SettingsModal({
     )
       title.focus({ preventScroll: true });
   }, [focusScope, wideLayout, listLevel]);
-  async function startExport(part?: string): Promise<void> {
-    setExportError('');
-    setExporting(true);
-    try {
-      const next = await downloadAll(workspaceId, part);
-      if (part !== undefined)
-        setExportPart({ workspaceId, current: part, next });
-    } catch (failure: unknown) {
-      setExportError(transferFailureMessage(failure));
-    } finally {
-      setExporting(false);
-    }
-  }
   const closeSettings = (): void => {
     lastFocus.current = null;
     onClose();
@@ -877,7 +864,7 @@ export function SettingsModal({
               ? 'Includes your notes, images, tasks, reminders and completion history.'
               : 'If the download fails, download this part again.'
           }
-          disabled={exporting}
+          disabled={isExporting}
           onClick={() => {
             const useParts = session.account?.controls.planLimits !== undefined;
             void startExport(
@@ -890,14 +877,14 @@ export function SettingsModal({
             label="Next part"
             actionLabel="Download next part"
             help="Download the next part after the current file saves."
-            disabled={exporting}
+            disabled={isExporting}
             onClick={() => void startExport(nextExportPart)}
           />
         ) : workspaceExport !== null && workspaceExport.current !== 'start' ? (
           <SettingActionRow
             label="New export"
             actionLabel="Start a new export"
-            disabled={exporting}
+            disabled={isExporting}
             onClick={() => void startExport('start')}
           />
         ) : null}
@@ -1082,7 +1069,7 @@ export function SettingsModal({
                     data-settings-page="account"
                     aria-label={`Profile, ${profileName ? `${profileName}, ` : ''}${account.email ?? ''}`}
                     aria-current={isCurrentPage('account') ? 'page' : undefined}
-                    onClick={() => onChoose('account')}
+                    onClick={() => onChoose('account', !wideLayout)}
                     gap={3}
                     pad={2}
                     className={`${rowClassName({ layout: false, current: activePage?.path === 'account' })} ui-account-card w-full text-left rounded-md`}
@@ -1167,7 +1154,7 @@ export function SettingsModal({
                                     }).replace('ui-tree-row', '')}
                                     aria-current={current ? 'page' : undefined}
                                     onClick={() => {
-                                      onChoose(page.path);
+                                      onChoose(page.path, !wideLayout);
                                     }}
                                   >
                                     <span

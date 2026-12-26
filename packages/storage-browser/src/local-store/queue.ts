@@ -27,6 +27,7 @@ import {
   validateAcceptedFile,
   validateCheckpoint,
   validateQueueRow,
+  validateReceipt,
 } from '../migrations.ts';
 import { deletedFileTables, forgetUnlisted } from './deleted-words.ts';
 import { discardSave } from './discarded-work.ts';
@@ -57,6 +58,7 @@ import { renameUnsentNote } from './unsent-name.ts';
 export type QueueSlice = Pick<
   LocalStore,
   | 'pending'
+  | 'acceptedSaves'
   | 'queuedWorkspaces'
   | 'markSending'
   | 'noteFailedTry'
@@ -473,6 +475,46 @@ async function queuedWorkspaces(
   return [...new Set([...queued, ...lost])];
 }
 
+function pendingSaves(
+  { serverOrigin, db, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<readonly QueueEntry[]> {
+  return guard('reading the queue', () =>
+    db.transaction('r', tables.queue, async () => {
+      const range = partitionRange(serverOrigin, accountId, workspaceId);
+      const rows: unknown[] = await tables.queue
+        .where('[serverOrigin+accountId+workspaceId+sequence]')
+        .between(range.lower, range.upper, true, true)
+        .toArray();
+      return rows.map((row: unknown) => validateQueueRow(row)).map(entryOf);
+    }),
+  );
+}
+
+function acceptedSaves(
+  { serverOrigin, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  mutationIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  return guard('reading the accepted saves', async () => {
+    const rows: unknown[] = await tables.receipts.bulkGet(
+      mutationIds.map((id): [string, string, string, string] => [
+        serverOrigin,
+        accountId,
+        workspaceId,
+        id,
+      ]),
+    );
+    return new Set(
+      rows.flatMap((row) =>
+        row === undefined ? [] : [validateReceipt(row).mutationId],
+      ),
+    );
+  });
+}
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -613,21 +655,9 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   };
 
   return {
-    pending(
-      accountId: string,
-      workspaceId: string,
-    ): Promise<readonly QueueEntry[]> {
-      return guard('reading the queue', () =>
-        db.transaction('r', tables.queue, async () => {
-          const range = partitionRange(serverOrigin, accountId, workspaceId);
-          const rows: unknown[] = await tables.queue
-            .where('[serverOrigin+accountId+workspaceId+sequence]')
-            .between(range.lower, range.upper, true, true)
-            .toArray();
-          return rows.map((row: unknown) => validateQueueRow(row)).map(entryOf);
-        }),
-      );
-    },
+    pending: pendingSaves.bind(null, ctx),
+
+    acceptedSaves: acceptedSaves.bind(null, ctx),
 
     queuedWorkspaces: queuedWorkspaces.bind(null, ctx),
 

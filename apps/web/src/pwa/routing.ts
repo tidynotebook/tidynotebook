@@ -122,6 +122,18 @@ export function isServerFailure(status: number): boolean {
 }
 
 /**
+ * Whether a browser opens its own error page when navigation preload fails.
+ *
+ * Firefox does this also when the worker answers with the page of the device,
+ * so the application does not open while the server is down. The name of the
+ * browser decides, because the fault shows only in a navigation that fails and
+ * a worker cannot make one. Firefox on iOS has another engine and another name.
+ */
+export function dropsPageOfFailedPreload(userAgent: string): boolean {
+  return /\bFirefox\//.test(userAgent);
+}
+
+/**
  * The answer that navigation preload already started, or `null`.
  *
  * A controlled navigation waits for the worker to start before its request

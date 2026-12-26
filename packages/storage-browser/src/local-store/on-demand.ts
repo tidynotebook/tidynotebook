@@ -94,6 +94,9 @@ function queueOnDemand(ctx: LocalStoreContext): QueueSlice {
     async pending(...args) {
       return (await load()).pending(...args);
     },
+    async acceptedSaves(...args) {
+      return (await load()).acceptedSaves(...args);
+    },
     async queuedWorkspaces(...args) {
       return (await load()).queuedWorkspaces(...args);
     },

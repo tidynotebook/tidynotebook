@@ -18,7 +18,6 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { formatPaletteRows } from '../../lib/format-toolbar.ts';
 import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
-import { downloadNote, transferFailureMessage } from '../export/export.ts';
 import { useNoteCopies } from '../share-note/use-note-copies.tsx';
 import { duplicateNote } from '../notes/duplicate-note.ts';
 import { useDeleteNotice } from '../trash/delete-notice-context.ts';
@@ -166,11 +165,6 @@ export function useNoteCommands({
       duplicate,
       makeTask: makeTask.run,
       attachImage: () => fileInputRef.current?.click(),
-      exportMarkdown: () => {
-        void downloadNote(workspaceId, fileId).catch((failure: unknown) => {
-          setNotice(transferFailureMessage(failure));
-        });
-      },
       ...copies.actions,
       copyMarkdown: copy.run,
       publish: () => onPublish?.(),
@@ -193,7 +187,6 @@ export function useNoteCommands({
     }),
     [
       fileId,
-      workspaceId,
       deleteAndLeave,
       duplicate,
       onMoveToFolder,
@@ -204,7 +197,6 @@ export function useNoteCommands({
       headingLinks.action,
       makeTask.run,
       insertTemplate,
-      setNotice,
       viewRef,
     ],
   );
