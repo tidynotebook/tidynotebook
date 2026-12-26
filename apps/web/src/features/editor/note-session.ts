@@ -220,13 +220,18 @@ function leaveNameField(
 /**
  * Writes what the end of a page dropped, when the page comes back. The copy of
  * a name can move the note past the version of this editor, and then its next
- * name is lost.
+ * name is lost. A version that waited for a quiet time has lost its timer, so
+ * the words would stay on this device until the next key.
  */
 function writeDroppedWork(
+  { sequence }: OpenNote,
+  { openedSequence }: NoteSource,
+  work: NoteWork,
   facts: NoteSaveFacts,
   save: () => Promise<void>,
 ): void {
-  if (facts.unwritten()) void save();
+  const held = work.versionedSequence() ?? openedSequence;
+  if (facts.unwritten() || sequence.current > held) void save();
 }
 
 /** Drops the work that waits for a quiet time. */
@@ -405,7 +410,7 @@ export function createNoteSession<Token>({
       leaveNameField(latest(), name, work, changed);
       leavePageNow(latest(), name, work, isCached ? noFlush : flush, true);
     },
-    comeBack: () => writeDroppedWork(facts, save),
+    comeBack: () => writeDroppedWork(note, latest(), work, facts, save),
     stopWaiting: () => stopWaitingWork(documentWork, left),
     /**
      * Opens the note for writes. The answer leaves the note: it writes the

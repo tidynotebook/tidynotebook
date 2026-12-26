@@ -23,6 +23,15 @@
         viewport.content += ', maximum-scale=1';
       }
     </script>
+    <script>
+      // The database library closes its connection in `pagehide`. This listener
+      // is older than each module, so the editor writes its last words first.
+      window.addEventListener('pagehide', function (event) {
+        window.dispatchEvent(
+          new CustomEvent('notesapp:page-end', { detail: event }),
+        );
+      });
+    </script>
     <meta name="theme-color" content="__TIDYNOTEBOOK_THEME_COLOUR__" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link

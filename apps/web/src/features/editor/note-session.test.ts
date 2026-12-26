@@ -1731,3 +1731,23 @@ await test('a page that can come back starts no write of more than one step', as
   await settle();
   assert.equal(log.includes('version More'), true);
 });
+
+await test('a page that comes back makes the version that waited for a quiet time', async () => {
+  const { session, type, clock, versions } = openNote();
+  await settle();
+  type('More');
+  await clock.pass(1000);
+  await settle();
+  assert.equal(session.facts.unwritten(), false);
+  assert.equal(versions.length, 0);
+  session.endPage(true);
+  session.comeBack();
+  await settle();
+  assert.deepEqual(
+    versions.map(({ text }) => text),
+    ['More'],
+  );
+  session.comeBack();
+  await clock.pass(60_000);
+  assert.equal(versions.length, 1);
+});
