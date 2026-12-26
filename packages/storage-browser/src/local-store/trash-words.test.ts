@@ -145,40 +145,6 @@ async function device(t: TestContext) {
     );
     await store.activateSnapshot('token');
   };
-  /** Sends the first save. The result brings the answer of the server. */
-  const sent = async (cursor: string): Promise<() => Promise<void>> => {
-    const [entry] = await store.pending(...place);
-    const revision = entry?.input.revisions[0];
-    assert.ok(entry && revision);
-    const { mutationId } = entry.input;
-    await store.markSending('me', mutationId, 'digest');
-    const accepted: AcceptedChangeset = {
-      mutationId,
-      revisionIds: [revision.id],
-      cursor,
-      revisions: [
-        {
-          revisionId: revision.id,
-          fileId: 'note',
-          parents: ['head'],
-          path: 'Plan.md',
-          deleted: revision.deleted,
-          digest: '',
-          size: 0,
-          actorAccountId: 'me',
-          serverTime: '2026-12-26T10:00:00.000Z',
-          message: null,
-          epoch: 1,
-          acceptedState: null,
-          merged: false,
-        },
-      ],
-      superseded: [],
-    };
-    return async () => {
-      await store.acknowledge('me', [accepted]);
-    };
-  };
   /** Another device moves the note to Trash, or restores it. */
   const feed = (
     revisionId: string,
@@ -196,7 +162,6 @@ async function device(t: TestContext) {
     feedAll,
     leaveOut,
     asEarlier,
-    sent,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
       const cached = await from.readCachedNote(...note);
@@ -768,10 +733,11 @@ await test('a restore that waits keeps the note in the list', async (t) => {
 await test('the late answer to a deletion takes a note off the list that an earlier version downloaded without it', async (t) => {
   const d = await device(t);
   await d.store.trashFiles(...place, ['note']);
-  const answer = await d.sent('4');
+  const [deletion] = await d.store.pending(...place);
+  assert.ok(deletion);
   await d.leaveOut('5');
   await d.asEarlier({ isLeftOut: false });
-  await answer();
+  await d.store.acknowledge('me', [answer(deletion, '4', true)]);
   assert.deepEqual(await d.store.listAcceptedFiles(...place), []);
 });
 
@@ -828,9 +794,8 @@ await test('a note stays in the list when a server that was restored gives its c
   const d = await device(t);
   const from = await d.store.readCursor(...place);
   assert.ok(await d.store.applyRemoteChanges(...place, [], '100', from));
-  await d.save('Text mine');
-  const answer = await d.sent('61');
-  await answer();
+  const save = await d.save('Text mine');
+  await d.store.acknowledge('me', [answer(save, '61', false)]);
   const cached = await d.store.readCachedNote(...note);
   assert.equal(cached?.deleted, false);
   assert.equal(cached.text, 'Text mine');
