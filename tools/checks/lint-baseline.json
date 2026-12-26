@@ -640,18 +640,6 @@
       "size": 551
     },
     {
-      "rule": "complexity",
-      "file": "apps/web/src/features/tasks/reminders.tsx",
-      "match": "function `AddReminder`",
-      "size": 29
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/tasks/reminders.tsx",
-      "match": "function `AddReminder`",
-      "size": 187
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/repeat-fields.tsx",
       "match": "function `RepeatFields`",

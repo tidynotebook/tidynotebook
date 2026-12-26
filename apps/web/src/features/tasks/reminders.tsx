@@ -19,6 +19,7 @@ import {
   FieldValue,
   Grid,
   Inline,
+  Notice,
   PlusIcon,
   Picker,
   Segment,
@@ -32,7 +33,15 @@ import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 import { TaskFieldRow } from './task-choices.tsx';
 import { TaskCalendar } from './task-calendar.tsx';
 import { laterTimes, remindersToRepeat } from './remind-again.ts';
-import { absoluteReminderTime, timeBeforeDeadline } from './reminder-time.ts';
+import { useTaskParser } from './parser.ts';
+import {
+  absoluteReminderTime,
+  clockTime,
+  firstBefore,
+  reminderProblem,
+  remindersByTime,
+  timeBeforeDeadline,
+} from './reminder-time.ts';
 
 /** Answers whether the change was saved. */
 type Write = (command: UpdateTaskInput['command']) => Promise<boolean>;
@@ -61,13 +70,12 @@ function reminderLabel(
 }
 
 type ReminderFields = {
-  due: TaskDue | null;
+  task: Task;
   zone: string;
-  occurrenceId: string;
   save: (value: TaskReminder) => Promise<unknown>;
 };
 
-function ReminderButton({ due, zone, occurrenceId, save }: ReminderFields) {
+function ReminderButton(fields: ReminderFields) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -90,24 +98,159 @@ function ReminderButton({ due, zone, occurrenceId, save }: ReminderFields) {
         Add reminder
       </Button>
       {open && (
-        <AddReminder
-          id={id}
-          anchor={anchor}
-          due={due}
-          zone={zone}
-          occurrenceId={occurrenceId}
-          save={save}
-          close={close}
-        />
+        <AddReminder {...fields} id={id} anchor={anchor} close={close} />
       )}
     </>
   );
 }
 
-function AddReminder({
+type NewReminder =
+  | Omit<Extract<TaskReminder, { kind: 'relative' }>, 'id'>
+  | Omit<Extract<TaskReminder, { kind: 'absolute' }>, 'id'>;
+
+/** What the person chose for a time before the deadline. */
+type Before = { offset: string; amount: string; unit: string };
+/** What the person chose for a fixed time, as it is in the fields. */
+type Moment = { date: string; time: string };
+
+function minutesOf({ offset, amount, unit }: Before): number | undefined {
+  if (offset !== 'custom') return Number(offset);
+  const minutes = Number(amount) * (unit === 'hours' ? 60 : 1);
+  return amount && Number.isInteger(minutes) && minutes >= 0 && minutes <= 40320
+    ? minutes
+    : undefined;
+}
+
+function TimeBefore({
+  id,
   due,
   zone,
-  occurrenceId,
+  before,
+  minutes,
+  change,
+}: {
+  id: string;
+  due: TaskDue | null;
+  zone: string;
+  before: Before;
+  minutes: number | undefined;
+  change: (before: Before) => void;
+}) {
+  const { offset, amount, unit } = before;
+  function comesAt(minutes: number) {
+    const at = due ? timeBeforeDeadline(due, minutes, zone) : null;
+    if (!at) return undefined;
+    const time = 'offset' in at ? at.time + ' ' + at.offset : at.time;
+    return at.date === due?.date ? time : dayLabel(at.date) + ', ' + time;
+  }
+  return (
+    <>
+      <Stack
+        gap={0}
+        role="menu"
+        aria-label="Time before the deadline"
+        onKeyDown={(event) => moveTaskChoiceFocus(event, event.currentTarget)}
+      >
+        {[
+          ...[0, 10, 60, 1440].map((value) => ({
+            id: String(value),
+            label: offsetLabel(value),
+            hint: comesAt(value),
+          })),
+          {
+            id: 'custom',
+            label: 'Custom',
+            hint:
+              offset === 'custom' && minutes !== undefined
+                ? comesAt(minutes)
+                : undefined,
+          },
+        ].map((item) => (
+          <ChoiceRow
+            key={item.id}
+            item={{
+              ...item,
+              selected: offset === item.id,
+              onSelect: () => change({ ...before, offset: item.id }),
+            }}
+          />
+        ))}
+      </Stack>
+      {offset === 'custom' && (
+        <Grid gap={2} className="grid-cols-2">
+          <TextField
+            id={id + '-minutes'}
+            label="Amount before"
+            inputType="number"
+            value={amount}
+            onChange={(amount) => change({ ...before, amount })}
+          />
+          <SelectField
+            id={id + '-unit'}
+            label="Unit"
+            value={unit}
+            onChange={(unit) => change({ ...before, unit })}
+            options={[
+              { value: 'minutes', label: 'Minutes' },
+              { value: 'hours', label: 'Hours' },
+            ]}
+          />
+        </Grid>
+      )}
+    </>
+  );
+}
+
+function FixedTime({
+  id,
+  now,
+  zone,
+  moment,
+  time,
+  change,
+}: {
+  id: string;
+  now: number;
+  zone: string;
+  moment: Moment;
+  /** The time of the field in 24 hours, or nothing. */
+  time: string | undefined;
+  change: (moment: Moment) => void;
+}) {
+  const { date } = moment;
+  const typed = moment.time.trim();
+  return (
+    <Stack gap={2}>
+      <Inline gap={2} justify="between" className="text-body">
+        <span className="text-label">Date</span>
+        <span aria-live="polite">
+          {date ? dayLabel(date) : 'Choose a date'}
+        </span>
+      </Inline>
+      <TaskCalendar
+        now={now}
+        zone={zone}
+        date={date}
+        change={(date) => change({ ...moment, date })}
+      />
+      <TextField
+        id={id + '-time'}
+        label="Time"
+        placeholder="HH:MM"
+        value={moment.time}
+        hint={time === typed ? undefined : time}
+        error={
+          typed && !time ? 'Enter a time, such as 5pm or 13:30.' : undefined
+        }
+        onChange={(time) => change({ ...moment, time })}
+      />
+    </Stack>
+  );
+}
+
+function AddReminder({
+  task,
+  zone,
   save,
   close,
   id,
@@ -117,49 +260,44 @@ function AddReminder({
   id: string;
   anchor: RefObject<HTMLButtonElement | null>;
 }) {
+  const { due } = task;
+  const [now, setNow] = useState(Date.now);
+  const problemOf = (fields: NewReminder, at: number) =>
+    reminderProblem({ ...fields, id: '' }, task, zone, at);
   const [kind, setKind] = useState(due?.time ? 'relative' : 'absolute');
-  const [offset, setOffset] = useState('60');
-  const [custom, setCustom] = useState('');
-  const [date, setDate] = useState(due?.date ?? '');
-  const [now] = useState(Date.now);
-  const [time, setTime] = useState(due?.time ?? '09:00');
-  const [busy, setBusy] = useState(false);
-  const [unit, setUnit] = useState('minutes');
-  const minutes =
-    offset === 'custom'
-      ? custom && String(Number(custom) * (unit === 'hours' ? 60 : 1))
-      : offset;
-  const relativeValid =
-    !!due?.time &&
-    minutes !== '' &&
-    Number.isInteger(Number(minutes)) &&
-    Number(minutes) >= 0 &&
-    Number(minutes) <= 40320;
-  const absolute = absoluteReminderTime(
-    date || floatingTimeAt(now, zone).date,
-    time,
+  const [before, setBefore] = useState<Before>(() =>
+    firstBefore(task, zone, now),
   );
-  const fields =
+  const [moment, setMoment] = useState<Moment>({
+    date: due?.date ?? '',
+    time: due?.time ?? '09:00',
+  });
+  const { parser } = useTaskParser();
+  const minutes = due?.time ? minutesOf(before) : undefined;
+  const time = clockTime(moment.time, parser);
+  const day = moment.date || floatingTimeAt(now, zone).date;
+  const absolute = time && absoluteReminderTime(day, time);
+  const [busy, setBusy] = useState(false);
+  const fields: NewReminder | undefined =
     kind === 'relative'
-      ? relativeValid
-        ? { kind: 'relative' as const, minutes: Number(minutes) }
-        : undefined
-      : date && absolute
+      ? minutes === undefined
+        ? undefined
+        : { kind: 'relative', minutes }
+      : moment.date && absolute
         ? {
-            kind: 'absolute' as const,
+            kind: 'absolute',
             ...absolute,
-            occurrenceId,
+            occurrenceId: task.occurrenceId,
             spent: false,
           }
         : undefined;
-  function firesAt(before: number) {
-    const at = due ? timeBeforeDeadline(due, before, zone) : null;
-    if (!at) return null;
-    const time = 'offset' in at ? at.time + ' ' + at.offset : at.time;
-    return at.date === due?.date ? time : dayLabel(at.date) + ', ' + time;
-  }
+  const problem = fields && problemOf(fields, now);
   async function add() {
     if (!fields || busy) return;
+    // The form can be open for a long time.
+    const pressed = Date.now();
+    setNow(pressed);
+    if (problemOf(fields, pressed)) return;
     setBusy(true);
     try {
       await save({ ...fields, id: generateUUID() });
@@ -181,7 +319,7 @@ function AddReminder({
           </Button>
           <Button
             size="compact"
-            disabled={!fields || busy}
+            disabled={!fields || !!problem || busy}
             onClick={() => void add()}
           >
             Add reminder
@@ -206,87 +344,25 @@ function AddReminder({
           </Segment>
         </SegmentedControl>
         {kind === 'relative' ? (
-          <>
-            <Stack
-              gap={0}
-              role="menu"
-              aria-label="Time before the deadline"
-              onKeyDown={(event) =>
-                moveTaskChoiceFocus(event, event.currentTarget)
-              }
-            >
-              {[
-                ...[0, 10, 60, 1440].map((value) => ({
-                  id: String(value),
-                  label: offsetLabel(value),
-                  hint: firesAt(value),
-                })),
-                {
-                  id: 'custom',
-                  label: 'Custom',
-                  hint:
-                    offset === 'custom' && relativeValid
-                      ? firesAt(Number(minutes))
-                      : null,
-                },
-              ].map(({ id: value, label, hint }) => (
-                <ChoiceRow
-                  key={value}
-                  item={{
-                    id: value,
-                    label,
-                    hint: hint ?? undefined,
-                    selected: offset === value,
-                    onSelect: () => setOffset(value),
-                  }}
-                />
-              ))}
-            </Stack>
-            {offset === 'custom' && (
-              <Grid gap={2} className="grid-cols-2">
-                <TextField
-                  id={id + '-minutes'}
-                  label="Amount before"
-                  inputType="number"
-                  value={custom}
-                  onChange={setCustom}
-                />
-                <SelectField
-                  id={id + '-unit'}
-                  label="Unit"
-                  value={unit}
-                  onChange={setUnit}
-                  options={[
-                    { value: 'minutes', label: 'Minutes' },
-                    { value: 'hours', label: 'Hours' },
-                  ]}
-                />
-              </Grid>
-            )}
-          </>
+          <TimeBefore
+            id={id}
+            due={due}
+            zone={zone}
+            before={before}
+            minutes={minutes}
+            change={setBefore}
+          />
         ) : (
-          <Stack gap={2}>
-            <Inline gap={2} justify="between" className="text-body">
-              <span className="text-label">Date</span>
-              <span aria-live="polite">
-                {date ? dayLabel(date) : 'Choose a date'}
-              </span>
-            </Inline>
-            <TaskCalendar now={now} zone={zone} date={date} change={setDate} />
-            <TextField
-              id={id + '-time'}
-              label="Time"
-              placeholder="HH:MM"
-              value={time}
-              error={
-                time.trim() && !absolute
-                  ? 'Enter a 24-hour time, such as 13:30.'
-                  : undefined
-              }
-              onChange={setTime}
-            />
-          </Stack>
+          <FixedTime
+            id={id}
+            now={now}
+            zone={zone}
+            moment={moment}
+            time={time}
+            change={setMoment}
+          />
         )}
+        {problem && <Notice compact message={problem} />}
       </Stack>
     </Picker>
   );
@@ -370,8 +446,20 @@ export function TaskReminders({
   readOnly: boolean;
   write: Write;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  function remove(id: string, button: HTMLButtonElement) {
+    const buttons = Array.from(
+      box.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-remove-reminder], [aria-haspopup="dialog"]',
+      ) ?? [],
+    );
+    const at = buttons.indexOf(button);
+    // The button goes away, so the focus stays with the reminders.
+    (buttons[at + 1] ?? buttons[at - 1])?.focus();
+    void write({ kind: 'removeReminder', id });
+  }
   return (
-    <>
+    <div ref={box}>
       {readOnly && task.reminders.length === 0 && (
         <TaskFieldRow label="Reminders">
           <Inline gap={2} padX={2}>
@@ -379,7 +467,7 @@ export function TaskReminders({
           </Inline>
         </TaskFieldRow>
       )}
-      {task.reminders.map((reminder, index) => {
+      {remindersByTime(task, zone, automaticMinutes).map((reminder, index) => {
         const instant = reminderInstant(task, reminder, zone, automaticMinutes);
         const at = instant === null ? null : floatingTimeAt(instant, zone);
         const when =
@@ -407,8 +495,9 @@ export function TaskReminders({
                   iconSize="row"
                   icon={<CloseIcon />}
                   label={'Remove reminder, ' + label}
-                  onClick={() =>
-                    void write({ kind: 'removeReminder', id: reminder.id })
+                  data-remove-reminder
+                  onClick={({ currentTarget }) =>
+                    remove(reminder.id, currentTarget)
                   }
                 />
               )}
@@ -421,9 +510,8 @@ export function TaskReminders({
           label={task.reminders.length === 0 ? 'Reminders' : undefined}
         >
           <ReminderButton
-            due={task.due}
+            task={task}
             zone={zone}
-            occurrenceId={task.occurrenceId}
             save={(reminder) => write({ kind: 'addReminder', reminder })}
           />
         </TaskFieldRow>
@@ -437,6 +525,6 @@ export function TaskReminders({
           write={write}
         />
       )}
-    </>
+    </div>
   );
 }

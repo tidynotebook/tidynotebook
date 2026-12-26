@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { loadTaskParser } from '@tidynotebook/core';
 
-type Parser = Awaited<ReturnType<typeof loadTaskParser>>;
+export type TaskParser = Awaited<ReturnType<typeof loadTaskParser>>;
 
-let loadedParser: Parser | null = null;
+let loadedParser: TaskParser | null = null;
 
-async function loadParser(): Promise<Parser> {
+async function loadParser(): Promise<TaskParser> {
   loadedParser = await loadTaskParser();
   return loadedParser;
 }
@@ -15,10 +15,13 @@ export async function prepareTaskParser(): Promise<void> {
   await loadParser();
 }
 
-export const loadedTaskParser = (): Parser | null => loadedParser;
+export const loadedTaskParser = (): TaskParser | null => loadedParser;
 
-export function useTaskParser(): { parser: Parser | null; failed: boolean } {
-  const [parser, setParser] = useState<Parser | null>(loadedParser);
+export function useTaskParser(): {
+  parser: TaskParser | null;
+  failed: boolean;
+} {
+  const [parser, setParser] = useState<TaskParser | null>(loadedParser);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (loadedParser) {
