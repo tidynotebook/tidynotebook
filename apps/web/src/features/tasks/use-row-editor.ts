@@ -47,6 +47,8 @@ export function useRowEditor(
   groups: TaskGroups,
   { editors, drafts }: ReturnType<typeof useEditors>,
   place: TaskPlace,
+  /** Whether the person can still change the task. */
+  mayEdit: (task: Task) => boolean,
 ) {
   const [edit, setEdit] = useState<RowEdit | null>(null);
   const description = useRef<DraftDescription | null>(null);
@@ -76,7 +78,7 @@ export function useRowEditor(
     description,
     /** The groups with the edited row in the place where its edit started. */
     groups:
-      edit?.anchor !== undefined && editors
+      edit?.anchor !== undefined && editors && mayEdit(edit.task)
         ? editors.keepEditedRow(groups, edit.anchor, editRowKey)
         : groups,
     start: (task: Task, focusTitle = true) => {

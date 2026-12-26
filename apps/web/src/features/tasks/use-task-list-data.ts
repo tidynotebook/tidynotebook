@@ -45,7 +45,7 @@ export function useTaskListData({
   const { known, ...shown } = useTaskRows({
     list: list.id,
     tasks: scope.tasks,
-    completions: view.completions,
+    completions: scope.completions,
     older: history?.items,
     attempts: feedback.attempts,
     account: accountId,

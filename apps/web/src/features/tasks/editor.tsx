@@ -105,6 +105,15 @@ type SaveNewTask = (
   instant: number,
 ) => void;
 
+/** Why a new task cannot go to the chosen workspace of a form with a choice. */
+const workspaceProblem = (
+  workspaces: readonly { id: string }[],
+  chosen: string,
+) =>
+  workspaces.length > 0 && !workspaces.some(({ id }) => id === chosen)
+    ? 'You cannot add a task to this workspace. Choose another one.'
+    : '';
+
 function TaskEditor({
   accountId,
   deviceId,
@@ -324,15 +333,15 @@ function TaskEditor({
     newTaskBody({ deviceId, occurrenceId, ...words, ...facts });
   async function add() {
     if (!parsed || !canAdd) return;
-    setFailure('');
     if (existing) {
       if (await saveEdit(existing)) close(true);
       return;
     }
-    if ((timed || repeatRule) && !day) {
-      setFailure('Set a deadline date.');
-      return;
-    }
+    const problem =
+      workspaceProblem(workspaces, workspace) ||
+      ((timed || repeatRule) && !day && 'Set a deadline date.');
+    setFailure(problem || '');
+    if (problem) return;
     const body = newTask({ title: parsed.title, description });
     save(workspace, body, { line, description }, words.readAt);
   }

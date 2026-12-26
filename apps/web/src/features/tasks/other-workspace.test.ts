@@ -6,7 +6,12 @@ import { act, createElement, useContext, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { configureClient, type Workspace } from '@tidynotebook/api-client';
 import { floatingTimeAt, type Task } from '@tidynotebook/core';
-import type { LocalStore } from '@tidynotebook/sync';
+import { FrameSideTarget } from '@tidynotebook/ui';
+import type {
+  LocalChange,
+  LocalStore,
+  TaskQueueEntry,
+} from '@tidynotebook/sync';
 import { SessionContext } from '../../app/session-context.ts';
 import { StoreContext } from '../../app/store-context.ts';
 import { WorkspaceContext } from '../../app/workspace-context.ts';
@@ -22,6 +27,7 @@ for (const [name, value] of Object.entries({
   sessionStorage: page.sessionStorage,
   CSS: page.CSS,
   Event: page.Event,
+  KeyboardEvent: page.KeyboardEvent,
   Node: page.Node,
   Element: page.Element,
   HTMLElement: page.HTMLElement,
@@ -62,7 +68,7 @@ const taskOf = (id: string, workspaceId: string): Task => ({
   trashToken: null,
   createdAt: '2026-01-05T10:00:00.000Z',
 });
-const tasks = [
+const allTasks = [
   taskOf('Apple', 'alpha'),
   taskOf('Berry', 'beta'),
   taskOf('Grape', 'gamma'),
@@ -79,18 +85,45 @@ async function openToday(t: TestContext) {
     Response.json({ status: 503, title: 'No answer' }, { status: 503 }),
   );
   configureClient('https://notes.example.test', undefined);
+  let tasks = allTasks;
+  const queue: (TaskQueueEntry & { workspaceId: string })[] = [];
+  const listeners = new Set<(change: LocalChange) => void>();
+  const tell = (accountId: string, workspaceId: string) => {
+    for (const listener of listeners)
+      listener({ accountId, workspaceId, fileId: null, kind: 'queue' });
+  };
   const fake: unknown = {
     deviceId: 'device',
-    subscribe: () => () => undefined,
+    subscribe: (listener: (change: LocalChange) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     readCursor: () => Promise.resolve(null),
     tasks: {
       readView: (_account: string, workspaceId: string) =>
         Promise.resolve({
           tasks: tasks.filter((task) => task.workspaceId === workspaceId),
           completions: [],
-          queue: [],
+          queue: queue.filter((entry) => entry.workspaceId === workspaceId),
           source: 'synced',
         }),
+      enqueue: (
+        accountId: string,
+        workspaceId: string,
+        command: TaskQueueEntry['command'],
+      ) => {
+        queue.push({
+          workspaceId,
+          command,
+          mutationId: String(queue.length),
+          sequence: queue.length,
+          refusal: null,
+          digest: '',
+          conflicts: [],
+        });
+        tell(accountId, workspaceId);
+        return Promise.resolve();
+      },
     },
   };
   assert.ok(isStore(fake));
@@ -153,7 +186,11 @@ async function openToday(t: TestContext) {
             null,
             createElement(Route, {
               path: '/w/:workspaceId/tasks/:list/:taskId?',
-              element: createElement(TasksView),
+              element: createElement(
+                FrameSideTarget.Provider,
+                { value: { element: side, overlay: false, visible: true } },
+                createElement(TasksView),
+              ),
             }),
           ),
           createElement(Place),
@@ -161,6 +198,7 @@ async function openToday(t: TestContext) {
       ),
     );
   }
+  const side = document.body.appendChild(document.createElement('div'));
   const root = createRoot(
     document.body.appendChild(document.createElement('div')),
   );
@@ -190,6 +228,18 @@ async function openToday(t: TestContext) {
         await settled();
       }),
     address: () => address,
+    /** The server took the completions, so no list has these tasks. */
+    answer: () => {
+      const done = new Set(
+        queue
+          .splice(0)
+          .flatMap(({ command }) =>
+            'taskId' in command ? [command.taskId] : [],
+          ),
+      );
+      tasks = tasks.filter(({ id }) => !done.has(id));
+      tell('me', 'beta');
+    },
   };
 }
 
@@ -220,4 +270,36 @@ await test('the other rows stay when the person loses a workspace', async (t) =>
   assert.ok(list.row('gammaGrape') === null);
   assert.ok(list.row('betaBerry') === berry);
   assert.ok(gone.length > 0 && !gone.includes(true));
+});
+
+await test('after a completion the next task of the list is open', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await list.step(() => list.row('betaBerry')?.click());
+  assert.equal(list.address(), '/w/alpha/tasks/today/Berry?of=beta');
+  await list.step(() =>
+    list.row('betaBerry')?.querySelector('button')?.click(),
+  );
+  await list.step(list.answer);
+  assert.ok(list.row('betaBerry'), 'the row stays until its motion ends');
+  for (let turn = 0; turn < 40 && list.address().includes('Berry'); turn += 1)
+    await list.step(() => t.mock.timers.tick(100));
+  assert.equal(list.address(), '/w/alpha/tasks/today/Grape?of=gamma');
+});
+
+await test('a task of a lost workspace leaves the list during its edit', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  await list.step(() => {
+    const row = list.row('gammaGrape');
+    row?.focus();
+    row?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F2', bubbles: true }),
+    );
+  });
+  assert.ok(document.getElementById('task-edit-title'));
+  await list.show('alpha', 'beta');
+  assert.ok(document.getElementById('task-edit-title') === null);
+  assert.ok(list.row('gammaGrape') === null);
 });

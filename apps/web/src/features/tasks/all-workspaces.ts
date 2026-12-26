@@ -3,7 +3,7 @@ import {
   type ListTasksData,
   type Workspace,
 } from '@tidynotebook/api-client';
-import type { Task } from '@tidynotebook/core';
+import type { Task, TaskCompletion } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 
@@ -13,9 +13,40 @@ export type RemoteList = NonNullable<
 
 export type WorkspacesPage = {
   tasks: readonly Task[];
+  /** The completions since the list opened. */
+  completions: readonly TaskCompletion[];
   refusals: readonly { workspaceId: string; count: number }[];
   unapplied: ReadonlyMap<string, ReturnType<typeof unappliedTaskChecks>>;
 };
+
+/**
+ * Keeps the tasks that the person completed in an open list. The page of the
+ * list has no completed task, so without this a task is gone at the answer of
+ * the server, before its row leaves and before the next task opens.
+ */
+function keepCompleted() {
+  const kept = new Map<string, { task: Task; completion: TaskCompletion }>();
+  return (tasks: readonly Task[], completions: readonly TaskCompletion[]) => {
+    const now = new Map(tasks.map((task) => [task.id, task]));
+    for (const completion of completions) {
+      const task = now.get(completion.taskId);
+      if (task) kept.set(completion.id, { task, completion });
+    }
+    for (const [id, { task, completion }] of kept) {
+      const current = now.get(task.id);
+      if (
+        current?.state === 'open' &&
+        current.occurrenceId === completion.occurrenceId
+      )
+        kept.delete(id);
+      else if (!current && task.state === 'completed') now.set(task.id, task);
+    }
+    return {
+      tasks: [...now.values()],
+      completions: Array.from(kept.values(), ({ completion }) => completion),
+    };
+  };
+}
 
 /**
  * Shows one task list of every other workspace until `signal` aborts: the
@@ -42,6 +73,7 @@ export function watchAllWorkspaces({
 }): void {
   if (signal.aborted) return;
   let generation = 0;
+  const withCompleted = keepCompleted();
   async function read() {
     const pass = ++generation;
     const pages = await Promise.all(
@@ -65,15 +97,21 @@ export function watchAllWorkspaces({
           );
           return {
             tasks: view.tasks,
+            completions: view.completions,
             workspaceId: space.workspaceId,
             count: queue.filter((entry) => entry.refusal !== null).length,
             unapplied: unappliedTaskChecks(queue),
           };
         }),
     );
+    // A later read can start first, and it can miss a completion of this one.
+    const shown = withCompleted(
+      pages.flatMap(({ tasks }) => tasks),
+      pages.flatMap(({ completions }) => completions),
+    );
     if (!signal.aborted && pass === generation)
       show({
-        tasks: pages.flatMap(({ tasks }) => tasks),
+        ...shown,
         refusals: pages.flatMap(({ workspaceId, count }) =>
           count ? [{ workspaceId, count }] : [],
         ),
