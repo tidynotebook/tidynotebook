@@ -66,7 +66,31 @@ export type NoteLoadStatus =
        * the document did not come from this device.
        */
       readonly unversioned?: boolean | undefined;
+      /**
+       * Whether the server answered before the store of this device opened. A
+       * draft on this device is then unknown, so an editor waits for the read
+       * of the store.
+       */
+      readonly isPreview?: boolean | undefined;
     };
+
+type ReadyStatus = Extract<NoteLoadStatus, { kind: 'ready' }>;
+
+/** The status that shows an editor, or `null` for every other screen. */
+export const editorStatus = (status: NoteLoadStatus): ReadyStatus | null =>
+  status.kind === 'ready' && status.recovery === undefined ? status : null;
+
+/**
+ * What the screen shows when the store cannot give the note: the open editor
+ * stays, and the answer that came before the store opened gets one.
+ */
+export const statusWithoutStore = (
+  shown: ReadyStatus | null,
+  read: 'missing' | 'failed',
+): ReadyStatus | null =>
+  shown !== null && (read === 'failed' || shown.isPreview === true)
+    ? { ...shown, isPreview: false }
+    : null;
 
 /** A loader result and the note that owns it. */
 export type NoteLoadState = {

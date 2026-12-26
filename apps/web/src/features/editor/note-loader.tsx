@@ -71,10 +71,12 @@ import {
 } from '../../lib/open-external-link.ts';
 import { useFlushNoteDraftForHandoff } from './note-save-hooks.ts';
 import {
+  editorStatus,
   isSameNote,
   noteHoldMs,
   noteLoadStatusFor,
   noteRecoveryFor,
+  statusWithoutStore,
   type NoteLoadIdentity,
   type NoteLoadState,
   type NoteLoadStatus,
@@ -187,12 +189,11 @@ async function keepServerNote(
   }
 }
 
-/** The status that shows an editor, or `null` for every other screen. */
-function editorStatus(status: NoteLoadStatus) {
-  return status.kind === 'ready' && status.recovery === undefined
-    ? status
-    : null;
-}
+/** The store that an editor of this status uses, or `null` for the text. */
+const editorStore = (
+  { isPreview }: Extract<NoteLoadStatus, { kind: 'ready' }>,
+  store: LocalStore | null,
+): LocalStore | null => (isPreview === true ? null : store);
 
 /** An address that holds no identifier of a note answers 400. */
 function refusedRead(code: number, error: unknown): NoteLoadStatus {
@@ -382,11 +383,10 @@ export function NoteEditorLoader({
           if (!again || !keepsEditor(revealed, device)) setStatus(device);
           return;
         }
-        if (device === 'failed') {
-          if (revealed !== null) {
-            setLoadState({ identity: opening, status: revealed });
-            return;
-          }
+        const kept = statusWithoutStore(revealed, device);
+        if (kept !== null) {
+          setLoadState({ identity: opening, status: kept });
+          if (device === 'failed') return;
         }
       }
       // The editor starts from the document of the server, so it reads the
@@ -474,6 +474,7 @@ export function NoteEditorLoader({
         headRevisionId: result.data.headRevisionId,
         acceptedRevisionId: result.data.headRevisionId,
         sequence: kept?.sequence ?? 0,
+        isPreview: store === null,
         ...(recovery === null ? {} : { recovery }),
         ...openedDocument(paired, head ?? null),
       });
@@ -619,7 +620,8 @@ export function NoteEditorLoader({
         </Inline>
       </PageRegion>
     );
-  if (store === null)
+  const activeStore = editorStore(status, store);
+  if (activeStore === null)
     return (
       <PageRegion>
         <PageHeader title={displayNoteName(status.path)} />
@@ -634,7 +636,7 @@ export function NoteEditorLoader({
     return (
       <StaleDraftRecovery
         key={`${accountId}:${workspaceId}:${fileId}:${status.recovery.workingCopyId}:${status.recovery.acceptedRevisionId}:${status.sequence}`}
-        store={store}
+        store={activeStore}
         accountId={accountId}
         workspaceId={workspaceId}
         workingCopyId={status.recovery.workingCopyId}
@@ -646,7 +648,6 @@ export function NoteEditorLoader({
       />
     );
 
-  const activeStore = store;
   return (
     <NoteEditor
       // The revision decides the instance, and not the count of the reads.
@@ -654,7 +655,7 @@ export function NoteEditorLoader({
       // therefore mounts nothing, so an ask that arrives before the read
       // returns cannot start a round of mounts.
       key={`${fileId}:${status.headRevisionId ?? 'new'}:${String(generation)}`}
-      store={store}
+      store={activeStore}
       linkNotice={
         linkNotice === '' ? null : (
           <Notice
