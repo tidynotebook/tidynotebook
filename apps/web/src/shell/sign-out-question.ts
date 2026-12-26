@@ -41,6 +41,10 @@ const signOutLabels: Record<Waiting, string> = {
   unknown: 'Sign out',
 };
 
+/** The text after the browser refused to remove a part of the data. */
+export const removalRefused =
+  'You are signed out, but this browser did not remove all of your data. Try again. If you see this message again, clear the data of this site in the settings of your browser.';
+
 /** What the confirmation says and offers. */
 export function signOutQuestion(
   waiting: Waiting,
