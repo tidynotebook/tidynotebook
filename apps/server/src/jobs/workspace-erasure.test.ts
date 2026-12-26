@@ -1,7 +1,10 @@
 /** Checks that a failed erase batch is a failed maintenance run. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WorkspaceErasureStore } from '@tidynotebook/core';
+import {
+  OperationalError,
+  type WorkspaceErasureStore,
+} from '@tidynotebook/core';
 import { createLogger, type LogRecord } from '@tidynotebook/logging';
 import { runMaintenanceJob } from './maintenance-run.ts';
 import {
@@ -43,7 +46,10 @@ async function run(store: WorkspaceErasureStore): Promise<string[]> {
     createWorkspaceErasure(store, logger),
     logger,
     () => false,
-    (failure) => failures.push(failure),
+    {
+      failed: (failure) => failures.push(failure),
+      succeeded: () => undefined,
+    },
   );
   if (events.includes('maintenance.failed')) {
     assert.equal(failures.length, 1);
@@ -59,6 +65,17 @@ await test('a failed erase batch logs a failure and no completion', async () => 
     'workspace.erasure.queue',
     'maintenance.failed',
   ]);
+});
+
+await test('a failed erase batch tells whether the database was away', async () => {
+  const logger = createLogger({ write: () => undefined });
+  for (const [failure, outage] of [
+    [new OperationalError('unavailable', 'x'), true],
+    [new OperationalError('unexpected', 'x'), false],
+  ] as const) {
+    const store = storeWith(() => Promise.reject(failure));
+    await assert.rejects(createWorkspaceErasure(store, logger)(), { outage });
+  }
 });
 
 await test('an erase run that finishes logs its completion', async () => {

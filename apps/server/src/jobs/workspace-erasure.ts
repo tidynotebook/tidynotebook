@@ -21,8 +21,11 @@ export const workspaceErasureIntervalMs = 60 * 1000;
  */
 export class WorkspaceErasureFailedError extends Error {
   override readonly name = 'WorkspaceErasureFailedError';
-  constructor() {
+  /** Whether the batch met an outage of the database. */
+  readonly outage: boolean;
+  constructor(outage: boolean) {
     super('An erase batch failed.');
+    this.outage = outage;
   }
 }
 
@@ -31,6 +34,7 @@ export function createWorkspaceErasure(
   logger: Logger,
 ): () => Promise<void> {
   return async () => {
+    let outage = false;
     const outcome = await runWorkspaceErasure(store, {
       // An empty queue reports age zero, so the age alert sees the job run.
       queue: (queued, oldestAgeSeconds) => {
@@ -43,10 +47,11 @@ export function createWorkspaceErasure(
         });
       },
       failed: (errorClass, attempts) => {
+        outage = /:(?:unavailable|capacity|timeout)$/.test(errorClass);
         logger.emit('workspace.erasure.failed', { errorClass, attempts });
       },
     });
     // The maintenance run then reports a failure and no completion.
-    if (outcome === 'failed') throw new WorkspaceErasureFailedError();
+    if (outcome === 'failed') throw new WorkspaceErasureFailedError(outage);
   };
 }
