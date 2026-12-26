@@ -99,17 +99,15 @@ export function openRegistrationMissingText(
     named.length === 1
       ? (named[0] ?? '')
       : `${named.slice(0, -1).join(', ')} and ${named.at(-1) ?? ''}`;
-  // An administrator sets the mail server and the legal documents on the
-  // accounts page.
-  const here = [
-    missing.includes('mail') ? 'the mail server' : '',
-    missing.includes('legal-documents') ? 'the legal documents' : '',
+  const pages = [
+    missing.includes('mail') ? 'the Mail page' : '',
+    missing.includes('legal-documents') ? 'the Legal documents page' : '',
   ].filter(Boolean);
   return [
     `Anybody can sign up only when the installation has ${list}.`,
-    ...(here.length === 0
+    ...(pages.length === 0
       ? []
-      : [`Set up ${here.join(' and ')} on this page.`]),
+      : [`Open ${pages.join(' and ')} to set this up.`]),
   ].join(' ');
 }
 
@@ -278,21 +276,18 @@ export function accountActionLabel(action: AccountAction): string {
   }
 }
 
-/** The sentence after one account action succeeded. */
-export function accountActionNotice(
-  action: Exclude<AccountAction, 'remove' | 'change-controls'>,
+/** The sentence after a change of the role or of the access of an account. */
+export function accountUpdateNotice(
+  change: Partial<Pick<AccountSummary, 'installationRole' | 'state'>>,
   name: string,
 ): string {
-  switch (action) {
-    case 'make-administrator':
-      return `${name} is an administrator now.`;
-    case 'make-member':
-      return `${name} is a member now.`;
-    case 'disable':
-      return `${name} is disabled. The account is signed out and cannot sign in.`;
-    case 'enable':
-      return `${name} is enabled. The account can sign in again.`;
-  }
+  if (change.installationRole !== undefined)
+    return change.installationRole === 'administrator'
+      ? `${name} is an administrator now.`
+      : `${name} is a member now.`;
+  return change.state === 'disabled'
+    ? `${name} is disabled. The account is signed out and cannot sign in.`
+    : `${name} is enabled. The account can sign in again.`;
 }
 
 /** The facts of one invitation row. */

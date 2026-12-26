@@ -15,6 +15,7 @@ import {
   TextField,
 } from '@tidynotebook/ui';
 
+import { FormResult, ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingChoiceRow, SettingActionRow } from './settings-section.tsx';
 /** Administration settings use rows and draft forms in the Settings frame.
@@ -57,34 +58,23 @@ import {
 import { productName } from '@tidynotebook/core';
 
 /** The outcome of the last action of a section, which it states in place. */
-type Outcome =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'done'; readonly message: string }
-  | { readonly kind: 'failed'; readonly message: string };
+type Outcome = {
+  readonly tone: 'success' | 'problem';
+  readonly message: string;
+};
 
-const noOutcome: Outcome = { kind: 'none' };
-
-/** The notice of one outcome, or nothing. */
-function OutcomeNotice({ outcome }: { readonly outcome: Outcome }): ReactNode {
-  if (outcome.kind === 'none') return null;
-  return (
-    <Notice
-      tone={outcome.kind === 'done' ? 'success' : 'problem'}
-      message={outcome.message}
-    />
-  );
-}
+const noOutcome: Outcome = { tone: 'success', message: '' };
 
 /** The sentence of a test message, from its answer. */
 async function testOutcome(): Promise<Outcome> {
   const result = await sendTestMessage();
   if (result.data !== undefined)
     return {
-      kind: 'done',
+      tone: 'success',
       message: `A test message went to ${result.data.to}. Check that it arrived in the inbox and not in spam.`,
     };
   return {
-    kind: 'failed',
+    tone: 'problem',
     message:
       problemCode(result.error) === 'mail_failed'
         ? mailFailureText(mailFailureReasonOf(result.error))
@@ -111,7 +101,7 @@ function EnvironmentMail(): ReactNode {
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <OutcomeNotice outcome={outcome} />
+      <ListResult {...outcome} />
       <SettingActionRow
         label="Send a test message"
         actionLabel="Send a test message"
@@ -230,12 +220,12 @@ function MailSettingsForm({
         },
       });
       if (result.error !== undefined)
-        return { kind: 'failed', message: problemMessage(result.error) };
+        return { tone: 'problem', message: problemMessage(result.error) };
       // The server has the password now, and an empty field keeps it there.
       setForm((current) => ({ ...current, password: '' }));
       onSaved();
       return {
-        kind: 'done',
+        tone: 'success',
         message: 'The mail server is saved. Send a test message to check it.',
       };
     });
@@ -246,10 +236,10 @@ function MailSettingsForm({
     run('remove', async () => {
       const result = await removeMailSettings();
       if (result.error !== undefined)
-        return { kind: 'failed', message: problemMessage(result.error) };
+        return { tone: 'problem', message: problemMessage(result.error) };
       onSaved();
       return {
-        kind: 'done',
+        tone: 'success',
         message:
           'The mail server is removed. An invitation shows its link once again.',
       };
@@ -392,8 +382,8 @@ function MailSettingsForm({
             />
           </Card>
         ) : null}
-        <OutcomeNotice outcome={outcome} />
       </DialogBody>
+      <FormResult {...outcome} />
       <DialogFooter>
         <Button
           variant="ghost"
@@ -731,8 +721,8 @@ function LegalDocumentEditor({
             />
           ) : null}
         </Card>
-        {failure === '' ? null : <Notice tone="problem" message={failure} />}
       </DialogBody>
+      <FormResult tone="problem" message={failure} />
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
           Cancel
