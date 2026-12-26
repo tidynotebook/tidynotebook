@@ -7,7 +7,10 @@
  * workspace. An upload stages its checked bytes under a key of its own, and a
  * finalize on any server instance promotes them to the key of the digest.
  */
-import { attachmentReclaim } from './attachments/reclaim.ts';
+import {
+  attachmentReclaim,
+  type ObjectDeletionFailure,
+} from './attachments/reclaim.ts';
 import { attachmentRevisions } from './attachments/revisions.ts';
 import { archiveReads } from './attachments/archive-reads.ts';
 import { attachmentUploads } from './attachments/uploads.ts';
@@ -31,6 +34,8 @@ export type AttachmentStoreOptions = {
   readonly statementTimeoutMs?: number;
   readonly reportTaskArchiveRecovery?: (pending: number) => void;
   readonly reclaimExpiredArchiveReads?: boolean;
+  /** Told a clean-up that could not delete the objects of images. */
+  readonly reportDeletionFailure?: (failure: ObjectDeletionFailure) => void;
   /**
    * Runs inside the locked reclaim transaction, after the object was claimed
    * and before its bytes are deleted.
@@ -90,7 +95,12 @@ export function openAttachmentStore(
     ...attachmentUploads(objects, withClient),
     ...archiveReads(objects, withClient),
     ...attachmentRevisions(pool, objects, withClient),
-    ...attachmentReclaim(pool, objects, options.onReclaimMarked),
+    ...attachmentReclaim(
+      pool,
+      objects,
+      options.reportDeletionFailure,
+      options.onReclaimMarked,
+    ),
 
     taskArchive: (actor, workspaceId, signal, fence) =>
       openTaskArchive(

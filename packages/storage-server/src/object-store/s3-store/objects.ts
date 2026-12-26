@@ -173,14 +173,20 @@ export function s3Objects(
 
     async removePrefix(prefix) {
       let batch: string[] = [];
-      for await (const item of objectsUnder(s3, checkedPrefix(prefix))) {
-        batch.push(item.key);
-        if (batch.length === deleteBatch) {
-          await removeKeys(s3, batch);
-          batch = [];
+      // A list that fails still loses the keys that it gave, so the next run
+      // of the same deletion starts with a shorter list.
+      try {
+        for await (const item of objectsUnder(s3, checkedPrefix(prefix))) {
+          batch.push(item.key);
+          if (batch.length === deleteBatch) {
+            const full = batch;
+            batch = [];
+            await removeKeys(s3, full);
+          }
         }
+      } finally {
+        await removeKeys(s3, batch);
       }
-      await removeKeys(s3, batch);
     },
 
     list(prefix, signal) {

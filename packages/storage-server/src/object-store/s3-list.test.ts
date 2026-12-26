@@ -12,10 +12,20 @@ import {
 } from './index.ts';
 
 /** A store of S3 whose service gives one answer to each call. */
-async function answering(t: TestContext, status: number, body: string) {
+async function answering(
+  t: TestContext,
+  status: number,
+  body: string,
+  told: (method: string, sent: string) => void = () => undefined,
+) {
   const server = createServer((request, response) => {
-    response.writeHead(status, { 'content-type': 'application/xml' });
-    response.end(request.method === 'HEAD' ? undefined : body);
+    let sent = '';
+    request.on('data', (chunk) => (sent += String(chunk)));
+    request.on('end', () => {
+      told(request.method ?? '', sent);
+      response.writeHead(status, { 'content-type': 'application/xml' });
+      response.end(request.method === 'HEAD' ? undefined : body);
+    });
   });
   t.after(() => {
     server.close();
@@ -47,6 +57,22 @@ await test('a list page that is cut and names no next page is a failure', async 
   seen.length = 0;
   for await (const { key } of whole.list(stagingPrefix)) seen.push(key);
   assert.equal(seen.length, 1);
+});
+
+await test('a deletion below a prefix removes the names of a cut page before it fails', async (t) => {
+  const prefix = 'workspaces/00000000-0000-4000-8000-000000000001/';
+  const deleted: string[] = [];
+  const store = await answering(
+    t,
+    200,
+    `<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>${prefix}a</Key></Contents><Contents><Key>${prefix}b</Key></Contents></ListBucketResult>`,
+    (method, sent) => {
+      if (method === 'POST')
+        deleted.push(...[...sent.matchAll(/<Key>(.*?)<\/Key>/g)].map(String));
+    },
+  );
+  await assert.rejects(store.removePrefix(prefix), IncompleteListError);
+  assert.equal(deleted.length, 2);
 });
 
 const objectId = '00000000-0000-4000-9000-000000000001';

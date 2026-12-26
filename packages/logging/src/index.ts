@@ -92,7 +92,7 @@ export type ExportStopReason =
 
 /** Why an export ran with no look at the pictures of the storage. */
 export type ExportUncheckedReason =
-  'refused' | 'incomplete_list' | 'time_limit';
+  'refused' | 'incomplete_list' | 'time_limit' | 'look_limit';
 
 /** Fields accepted by each event. */
 export type LogEventFields = {
@@ -185,14 +185,21 @@ export type LogEventFields = {
   };
   /** One cleanup step of an import failed. The step is a closed name. */
   readonly 'import.cleanup_failed': { readonly step: ImportCleanupStep };
+  /**
+   * A clean-up could not delete the objects of images or of a deleted
+   * workspace. The next run tries again.
+   */
+  readonly 'attachment.deletion_failed': {
+    readonly target: 'images' | 'workspace';
+    readonly reason: 'refused' | 'incomplete_list' | 'unavailable';
+  };
   /** The download of an export broke, and the person got no reason. */
   readonly 'export.stopped': { readonly reason: ExportStopReason };
   /** An export left out this number of pictures that the server cannot find. */
   readonly 'export.incomplete': { readonly count: number };
   /**
-   * The storage did not say which pictures it holds, so an export ran without
-   * that look. The reason `refused` means that the key of the storage needs the
-   * permission to list.
+   * An export ran with no look at the pictures of the storage. The reason
+   * `refused` means that the key of the storage needs the permission to list.
    */
   readonly 'export.unchecked': { readonly reason: ExportUncheckedReason };
   /** One run of a maintenance job completed. It feeds the job metrics. */
@@ -449,6 +456,10 @@ export const logEventCatalog = {
     fields: ['pool', 'waitMs', 'cause'],
   },
   'import.cleanup_failed': { level: 'warn', fields: ['step'] },
+  'attachment.deletion_failed': {
+    level: 'error',
+    fields: ['target', 'reason'],
+  },
   'export.stopped': { level: 'error', fields: ['reason'] },
   'export.unchecked': { level: 'warn', fields: ['reason'] },
   'export.incomplete': { level: 'warn', fields: ['count'] },
