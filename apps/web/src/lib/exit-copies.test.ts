@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { contentDigest } from '@tidynotebook/core';
-import {
-  documentStateVector,
-  encodeDocumentDelta,
-  replaceDocumentText,
-  startDocument,
-} from '@tidynotebook/note-document';
+import { openBoundNote } from '@tidynotebook/editor';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import { IDBFactory, IDBKeyRange, IDBTransaction } from 'fake-indexeddb';
 import { Window } from 'happy-dom';
@@ -45,7 +40,7 @@ async function endAfterSignOut(t: TestContext, removesWork: boolean) {
     return store;
   };
   const store = await open();
-  const served = startDocument('Text');
+  const served = openBoundNote(null, 'Text').work();
   await store.cacheServerNote(...place, {
     fileId: 'note',
     path: 'Plan.md',
@@ -65,12 +60,8 @@ async function endAfterSignOut(t: TestContext, removesWork: boolean) {
   );
   const editor = {};
   const leave = async (text: string, ends: boolean): Promise<void> => {
-    const written = replaceDocumentText(served, text);
-    assert.ok(written.ok);
-    const work = encodeDocumentDelta(
-      written.value.document,
-      documentStateVector(served),
-    );
+    const work = openBoundNote(served, text).startWork;
+    assert.ok(work);
     await assert.rejects(
       store.keepNoteWork(...place, 'note', 1, [work], 'copy', ends, editor),
     );
