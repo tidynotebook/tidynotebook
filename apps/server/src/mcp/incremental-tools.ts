@@ -211,6 +211,26 @@ function patchRanges(
     };
   });
 }
+
+/** The ranges of a change, and the text that each of them replaces. */
+type PatchTargets = {
+  readonly ranges: readonly DocumentRangeEdit[];
+  readonly replaced: readonly string[];
+};
+
+function patchTargets(
+  input: Record<string, unknown>,
+  source: string,
+): PatchTargets {
+  const ranges = patchRanges(input, source);
+  return {
+    ranges,
+    replaced: ranges.map(({ offset, length }) =>
+      source.slice(offset, offset + length),
+    ),
+  };
+}
+
 /**
  * What makes a second call a retry of the first one. Without a version, the
  * request ID alone names the call, so its content needs a comparison.
@@ -447,60 +467,150 @@ const saveAppend: Save = async (input, call, { mutationId, revisionId }) => {
   };
 };
 
-const savePatch: Save = async (input, call, { mutationId, revisionId }) => {
+/**
+ * Refuses a change whose target another save changed after the first read, so
+ * no text is replaced that the app did not know.
+ */
+function assertSameTargets(
+  input: Record<string, unknown>,
+  before: PatchTargets,
+  { ranges, replaced }: PatchTargets,
+): void {
+  const changed = replaced.findIndex(
+    (target, index) =>
+      target !== before.replaced[index] && target !== ranges[index]?.text,
+  );
+  if (changed === -1) return;
+  const change = record(rows(input, 'changes')[changed]);
+  const target =
+    change.operation === 'replace_section'
+      ? `the section ${text(change, 'heading')}`
+      : `the table row ${text(change, 'firstCell')}`;
+  throw new NoteStateFailure(
+    `Another save changed ${target} at the same time. Nothing was changed. Read the note again before you change it.`,
+  );
+}
+
+/**
+ * Two saves of the same row or section at the same time merge to a text that
+ * holds both. A change that replaces text is thus saved only on the version
+ * that it read. After these tries the save merges, so that a note with many
+ * changes at the same time refuses no change of another part. In a large note
+ * each try is slow, so no new try starts after this time.
+ */
+const strictTries = 3;
+const strictTimeMs = 2000;
+
+type NoteHead = Awaited<ReturnType<typeof readHead>>;
+
+/** Reads the note for a new try, or gives `null` if the storage is busy. */
+async function readAgain(
+  input: Record<string, unknown>,
+  call: ContractCall,
+): Promise<NoteHead | null> {
+  try {
+    return await readHead(input, call);
+  } catch (error) {
+    if (error instanceof ToolFailure && !(error instanceof NoteStateFailure))
+      return null;
+    throw error;
+  }
+}
+
+/** The request that saves the ranges on the version that they come from. */
+function patchRequest(
+  input: Record<string, unknown>,
+  { file, head, epoch, bytes }: NoteHead,
+  ranges: readonly DocumentRangeEdit[],
+  { mutationId, revisionId }: Attempt,
+) {
+  const fileId = text(input, 'fileId');
+  const written = documents.editRanges(bytes, ranges);
+  if (!written.ok) {
+    if (written.error.code === 'invalid_content')
+      throw new NoteStateFailure(
+        'The changes overlap or split a character, or their text is not valid. Read the note again and use separate ranges and complete characters.',
+      );
+    throw new NoteStateFailure(unsavedText(written.error.code));
+  }
+  const version = text(head, 'revisionId');
+  return {
+    mutationId,
+    deviceId: 'mcp',
+    expectedHeads: { [fileId]: version },
+    revisions: [
+      {
+        revisionId: revisionId(),
+        fileId,
+        parents: [version],
+        path: text(file, 'path'),
+        deleted: false,
+        clientTime: new Date().toISOString(),
+        content: {
+          kind: 'markdown',
+          document: {
+            update: Buffer.from(
+              documents.delta(
+                written.value.bytes,
+                documents.stateVector(bytes),
+              ),
+            ).toString('base64'),
+            epoch,
+            observed: Buffer.from(documents.observe(bytes)).toString('base64'),
+          },
+        },
+      },
+    ],
+  };
+}
+
+const savePatch: Save = async (input, call, attempt) => {
   const workspaceId = text(input, 'workspaceId');
   const fileId = text(input, 'fileId');
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const head = await readHead(input, call);
-    const written = documents.editRanges(
-      head.bytes,
-      patchRanges(input, head.source),
+  const replaces = rows(input, 'changes').some(({ operation }) =>
+    ['replace', 'replace_section', 'replace_table_row'].includes(
+      String(operation),
+    ),
+  );
+  const startedAt = performance.now();
+  let head = await readHead(input, call);
+  const first = patchTargets(input, head.source);
+  let targets = first;
+  let staleTries = 0;
+  let epochTries = 0;
+  for (;;) {
+    const strict =
+      replaces &&
+      (staleTries === 0 ||
+        (staleTries < strictTries &&
+          performance.now() - startedAt < strictTimeMs));
+    const request = patchRequest(input, head, targets.ranges, attempt);
+    const send = (body: object) =>
+      call('commitChangeset', { params: { workspaceId }, body });
+    let answer = await send(
+      strict ? { ...request, strictHeads: true } : request,
     );
-    if (!written.ok) {
-      if (written.error.code === 'invalid_content')
-        throw new NoteStateFailure(
-          'The changes overlap or split a character, or their text is not valid. Read the note again and use separate ranges and complete characters.',
-        );
-      throw new NoteStateFailure(unsavedText(written.error.code));
+    if (strict && answer.status === 412) {
+      staleTries += 1;
+      const next = await readAgain(input, call);
+      if (next !== null) {
+        head = next;
+        targets = patchTargets(input, head.source);
+        assertSameTargets(input, first, targets);
+        continue;
+      }
+      answer = await send(request);
     }
-    const version = text(head.head, 'revisionId');
-    const answer = await call('commitChangeset', {
-      params: { workspaceId },
-      body: {
-        mutationId,
-        deviceId: 'mcp',
-        expectedHeads: { [fileId]: version },
-        revisions: [
-          {
-            revisionId: revisionId(),
-            fileId,
-            parents: [version],
-            path: text(head.file, 'path'),
-            deleted: false,
-            clientTime: new Date().toISOString(),
-            content: {
-              kind: 'markdown',
-              document: {
-                update: Buffer.from(
-                  documents.delta(
-                    written.value.bytes,
-                    documents.stateVector(head.bytes),
-                  ),
-                ).toString('base64'),
-                epoch: head.epoch,
-                observed: Buffer.from(documents.observe(head.bytes)).toString(
-                  'base64',
-                ),
-              },
-            },
-          },
-        ],
-      },
-    });
     if (answer.status === 409) {
       const code = record(answer.body).code;
       if (code === 'mutation_reused') return null;
-      if (code === 'epoch_mismatch' && attempt === 0) continue;
+      if (code === 'epoch_mismatch' && epochTries === 0) {
+        epochTries += 1;
+        head = await readHead(input, call);
+        targets = patchTargets(input, head.source);
+        assertSameTargets(input, first, targets);
+        continue;
+      }
     }
     const body = await contractBody('commitChangeset', answer);
     const revisions = rows(body, 'revisions');
@@ -515,11 +625,12 @@ const savePatch: Save = async (input, call, { mutationId, revisionId }) => {
     return {
       ...accepted(workspaceId, { revision }),
       headMoved:
-        (typeof input.version === 'string' && version !== input.version) ||
+        staleTries > 0 ||
+        (typeof input.version === 'string' &&
+          text(head.head, 'revisionId') !== input.version) ||
         (Array.isArray(body.superseded) && body.superseded.length > 0),
     };
   }
-  throw new Error('The bounded edit did not end.');
 };
 
 function incrementalTool(
