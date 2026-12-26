@@ -17,7 +17,7 @@ import {
   pendingDocumentUpdates,
   readStoredDocumentRow,
 } from '../documents.ts';
-import { hasDraftWork, withDraftWork } from '../draft-work.ts';
+import { hasDraftWork, isSameWork, withDraftWork } from '../draft-work.ts';
 import {
   bodyOfDigest,
   canHoldLostWords,
@@ -91,8 +91,8 @@ function headNote(
  * Removes one draft that the accepted head already contains.
  *
  * The removal repeats the check inside its own write transaction: a
- * keystroke may have arrived between the read and this write, and that
- * newer text must survive.
+ * keystroke or an older save with work may have arrived between the read and
+ * this write, and its words must survive.
  */
 async function dropStaleDraft(
   ctx: LocalStoreContext,
@@ -115,7 +115,8 @@ async function dropStaleDraft(
         current.sequence !== draft.sequence ||
         current.text !== draft.text ||
         current.path !== draft.path ||
-        current.deleted !== draft.deleted
+        current.deleted !== draft.deleted ||
+        !isSameWork(current, draft)
       )
         return false;
       await tables.drafts.delete([

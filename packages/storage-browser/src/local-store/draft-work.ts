@@ -130,6 +130,12 @@ const isEqual = (left: Uint8Array, right: Uint8Array): boolean =>
   left.length === right.length &&
   left.every((byte, index) => byte === right[index]);
 
+export const isSameWork = (left: DraftRow, right: DraftRow): boolean =>
+  left.work && right.work
+    ? left.work.epoch === right.work.epoch &&
+      isEqual(left.work.bytes, right.work.bytes)
+    : !left.work && !right.work;
+
 /**
  * The document with the work of the drafts of its note. The answer is the same
  * object when the document has all of the work, and `null` when no draft has

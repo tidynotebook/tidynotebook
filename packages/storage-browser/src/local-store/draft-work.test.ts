@@ -709,3 +709,13 @@ await test('a draft with damaged work keeps its text when the work of another dr
   await store.moveFiles(...place, [{ fileId: 'note', toPath: 'List.md' }]);
   assert.equal((await read(store))?.text, 'Tent.');
 });
+
+await test('an older draft that arrives while a note opens keeps its work', async (t) => {
+  const { store, served } = await openDevice(t);
+  await store.saveDraft(written(served, 3));
+  await Promise.all([
+    read(store),
+    store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2)),
+  ]);
+  assert.equal((await read(store))?.text, 'Tent. Stove.');
+});
