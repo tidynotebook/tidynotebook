@@ -1,5 +1,4 @@
 import {
-  PreviewBlock,
   Inline,
   LoadingState,
   Button,
@@ -76,7 +75,6 @@ import {
   noteHoldMs,
   noteLoadStatusFor,
   noteRecoveryFor,
-  statusWithoutStore,
   type NoteLoadIdentity,
   type NoteLoadState,
   type NoteLoadStatus,
@@ -85,12 +83,16 @@ import {
   acceptanceOf,
   createDeviceOpens,
   isRestoreOf,
-  keepsEditor,
   readDeviceNote,
   watchDeviceNote,
 } from './device-note.ts';
 import { NoteEditor } from './note-editor.tsx';
-import { DeletedNotePage, PurgedNotePage } from './note-state-pages.tsx';
+import { showDeviceNote } from './show-device-note.ts';
+import {
+  DeletedNotePage,
+  PurgedNotePage,
+  SavedTextPage,
+} from './note-state-pages.tsx';
 import { StaleDraftRecovery } from './stale-draft-recovery.tsx';
 import { recordTiming } from './timing.ts';
 import { useCreateNote } from '../notes/new-note.tsx';
@@ -211,6 +213,7 @@ function refusedRead(code: number, error: unknown): NoteLoadStatus {
  */
 export function NoteEditorLoader({
   store,
+  isStoreFailed,
   accountId,
   workspaceId,
   fileId,
@@ -219,6 +222,8 @@ export function NoteEditorLoader({
   onPublish,
 }: {
   readonly store: LocalStore | null;
+  /** Whether this device cannot open its store, so no editor can follow. */
+  readonly isStoreFailed: boolean;
   readonly accountId: string;
   readonly workspaceId: string;
   readonly fileId: string;
@@ -364,30 +369,21 @@ export function NoteEditorLoader({
       if (!quiet && statusKind.current !== 'ready')
         setStatus({ kind: 'loading' });
       if (store !== null) {
-        let lease = deviceOpens.acquire(store, opening);
-        releaseRead = lease.release;
-        let device = await lease.opened.read;
-        while (!stale() && deviceOpens.peek(store, opening) !== lease.opened) {
-          release();
-          lease = deviceOpens.acquire(store, opening);
-          releaseRead = lease.release;
-          device = await lease.opened.read;
-        }
-        if (stale()) return;
-        const revealed = revealedEditor();
-        if (typeof device !== 'string') {
-          const again =
+        const isShown = await showDeviceNote(store, opening, {
+          opens: deviceOpens,
+          hasLeft: stale,
+          hold: (next) => {
+            releaseRead = next;
+          },
+          shown: () => revealedEditor(),
+          isSameLoad:
             finished.current?.store === store &&
             finished.current.reloadToken === reloadToken &&
-            isSameNote(finished.current, opening);
-          if (!again || !keepsEditor(revealed, device)) setStatus(device);
-          return;
-        }
-        const kept = statusWithoutStore(revealed, device);
-        if (kept !== null) {
-          setLoadState({ identity: opening, status: kept });
-          if (device === 'failed') return;
-        }
+            isSameNote(finished.current, opening),
+          show: setStatus,
+          keep: (kept) => setLoadState({ identity: opening, status: kept }),
+        });
+        if (isShown || stale()) return;
       }
       // The editor starts from the document of the server, so it reads the
       // text and the document together.
@@ -623,13 +619,12 @@ export function NoteEditorLoader({
   const activeStore = editorStore(status, store);
   if (activeStore === null)
     return (
-      <PageRegion>
-        <PageHeader title={displayNoteName(status.path)} />
-        <p className="text-secondary text-danger" role="alert">
-          Editing is unavailable on this device. You can read the saved text.
-        </p>
-        <PreviewBlock className="max-h-96">{status.text}</PreviewBlock>
-      </PageRegion>
+      <SavedTextPage
+        path={status.path}
+        text={status.text}
+        isStoreOpen={store !== null}
+        isStoreFailed={isStoreFailed}
+      />
     );
 
   if (status.recovery !== undefined)

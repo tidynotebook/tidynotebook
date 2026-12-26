@@ -92,6 +92,12 @@ export const statusWithoutStore = (
     ? { ...shown, isPreview: false }
     : null;
 
+/**
+ * How long the text of the server stays without an editor while this device
+ * opens its store and reads the note.
+ */
+export const editorWaitMs = 5000;
+
 /** A loader result and the note that owns it. */
 export type NoteLoadState = {
   readonly identity: NoteLoadIdentity;
