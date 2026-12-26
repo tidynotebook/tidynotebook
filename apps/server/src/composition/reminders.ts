@@ -28,7 +28,6 @@ export function startReminders(
     },
   );
   opened.push(stopHealth);
-  const reportFailure = createReminderFaults();
   const stopJobs = startNotificationJobs(
     createNotificationJobs(
       notificationWork,
@@ -36,10 +35,7 @@ export function startReminders(
       createNotificationChannelSeal(config.authSecret),
       receipts.issue,
     ),
-    (job, failure) => {
-      logger.emit('maintenance.failed', { job });
-      reportFailure(job, failure);
-    },
+    createReminderFaults(logger),
   );
   opened.push(stopJobs);
   return {

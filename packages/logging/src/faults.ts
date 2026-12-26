@@ -2,7 +2,7 @@
  * What an error report may say about its fault, and when a fault is reported.
  *
  * An error message can hold note text, an address or a credential, so no
- * message is read here. A report names a fault only by a code of a closed set.
+ * message leaves here. A report names a fault only by a code of a closed set.
  */
 
 /** The code of a fault, and whether it is an outage of a connection. */
@@ -40,6 +40,31 @@ export const networkCodes: ReadonlySet<string> = new Set([
   'UND_ERR_SOCKET',
 ]);
 
+/**
+ * The driver of PostgreSQL gives these failures a fixed text and no code. The
+ * last text is the one of our own pool.
+ */
+const driverFailures: ReadonlyMap<string, string> = new Map([
+  ['timeout exceeded when trying to connect', 'checkout_timeout'],
+  ['Connection terminated due to connection timeout', 'connect_timeout'],
+  ['Connection terminated', 'connection_lost'],
+  ['Connection terminated unexpectedly', 'connection_lost'],
+  [
+    'Client has encountered a connection error and is not queryable',
+    'connection_lost',
+  ],
+  ['Client was closed and is not queryable', 'connection_lost'],
+  ['Query read timeout', 'query_timeout'],
+  ['The database query did not finish before its deadline.', 'query_timeout'],
+]);
+
+/** Our code of a failure that the driver names only by its text. */
+export function driverFailureCode(error: unknown): string | null {
+  return error instanceof Error
+    ? (driverFailures.get(error.message) ?? null)
+    : null;
+}
+
 const severities: ReadonlySet<unknown> = new Set(['ERROR', 'FATAL', 'PANIC']);
 
 function sharedCode(error: object): FaultCode | null {
@@ -52,9 +77,12 @@ function sharedCode(error: object): FaultCode | null {
   // PostgreSQL adds the severity.
   const fromDriver = 'severity' in error && severities.has(error.severity);
   const found = state ?? (fromDriver ? code : undefined);
-  return typeof found === 'string' && sqlState.test(found)
-    ? { code: found, outage: outageState.test(found) }
-    : null;
+  if (typeof found === 'string' && sqlState.test(found))
+    return { code: found, outage: outageState.test(found) };
+  const named = driverFailureCode(error);
+  return named === null
+    ? null
+    : { code: named, outage: named !== 'query_timeout' };
 }
 
 /** The errors that `error` holds, itself first, with a bound on the walk. */
@@ -67,7 +95,8 @@ function errorsOf(error: unknown): readonly object[] {
       continue;
     found.push(next);
     if ('cause' in next) pending.push(next.cause);
-    if (next instanceof AggregateError) pending.push(...next.errors);
+    if (next instanceof AggregateError)
+      pending.push(...next.errors.slice(0, 8));
   }
   return found;
 }
@@ -82,12 +111,16 @@ export function faultCode(
   error: unknown,
   own: (error: object) => FaultCode | null = () => null,
 ): FaultCode | null {
-  const errors = errorsOf(error);
-  for (const read of [sharedCode, own])
-    for (const next of errors) {
-      const found = read(next);
-      if (found !== null) return found;
-    }
+  try {
+    const errors = errorsOf(error);
+    for (const read of [sharedCode, own])
+      for (const next of errors) {
+        const found = read(next);
+        if (found !== null) return found;
+      }
+  } catch {
+    // An error can throw when it is read, and its report must still leave.
+  }
   return null;
 }
 
@@ -147,33 +180,44 @@ export function createFailureStreaks<Job extends string>(): {
 /** The most faults that a limit remembers. */
 const rememberedFaults = 100;
 
+const repeatMs = 6 * 60 * minuteMs;
+
 /**
- * Admits each fault one time an hour, and `daily` faults a day.
+ * Admits each fault one time in `repeatMs`, and `daily` faults a day. A long
+ * time between two reports of one fault keeps room for another one.
  *
  * The SDK drops an event that equals the one before it, for as long as the
  * process runs. So a fault that comes back after its issue was resolved would
  * stay silent. This limit replaces that rule.
  */
-export function createRepeatLimit(
-  daily: number = Number.POSITIVE_INFINITY,
-): (fault: string, now: number) => boolean {
+export function createRepeatLimit(daily: number = Number.POSITIVE_INFINITY): {
+  /** Why the fault does not leave, or `null` when it does. */
+  readonly refusal: (fault: string, now: number) => 'repeat' | 'day' | null;
+  /** Forgets a fault that another limit refused after this one. */
+  readonly forget: (fault: string) => void;
+} {
   const admitted = new Map<string, number>();
   let dayStart = Number.NEGATIVE_INFINITY;
   let used = 0;
-  return (fault, now) => {
-    const last = admitted.get(fault);
-    if (last !== undefined && now - last < 60 * minuteMs) return false;
-    if (now - dayStart >= 24 * 60 * minuteMs) {
-      dayStart = now;
-      used = 0;
-    }
-    if (used >= daily) return false;
-    used += 1;
-    admitted.delete(fault);
-    admitted.set(fault, now);
-    const [oldest] = admitted.keys();
-    if (admitted.size > rememberedFaults && oldest !== undefined)
-      admitted.delete(oldest);
-    return true;
+  return {
+    refusal: (fault, now) => {
+      const last = admitted.get(fault);
+      if (last !== undefined && now - last < repeatMs) return 'repeat';
+      if (now - dayStart >= 24 * 60 * minuteMs) {
+        dayStart = now;
+        used = 0;
+      }
+      if (used >= daily) return 'day';
+      used += 1;
+      admitted.delete(fault);
+      admitted.set(fault, now);
+      const [oldest] = admitted.keys();
+      if (admitted.size > rememberedFaults && oldest !== undefined)
+        admitted.delete(oldest);
+      return null;
+    },
+    forget: (fault) => {
+      admitted.delete(fault);
+    },
   };
 }

@@ -6,6 +6,8 @@
  * liveness signal: a run that another replica holds counts for that replica.
  */
 import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
+import { withJobContext } from '../log-context.ts';
+import { createJobFaults } from './job-faults.ts';
 
 /** Who learns how a run ended. A run without the lock tells nobody. */
 export type RunOutcome = {
@@ -40,4 +42,39 @@ export async function runMaintenanceJob(
     logger.emit('maintenance.failed', { job });
     outcome?.failed(failure);
   }
+}
+
+export type MaintenanceWork = {
+  readonly name: MaintenanceJob;
+  readonly run: () => Promise<unknown>;
+};
+
+/** Runs each job under its lock, and reports the faults that need a person. */
+export function createMaintenanceRun(
+  runExclusive: (
+    job: MaintenanceJob,
+    run: () => Promise<void>,
+  ) => Promise<boolean>,
+  logger: Logger,
+  stopped: () => boolean,
+  now?: () => number,
+): (job: MaintenanceWork, failed?: () => void) => Promise<void> {
+  const faults = createJobFaults(now);
+  return ({ name, run }, failed) =>
+    withJobContext(name, () =>
+      runMaintenanceJob(
+        name,
+        (work) => runExclusive(name, work),
+        run,
+        logger,
+        stopped,
+        {
+          failed: (failure) => {
+            faults.failed(name, failure);
+            failed?.();
+          },
+          succeeded: () => faults.succeeded(name),
+        },
+      ),
+    );
 }

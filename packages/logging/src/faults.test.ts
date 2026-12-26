@@ -4,6 +4,7 @@ import {
   createFailureStreaks,
   createOutageWatch,
   createRepeatLimit,
+  driverFailureCode,
   faultCode,
 } from './faults.ts';
 
@@ -99,29 +100,70 @@ await test('a job is reported when it fails for three minutes without a success'
   assert.equal(streaks.failed('hourly', 63 * minute), true);
 });
 
-await test('one fault passes once an hour, and again when it comes back', () => {
-  const admit = createRepeatLimit();
-  assert.equal(admit('a', 0), true);
-  assert.equal(admit('a', 59 * minute), false);
-  assert.equal(admit('b', 59 * minute), true);
-  assert.equal(admit('a', 60 * minute), true);
+await test('a failure that the driver names only by its text has our code', () => {
+  for (const [message, code] of [
+    ['timeout exceeded when trying to connect', 'checkout_timeout'],
+    ['Connection terminated due to connection timeout', 'connect_timeout'],
+    ['Connection terminated', 'connection_lost'],
+    [
+      'Client has encountered a connection error and is not queryable',
+      'connection_lost',
+    ],
+    ['Client was closed and is not queryable', 'connection_lost'],
+    ['Query read timeout', 'query_timeout'],
+  ] as const) {
+    const error = new Error(message);
+    const expected = { code, outage: code !== 'query_timeout' };
+    assert.deepEqual(faultCode(error), expected);
+    assert.deepEqual(faultCode(new Error('x', { cause: error })), expected);
+    assert.equal(faultCode(new Error(`${message} person@example.com`)), null);
+    assert.equal(driverFailureCode({ message }), null);
+  }
+});
+
+await test('an error that throws when it is read has no code', () => {
+  const refuse = () => {
+    throw new Error('person@example.com');
+  };
+  const broken = new AggregateError([]);
+  Object.defineProperty(broken, 'errors', { value: 7 });
+  const large = new AggregateError([]);
+  Object.defineProperty(large, 'errors', { value: Array(200_000).fill({}) });
+  for (const error of [
+    Object.defineProperty(new Error('x'), 'code', { get: refuse }),
+    new Proxy(new Error('x'), { has: refuse }),
+    broken,
+    large,
+  ])
+    assert.equal(faultCode(error), null);
+});
+
+await test('one fault passes each six hours, and at once when it was forgotten', () => {
+  const { refusal, forget } = createRepeatLimit();
+  assert.equal(refusal('a', 0), null);
+  assert.equal(refusal('a', 360 * minute - 1), 'repeat');
+  assert.equal(refusal('b', 360 * minute - 1), null);
+  assert.equal(refusal('a', 360 * minute), null);
+  forget('a');
+  assert.equal(refusal('a', 361 * minute), null);
 });
 
 await test('the daily limit holds when many faults come at once', () => {
-  const admit = createRepeatLimit(30);
+  const { refusal } = createRepeatLimit(30);
   const day = 24 * 60 * minute;
   const passed = (from: number) =>
     Array.from({ length: 10_000 }, (_, index) =>
-      admit(`fault ${String(index)}`, from + index),
-    ).filter(Boolean).length;
+      refusal(`fault ${String(index)}`, from + index),
+    ).filter((reason) => reason === null).length;
   assert.equal(passed(0), 30);
+  assert.equal(refusal('another', 20_000), 'day');
   assert.equal(passed(day), 30);
 });
 
 await test('the limit forgets the oldest fault, so its memory has an end', () => {
-  const admit = createRepeatLimit();
+  const { refusal } = createRepeatLimit();
   for (let index = 0; index <= 100; index += 1)
-    assert.equal(admit(`fault ${String(index)}`, index), true);
-  assert.equal(admit('fault 1', 200), false);
-  assert.equal(admit('fault 0', 200), true);
+    assert.equal(refusal(`fault ${String(index)}`, index), null);
+  assert.equal(refusal('fault 1', 200), 'repeat');
+  assert.equal(refusal('fault 0', 200), null);
 });

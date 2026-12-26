@@ -2,7 +2,7 @@
  * Which failures of the background jobs become a report. The log holds each
  * failure. An outage of the database is reported only when it lasts.
  */
-import type { MaintenanceJob } from '@tidynotebook/logging';
+import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
 import {
   createFailureStreaks,
   createOutageWatch,
@@ -16,7 +16,7 @@ import { WorkspaceErasureFailedError } from './workspace-erasure.ts';
 
 const isOutage = (failure: unknown): boolean =>
   failure instanceof WorkspaceErasureFailedError
-    ? failure.outage
+    ? isOutage(failure.cause)
     : isDatabaseUnavailable(failure) || isDatabaseTimeout(failure);
 
 const report = (job: MaintenanceJob, failure: unknown): void => {
@@ -46,6 +46,7 @@ export type ReminderJob = 'schedules' | 'planner' | 'sender';
  * end an outage here.
  */
 export function createReminderFaults(
+  logger: Logger,
   now: () => number = Date.now,
 ): (job: ReminderJob, failure: unknown) => void {
   const outages = {
@@ -54,6 +55,7 @@ export function createReminderFaults(
     sender: createOutageWatch(),
   };
   return (job, failure) => {
+    logger.emit('maintenance.failed', { job });
     if (!isOutage(failure) || outages[job].failed(now())) report(job, failure);
   };
 }

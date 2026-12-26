@@ -351,7 +351,7 @@ const adapter: Telemetry = {
   },
 };
 
-const admitRepeat = createRepeatLimit();
+const repeats = createRepeatLimit();
 
 let poolTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -398,9 +398,11 @@ export async function startSentry(
     beforeSend: async (event, hint) => {
       const now = Date.now();
       const scrubbed = scrubEvent(event, hint.originalException);
-      if (!admitRepeat(faultKey(scrubbed), now)) return null;
+      const fault = faultKey(scrubbed);
+      if (repeats.refusal(fault, now) !== null) return null;
       const refusal = await admitError(now);
       if (refusal === null) return scrubbed;
+      repeats.forget(fault);
       Sentry.metrics.count('telemetry.error_dropped', 1, {
         attributes: { reason: refusal },
       });

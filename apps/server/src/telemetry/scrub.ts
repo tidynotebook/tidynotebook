@@ -44,8 +44,8 @@ export const {
   faultCode: (error) =>
     isOperationalError(error)
       ? {
-          code: `storage_${error.kind}`,
-          outage: error.kind === 'unavailable' || error.kind === 'capacity',
+          code: error.fault ?? `storage_${error.kind}`,
+          outage: error.fault !== null && error.fault !== 'query_timeout',
         }
       : null,
 });

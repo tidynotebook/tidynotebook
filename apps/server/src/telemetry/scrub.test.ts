@@ -336,13 +336,21 @@ await test('a free text span status becomes a status code', () => {
   );
 });
 
-await test('a storage failure names its kind and not its message', () => {
-  const event = scrubEvent(
-    { exception: { values: [{ type: 'Error', value: 'a@example.com' }] } },
-    new OperationalError('unavailable', 'a@example.com /home/a tn_token'),
-  );
-  assert.deepEqual(event, {
+await test('a storage failure names its fault or its kind, and not its message', () => {
+  const event = (fault: OperationalError['fault']) =>
+    scrubEvent(
+      { exception: { values: [{ type: 'Error', value: 'a@example.com' }] } },
+      new OperationalError('unavailable', 'a@example.com /home/a tn_token', {
+        fault,
+      }),
+    );
+  for (const fault of ['object_store_unavailable', 'connection_lost'] as const)
+    assert.deepEqual(event(fault), {
+      exception: { values: [{ type: 'Error', value: fault }] },
+      fingerprint: ['Error', fault],
+    });
+  assert.deepEqual(event(null), {
     exception: { values: [{ type: 'Error', value: 'storage_unavailable' }] },
-    fingerprint: ['Error', 'storage_unavailable'],
+    fingerprint: ['{{ default }}', 'storage_unavailable'],
   });
 });

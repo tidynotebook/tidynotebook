@@ -932,6 +932,18 @@ export type OperationalErrorKind =
   'unavailable' | 'capacity' | 'timeout' | 'serialization' | 'unexpected';
 
 /**
+ * What failed, for a report that must name the fault. Two faults of one kind
+ * need two different actions.
+ */
+type OperationalFault =
+  | 'auth_storage_unavailable'
+  | 'checkout_timeout'
+  | 'connect_timeout'
+  | 'connection_lost'
+  | 'object_store_unavailable'
+  | 'query_timeout';
+
+/**
  * An infrastructure failure, such as an unreachable database or a lock
  * timeout.
  *
@@ -943,15 +955,17 @@ export type OperationalErrorKind =
  */
 export class OperationalError extends Error {
   readonly kind: OperationalErrorKind;
+  readonly fault: OperationalFault | null;
 
   constructor(
     kind: OperationalErrorKind,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { readonly fault?: OperationalFault | null },
   ) {
     super(message, options);
     this.name = 'OperationalError';
     this.kind = kind;
+    this.fault = options?.fault ?? null;
   }
 }
 

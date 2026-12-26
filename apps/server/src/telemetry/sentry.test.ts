@@ -10,6 +10,7 @@ import Fastify from 'fastify';
 import { createServerLogger } from '../logging.ts';
 import { attachLogContext, addRequestLogContext } from '../log-context.ts';
 import { telemetry } from '../telemetry.ts';
+import { shareErrorBudget } from './error-budget.ts';
 import { forgetCapturedRequestHeader, startSentry } from './sentry.ts';
 
 const sent: string[] = [];
@@ -223,4 +224,32 @@ await test('a removed header leaves the request copy of the SDK', () => {
       },
     );
   });
+});
+
+await test('a fault has its code, leaves each six hours, and takes no place when the budget refuses it', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  t.after(() => shareErrorBudget(null));
+  const leaves = async (): Promise<boolean> => {
+    sent.length = 0;
+    telemetry().reportFault(
+      Object.assign(new Error('person@example.com'), { code: 'ECONNREFUSED' }),
+      {},
+    );
+    await Sentry.flush(2000);
+    return sent.some((body) => body.includes('"value":"ECONNREFUSED"'));
+  };
+  let admitted = false;
+  shareErrorBudget({
+    admit: async () => ({ admitted, ttl: 0 }),
+    count: () => ({ current: 0, ttl: 0 }),
+    read: () => ({ current: 0, ttl: 0 }),
+  });
+  const left: boolean[] = [];
+  // One place in the code, because the SDK compares the stack of two events.
+  for (const step of ['refused', 'admitted', 'again', 'later']) {
+    admitted = step !== 'refused';
+    if (step === 'later') t.mock.timers.tick(6 * 3_600_000);
+    left.push(await leaves());
+  }
+  assert.deepEqual(left, [false, true, false, true]);
 });

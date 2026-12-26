@@ -18,6 +18,7 @@ export {
   createFailureStreaks,
   createOutageWatch,
   createRepeatLimit,
+  driverFailureCode,
   faultCode,
   lastingMs,
   networkCodes,

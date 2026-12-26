@@ -67,15 +67,11 @@ await test('a failed erase batch logs a failure and no completion', async () => 
   ]);
 });
 
-await test('a failed erase batch tells whether the database was away', async () => {
+await test('a failed erase batch passes on its cause', async () => {
   const logger = createLogger({ write: () => undefined });
-  for (const [failure, outage] of [
-    [new OperationalError('unavailable', 'x'), true],
-    [new OperationalError('unexpected', 'x'), false],
-  ] as const) {
-    const store = storeWith(() => Promise.reject(failure));
-    await assert.rejects(createWorkspaceErasure(store, logger)(), { outage });
-  }
+  const cause = new OperationalError('unavailable', 'x');
+  const store = storeWith(() => Promise.reject(cause));
+  await assert.rejects(createWorkspaceErasure(store, logger)(), { cause });
 });
 
 await test('an erase run that finishes logs its completion', async () => {

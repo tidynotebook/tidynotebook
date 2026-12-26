@@ -15,6 +15,11 @@ export const storageUnavailableCode = 'AUTH_STORAGE_UNAVAILABLE';
 export const storageUnavailableMessage =
   'Authentication storage is temporarily unavailable.';
 
+const authStorageUnavailable = (): OperationalError =>
+  new OperationalError('unavailable', storageUnavailableMessage, {
+    fault: 'auth_storage_unavailable',
+  });
+
 export function authStorageFailure(
   error: unknown,
 ): OperationalError | undefined {
@@ -26,7 +31,7 @@ export function authStorageFailure(
       error.statusCode === 503 &&
       error.body?.code === storageUnavailableCode)
   )
-    return new OperationalError('unavailable', storageUnavailableMessage);
+    return authStorageUnavailable();
 }
 
 export function rethrowAuthError(error: unknown): never {
@@ -78,8 +83,7 @@ export function answerDatabaseFailures<
       (!work.failed || (!oauth && response.status < 400))
     )
       return response;
-    if (oauth)
-      throw new OperationalError('unavailable', storageUnavailableMessage);
+    if (oauth) throw authStorageUnavailable();
     return Response.json({ code: storageUnavailableCode }, { status: 503 });
   };
   return { ...auth, handler };
@@ -142,7 +146,6 @@ export async function requireDatabase<Result>(
 ): Promise<Result> {
   const work: DatabaseWork = { failed: false };
   const result = await databaseWork.run(work, run);
-  if (work.failed)
-    throw new OperationalError('unavailable', storageUnavailableMessage);
+  if (work.failed) throw authStorageUnavailable();
   return result;
 }
