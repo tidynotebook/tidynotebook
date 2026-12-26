@@ -50,7 +50,7 @@ import { AssigneeMemberRow, TaskChoices } from './task-choices.tsx';
 import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
-import { useTaskParser, localDateOrder } from './parser.ts';
+import { useTaskParser } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
 import { placeCaret } from './place-caret.ts';
 import type { TaskWords } from './unsaved-tasks.ts';
@@ -71,6 +71,7 @@ import {
   type EditFields,
 } from './inline-edit.ts';
 import { useKeptDraft } from './use-kept-draft.ts';
+import { useWordsClock } from './use-words-clock.ts';
 
 /** The task that the editor changes in place of a new task. */
 type ExistingTask = {
@@ -96,6 +97,14 @@ type ExistingTask = {
   isDone?: boolean | undefined;
 };
 
+type SaveNewTask = (
+  workspace: string,
+  body: CreateTaskInput,
+  words: TaskWords,
+  /** The moment from which the words count. */
+  instant: number,
+) => void;
+
 function TaskEditor({
   accountId,
   deviceId,
@@ -115,10 +124,11 @@ function TaskEditor({
   deviceId: string;
   self: TaskMember;
   zone: string;
-  initialDate: string;
+  /** The day of a new task with no date, at a moment. */
+  initialDate: (instant: number) => string;
   workspaces: readonly { id: string; name: string }[];
   /** Takes a new task over, with the words that the person typed. */
-  save: (workspace: string, body: CreateTaskInput, words: TaskWords) => void;
+  save: SaveNewTask;
   keep: (workspace: string, body: CreateTaskInput) => Promise<unknown>;
   close: (restoreFocus: boolean) => void;
   /** The place of the caret in the name. It is at the end without it. */
@@ -149,7 +159,7 @@ function TaskEditor({
   const [priorityFirst] = useState(
     existing !== undefined && existing.task.priority !== 4,
   );
-  const [instant] = useState(Date.now),
+  const words = useWordsClock(),
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState('');
   const { parser, failed: parserFailed } = useTaskParser();
@@ -186,16 +196,13 @@ function TaskEditor({
     line + description,
     finishOutside,
   );
-  const order = localDateOrder(instant);
   const selectedZone =
     assignee === null
       ? (existing?.zone ?? zone)
       : (people.find((member) => member.accountId === assignee)?.timeZone ??
         zone);
   const parseContext: TaskParseContext = {
-    instant,
-    timeZone: selectedZone,
-    dateOrder: order,
+    ...words.reading(selectedZone),
     assigneeChoices: ranges.assigneeChoices,
     members:
       assignee === null
@@ -237,13 +244,14 @@ function TaskEditor({
   const lineZone =
     people.find((member) => member.accountId === (assignee ?? word('assignee')))
       ?.timeZone ?? selectedZone;
+  words.follow(lineZone, parsed);
   const rolledDay =
     datePart && inheritedTime
       ? rollPastWeekday(
           line.slice(datePart.start, datePart.end),
           datePart.value,
           inheritedTime,
-          floatingTimeAt(instant, lineZone),
+          floatingTimeAt(words.readAt, lineZone),
         )
       : undefined;
   const parsedDay =
@@ -256,8 +264,8 @@ function TaskEditor({
   const day =
     date ??
     parsedDay ??
-    ((original ? (original.due?.date ?? '') : initialDate) ||
-      (timed ? floatingTimeAt(instant, lineZone).date : ''));
+    ((original ? (original.due?.date ?? '') : initialDate(words.now)) ||
+      (timed ? floatingTimeAt(words.now, lineZone).date : ''));
   const repeatRule =
     manualRepeat === undefined
       ? repeat
@@ -293,7 +301,7 @@ function TaskEditor({
   function changeTitle(value: string) {
     setHideChoices(false);
     lineRanges.move(line, value);
-    setLine(value);
+    words.typing(setLine)(value);
   }
   function keepAsText(range: InputRange, matches: readonly TaskPart[]) {
     lineRanges.keep(range);
@@ -326,7 +334,7 @@ function TaskEditor({
       return;
     }
     const body = newTask({ title: parsed.title, description });
-    save(workspace, body, { line, description });
+    save(workspace, body, { line, description }, words.readAt);
   }
   const liveTask = existing?.task;
   const edited =
@@ -445,7 +453,7 @@ function TaskEditor({
       repeat={repeatRule}
       zone={dueZone}
       displayZone={zone}
-      now={instant}
+      now={words.now}
       change={({ due, repeat }) => {
         setDate(due?.date ?? '');
         setTime(due?.time ?? '');
@@ -809,7 +817,7 @@ export function TaskInlineEditor({
           return saved;
         },
       }}
-      initialDate=""
+      initialDate={() => ''}
       workspaces={[]}
       save={() => undefined}
       keep={async () => undefined}

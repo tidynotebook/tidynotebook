@@ -608,7 +608,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/deadline.tsx",
       "match": "function `DeadlineForm`",
-      "size": 192
+      "size": 188
     },
     {
       "rule": "complexity",
@@ -637,7 +637,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 553
+      "size": 551
     },
     {
       "rule": "complexity",

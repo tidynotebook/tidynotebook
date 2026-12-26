@@ -65,10 +65,13 @@ export default function TaskNotifications() {
       void report().catch(() => undefined);
     }
     refresh();
+    // No event tells that the device moved to another zone.
+    const step = window.setInterval(refresh, 60_000);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       current = false;
+      window.clearInterval(step);
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
