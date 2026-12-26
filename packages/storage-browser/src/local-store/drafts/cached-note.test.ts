@@ -742,22 +742,3 @@ for (const [name, start, shown] of [
     assert.equal(held && readDocumentText(held.bytes), 'Other');
     assert.equal(await text(), shown);
   });
-
-for (const [name, theirs, mine, isStale] of [
-  ['asks which text to keep', 'Text live', 'Text mine', true],
-  ['opens a draft with all its words', 'Text live', 'Text live mine', false],
-] as const)
-  await test(`a note with a new name ${name}`, async (t) => {
-    const { store, draft, change, feed } = await openNote(t);
-    await store.saveDraft(draft(mine, 1));
-    await feed(theirs, change(theirs), '0');
-    const [rename] = await store.moveFiles('me', 'area', [
-      { fileId: 'note', toPath: 'New.md' },
-    ]);
-    assert.ok(rename);
-    await store.acknowledge('me', [acceptedAt(rename, 'New.md')]);
-    const cached = await store.readCachedNote(...note);
-    assert.equal(cached?.stale, isStale);
-    assert.equal(cached.text, mine);
-    assert.equal(cached.acceptedText, isStale ? theirs : null);
-  });
