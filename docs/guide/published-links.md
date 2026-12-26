@@ -97,6 +97,7 @@ The app does not count readers.
 ## Good to know
 
 - In a shared workspace, only the owner and admins can publish.
+- **Published links** shows when each link stops, or **No expiry**.
 - A workspace can have up to 200 links.
 - Each published page has the link **Report this page** for harmful content. If
   you see **Taken down by an administrator** beside your link, the
