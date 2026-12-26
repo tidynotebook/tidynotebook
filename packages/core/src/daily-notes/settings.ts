@@ -15,7 +15,7 @@ import { fail, ok, type Result } from '../files/model.ts';
 import { permitOwnSettings, permitRead } from '../files/permit.ts';
 import type { FileRecord, WorkspaceStore } from '../files/ports.ts';
 import { defaultDailyNoteSettings, type DailyNoteSettings } from './model.ts';
-import { dailyNoteLayoutProblem } from './path.ts';
+import { dailyNoteLayoutProblem } from './layout.ts';
 
 /**
  * Whether a file can be the template of a daily note.

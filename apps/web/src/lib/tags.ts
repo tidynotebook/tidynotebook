@@ -39,10 +39,6 @@ export function tagsBelow(
   return tags.filter((tag) => tagAbove(tag.key) === key);
 }
 
-export function noteCount(count: number): string {
-  return count === 1 ? '1 note' : `${count.toLocaleString('en')} notes`;
-}
-
 /** How many notes have no text on this device, so their tags are not known. */
 export function missingNotes(
   notes: readonly { readonly fileId: string }[],

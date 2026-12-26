@@ -763,7 +763,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 819
+      "size": 813
     },
     {
       "rule": "complexity",

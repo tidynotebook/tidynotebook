@@ -356,6 +356,7 @@ export type {
 export { startViews } from './workspaces/ports.ts';
 export * from './workspaces/lost-workspace.ts';
 export * from './workspaces/display-preferences.ts';
+export * from './workspaces/read-display-preferences.ts';
 export {
   readAccountOverview,
   readOwnStanding,
@@ -520,15 +521,7 @@ export {
   weekdays,
 } from './dates/calendar.ts';
 export { calendarClockAt, type ClockTime } from './dates/clock.ts';
-export type { DateFormatProblem } from './dates/format.ts';
-export {
-  dateFormatProblem,
-  formatDate,
-  formatDateTime,
-  isDateFormat,
-  isDateTimeFormat,
-  parseDate,
-} from './dates/format.ts';
+export * from './dates/format.ts';
 export type { TemplateContext } from './templates/template.ts';
 export {
   fillTemplate,
@@ -555,6 +548,7 @@ export {
   type ReadOnlyFolder,
   type ReadOnlyFolderRepository,
 } from './files/read-only.ts';
+export * from './daily-notes/layout.ts';
 export * from './daily-notes/path.ts';
 export {
   isTemplateNote,

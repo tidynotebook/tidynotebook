@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { defaultDisplayPreferences } from './display-preferences.ts';
 import {
   changedDisplayPreferences,
-  defaultDisplayPreferences,
   displayPreferencesOf,
-} from './display-preferences.ts';
+} from './read-display-preferences.ts';
 
 await test('a stored value keeps each member that this release knows', () => {
   assert.deepEqual(displayPreferencesOf({}), defaultDisplayPreferences);

@@ -8,12 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 import { Dialog } from './dialog.tsx';
+import { startsGroup } from './menu-groups.ts';
 import {
   menuSheetKeyIndex,
   readMenuSheet,
-  startsGroup,
   type MenuSheetNavigation,
-} from './menu-groups.ts';
+} from './menu-sheet-navigation.ts';
 import { menuButtons } from './menu-buttons.ts';
 import { MenuRow, type MenuItem } from './menu-row.tsx';
 import { Divider, Inset, Stack } from './primitives.tsx';
