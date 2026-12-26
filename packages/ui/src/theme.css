@@ -489,6 +489,22 @@
 }
 
 /*
+ * A phone whose browser has a large text size. Each length of the layout is in
+ * `rem`, so the buttons and the spaces grew with the text and left the screen.
+ * Here they keep the size that they have at the normal text size, and only the
+ * words grow. At the normal text size, each value is the one of the theme.
+ */
+@variant max-compact {
+  :root {
+    --spacing: 4px;
+    --spacing-header: 44px;
+    --spacing-touch-target: 44px;
+    --text-avatar: 11px;
+    --text-avatar--line-height: 16px;
+  }
+}
+
+/*
  * The palette. These names map the runtime variables that `applyTheme` of
  * the theme registry writes on the document element, so a theme change is
  * one assignment and never a rebuild. The literal fallbacks are the default
