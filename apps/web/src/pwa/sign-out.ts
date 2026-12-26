@@ -52,7 +52,7 @@ export async function signOutRemovingWork(
   store: LocalStore | null,
   accountId: string,
 ): Promise<void> {
-  closeAccount();
+  closeAccount(true);
   await clearAccount(store, accountId);
 }
 

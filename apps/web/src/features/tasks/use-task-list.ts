@@ -118,7 +118,7 @@ export function useTaskList(input: TaskListInput) {
     fail,
     reopened(task) {
       const destination = destinationOf(task);
-      if (destination) change.show(`Reopened in ${destination.label}.`);
+      if (destination) void changes.reopened(task, destination.label);
     },
   });
   const code = useEditors(fail, settle);
@@ -135,6 +135,7 @@ export function useTaskList(input: TaskListInput) {
     leaves: (task) => destinationOf(task) !== undefined,
     addButton: () => addButton.current,
     show: change.show,
+    showRunning: change.showRunning,
     fail,
   });
   const picks = useTaskPicks(editor.groups, commands.readOnly);
@@ -195,9 +196,13 @@ export function useTaskList(input: TaskListInput) {
     destinationOf,
     code,
     /** Edits a task. Answers false after a failure, which the page states. */
-    async update(task: Task, command: UpdateTaskInput['command']) {
+    async update(
+      task: Task,
+      command: UpdateTaskInput['command'],
+      link?: Parameters<typeof commands.update>[2],
+    ) {
       try {
-        await commands.update(task, command);
+        await commands.update(task, command, link);
         return true;
       } catch {
         fail();

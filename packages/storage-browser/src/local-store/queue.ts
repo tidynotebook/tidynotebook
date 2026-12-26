@@ -251,6 +251,9 @@ function fileAfterAnswer(
         ? (file?.acceptedHeadDigest ?? checkpoint.digest)
         : checkpoint.digest,
     acceptedPath,
+    ...(acceptedPath === null && {
+      trashPath: servedPathOf(result, checkpoint),
+    }),
     ...(late !== null && file?.isLeftOut === true && { isLeftOut: true }),
     localHeadRevisionId: file?.localHeadRevisionId ?? revisionId,
     updatedAt: ctx.nowIso(),

@@ -330,7 +330,7 @@ await test('a repeat rule keeps its days beside other words', () => {
 await test('the end of a repeat rule can stand apart from the rule', () => {
   for (const [text, until] of [
     ['Swim every day at 8 until 1 Jan', '2027-01-01'],
-    ['Swim every morning at 8 for 2 weeks', '2026-12-13'],
+    ['Swim every morning at 8 for 2 weeks', '2026-12-14'],
   ] as const) {
     const { title, parts, issues } = parseTaskInput(text, context);
     assert.equal(title, 'Swim');
@@ -617,4 +617,48 @@ await test('an end date before today is valid from an earlier start date', () =>
     parseTaskInput('Run every day until yesterday', context).issues[0]?.reason,
     'invalid_repeat',
   );
+});
+
+await test('a repeat rule starts at the first time that is not over', () => {
+  // 30 November 2026 is a Monday.
+  const evening = { ...context, instant: Date.parse('2026-11-30T19:00Z') };
+  for (const [text, first] of [
+    ['Vitamins daily at 8am', '2026-12-01'],
+    ['Vitamins every day at 7pm', '2026-12-01'],
+    ['Vitamins daily at 8pm', '2026-11-30'],
+    ['Vitamins daily', '2026-11-30'],
+    ['Vitamins today every day at 8am', '2026-11-30'],
+    ['Vitamins every 3 days at 8am', '2026-12-01'],
+    ['Vitamins every morning for 2 days', '2026-12-01'],
+    ['Report every weekday at 8am', '2026-12-01'],
+    ['Report every Monday at 8am', '2026-12-07'],
+    ['Report every Tuesday at 8am', '2026-12-01'],
+    ['Rent every month on the 30th at 8am', '2026-12-30'],
+  ] as const) {
+    const { parts, issues } = parseTaskInput(text, evening);
+    assert.deepEqual(issues, [], text);
+    const repeat = parts.find((part) => part.kind === 'repeat');
+    assert.ok(repeat?.kind === 'repeat', text);
+    assert.equal(repeat.value.anchor, first, text);
+    if (text.includes('for 2 days'))
+      assert.equal(repeat.value.until, '2026-12-02');
+  }
+});
+
+await test('the first time of a repeat rule is in the time zone of the assignee', () => {
+  const zoned = {
+    ...context,
+    instant: Date.parse('2026-11-30T12:00Z'),
+    timeZone: 'UTC',
+    members: [{ name: 'Kim', accountId: 'kim', timeZone: 'Asia/Tokyo' }],
+  };
+  for (const [text, first] of [
+    ['Vitamins daily at 8pm', '2026-11-30'],
+    ['Vitamins daily at 8pm +Kim', '2026-12-01'],
+  ] as const) {
+    const repeat = parseTaskInput(text, zoned).parts.find(
+      (part) => part.kind === 'repeat',
+    );
+    assert.equal(repeat?.kind === 'repeat' && repeat.value.anchor, first, text);
+  }
 });

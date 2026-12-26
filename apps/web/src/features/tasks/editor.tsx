@@ -43,6 +43,7 @@ import { useRowDraft, type KeptRowDraft } from './row-draft.ts';
 import { LengthNotes, LineIssues } from './line-notes.tsx';
 import { isTooLong } from '../../lib/task-limits.ts';
 import type { EarlyCaret } from './early-editor.tsx';
+import type { SavedEdit } from './task-edits.ts';
 import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
 import { AssigneeMemberRow, TaskChoices } from './task-choices.tsx';
@@ -733,7 +734,7 @@ export function TaskInlineEditor({
   write: (seen: Task, command: UpdateTaskInput['command']) => Promise<boolean>;
   /** The list that a saved task moves to, when it leaves this one. */
   destinationOf: (task: Task) => { label: string } | null | undefined;
-  moved: (label: string) => void;
+  moved: (seen: Task, fields: SavedEdit['fields'], label: string) => void;
   openPanel: ExistingTask['openPanel'];
   moreDetails: boolean;
   focusTitle: boolean;
@@ -794,7 +795,16 @@ export function TaskInlineEditor({
             });
           if (destination) {
             left.current = true;
-            moved(destination.label);
+            const { due, repeat, assigneeId } = fields;
+            moved(
+              seen,
+              {
+                ...(due !== undefined && { due }),
+                ...(repeat !== undefined && { repeat }),
+                ...(assigneeId !== undefined && { assigneeId }),
+              },
+              destination.label,
+            );
           }
           return saved;
         },

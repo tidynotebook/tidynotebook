@@ -21,6 +21,9 @@ const noAccount = 'none';
  */
 let refused: { readonly key: string | null } | null = null;
 
+/** Says that the last sign-out removed the work too. It names no account. */
+const removedWorkKey = 'notesapp.removed-work';
+
 /**
  * Whether the person signed out and the server did not end the session yet.
  * The cookie then still names the account that left.
@@ -30,8 +33,16 @@ export function endsAccount(): boolean {
   return key === endingAccount || (refused !== null && refused.key === key);
 }
 
+function noteRemovedWork(isRemoved: boolean): void {
+  if (isRemoved) writeStored(removedWorkKey, 'yes');
+  else if (readStored(removedWorkKey) !== null)
+    window.localStorage.removeItem(removedWorkKey);
+}
+
 /** Tells every tab that the person ended the account on this device. */
-export function leaveAccount(): void {
+export function leaveAccount(removesWork = false): void {
+  // The other tabs know this before they hear that the account left.
+  noteRemovedWork(removesWork);
   rememberAccount(null);
   writeStored(openAccountKey, endingAccount);
   const key = readStored(openAccountKey);
@@ -89,6 +100,7 @@ export function openAccount(account: Account): void {
   const { accountId } = account;
   rememberAccount(account);
   writeStored(openAccountKey, accountId);
+  noteRemovedWork(false);
   // A full storage keeps the old value, which says nothing of this sign-in.
   opened = { accountId, key: readStored(openAccountKey) };
 }
@@ -107,6 +119,13 @@ export function isAccountLeft(accountId: string): boolean {
 /** Whether the sign-out of the account took this record off the device. */
 export const isRecordGone = (accountId: string, key: string): boolean =>
   readStored(key) === null && isAccountLeft(accountId);
+
+/**
+ * Whether the sign-out of the account also removed its work and its news. They
+ * can still come after a sign-out that keeps them, and not after this one.
+ */
+export const isWorkRemoved = (accountId: string): boolean =>
+  readStored(removedWorkKey) !== null && isAccountLeft(accountId);
 
 /**
  * Writes a record of an account. A late answer does not bring back a record

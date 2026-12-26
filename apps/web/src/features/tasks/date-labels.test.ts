@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deadlineLabel } from './date-labels.ts';
+import { dayLabel, deadlineLabel } from './date-labels.ts';
 
 const now = Date.parse('2026-12-03T19:20:00Z');
 
@@ -33,6 +33,20 @@ await test('the displayed time offset is for the deadline date', () => {
   const due = { date: '2027-07-01', time: '10:00' };
   assert.equal(
     deadlineLabel(due, now, 'America/New_York', 'UTC', true),
-    'Thu 1 Jul, 10:00 UTC-4',
+    'Thu 1 Jul 2027, 10:00 UTC-4',
+  );
+});
+
+await test('a day of another year shows its year', () => {
+  assert.equal(dayLabel('2027-12-24', false, now), 'Fri 24 Dec 2027');
+  assert.equal(dayLabel('2020-01-01', true, now), 'Wednesday 1 January 2020');
+  assert.equal(dayLabel('2026-12-24', true, now), 'Thursday 24 December');
+  assert.equal(
+    deadlineLabel(
+      { date: '2027-01-01' },
+      Date.parse('2026-12-31T12:00Z'),
+      'UTC',
+    ),
+    'Tomorrow',
   );
 });

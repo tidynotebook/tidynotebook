@@ -115,10 +115,10 @@ await test('a day or a time in the past is no deadline and stays in the name', (
   });
 });
 
-await test('a repeat keeps its rule when its time has passed today', () => {
+await test('a repeat starts tomorrow when its time has passed today', () => {
   const { title, due, repeat } = fields('Water plants every day at 8am');
   assert.equal(title, 'Water plants');
-  assert.deepEqual(due, { date: '2026-11-30', time: '08:00' });
+  assert.deepEqual(due, { date: '2026-12-01', time: '08:00' });
   assert.deepEqual(repeat?.pattern, { frequency: 'daily' });
 });
 
