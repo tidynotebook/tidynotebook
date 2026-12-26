@@ -10,6 +10,7 @@ import {
   enabledAdministrators,
   gigabytesOf,
   invitationFacts,
+  lifetimeWords,
   invitationTokenOf,
   registrationPolicyLocked,
   registrationPolicyText,
@@ -244,6 +245,15 @@ await test('a verification link reads its token from the fragment only', () => {
   assert.equal(verificationTokenOf('#'), null);
   assert.equal(verificationTokenOf('#a b'), null);
   assert.equal(verificationTokenOf(`#${'a'.repeat(513)}`), null);
+});
+
+await test('the time of an invitation reads in days or in hours', () => {
+  assert.deepEqual([24, 168, 1, 36].map(lifetimeWords), [
+    '1 day',
+    '7 days',
+    '1 hour',
+    '36 hours',
+  ]);
 });
 
 await test('a refused open policy names each missing part in words', () => {

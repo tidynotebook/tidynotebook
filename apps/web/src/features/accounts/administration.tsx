@@ -72,6 +72,7 @@ import {
 
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
+import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   SettingRow,
@@ -98,6 +99,7 @@ import {
   roleWord,
   enabledAdministrators,
   invitationFacts,
+  lifetimeWords,
   missingPartsOf,
   openRegistrationMissingText,
   registrationPolicyLocked,
@@ -826,17 +828,18 @@ function InviteDialog({
     readonly link: string | null;
   } | null>(null);
   const [copied, setCopied] = useState(false);
-  const days = Math.round(lifetimeHours / 24);
-  const lifetime =
-    lifetimeHours % 24 === 0
-      ? `${String(days)} ${days === 1 ? 'day' : 'days'}`
-      : `${String(lifetimeHours)} ${lifetimeHours === 1 ? 'hour' : 'hours'}`;
+  const lifetime = lifetimeWords(lifetimeHours);
 
   const focusInvalid = useValidationFocus();
   const submit = (form: HTMLFormElement): void => {
     if (busy) return;
+    const problem = emailError(email);
+    setError(problem);
+    if (problem !== '') {
+      focusInvalid(form);
+      return;
+    }
     setBusy(true);
-    setError('');
     void createInvitation({ body: { email: email.trim() } }).then((result) => {
       setBusy(false);
       if (result.data === undefined) {
@@ -859,6 +862,7 @@ function InviteDialog({
       {made === null ? (
         <Form
           regions
+          noValidate
           className="ui-dialog-form"
           onSubmit={(event): void => {
             event.preventDefault();
@@ -920,12 +924,8 @@ function InviteDialog({
                 onClick={() => {
                   if (made.link === null) return;
                   void navigator.clipboard.writeText(made.link).then(
-                    () => {
-                      setCopied(true);
-                    },
-                    () => {
-                      setCopied(false);
-                    },
+                    () => setCopied(true),
+                    () => setCopied(false),
                   );
                 }}
               >

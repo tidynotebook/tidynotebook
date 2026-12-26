@@ -290,6 +290,13 @@ export function accountUpdateNotice(
     : `${name} is enabled. The account can sign in again.`;
 }
 
+/** The time that an invitation works, in whole days or in hours. */
+export function lifetimeWords(hours: number): string {
+  const [count, unit] =
+    hours % 24 === 0 ? [hours / 24, 'day'] : [hours, 'hour'];
+  return `${String(count)} ${count === 1 ? unit : `${unit}s`}`;
+}
+
 /** The facts of one invitation row. */
 export function invitationFacts(invitation: Invitation, now: number): string[] {
   return [
