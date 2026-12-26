@@ -145,6 +145,40 @@ async function device(t: TestContext) {
     );
     await store.activateSnapshot('token');
   };
+  /** Sends the first save. The result brings the answer of the server. */
+  const sent = async (cursor: string): Promise<() => Promise<void>> => {
+    const [entry] = await store.pending(...place);
+    const revision = entry?.input.revisions[0];
+    assert.ok(entry && revision);
+    const { mutationId } = entry.input;
+    await store.markSending('me', mutationId, 'digest');
+    const accepted: AcceptedChangeset = {
+      mutationId,
+      revisionIds: [revision.id],
+      cursor,
+      revisions: [
+        {
+          revisionId: revision.id,
+          fileId: 'note',
+          parents: ['head'],
+          path: 'Plan.md',
+          deleted: revision.deleted,
+          digest: '',
+          size: 0,
+          actorAccountId: 'me',
+          serverTime: '2026-12-26T10:00:00.000Z',
+          message: null,
+          epoch: 1,
+          acceptedState: null,
+          merged: false,
+        },
+      ],
+      superseded: [],
+    };
+    return async () => {
+      await store.acknowledge('me', [accepted]);
+    };
+  };
   /** Another device moves the note to Trash, or restores it. */
   const feed = (
     revisionId: string,
@@ -162,6 +196,7 @@ async function device(t: TestContext) {
     feedAll,
     leaveOut,
     asEarlier,
+    sent,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
       const cached = await from.readCachedNote(...note);
@@ -733,37 +768,10 @@ await test('a restore that waits keeps the note in the list', async (t) => {
 await test('the late answer to a deletion takes a note off the list that an earlier version downloaded without it', async (t) => {
   const d = await device(t);
   await d.store.trashFiles(...place, ['note']);
-  const [entry] = await d.store.pending(...place);
-  const revision = entry?.input.revisions[0];
-  assert.ok(entry && revision);
-  await d.store.markSending('me', entry.input.mutationId, 'digest');
+  const answer = await d.sent('4');
   await d.leaveOut('5');
   await d.asEarlier({ isLeftOut: false });
-  await d.store.acknowledge('me', [
-    {
-      mutationId: entry.input.mutationId,
-      revisionIds: [revision.id],
-      cursor: '4',
-      revisions: [
-        {
-          revisionId: revision.id,
-          fileId: 'note',
-          parents: ['head'],
-          path: 'Plan.md',
-          deleted: true,
-          digest: '',
-          size: 0,
-          actorAccountId: 'me',
-          serverTime: '2026-12-26T10:00:00.000Z',
-          message: null,
-          epoch: 1,
-          acceptedState: null,
-          merged: false,
-        },
-      ],
-      superseded: [],
-    },
-  ]);
+  await answer();
   assert.deepEqual(await d.store.listAcceptedFiles(...place), []);
 });
 
@@ -814,4 +822,65 @@ await test('a read of the feed does not fail when the look for notes of Trash fa
   failing.mock.restore();
   assert.ok(await updated.applyRemoteChanges(...place, [], cursor, cursor));
   await d.assertWaits('Text mine', updated);
+});
+
+await test('a note stays in the list when a server that was restored gives its cursors again', async (t) => {
+  const d = await device(t);
+  const from = await d.store.readCursor(...place);
+  assert.ok(await d.store.applyRemoteChanges(...place, [], '100', from));
+  await d.save('Text mine');
+  const answer = await d.sent('61');
+  await answer();
+  const cached = await d.store.readCachedNote(...note);
+  assert.equal(cached?.deleted, false);
+  assert.equal(cached.text, 'Text mine');
+  const [file] = await d.store.listAcceptedFiles(...place);
+  assert.equal(file?.deleted, false);
+});
+
+await test('a new note that was never sent stays in the list at the start', async (t) => {
+  const d = await device(t);
+  const draft = d.draft('Text new', {
+    fileId: 'new',
+    workingCopyId: 'new',
+    baseRevisionId: null,
+    path: 'New.md',
+  });
+  await d.store.checkpoint(draft, null, 'text');
+  const started = await d.open();
+  const cursor = await started.readCursor(...place);
+  await started.applyRemoteChanges(...place, [], cursor ?? '1', cursor);
+  const cached = await started.readCachedNote(...place, 'new');
+  assert.equal(cached?.deleted, false);
+  assert.equal((await started.pending(...place)).length, 1);
+});
+
+await test('a page with changes does not look for notes of Trash', async (t) => {
+  const d = await device(t);
+  await d.feed('trash', true);
+  await d.asEarlier({ deleted: false });
+  const updated = await d.open();
+  const isListed = async () =>
+    (await updated.listAcceptedFiles(...place)).some(
+      ({ fileId, deleted }) => fileId === 'note' && !deleted,
+    );
+  const purge = { file: null, purgedFileId: 'other' };
+  await updated.applyRemoteChanges(...place, [purge], '2', '1');
+  assert.equal(await isListed(), true);
+  await updated.applyRemoteChanges(...place, [], '2', '2');
+  assert.equal(await isListed(), false);
+});
+
+await test('a read of the feed fails when the look for notes of Trash has another fault', async (t) => {
+  const d = await device(t);
+  await d.feed('trash', true);
+  await d.asEarlier({ deleted: false });
+  const updated = await d.open();
+  updated.subscribe(({ kind }) => {
+    if (kind === 'file') throw new TypeError('A fault of the code.');
+  });
+  await assert.rejects(
+    updated.applyRemoteChanges(...place, [], '1', '1'),
+    TypeError,
+  );
 });
