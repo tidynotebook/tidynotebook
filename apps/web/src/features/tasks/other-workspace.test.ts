@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, useContext, type ReactNode } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router';
 import { configureClient, type Workspace } from '@tidynotebook/api-client';
 import { floatingTimeAt, type Task } from '@tidynotebook/core';
 import { FrameSideTarget } from '@tidynotebook/ui';
@@ -16,6 +22,7 @@ import { SessionContext } from '../../app/session-context.ts';
 import { StoreContext } from '../../app/store-context.ts';
 import { WorkspaceContext } from '../../app/workspace-context.ts';
 import { readCachedAccount } from '../../lib/cached-account.ts';
+import { openNewTask } from './kept-row-draft.ts';
 import { TasksView } from './tasks-page.tsx';
 
 const page = new Window({ url: 'https://notes.example.test/' });
@@ -81,9 +88,11 @@ const workspace = (workspaceId: string): Workspace => ({
 });
 
 async function openToday(t: TestContext) {
-  t.mock.method(globalThis, 'fetch', async () =>
-    Response.json({ status: 503, title: 'No answer' }, { status: 503 }),
-  );
+  const asked: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request | string) => {
+    asked.push(typeof request === 'string' ? request : request.url);
+    return Response.json({ status: 503, title: 'No answer' }, { status: 503 });
+  });
   configureClient('https://notes.example.test', undefined);
   let tasks = allTasks;
   const queue: (TaskQueueEntry & { workspaceId: string })[] = [];
@@ -144,9 +153,11 @@ async function openToday(t: TestContext) {
   assert.ok(account);
   const shown = account;
   let address = '';
+  let go: (to: string) => unknown = () => undefined;
   function Place(): ReactNode {
     const { pathname, search } = useLocation();
     address = pathname + search;
+    go = useNavigate();
     return null;
   }
   function App({ ids }: { readonly ids: readonly string[] }): ReactNode {
@@ -228,6 +239,13 @@ async function openToday(t: TestContext) {
         await settled();
       }),
     address: () => address,
+    go: (to: string) =>
+      act(async () => {
+        void go(to);
+        await settled();
+      }),
+    details: () => side.textContent,
+    asked: (part: string) => asked.filter((url) => url.includes(part)).length,
     /** The server took the completions, so no list has these tasks. */
     answer: () => {
       const done = new Set(
@@ -302,4 +320,54 @@ await test('a task of a lost workspace leaves the list during its edit', async (
   await list.show('alpha', 'beta');
   assert.ok(document.getElementById('task-edit-title') === null);
   assert.ok(list.row('gammaGrape') === null);
+});
+
+await test('the details of a completed task that the list keeps ask the server', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  await list.step(() =>
+    list.row('betaBerry')?.querySelector('button')?.click(),
+  );
+  await list.step(list.answer);
+  assert.equal(list.asked('/beta/tasks/Berry'), 0);
+  await list.go('/w/alpha/tasks/today/Berry?of=beta');
+  assert.equal(list.asked('/beta/tasks/Berry'), 1);
+  assert.ok(!list.details().includes('Berry'), list.details());
+});
+
+await test('a new task for another day keeps the workspace that the person lost', async (t) => {
+  const list = await openToday(t);
+  const words = openNewTask({
+    workspaceId: 'gamma',
+    workspaceIds: ['gamma'],
+    offered: { title: '', description: '' },
+    day: '',
+    isFirst: true,
+  });
+  words.type('Water the plants', '');
+  await list.show('alpha', 'beta', 'gamma');
+  await list.go('/w/alpha/tasks/upcoming');
+  const press = (name: RegExp) =>
+    list.step(() => {
+      const found = [...document.querySelectorAll('button')].find((button) =>
+        name.test(button.getAttribute('aria-label') ?? button.textContent),
+      );
+      assert.ok(found, String(name));
+      found.click();
+    });
+  const workspaceOfForm = () =>
+    document
+      .querySelector('form button[aria-label^="Workspace"]')
+      ?.getAttribute('aria-label');
+  await press(/^Add task/);
+  assert.equal(workspaceOfForm(), 'Workspace, gamma');
+  await press(/^Add task$/);
+  assert.equal(workspaceOfForm(), 'Workspace, gamma');
+  await list.show('alpha', 'beta');
+  await list.step(() =>
+    [...document.querySelectorAll<HTMLElement>('[aria-label="Days"] button')]
+      .at(-1)
+      ?.click(),
+  );
+  assert.equal(workspaceOfForm(), 'Workspace, Workspace');
 });

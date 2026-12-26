@@ -25,8 +25,9 @@ function useNewDraft({ add, scope, workspaceId, code }: TaskListModel) {
     drafts,
     draft:
       drafts?.openNewTask({
-        workspaceId:
-          target && workspaceIds.includes(target) ? target : workspaceId,
+        // A lost workspace stays chosen, and the form then asks for another one.
+        // Other people can read the workspace of the page.
+        workspaceId: scope.all && target ? target : workspaceId,
         workspaceIds,
         offered: add.words,
         day: date,

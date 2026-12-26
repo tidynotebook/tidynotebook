@@ -63,6 +63,7 @@ export function useTaskListData({
     navigation,
     accountId,
     knownTasks: known.tasks,
+    kept: scope.kept,
     attempts: feedback.attempts,
     member:
       !!view.role &&

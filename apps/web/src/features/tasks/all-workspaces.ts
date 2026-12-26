@@ -5,6 +5,7 @@ import {
 } from '@tidynotebook/api-client';
 import type { Task, TaskCompletion } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
+import { taskKey } from './completion-feedback.ts';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 
 export type RemoteList = NonNullable<
@@ -13,6 +14,8 @@ export type RemoteList = NonNullable<
 
 export type WorkspacesPage = {
   tasks: readonly Task[];
+  /** The completed tasks that only this page still has. */
+  kept: ReadonlySet<string>;
   /** The completions since the list opened. */
   completions: readonly TaskCompletion[];
   refusals: readonly { workspaceId: string; count: number }[];
@@ -28,6 +31,7 @@ function keepCompleted() {
   const kept = new Map<string, { task: Task; completion: TaskCompletion }>();
   return (tasks: readonly Task[], completions: readonly TaskCompletion[]) => {
     const now = new Map(tasks.map((task) => [task.id, task]));
+    const onlyHere = new Set<string>();
     for (const completion of completions) {
       const task = now.get(completion.taskId);
       if (task) kept.set(completion.id, { task, completion });
@@ -39,10 +43,14 @@ function keepCompleted() {
         current.occurrenceId === completion.occurrenceId
       )
         kept.delete(id);
-      else if (!current && task.state === 'completed') now.set(task.id, task);
+      else if (!current && task.state === 'completed') {
+        now.set(task.id, task);
+        onlyHere.add(taskKey(task));
+      }
     }
     return {
       tasks: [...now.values()],
+      kept: onlyHere,
       completions: Array.from(kept.values(), ({ completion }) => completion),
     };
   };

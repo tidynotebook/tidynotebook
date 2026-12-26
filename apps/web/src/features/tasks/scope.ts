@@ -72,6 +72,7 @@ export function useTaskScope(
   return {
     tasks,
     completions,
+    kept: current?.kept,
     names: new Map(spaces.map((s) => [s.workspaceId, s.name])),
     roles: new Map(spaces.map((s) => [s.workspaceId, s.role])),
     refusals: [
