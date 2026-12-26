@@ -215,7 +215,6 @@ export async function openLocalStore(
     nowIso,
     publish,
   };
-
   const copies = options.exitCopies ?? noExitCopies;
   const exitWork = await takeExitCopies(ctx, copies);
 

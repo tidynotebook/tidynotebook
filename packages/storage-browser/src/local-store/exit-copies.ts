@@ -6,8 +6,9 @@
  * take a value before the call returns, so they hold the work until a page that
  * runs puts it in the database.
  */
-import { base64, type LocalStore } from '@tidynotebook/sync';
+import { base64, LocalStorageError, type LocalStore } from '@tidynotebook/sync';
 import type { DocumentUpdateRow } from '../database.ts';
+import type { RecoverySlice } from './recovery.ts';
 import type { LocalStoreContext } from './shared.ts';
 
 /** The settings of the browser, as this store uses them. */
@@ -34,24 +35,64 @@ export const noExitCopies: ExitCopies = {
   onWrite: () => () => {},
 };
 
-/** The settings hold about 5 MB for the whole application. */
+/** The largest work of one note that gets a copy, in bytes. */
 export const largestCopy = 256 * 1024;
 
-/** Copies the updates of one note. Answers as `ExitCopies.write` does. */
-export function writeExitCopy(
-  copies: ExitCopies,
-  id: string,
-  key: Omit<DocumentUpdateRow, 'updateId' | 'bytes'>,
-  updates: readonly Uint8Array[],
-): string | null {
-  let bytes = 0;
-  for (const update of updates) bytes += update.byteLength;
-  if (bytes > largestCopy) return null;
-  return copies.write(
-    key,
-    id,
-    JSON.stringify({ ...key, updates: updates.map(base64) }),
-  );
+/**
+ * The most characters of all copies. The settings hold about 5 MB, and other
+ * parts of the application need them too.
+ */
+export const largestCopies = 1024 * 1024;
+
+type CopyPlace = Omit<DocumentUpdateRow, 'updateId' | 'bytes'>;
+
+/**
+ * Keeps one copy for each note, generation and editor of this page. `updates`
+ * holds all the work that no write confirmed, so a new copy replaces the older
+ * one. Answers what to call when the database holds the updates.
+ */
+export function createExitCopyWriter(copies: ExitCopies, newId: () => string) {
+  const held = new Map<string, { key: string; value: string; turn: number }>();
+  let turns = 0;
+  const write = (place: CopyPlace, value: string): string | null => {
+    let size = value.length;
+    for (const copy of copies.all()) size += copy.value.length;
+    return size > largestCopies ? null : copies.write(place, newId(), value);
+  };
+  return (
+    place: CopyPlace,
+    writer: string,
+    updates: readonly Uint8Array[],
+  ): (() => void) => {
+    const turn = (turns += 1);
+    const name = JSON.stringify([place, writer]);
+    const hold = (key: string | null, value: string, from: number): boolean => {
+      if (key === null) held.delete(name);
+      else held.set(name, { key, value, turn: from });
+      return key !== null;
+    };
+    let bytes = 0;
+    for (const update of updates) bytes += update.byteLength;
+    if (bytes <= largestCopy) {
+      const older = held.get(name);
+      const value = JSON.stringify({ ...place, updates: updates.map(base64) });
+      if (older?.value !== value) {
+        const isKept = hold(write(place, value), value, turn);
+        if (older !== undefined) {
+          copies.remove(older.key);
+          // The older copy can hold the space that this one needs.
+          if (!isKept && !hold(write(place, value), value, turn))
+            hold(write(place, older.value), older.value, older.turn);
+        }
+      }
+    }
+    return () => {
+      const copy = held.get(name);
+      if (copy === undefined || copy.turn > turn) return;
+      copies.remove(copy.key);
+      held.delete(name);
+    };
+  };
 }
 
 /** How long an open waits for the work of an earlier page. */
@@ -60,11 +101,15 @@ const restoreLimitMs = 3000;
 /** The wait for the tab that wrote a copy, which removes it after its write. */
 const otherTabMs = 2000;
 
+/** Whether the last work of a page waits outside of the database. */
+export type CopyWaits = (accountId: string, workspaceId: string) => boolean;
+
 /** The reads that decide what stays and what goes to the server. */
 type LastWorkReads = Pick<
   LocalStore,
-  'waitingWords' | 'clearIdleAccounts' | 'workspaceAccessCopies'
->;
+  'waitingWords' | 'workspaceAccessCopies'
+> &
+  Pick<RecoverySlice, 'clearIdleAccounts'>;
 
 /**
  * Puts the copies of earlier pages into the database, and later those of the
@@ -78,24 +123,27 @@ export async function takeExitCopies(
   readonly before: (reads: LastWorkReads) => LastWorkReads;
   readonly stop: () => void;
 }> {
+  // A copy stays after a failure, and the next restore tries again.
   const restore = async (): Promise<void> => {
-    if (copies.all().length === 0) return;
-    const { restoreExitCopies } = await import('./restore-exit-copies.ts');
-    await restoreExitCopies(ctx, copies);
+    try {
+      if (copies.all().length === 0) return;
+      const { restoreExitCopies } = await import('./restore-exit-copies.ts');
+      await restoreExitCopies(ctx, copies);
+    } catch {
+      // The code did not load.
+    }
   };
-  // The copies stay after a failure, and the next restore tries again.
-  const tryRestore = (): Promise<void> => restore().catch(() => {});
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stopHearing = copies.onWrite(() => {
     clearTimeout(timer);
-    timer = setTimeout(() => void tryRestore(), otherTabMs);
+    timer = setTimeout(() => void restore(), otherTabMs);
   });
   if (copies.all().length > 0) {
     // Each reader must see this work, and a blocked database must not keep the
     // application closed.
     let limit: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
-      tryRestore(),
+      restore(),
       new Promise((resolve) => {
         limit = setTimeout(resolve, restoreLimitMs);
       }),
@@ -105,15 +153,24 @@ export async function takeExitCopies(
   return {
     before: (reads) => ({
       async waitingWords(...args) {
-        await tryRestore();
+        await restore();
         return reads.waitingWords(...args);
       },
-      async clearIdleAccounts(...args) {
+      async clearIdleAccounts(signedInAccountId, stillSignedIn) {
         await restore();
-        return reads.clearIdleAccounts(...args);
+        return reads.clearIdleAccounts(
+          signedInAccountId,
+          stillSignedIn,
+          waitsFor(copies),
+        );
       },
       async workspaceAccessCopies(...args) {
         await restore();
+        if (waitsFor(copies)(...args))
+          throw new LocalStorageError(
+            'aborted',
+            'the last words of a page still wait for the database',
+          );
         return reads.workspaceAccessCopies(...args);
       },
     }),
@@ -122,4 +179,24 @@ export async function takeExitCopies(
       stopHearing();
     },
   };
+}
+
+/** Whether a copy still waits for a place of the database. */
+function waitsFor(copies: ExitCopies): CopyWaits {
+  return (accountId, workspaceId) =>
+    copies.all().some(({ value }) => {
+      try {
+        const copy: unknown = JSON.parse(value);
+        return (
+          copy !== null &&
+          typeof copy === 'object' &&
+          'accountId' in copy &&
+          copy.accountId === accountId &&
+          'workspaceId' in copy &&
+          copy.workspaceId === workspaceId
+        );
+      } catch {
+        return false;
+      }
+    });
 }

@@ -36,14 +36,6 @@ function updatesOf(value: string, newId: () => string): DocumentUpdateRow[] {
   }
 }
 
-/** The updates of each note and generation, which can build on each other. */
-function byNote(updates: readonly DocumentUpdateRow[]): DocumentUpdateRow[][] {
-  const notes = Map.groupBy(updates, (row) =>
-    JSON.stringify([row.accountId, row.workspaceId, row.fileId, row.epoch]),
-  );
-  return [...notes.values()];
-}
-
 /** Whether `after` holds nothing that `before` lacks. */
 const isSame = (before: Uint8Array, after: Uint8Array): boolean =>
   observedCovers(
@@ -79,42 +71,70 @@ function missingFrom(
   }
 }
 
-/**
- * Writes the work that the documents of this device lack, and removes the
- * copies. Work that a document already holds gets no row, because a row says
- * that no version holds it. Work whose document is gone or has another
- * generation goes, as `removeStrayUpdates` removes such a row.
- */
-export async function restoreExitCopies(
-  { serverOrigin, db, tables, newId, publish }: RestoreContext,
-  copies: ExitCopies,
-): Promise<void> {
-  const found = copies.all();
-  if (found.length === 0) return;
-  const works = byNote(
-    found
-      .flatMap(({ value }) => updatesOf(value, newId))
-      .filter((work) => work.serverOrigin === serverOrigin),
-  );
-  const written = await guard('keeping the last work of a page', () =>
+/** Writes the updates that the document of their note lacks. */
+function writeMissing(
+  { db, tables }: RestoreContext,
+  updates: readonly DocumentUpdateRow[],
+): Promise<readonly DocumentUpdateRow[]> {
+  return guard('keeping the last work of a page', () =>
     db.transaction(
       'rw',
       [tables.documents, tables.documentUpdates],
       async () => {
-        const rows: DocumentUpdateRow[] = [];
-        for (const work of works) {
-          const [key] = work;
-          if (key === undefined) continue;
-          const document = await readDocumentRow(tables, key);
-          if (document?.epoch === key.epoch)
-            rows.push(...missingFrom(document.bytes, work));
-        }
-        await tables.documentUpdates.bulkPut(rows);
-        return rows;
+        const [key] = updates;
+        if (key === undefined) return [];
+        const document = await readDocumentRow(tables, key);
+        if (document?.epoch !== key.epoch) return [];
+        const missing = missingFrom(document.bytes, updates);
+        await tables.documentUpdates.bulkPut(missing);
+        return missing;
       },
     ),
   );
-  for (const { key } of found) copies.remove(key);
-  for (const { accountId, workspaceId, fileId } of written)
-    publish({ accountId, workspaceId, fileId, kind: 'document' });
+}
+
+/**
+ * Writes the work that the documents of this device lack, and removes the
+ * copies. Work that a document already holds gets no row, because a row says
+ * that no version holds it. Work whose document is gone or has another
+ * generation goes, as `removeStrayUpdates` removes such a row. Each note is
+ * apart, so a note that the database refuses keeps only its own copies.
+ */
+export async function restoreExitCopies(
+  ctx: RestoreContext,
+  copies: ExitCopies,
+): Promise<void> {
+  const notes = Map.groupBy(
+    copies.all().map(({ key, value }) => ({
+      key,
+      updates: updatesOf(value, ctx.newId).filter(
+        (update) => update.serverOrigin === ctx.serverOrigin,
+      ),
+    })),
+    ({ updates: [first] }) =>
+      first === undefined
+        ? null
+        : JSON.stringify([
+            first.accountId,
+            first.workspaceId,
+            first.fileId,
+            first.epoch,
+          ]),
+  );
+  for (const found of notes.values()) {
+    let written: readonly DocumentUpdateRow[];
+    try {
+      written = await writeMissing(
+        ctx,
+        found.flatMap(({ updates }) => updates),
+      );
+    } catch {
+      continue;
+    }
+    for (const { key } of found) copies.remove(key);
+    const [first] = written;
+    if (first === undefined) continue;
+    const { accountId, workspaceId, fileId } = first;
+    ctx.publish({ accountId, workspaceId, fileId, kind: 'document' });
+  }
 }

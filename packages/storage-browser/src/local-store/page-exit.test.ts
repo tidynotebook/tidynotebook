@@ -7,8 +7,14 @@ import {
   replaceDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
-import { IDBFactory, IDBKeyRange, IDBTransaction } from 'fake-indexeddb';
-import { largestCopy, type ExitCopies } from './exit-copies.ts';
+import {
+  IDBFactory,
+  IDBKeyRange,
+  IDBObjectStore,
+  IDBTransaction,
+} from 'fake-indexeddb';
+import { defaultDatabaseName } from '../database.ts';
+import { largestCopies, largestCopy, type ExitCopies } from './exit-copies.ts';
 import { openLocalStore } from './index.ts';
 
 const note = ['me', 'area', 'note'] as const;
@@ -17,9 +23,12 @@ const place = ['me', 'area'] as const;
 /** The settings of one browser. */
 function browserSettings() {
   const kept = new Map<string, string>();
+  const space = { characters: Infinity };
   const copies: ExitCopies = {
     all: () => [...kept].map(([key, value]) => ({ key, value })),
     write: ({ accountId, workspaceId }, id, value) => {
+      const used = [...kept.values()].join('').length;
+      if (used + value.length > space.characters) return null;
       const key = `${accountId}:${workspaceId}:${id}`;
       kept.set(key, value);
       return key;
@@ -27,13 +36,40 @@ function browserSettings() {
     remove: (key) => void kept.delete(key),
     onWrite: () => () => {},
   };
-  return { kept, copies };
+  return { kept, space, copies };
+}
+
+/** Writes bytes that are no document into the row of one note. */
+async function spoil(indexedDB: IDBFactory, fileId: string): Promise<void> {
+  const request = indexedDB.open(defaultDatabaseName);
+  await new Promise((resolve) => {
+    request.onsuccess = resolve;
+  });
+  const write = request.result.transaction('documents', 'readwrite');
+  const cursor = write.objectStore('documents').openCursor();
+  cursor.onsuccess = () => {
+    const at = cursor.result;
+    if (at === null) return;
+    const row: unknown = at.value;
+    if (
+      row !== null &&
+      typeof row === 'object' &&
+      'fileId' in row &&
+      row.fileId === fileId
+    )
+      at.update({ ...row, bytes: new Uint8Array([250, 250, 9]) });
+    at.continue();
+  };
+  await new Promise((resolve) => {
+    write.oncomplete = resolve;
+  });
+  request.result.close();
 }
 
 /** A device that holds one note of the server, with an editor of it. */
 async function device(t: TestContext) {
   const indexedDB = new IDBFactory();
-  const { kept, copies } = browserSettings();
+  const { kept, space, copies } = browserSettings();
   const open = async () => {
     const store = await openLocalStore('https://notes.example.test', {
       indexedDB,
@@ -44,18 +80,25 @@ async function device(t: TestContext) {
     return store;
   };
   const store = await open();
-  const served = startDocument('Text');
-  let document = served;
-  await store.cacheServerNote(...place, {
-    fileId: 'note',
-    path: 'Plan.md',
-    kind: 'note',
-    revisionId: 'head-1',
-    digest: await contentDigest('Text'),
-    text: 'Text',
-    document: served,
-    epoch: 1,
-  });
+  const cache = async (
+    [accountId, workspaceId]: readonly [string, string],
+    fileId: string,
+    text: string,
+  ): Promise<Uint8Array> => {
+    const served = startDocument(text);
+    await store.cacheServerNote(accountId, workspaceId, {
+      fileId,
+      path: `${fileId}.md`,
+      kind: 'note',
+      revisionId: 'head-1',
+      digest: await contentDigest(text),
+      text,
+      document: served,
+      epoch: 1,
+    });
+    return served;
+  };
+  let document = await cache(place, 'note', 'Text');
   const type = (text: string): Uint8Array => {
     const next = replaceDocumentText(document, text);
     assert.ok(next.ok);
@@ -67,7 +110,10 @@ async function device(t: TestContext) {
     return work;
   };
   /** Ends the page, and the browser drops its last write. */
-  const endPage = async (works: readonly Uint8Array[], epoch = 1) => {
+  const endPage = async (
+    works: readonly Uint8Array[],
+    { epoch = 1, fileId = 'note', writer = 'copy' } = {},
+  ) => {
     const drop = t.mock.method(
       IDBTransaction.prototype,
       'commit',
@@ -76,11 +122,11 @@ async function device(t: TestContext) {
       },
     );
     await assert.rejects(
-      store.keepNoteWork(...note, epoch, works, 'copy', true),
+      store.keepNoteWork(...place, fileId, epoch, works, writer, true),
     );
     drop.mock.restore();
   };
-  return { kept, open, store, type, endPage };
+  return { kept, space, indexedDB, open, store, cache, type, endPage };
 }
 
 await test('words whose last write the browser drops are there at the next open', async (t) => {
@@ -126,7 +172,7 @@ await test('a copy of work that a version holds makes no new work', async (t) =>
     fileId: 'note',
     baseRevisionId: 'head-1',
     text: 'Text a',
-    path: 'Plan.md',
+    path: 'note.md',
     deleted: false,
     sequence: 1,
   };
@@ -175,7 +221,7 @@ await test('the sign-out of an account keeps its last words apart from others', 
 
 await test('a copy that no document can take goes', async (t) => {
   const { kept, open, store, type, endPage } = await device(t);
-  await endPage([type('Text word')], 2);
+  await endPage([type('Text word')], { epoch: 2 });
   await store.close();
   kept.set('damaged', '{"updates":[1]}');
   kept.set('cut', '{"upd');
@@ -187,15 +233,108 @@ await test('a copy that no document can take goes', async (t) => {
 await test('a copy that the document refuses does not take a good one with it', async (t) => {
   const { kept, open, store, type, endPage } = await device(t);
   const first = type('Text a');
-  await endPage([type('Text a b')]);
-  await endPage([first]);
+  await endPage([type('Text a b')], { writer: 'one' });
+  await endPage([first], { writer: 'two' });
   type('Text a b c');
-  await endPage([type('Text a b c d')]);
+  await endPage([type('Text a b c d')], { writer: 'three' });
   assert.equal(kept.size, 3);
   await store.close();
   const next = await open();
   assert.equal(kept.size, 0);
   assert.equal((await next.readCachedNote(...note))?.text, 'Text a b');
+});
+
+/** Refuses each write of note work, as a full disk does. */
+function refuseWork(t: TestContext): () => void {
+  const mocks = (['put', 'add'] as const).map((name) => {
+    const write = IDBObjectStore.prototype[name];
+    return t.mock.method(
+      IDBObjectStore.prototype,
+      name,
+      function (this: IDBObjectStore, ...args: Parameters<typeof write>) {
+        if (this.name === 'documentUpdates')
+          throw new DOMException('full', 'QuotaExceededError');
+        return write.apply(this, args);
+      },
+    );
+  });
+  return () => {
+    for (const { mock } of mocks) mock.restore();
+  };
+}
+
+await test('a copy that waits for a full disk keeps only its own workspace', async (t) => {
+  const { kept, store, cache, type, endPage } = await device(t);
+  await cache(['you', 'area'], 'note', 'Other');
+  await cache(['me', 'more'], 'note', 'More');
+  await endPage([type('Text word')]);
+  const allow = refuseWork(t);
+  assert.deepEqual(await store.clearIdleAccounts('new'), ['me']);
+  assert.equal(await store.readCachedNote('you', 'area', 'note'), null);
+  assert.equal(await store.readCachedNote('me', 'more', 'note'), null);
+  assert.deepEqual(await store.workspaceAccessCopies('me', 'more'), []);
+  await assert.rejects(store.workspaceAccessCopies(...place));
+  assert.equal(kept.size, 1);
+  allow();
+  const [words] = await store.workspaceAccessCopies(...place);
+  assert.equal(words?.text, 'Text word');
+});
+
+await test('a note that cannot be read does not stop the words of the others', async (t) => {
+  const { kept, indexedDB, open, store, cache, type, endPage } =
+    await device(t);
+  await cache(place, 'bad', 'Bad');
+  const work = type('Text word');
+  await endPage([work], { fileId: 'bad' });
+  await endPage([work]);
+  await store.close();
+  await spoil(indexedDB, 'bad');
+  const next = await open();
+  assert.equal((await next.readCachedNote(...note))?.text, 'Text word');
+  assert.equal(kept.size, 1);
+  assert.deepEqual(await next.workspaceAccessCopies('me', 'more'), []);
+});
+
+await test('a page keeps one copy of a note, with its last word', async (t) => {
+  const { kept, open, store, type, endPage } = await device(t);
+  const work = type('Text word');
+  await endPage([work]);
+  const before = [...kept.keys()];
+  for (let hides = 0; hides < 60; hides += 1) await endPage([work]);
+  assert.deepEqual([...kept.keys()], before);
+  await endPage([work, type('Text word last')]);
+  assert.equal(kept.size, 1);
+  await store.close();
+  const next = await open();
+  assert.equal((await next.readCachedNote(...note))?.text, 'Text word last');
+});
+
+await test('a new copy takes the space of the older one, which else stays', async (t) => {
+  const { kept, space, type, endPage } = await device(t);
+  const works = [type('Text word')];
+  await endPage(works);
+  const [first] = kept.values();
+  assert.ok(first);
+  space.characters = first.length + 100;
+  works.push(type('Text word a'));
+  await endPage(works);
+  const [second] = kept.values();
+  assert.equal(kept.size, 1);
+  assert.notEqual(second, first);
+  works.push(type(`Text word a ${'b'.repeat(200)}`));
+  await endPage(works);
+  assert.deepEqual([...kept.values()], [second]);
+});
+
+await test('the copies of all notes together have a limit', async (t) => {
+  const { kept, store } = await device(t);
+  const work = new Uint8Array(largestCopy);
+  const writes = ['a', 'b', 'c', 'd'].map((fileId) =>
+    store.keepNoteWork(...place, fileId, 1, [work], 'copy', false),
+  );
+  const size = [...kept.values()].join('').length;
+  assert.ok(kept.size > 1 && size <= largestCopies);
+  await Promise.allSettled(writes);
 });
 
 await test('large work gets no copy', async (t) => {
