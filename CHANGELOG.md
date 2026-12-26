@@ -109,6 +109,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- When you leave a note page in Safari and come back, the words that you type next are saved again. Before, they could stay in the page only and be lost when the browser ended it. ([PR 1510](https://github.com/tidynotebook/tidynotebook/pull/1510))
+- A note that another device restored from Trash no longer stays in Trash on this device. A device that has such a note corrects it at the next start with a connection. ([PR 1512](https://github.com/tidynotebook/tidynotebook/pull/1512))
 - When you reload at the moment you save a task, the change is kept, or a message says that it was not saved. In Trash, an old message goes away when a later restore works. ([PR 1500](https://github.com/tidynotebook/tidynotebook/pull/1500))
 - The export of a workspace no longer stops when the server cannot find a picture. The zip file names the missing pictures. ([PR 1502](https://github.com/tidynotebook/tidynotebook/pull/1502))
 - A note opens faster while other notes of the workspace change, and it no longer says for a moment that editing is unavailable. ([PR 1504](https://github.com/tidynotebook/tidynotebook/pull/1504))
