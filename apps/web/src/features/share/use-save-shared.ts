@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useSession } from '../../app/session.ts';
@@ -21,39 +21,7 @@ import {
   withImages,
 } from './save-shared.ts';
 import type { SharedDraft } from './shared-draft.ts';
-
-/** How long after a key the typed words go to the storage of the item. */
-const keepEditMs = 400;
-
-/** Keeps the typed words with the item, so a reload does not lose them. */
-function useKeptEdit(
-  { item, first }: SharedDraft,
-  name: string,
-  text: string,
-): void {
-  const { id, saved } = item;
-  const kept = useRef(first);
-  useEffect(() => {
-    if (kept.current.name === name && kept.current.text === text) return;
-    const keep = (): void => {
-      if (kept.current.name === name && kept.current.text === text) return;
-      kept.current = { name, text };
-      const edit = { saved, name, text };
-      updateSharedItem(window.caches, id, { edit }).catch(() => {
-        // The page still shows the words.
-      });
-    };
-    const onHidden = (): void => {
-      if (document.visibilityState === 'hidden') keep();
-    };
-    const timer = window.setTimeout(keep, keepEditMs);
-    document.addEventListener('visibilitychange', onHidden);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onHidden);
-    };
-  }, [id, saved, name, text]);
-}
+import { useKeptEdit } from './use-kept-edit.ts';
 
 /** What the page says while the images of an item go up. */
 function sendingLine(sent: number, all: number): string {
