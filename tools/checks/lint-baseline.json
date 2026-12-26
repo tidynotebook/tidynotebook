@@ -521,13 +521,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "async function `load`",
-      "size": 51
+      "size": 45
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 478
+      "size": 470
     },
     {
       "rule": "exhaustive-deps",
