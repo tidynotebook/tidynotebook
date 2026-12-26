@@ -64,6 +64,25 @@ await test('all lines of a quote take the direction of its first letter', () => 
   assert.deepEqual(linesOf('> One\n>\n> خبز'), []);
 });
 
+await test('only the marker that opens an alert is no text of its quote', () => {
+  assert.deepEqual(linesOf('> 123\n>\n> [!NOTE]\n> خبز'), []);
+  assert.deepEqual(linesOf('>\n> [!NOTE]\n> خبز'), [1, 2, 3]);
+  assert.deepEqual(linesOf('> 123\n>\n> > [!NOTE]\n> > خبز'), [1, 2, 3, 4]);
+});
+
+await test('no line of a table or of code takes the direction of its quote', () => {
+  const quote = '> خبز\n>\n';
+  assert.deepEqual(
+    linesOf(`${quote}> | Name | Qty |\n> | --- | --- |\n> | Milk | 2 |`),
+    [1, 2],
+  );
+  assert.deepEqual(linesOf(`${quote}> \`\`\`js\n> a\n>\n> \`\`\``), [1, 2]);
+  assert.deepEqual(
+    linesOf('- | خبز | Qty |\n  | --- | --- |\n  | خبز | 2 |'),
+    [],
+  );
+});
+
 await test('a block keeps its direction when its first letter is out of view', () => {
   const quote = `> خبز\n${'> English words\n'.repeat(20)}`;
   const from = quote.indexOf('> English', 100);
