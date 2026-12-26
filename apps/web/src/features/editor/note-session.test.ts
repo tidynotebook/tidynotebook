@@ -1594,3 +1594,24 @@ await test('a page that ends copies a new name until the store took it', async (
     [],
   );
 });
+
+await test('an opened draft with only a new name gets its version at once', async () => {
+  const draft = { ...draftOf('Text', 1), path: 'Work/New.md' };
+  for (const readOnly of [false, true]) {
+    const { session, versions } = openNote({
+      snapshot: {
+        ...saved,
+        path: draft.path,
+        latestDraftSequence: 1,
+        hasUncheckpointedDraft: true,
+      },
+      input: { openedDraft: true, openedSequence: 1, readOnly },
+    });
+    session.reads.mount();
+    await settle();
+    assert.deepEqual(
+      versions.map(({ path }) => path),
+      readOnly ? [] : [draft.path],
+    );
+  }
+});
