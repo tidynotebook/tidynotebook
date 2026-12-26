@@ -39,6 +39,9 @@ export const pageRefusal: {
   } | null;
 } = { current: null };
 
+/** Whether the person deleted the account that this page had open last. */
+export const deletedAccount = { isLast: false };
+
 /**
  * Whether the person signed out and the server did not end the session yet.
  * The cookie then still names the account that left.
@@ -117,6 +120,7 @@ export function openAccount(account: Account): void {
   rememberAccount(account);
   writeStored(openAccountKey, accountId);
   noteRemovedWork(false);
+  deletedAccount.isLast = false;
   // A full storage keeps the old value, which says nothing of this sign-in.
   opened = { accountId, key: readStored(openAccountKey) };
 }

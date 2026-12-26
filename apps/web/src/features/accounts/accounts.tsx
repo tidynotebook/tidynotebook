@@ -44,6 +44,7 @@ import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteGlyph } from '../../lib/delete-label.ts';
+import { deletedAccount } from '../../app/kept-account.ts';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
@@ -281,6 +282,9 @@ function SignInNotices({
     <>
       {providerFailure !== null && (
         <Notice tone="problem" message={providerFailure} />
+      )}
+      {deletedAccount.isLast && (
+        <Notice tone="info" message="Your account is deleted." />
       )}
       {ended && (
         <Notice

@@ -151,6 +151,12 @@ function ForgotPasswordForm({
   );
 }
 
+const beforeReset =
+  'Choose a new password for your account. Every device then signs out. If your account has a password now, its API keys and connected apps stop working too.';
+
+const afterReset =
+  'Every device is signed out. If your account had a password before, its API keys and connected apps stopped working too. Sign in with your new password.';
+
 function ExpiredLink({ title }: { readonly title: string }): ReactNode {
   return (
     <AuthFrame followsForm title={title}>
@@ -234,16 +240,7 @@ export function ResetPasswordPage(): ReactNode {
 
   if (done)
     return (
-      <AuthFrame
-        followsForm
-        title={title}
-        description={
-          <>
-            Every device that was signed in is signed out. Sign in with your new
-            password.
-          </>
-        }
-      >
+      <AuthFrame followsForm title={title} description={afterReset}>
         <Link
           className={buttonClassName({ variant: 'primary' })}
           to="/login"
@@ -265,16 +262,7 @@ export function ResetPasswordPage(): ReactNode {
   if (expired) return <ExpiredLink title={title} />;
 
   return (
-    <AuthFrame
-      title={title}
-      description={
-        <>
-          {' '}
-          Choose a new password for your account. Every device that is signed in
-          then signs out.{' '}
-        </>
-      }
-    >
+    <AuthFrame title={title} description={beforeReset}>
       <Form
         gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {
