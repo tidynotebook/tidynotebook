@@ -596,7 +596,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 201
+      "size": 196
     },
     {
       "rule": "complexity",

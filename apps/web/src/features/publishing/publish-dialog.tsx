@@ -135,17 +135,29 @@ function ConnectionNotice(): ReactNode {
   );
 }
 
-function PublishButton({ busy }: { readonly busy: boolean }): ReactNode {
+/** The buttons are direct children, so a phone finds Publish as the main one. */
+function PublishFooter({
+  busy,
+  onCancel,
+}: {
+  readonly busy: boolean;
+  readonly onCancel: () => void;
+}): ReactNode {
   const online = useOnline();
   return (
-    <Button
-      variant="primary"
-      size="compact"
-      disabled={busy || !online}
-      type="submit"
-    >
-      {busy ? 'Publishing' : 'Publish'}
-    </Button>
+    <DialogFooter>
+      <Button variant="secondary" size="compact" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button
+        variant="primary"
+        size="compact"
+        disabled={busy || !online}
+        type="submit"
+      >
+        {busy ? 'Publishing' : 'Publish'}
+      </Button>
+    </DialogFooter>
   );
 }
 
@@ -304,12 +316,7 @@ export function PublishDialog({
               </Notice>
             )}
           </DialogBody>
-          <DialogFooter>
-            <Button variant="secondary" size="compact" onClick={requestClose}>
-              Cancel
-            </Button>
-            <PublishButton busy={busy} />
-          </DialogFooter>
+          <PublishFooter busy={busy} onCancel={requestClose} />
         </Form>
       ) : (
         <>
