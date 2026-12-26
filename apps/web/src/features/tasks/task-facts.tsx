@@ -179,7 +179,7 @@ export function TaskPanelMarks({
           data-tooltip="Open the note"
         >
           <FileTextIcon className="size-icon-property shrink-0" />
-          <NoteSourceName fileId={note.fileId} />
+          <NoteSourceName note={note} />
         </Link>
       )}
       {source && !(note && linkNote) && (
@@ -191,7 +191,7 @@ export function TaskPanelMarks({
           {note ? (
             <>
               <FileTextIcon className="size-icon-property shrink-0" />
-              <NoteSourceName fileId={note.fileId} />
+              <NoteSourceName note={note} />
             </>
           ) : (
             <>

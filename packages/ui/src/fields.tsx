@@ -198,6 +198,9 @@ export type SelectOption = {
  * A `hint` is one sentence under the field that says what the choice does.
  * The select names it as its description, so a screen reader reads it with
  * the field and not after it.
+ *
+ * `busy` is for the time of a save: a change does nothing, and the select
+ * keeps the focus, which a disabled select loses.
  */
 export function SelectField({
   id,
@@ -206,6 +209,7 @@ export function SelectField({
   options,
   onChange,
   hint,
+  busy = false,
 }: {
   readonly id: string;
   readonly label: string;
@@ -213,6 +217,7 @@ export function SelectField({
   readonly options: readonly SelectOption[];
   readonly onChange: (value: string) => void;
   readonly hint?: string | undefined;
+  readonly busy?: boolean;
 }): ReactNode {
   const hintId = `${id}-hint`;
   return (
@@ -223,6 +228,7 @@ export function SelectField({
       <div className="flex flex-col gap-1">
         <div className="relative">
           <select
+            aria-disabled={busy}
             id={id}
             className={selectClassName()}
             value={value}
@@ -230,7 +236,7 @@ export function SelectField({
               hint === undefined || hint.trim() === '' ? undefined : hintId
             }
             onChange={(event): void => {
-              onChange(event.target.value);
+              if (!busy) onChange(event.target.value);
             }}
           >
             {options.map((option) => (

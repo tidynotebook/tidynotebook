@@ -3,13 +3,19 @@ import { focusPlace } from '../../lib/focus-place.ts';
 
 /**
  * Keeps the focus in Trash when a row goes away after a press in it.
- * `rows` is the number of rows. The answer takes the place of the row before
- * the change, and the row that then has this place gets the focus: on its last
- * button, or on `button`, the place of the pressed one.
+ * `rows` is the number of rows. The answer does a change that takes a row away
+ * and keeps the place `at` of this row: the row that then has this place gets
+ * the focus, on its last button or on `button`, the place of the pressed one.
+ * After a failed change the row stays, so a later change of the list does not
+ * take the focus.
  */
 export function useRowFocus(
   rows: number,
-): (at: number, button?: number) => void {
+): (
+  at: number,
+  change: () => Promise<unknown>,
+  button?: number,
+) => Promise<void> {
   const gone = useRef<{
     readonly at: number;
     readonly button: number;
@@ -35,8 +41,15 @@ export function useRowFocus(
     });
   }, [rows]);
   return useCallback(
-    (at, button = -1) => {
-      gone.current = { at, button, rows };
+    async (at, change, button = -1) => {
+      const mark = { at, button, rows };
+      gone.current = mark;
+      try {
+        await change();
+      } catch (error) {
+        if (gone.current === mark) gone.current = null;
+        throw error;
+      }
     },
     [rows],
   );

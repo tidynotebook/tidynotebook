@@ -39,6 +39,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { createOwner, signInWithPassword } from '@tidynotebook/api-client';
+import { RemovalRefused } from './removal-refused.tsx';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
@@ -220,10 +221,10 @@ export function LockedPage(): ReactNode {
   );
 }
 
-/** Only the committed plain sign-in screen owns this title. */
-function PlainLoginTitle({ screen }: { readonly screen: string }): ReactNode {
+/** What only the committed plain sign-in screen has. */
+function PlainLogin({ screen }: { readonly screen: string }): ReactNode {
   useDocumentTitle(screen);
-  return null;
+  return <RemovalRefused />;
 }
 
 /** The other ways in, under the card of the sign-in screen. */
@@ -447,7 +448,7 @@ export function LoginPage({
       }
     >
       {oauthQuery === undefined ? (
-        <PlainLoginTitle
+        <PlainLogin
           screen={status.kind === 'loading' ? 'Loading sign-in screen' : title}
         />
       ) : null}

@@ -80,7 +80,7 @@ function TaskNavigationRow({
   const scope = useTaskScope(workspaceId, id, view);
   const Icon = icons[index] ?? BulletListIcon,
     to = '/w/' + workspaceId + '/tasks/' + id;
-  const selected = pathname === to;
+  const selected = pathname === to || pathname.startsWith(to + '/');
   const count = useTaskCount({
     list: id,
     loading: view.loading,

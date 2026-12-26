@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { Task } from '@tidynotebook/core';
 import type { TaskListId } from './lists.ts';
-import { taskPath } from './task-path.ts';
+import { selectedTaskPath, type TaskAddress } from './task-path.ts';
+import { taskKey } from './completion-feedback.ts';
 import { useCloseTask } from './use-close-task.ts';
 
 /**
@@ -12,7 +13,7 @@ import { useCloseTask } from './use-close-task.ts';
 export function useTaskSelection(
   workspaceId: string,
   list: TaskListId,
-  requestedTask: string | null | undefined,
+  requested: TaskAddress | undefined,
   /** Settles when the list has the newest write of this device. */
   lastRead: { readonly current: Promise<void> | undefined },
 ) {
@@ -24,26 +25,29 @@ export function useTaskSelection(
   /** The control that gets the focus when the details close. */
   const opener = useRef<HTMLElement | null>(null);
 
+  const requestedKey = requested && requested.workspaceId + requested.taskId;
+
   // A selection, also from a link, brings its row into view. It opens no
   // editor and leaves a collapsed panel collapsed.
   useEffect(() => {
-    if (!requestedTask) return;
+    if (!requestedKey) return;
     document
-      .querySelector(
-        `[data-task-row="${CSS.escape(workspaceId + requestedTask)}"]`,
-      )
+      .querySelector(`[data-task-row="${CSS.escape(requestedKey)}"]`)
       ?.scrollIntoView({ block: 'nearest' });
-  }, [requestedTask, workspaceId, navigation]);
+  }, [requestedKey, navigation]);
 
   /**
    * Shows a task. A task that replaces another one adds no history entry, so
    * the entry before it is the list only when it was that for the first task.
    */
   function show(target: string, taskId: string) {
-    void navigate(taskPath(target, list, taskId), {
-      replace: !!requestedTask,
-      state: { taskDetailsOpenedHere: !requestedTask || openedHere },
-    });
+    void navigate(
+      selectedTaskPath(workspaceId, list, { workspaceId: target, taskId }),
+      {
+        replace: !!requested,
+        state: { taskDetailsOpenedHere: !requested || openedHere },
+      },
+    );
   }
 
   return {
@@ -59,8 +63,7 @@ export function useTaskSelection(
     },
     select(task: Task, row: HTMLElement) {
       opener.current = row;
-      if (requestedTask !== task.id || workspaceId !== task.workspaceId)
-        show(task.workspaceId, task.id);
+      if (requestedKey !== taskKey(task)) show(task.workspaceId, task.id);
     },
     close: () => {
       closeTask();

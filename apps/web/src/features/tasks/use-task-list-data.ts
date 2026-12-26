@@ -7,7 +7,7 @@ import type { ChangeNotices } from './use-change-notice.ts';
 import type { taskLists } from './lists.ts';
 import { useTaskScope } from './scope.ts';
 import { useTaskDirectory } from './task-directory.ts';
-import { taskOfAddress } from './task-path.ts';
+import { taskOfAddress, type TaskAddress } from './task-path.ts';
 import { useTaskListSort } from './use-list-sort.ts';
 import { useOpenTask } from './use-open-task.ts';
 import { useTaskRows } from './use-task-rows.ts';
@@ -36,6 +36,9 @@ export function useTaskListData({
   const [query] = useSearchParams();
   const { key: navigation } = useLocation();
   const requestedTask = taskOfAddress(useParams().taskId, query.get('task'));
+  const requested: TaskAddress | undefined = requestedTask
+    ? { workspaceId: query.get('of') ?? workspaceId, taskId: requestedTask }
+    : undefined;
   const accountId = view.account?.accountId ?? '';
   const sort = useTaskListSort(list.id);
   const scope = useTaskScope(workspaceId, list.id, view);
@@ -50,26 +53,27 @@ export function useTaskListData({
     zone: view.zone,
     zoneOf: view.zoneOf,
     sort: sort.sort,
+    spaces: scope.all ? scope.roles : undefined,
   });
   useLayoutEffect(() => {
     feedback.observe(known.tasks, scope.unapplied);
   });
   const open = useOpenTask({
     workspaceId,
-    requestedTask,
+    requested,
     fromNotification: query.get('notification') === '1',
     navigation,
     accountId,
+    view,
     knownTasks: known.tasks,
     attempts: feedback.attempts,
-    member: !!view.role,
-    reading: view.reading,
+    role: view.role && scope.roles.get(requested?.workspaceId ?? ''),
   });
 
   return {
     now,
     navigation,
-    requestedTask,
+    requested,
     accountId,
     sort,
     scope,

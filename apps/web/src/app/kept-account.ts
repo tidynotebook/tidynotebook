@@ -21,8 +21,23 @@ const noAccount = 'none';
  */
 let refused: { readonly key: string | null } | null = null;
 
-/** Says that the last sign-out removed the work too. It names no account. */
-const removedWorkKey = 'notesapp.removed-work';
+/**
+ * Says that the last sign-out removed the work too. It names the account only
+ * while the browser refuses to remove a part of it (`refused-removal.ts`).
+ */
+export const removedWorkKey = 'notesapp.removed-work';
+export const removedWork = 'yes';
+
+/**
+ * The account of that record when the storage refused its name, and the value
+ * that the record had then. Only this page knows it.
+ */
+export const pageRefusal: {
+  current: {
+    readonly accountId: string;
+    readonly record: string | null;
+  } | null;
+} = { current: null };
 
 /**
  * Whether the person signed out and the server did not end the session yet.
@@ -34,7 +49,8 @@ export function endsAccount(): boolean {
 }
 
 function noteRemovedWork(isRemoved: boolean): void {
-  if (isRemoved) writeStored(removedWorkKey, 'yes');
+  pageRefusal.current = null;
+  if (isRemoved) writeStored(removedWorkKey, removedWork);
   else if (readStored(removedWorkKey) !== null)
     window.localStorage.removeItem(removedWorkKey);
 }

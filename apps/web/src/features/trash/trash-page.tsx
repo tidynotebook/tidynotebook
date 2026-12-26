@@ -442,14 +442,13 @@ function TrashList({
             onClick={() => {
               if (!confirming) return;
               const target = confirming;
-              leaveRow(rowOf(target, items, deletedTasks));
-              if (target.kind === 'one') {
-                deleteForever(
-                  items.filter((item) => item.fileId === target.fileId),
-                );
-                return;
-              }
               const submit = async () => {
+                if (target.kind === 'one') {
+                  deleteForever(
+                    items.filter((item) => item.fileId === target.fileId),
+                  );
+                  return;
+                }
                 if (target.kind === 'all' && target.entries.length === 0) {
                   deleteForever(items);
                   return;
@@ -473,7 +472,7 @@ function TrashList({
                 setConfirming(null);
                 if (target.kind === 'all' && items.length) deleteForever(items);
               };
-              void submit().catch(() =>
+              leaveRow(rowOf(target, items, deletedTasks), submit).catch(() =>
                 setFailure('Trash could not be emptied. Try again.'),
               );
             }}
@@ -581,11 +580,11 @@ function TrashList({
                       variant="ghost"
                       size="compact"
                       onClick={() => {
-                        leaveRow(items.length + at, 0);
-                        if (store)
-                          void restoreTask(store, accountId, task).catch(() =>
-                            setFailure('The task could not be restored.'),
-                          );
+                        if (!store) return;
+                        const write = () => restoreTask(store, accountId, task);
+                        leaveRow(items.length + at, write, 0).catch(() =>
+                          setFailure('The task could not be restored.'),
+                        );
                       }}
                     >
                       Restore
