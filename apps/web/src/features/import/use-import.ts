@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateUUID } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../../app/sync.ts';
+import { createReloadGuard } from '../../lib/screen-writer.ts';
 import type { ImportChoices, LeftFile } from './plan.ts';
 import { pathsInUse, runImport } from './run-import.ts';
 import { taskSender } from './send-tasks.ts';
@@ -167,6 +168,15 @@ export function useImport(
     openWorkspace.current = workspaceId;
     leave();
   }, [workspaceId, leave]);
+
+  const runs = state.step === 'running';
+  useEffect(() => {
+    if (!runs) return;
+    const guard = createReloadGuard(window, () => {});
+    guard.open();
+    guard.set(true);
+    return guard.close;
+  }, [runs]);
 
   return {
     state,

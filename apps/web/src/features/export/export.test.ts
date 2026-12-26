@@ -993,3 +993,66 @@ await test('a note that the server never answered for names the lost connection'
       'The server could not be reached. Connect to the network and try again.',
   });
 });
+
+await test('an import that the server never answered for names the lost connection', async (t) => {
+  configureClient('https://notes.example.test', undefined);
+  const place = placeOf('10000000-0000-4000-8000-000000000000');
+  const importId = '20000000-0000-4000-8000-000000000000';
+  let lost = 'imports';
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1);
+    if (action === lost) throw new TypeError('Failed to fetch');
+    return Response.json({ importId, partBytes: 10 });
+  });
+  const message =
+    'The server could not be reached. Connect to the network and try again.';
+  await assert.rejects(importAll(place, new Blob(['abc'])), { message });
+  lost = 'complete';
+  await assert.rejects(importAll(place, new Blob(['abc'])), {
+    name: 'ResumableImportError',
+    message,
+  });
+});
+
+await test('an answer that nobody can read keeps the import for a retry', async (t) => {
+  configureClient('https://notes.example.test', undefined);
+  const place = placeOf('10000000-0000-4000-8000-000000000000');
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const result = {
+    notes: 12,
+    attachments: 0,
+    skipped: { files: 0, kinds: [] },
+  };
+  const half = () =>
+    new Response(JSON.stringify(result).slice(0, 20), {
+      headers: { 'content-type': 'application/json' },
+    });
+  const hotelPage = () =>
+    new Response('<html>Welcome to the hotel</html>', {
+      headers: { 'content-type': 'text/html' },
+    });
+  for (const unread of [half, hotelPage]) {
+    const requests: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (request: Request) => {
+      const step = `${request.method} ${request.url.split('/').at(-1) ?? ''}`;
+      const again = requests.includes(step);
+      requests.push(step);
+      if (step !== 'POST complete')
+        return Response.json({ importId, partBytes: 10 });
+      return again ? Response.json(result) : unread();
+    });
+    await assert.rejects(importAll(place, new Blob(['abc'])), {
+      name: 'ResumableImportError',
+      importId,
+      message:
+        'The server could not be reached. Connect to the network and try again.',
+    });
+    assert.deepEqual(await resumeImport(place, importId), result);
+    assert.deepEqual(requests, [
+      'POST imports',
+      'PUT 1',
+      'POST complete',
+      'POST complete',
+    ]);
+  }
+});
