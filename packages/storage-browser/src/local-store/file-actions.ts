@@ -375,6 +375,10 @@ function rowsOfAction(
   };
 }
 
+/** Whether a move has nothing to do for a file with this path. */
+const staysInPlace = (path: string, { toPath, from }: FileMove): boolean =>
+  path === toPath || from?.includes(path) === false;
+
 export function createFileActionsSlice(
   ctx: LocalStoreContext,
 ): FileActionsSlice {
@@ -608,7 +612,7 @@ export function createFileActionsSlice(
             'stale',
             'a file of this move is in Trash',
           );
-        if (state.path === move.toPath) continue;
+        if (staysInPlace(state.path, move)) continue;
         // A move writes a version that keeps the text, so this device must
         // hold the body. Without it the move would have to guess the content.
         const text = state.text;

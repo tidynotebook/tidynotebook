@@ -338,6 +338,18 @@ export type LocalFileKind = 'note' | 'attachment';
 export type FileMove = {
   readonly fileId: string;
   readonly toPath: string;
+  /** The file moves only from one of these paths. Absent, from each path. */
+  readonly from?: readonly string[];
+};
+
+/** A new name that an editor gave a note, which no write confirmed. */
+export type UnconfirmedName = {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly fileId: string;
+  readonly path: string;
+  /** The paths that this device can hold while the name is not there. */
+  readonly from: readonly string[];
 };
 
 /**
@@ -1546,6 +1558,14 @@ export type LocalStore = {
     pageEnds: boolean,
     editor?: object,
   ): Promise<void>;
+
+  /**
+   * Copies a new name outside of the database while its page ends, before the
+   * call returns. The next open gives it to the note, unless the note got
+   * another name in the meantime. Answers what to call when the database holds
+   * the name.
+   */
+  keepNoteName(name: UnconfirmedName): () => void;
 
   /**
    * Merges a whole piece of work into the stored document of a note.

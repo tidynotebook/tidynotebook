@@ -153,6 +153,16 @@ function handOverNow(
   });
 }
 
+/** Copies a name that no write took yet, for a page that can end now. */
+function copyNewName(
+  { store, accountId, workspaceId, fileId }: NoteSource,
+  name: NoteNameState,
+): void {
+  name.keep((kept) =>
+    store.keepNoteName({ accountId, workspaceId, fileId, ...kept }),
+  );
+}
+
 /** Drops the work that waits for a quiet time. */
 function stopWaitingWork(
   documentWork: { readonly cancel: () => void },
@@ -322,6 +332,7 @@ export function createNoteSession<Token>({
     unwritten: () => hasUnwrittenWords(note, latest(), work, facts),
     /** Writes everything that waits, for a page that is hidden or `ends`. */
     leavePage: (ends: boolean): void => {
+      if (!work.frozen()) copyNewName(latest(), name);
       work.leavePage(ends);
       flush();
     },

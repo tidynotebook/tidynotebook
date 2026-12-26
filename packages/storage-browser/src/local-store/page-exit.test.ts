@@ -346,3 +346,66 @@ await test('large work gets no copy', async (t) => {
   assert.equal(kept.size, 0);
   await written;
 });
+
+const newName = {
+  accountId: 'me',
+  workspaceId: 'area',
+  fileId: 'note',
+  path: 'New.md',
+  from: ['note.md', 'note.md'],
+};
+
+await test('a new name that no write took is there at the next open and goes to the server', async (t) => {
+  const { kept, open, store, type, endPage } = await device(t);
+  store.keepNoteName(newName);
+  await endPage([type('Text word')]);
+  await store.close();
+  const next = await open();
+  const cached = await next.readCachedNote(...note);
+  assert.deepEqual(
+    [cached?.path, cached?.text, kept.size],
+    ['New.md', 'Text word', 0],
+  );
+  const [move] = await next.pending(...place);
+  assert.equal(move?.input.revisions[0]?.path, 'New.md');
+  const [words] = await next.waitingWords(...place);
+  assert.deepEqual([words?.fileId, words?.sendsAtStart], ['note', true]);
+});
+
+await test('the name copy goes when the database holds the name', async (t) => {
+  const { kept, store } = await device(t);
+  const isKept = store.keepNoteName(newName);
+  assert.equal(kept.size, 1);
+  isKept();
+  assert.equal(kept.size, 0);
+});
+
+await test('an old name copy does not undo a later name, a move or a deletion', async (t) => {
+  const { kept, open, store } = await device(t);
+  store.keepNoteName(newName);
+  const [copy] = kept;
+  assert.ok(copy);
+  await store.moveFiles(...place, [{ fileId: 'note', toPath: 'Later.md' }]);
+  await store.close();
+  const next = await open();
+  assert.equal((await next.readCachedNote(...note))?.path, 'Later.md');
+  assert.equal(kept.size, 0);
+  await next.moveFiles(...place, [{ fileId: 'note', toPath: 'note.md' }]);
+  await next.trashFiles(...place, ['note']);
+  const saves = (await next.pending(...place)).length;
+  await next.close();
+  kept.set(...copy);
+  const last = await open();
+  assert.equal((await last.readCachedNote(...note))?.deleted, true);
+  assert.equal((await last.pending(...place)).length, saves);
+  assert.equal(kept.size, 0);
+});
+
+await test('a name copy of a note that is not on this device goes', async (t) => {
+  const { kept, open, store } = await device(t);
+  store.keepNoteName({ ...newName, fileId: 'gone' });
+  await store.close();
+  const next = await open();
+  assert.equal(kept.size, 0);
+  assert.deepEqual(await next.pending(...place), []);
+});

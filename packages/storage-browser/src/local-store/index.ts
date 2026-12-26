@@ -34,6 +34,7 @@ import { createDatabase, defaultDatabaseName, guard } from '../database.ts';
 import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
 import {
+  createKeepNoteName,
   noExitCopies,
   takeExitCopies,
   type ExitCopies,
@@ -235,6 +236,7 @@ export async function openLocalStore(
     ...onDemand,
     ...exitWork.before(onDemand),
     keepNoteWork: createKeepNoteWork(ctx, abortAll, copies),
+    keepNoteName: createKeepNoteName(ctx, copies),
     tasks: createTaskQueue(ctx),
     ...createReviewsSlice(ctx),
     ...createPreferencesSlice(ctx),
