@@ -6,6 +6,14 @@
  * liveness signal: a run that another replica holds counts for that replica.
  */
 import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
+import { withJobContext } from '../log-context.ts';
+import { createJobFaults } from './job-faults.ts';
+
+/** Who learns how a run ended. A run without the lock tells nobody. */
+export type RunOutcome = {
+  readonly failed: (failure: unknown) => void;
+  readonly succeeded: () => void;
+};
 
 export async function runMaintenanceJob(
   job: MaintenanceJob,
@@ -13,7 +21,7 @@ export async function runMaintenanceJob(
   work: () => Promise<unknown>,
   logger: Logger,
   stopped: () => boolean,
-  reportFailure: (failure: unknown) => void = () => undefined,
+  outcome?: RunOutcome,
 ): Promise<void> {
   const started = performance.now();
   let finished = false;
@@ -25,12 +33,48 @@ export async function runMaintenanceJob(
       finished = true;
     });
     if (!ran || !finished) return;
+    outcome?.succeeded();
     logger.emit('maintenance.completed', {
       job,
       durationMs: Math.round(performance.now() - started),
     });
   } catch (failure) {
     logger.emit('maintenance.failed', { job });
-    reportFailure(failure);
+    outcome?.failed(failure);
   }
+}
+
+export type MaintenanceWork = {
+  readonly name: MaintenanceJob;
+  readonly run: () => Promise<unknown>;
+};
+
+/** Runs each job under its lock, and reports the faults that need a person. */
+export function createMaintenanceRun(
+  runExclusive: (
+    job: MaintenanceJob,
+    run: () => Promise<void>,
+  ) => Promise<boolean>,
+  logger: Logger,
+  stopped: () => boolean,
+  now?: () => number,
+): (job: MaintenanceWork, failed?: () => void) => Promise<void> {
+  const faults = createJobFaults(now);
+  return ({ name, run }, failed) =>
+    withJobContext(name, () =>
+      runMaintenanceJob(
+        name,
+        (work) => runExclusive(name, work),
+        run,
+        logger,
+        stopped,
+        {
+          failed: (failure) => {
+            faults.failed(name, failure);
+            failed?.();
+          },
+          succeeded: () => faults.succeeded(name),
+        },
+      ),
+    );
 }

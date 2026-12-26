@@ -28,8 +28,11 @@ export type WorkspaceErasureStore = {
 export type WorkspaceErasureReport = {
   queue(queued: number, oldestAgeSeconds: number): void;
   overdue(oldestAgeSeconds: number, boundSeconds: number): void;
-  /** `attempts` is 0 when the failure count could not be read or written. */
-  failed(errorClass: string, attempts: number): void;
+  /**
+   * `attempts` is 0 when the failure count could not be read or written.
+   * `failure` can hold a message, so it goes to no log.
+   */
+  failed(errorClass: string, attempts: number, failure: unknown): void;
 };
 
 export type WorkspaceErasureOptions = {
@@ -105,7 +108,7 @@ export async function runWorkspaceErasure(
     try {
       queue = await store.erasureQueue();
     } catch (error) {
-      report.failed(erasureErrorClass(error), 0);
+      report.failed(erasureErrorClass(error), 0, error);
       finish();
       throw error;
     }
@@ -125,7 +128,7 @@ export async function runWorkspaceErasure(
       try {
         attempts = await store.noteErasureFailure(queue.nextWorkspaceId);
       } finally {
-        report.failed(erasureErrorClass(error), attempts);
+        report.failed(erasureErrorClass(error), attempts, error);
         finish();
       }
       return 'failed';

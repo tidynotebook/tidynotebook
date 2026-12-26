@@ -943,7 +943,7 @@ export function buildAuth(
       // the protocol adapter sees them.
       after: createAuthMiddleware((ctx) => {
         if (authStorageFailure(ctx.context.returned) !== undefined)
-          recordDatabaseFailure();
+          recordDatabaseFailure(ctx.context.returned);
         return Promise.resolve();
       }),
     },

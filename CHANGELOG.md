@@ -311,6 +311,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
+- With Sentry on, the server sends one named report for an outage that lasts, and at most 50 errors a day. ([PR 1514](https://github.com/tidynotebook/tidynotebook/pull/1514))
 - After an update, the server is now ready in a few seconds, also with many notes. In a test with 20,000 notes, the start took 4 seconds and not 101 seconds. Before, the server read each note at each start. Now it updates the search data and the tags of old notes in the background when people use a workspace, and the workspaces take turns. After the restore of an old backup, a search can miss notes until this work ends. ([PR 1297](https://github.com/tidynotebook/tidynotebook/pull/1297), [PR 1314](https://github.com/tidynotebook/tidynotebook/pull/1314))
 - A sign-out in the browser no longer writes the log events `database.query_failed` and `auth.failed` when an AI app is connected. As before, the app stays connected. ([PR 1204](https://github.com/tidynotebook/tidynotebook/pull/1204))
 - A link to the sign-up page can have a channel tag, such as `/signup?ref=hn`. The usage event `account.signed_up` has the new property `ref` with the tag, or `none`, for a sign-up by email and with Google. A link without `ref` counts for its `utm_source`. A server with analytics off still records and sends nothing. See [Product analytics](docs/guide/analytics.md#see-which-link-brings-sign-ups). ([PR 1164](https://github.com/tidynotebook/tidynotebook/pull/1164))

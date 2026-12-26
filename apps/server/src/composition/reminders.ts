@@ -2,6 +2,7 @@
 import type { Logger } from '@tidynotebook/logging';
 import type { FastifyInstance } from 'fastify';
 import { createNotificationChannelSeal } from '../auth/seal.ts';
+import { createReminderFaults } from '../jobs/job-faults.ts';
 import {
   createNotificationJobs,
   startNotificationJobs,
@@ -34,7 +35,7 @@ export function startReminders(
       createNotificationChannelSeal(config.authSecret),
       receipts.issue,
     ),
-    (job) => logger.emit('maintenance.failed', { job }),
+    createReminderFaults(logger),
   );
   opened.push(stopJobs);
   return {

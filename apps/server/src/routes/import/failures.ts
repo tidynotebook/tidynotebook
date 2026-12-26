@@ -68,6 +68,7 @@ export function importStorageFailure(error: unknown): unknown {
     ? new OperationalError(
         'unavailable',
         'The object store is temporarily unavailable.',
+        { fault: 'object_store_unavailable' },
       )
     : error;
 }

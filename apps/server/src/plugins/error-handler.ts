@@ -1,6 +1,7 @@
 /** The one answer of a request that failed, and the record of its fault. */
 import { findOperation } from '@tidynotebook/api-contract';
 import type { Logger } from '@tidynotebook/logging';
+import { createOutageWatch } from '@tidynotebook/logging/sentry';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requestLogContext } from '../log-context.ts';
 import { errorName } from '../logging.ts';
@@ -27,7 +28,12 @@ function keyChallenge(request: FastifyRequest, status: number): string | null {
     : 'Bearer realm="tidy notebook", error="invalid_token"';
 }
 
-export function answerFailures(app: FastifyInstance, logger: Logger): void {
+export function answerFailures(
+  app: FastifyInstance,
+  logger: Logger,
+  now: () => number = Date.now,
+): void {
+  const outage = createOutageWatch();
   app.setErrorHandler(async (error, request, reply) => {
     const { status: thrown, ...classified } = classifyError(error);
     const status = contractStatus(
@@ -48,10 +54,13 @@ export function answerFailures(app: FastifyInstance, logger: Logger): void {
       !isBusy &&
       (code === 'internal_error' || code === 'storage_unavailable')
     ) {
-      telemetry().reportFault(error, requestLogContext(request), {
-        method: request.method,
-        route: routeTemplate(request),
-      });
+      // One outage of the database fails many requests, and most end soon. The
+      // record below and the pool metrics hold each failure.
+      if (code !== 'storage_unavailable' || outage.failed(now()))
+        telemetry().reportFault(error, requestLogContext(request), {
+          method: request.method,
+          route: routeTemplate(request),
+        });
       logger.bind(requestLogContext(request)).emit('http.request.failed', {
         errorName: errorName(error),
       });

@@ -83,6 +83,7 @@ export {
   isDatabaseUnavailable,
   isLockTimeout,
   isLockedRefusal,
+  operational,
 } from './workspace-store/errors.ts';
 export {
   openAttachmentStore,

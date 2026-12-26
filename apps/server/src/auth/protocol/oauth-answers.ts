@@ -1,5 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 import { isOperationalError } from '@tidynotebook/core';
+import { faultCode } from '@tidynotebook/logging/sentry';
 import {
   isDatabaseTimeout,
   isOAuthGrantLimit,
@@ -107,11 +108,25 @@ export function oauthAnswer(
   };
 }
 
+/** Reports the failure behind a finished answer. An outage must last first. */
+export type FailureReport = (
+  request: FastifyRequest,
+  failure: unknown,
+  outage: boolean,
+) => void;
+
+/**
+ * PostgreSQL refuses a text that holds a NUL (22021, 22P05). Only a client
+ * sends one, so it is no fault of the server.
+ */
+const refusedTexts: ReadonlySet<unknown> = new Set(['22021', '22P05']);
+
 /** The answer to an OAuth request that failed, with one log record. */
 export function oauthRequestFailure(
   request: FastifyRequest,
   path: string,
   error: unknown,
+  report: FailureReport,
 ): ProtocolResult {
   if (isOAuthGrantLimit(error))
     return {
@@ -127,6 +142,8 @@ export function oauthRequestFailure(
   const timedOut =
     isDatabaseTimeout(error) ||
     (isOperationalError(error) && error.kind === 'timeout');
+  if (!refusedTexts.has(faultCode(error)?.code))
+    report(request, failure ?? error, unavailable || timedOut);
   createServerLogger(request.log)
     .bind({
       operationId: request.routeOptions.config.operationId ?? 'oauth2Authorize',

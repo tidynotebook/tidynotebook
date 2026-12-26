@@ -11,7 +11,11 @@ import {
   logEventCatalog,
   type LogRecord,
 } from '@tidynotebook/logging';
-import { noDataCollection } from '@tidynotebook/logging/sentry';
+import {
+  createRepeatLimit,
+  faultKey,
+  noDataCollection,
+} from '@tidynotebook/logging/sentry';
 import type { CheckoutWindow, PoolStats } from '@tidynotebook/storage-server';
 import type { Telemetry } from '../telemetry.ts';
 import type { SentrySettings } from './settings.ts';
@@ -347,6 +351,8 @@ const adapter: Telemetry = {
   },
 };
 
+const repeats = createRepeatLimit();
+
 let poolTimer: ReturnType<typeof setInterval> | undefined;
 
 /**
@@ -383,15 +389,20 @@ export async function startSentry(
     integrations: (defaults) => [
       ...defaults.filter(
         (integration) =>
-          integration.name !== 'Console' && integration.name !== 'Fastify',
+          !['Console', 'Dedupe', 'Fastify'].includes(integration.name),
       ),
       Sentry.fastifyIntegration({ shouldHandleError: () => false }),
     ],
     // The server faults and the browser reports share one budget of the
     // installation (`error-budget.ts`), so the replicas do not multiply it.
-    beforeSend: async (event) => {
-      const refusal = await admitError(Date.now());
-      if (refusal === null) return scrubEvent(event);
+    beforeSend: async (event, hint) => {
+      const now = Date.now();
+      const scrubbed = scrubEvent(event, hint.originalException);
+      const fault = faultKey(scrubbed);
+      if (repeats.refusal(fault, now) !== null) return null;
+      const refusal = await admitError(now);
+      if (refusal === null) return scrubbed;
+      repeats.forget(fault);
       Sentry.metrics.count('telemetry.error_dropped', 1, {
         attributes: { reason: refusal },
       });
