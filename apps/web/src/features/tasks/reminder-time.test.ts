@@ -9,6 +9,7 @@ import {
 import {
   absoluteReminderTime,
   clockTime,
+  firstBefore,
   remindersByTime,
   reminderProblem,
   timeBeforeDeadline,
@@ -122,6 +123,25 @@ await test('a reminder whose time is over has a message', () => {
     }),
     undefined,
   );
+});
+
+await test('a new reminder starts with a time that the task can take', () => {
+  const first = (now: number, ...taken: number[]) => {
+    const { offset, amount } = firstBefore(
+      { ...task, reminders: taken.map(before) },
+      zone,
+      now,
+    );
+    return offset === 'custom' ? `custom ${amount}` : offset;
+  };
+  const dayBefore = Date.parse('2026-12-24T13:59:00Z');
+  assert.equal(first(dayBefore), '60');
+  assert.equal(first(dayBefore, 60), '10');
+  assert.equal(first(dayBefore, 0, 10, 60, 1440), 'custom 30');
+  assert.equal(first(dayBefore, 0, 10, 60, 1440, 30, 5, 1, 2), 'custom 3');
+  // Three minutes stay before the deadline.
+  assert.equal(first(Date.parse('2026-12-25T14:27:00Z'), 0), 'custom 1');
+  assert.equal(first(Date.parse('2026-12-25T14:31:00Z')), '60');
 });
 
 await test('the same reminder has a message', () => {

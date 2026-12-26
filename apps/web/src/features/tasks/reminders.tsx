@@ -37,6 +37,7 @@ import { useTaskParser } from './parser.ts';
 import {
   absoluteReminderTime,
   clockTime,
+  firstBefore,
   reminderProblem,
   remindersByTime,
   timeBeforeDeadline,
@@ -106,9 +107,6 @@ function ReminderButton(fields: ReminderFields) {
 type NewReminder =
   | Omit<Extract<TaskReminder, { kind: 'relative' }>, 'id'>
   | Omit<Extract<TaskReminder, { kind: 'absolute' }>, 'id'>;
-
-/** The first one that the task can take is chosen when the form opens. */
-const offsets = [60, 10, 0, 1440];
 
 /** What the person chose for a time before the deadline. */
 type Before = { offset: string; amount: string; unit: string };
@@ -267,15 +265,9 @@ function AddReminder({
   const problemOf = (fields: NewReminder, at: number) =>
     reminderProblem({ ...fields, id: '' }, task, zone, at);
   const [kind, setKind] = useState(due?.time ? 'relative' : 'absolute');
-  const [before, setBefore] = useState<Before>(() => ({
-    offset: String(
-      offsets.find(
-        (minutes) => !problemOf({ kind: 'relative', minutes }, now),
-      ) ?? 60,
-    ),
-    amount: '',
-    unit: 'minutes',
-  }));
+  const [before, setBefore] = useState<Before>(() =>
+    firstBefore(task, zone, now),
+  );
   const [moment, setMoment] = useState<Moment>({
     date: due?.date ?? '',
     time: due?.time ?? '09:00',

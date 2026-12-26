@@ -107,6 +107,26 @@ export function reminderProblem(
     : undefined;
 }
 
+const presetMinutes = [60, 10, 0, 1440];
+// A task has at most ten reminders, so one of these is free.
+const customMinutes = [30, 5, ...Array.from({ length: 11 }, (_, n) => n + 1)];
+
+/** The time before the deadline that a new reminder starts with. */
+export function firstBefore(
+  task: Parameters<typeof reminderProblem>[1],
+  zone: string,
+  now: number,
+) {
+  const isPossible = (minutes: number) =>
+    !reminderProblem({ kind: 'relative', id: '', minutes }, task, zone, now);
+  const preset = presetMinutes.find(isPossible);
+  const custom =
+    preset === undefined ? customMinutes.find(isPossible) : undefined;
+  return custom === undefined
+    ? { offset: String(preset ?? 60), amount: '', unit: 'minutes' }
+    : { offset: 'custom', amount: String(custom), unit: 'minutes' };
+}
+
 /** The first reminder is first. The ones with no time are last. */
 export const remindersByTime = (
   task: Reminded,
