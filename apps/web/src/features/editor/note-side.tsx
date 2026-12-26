@@ -8,12 +8,19 @@
 import {
   lazy,
   Suspense,
+  useContext,
   useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import { CollapsibleSection, FrameSide, Inset, Panel } from '@tidynotebook/ui';
+import {
+  CollapsibleSection,
+  FrameSide,
+  FrameSideTarget,
+  Inset,
+  Panel,
+} from '@tidynotebook/ui';
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
@@ -72,6 +79,7 @@ export function NoteSide({
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [tasksOpen, setTasksOpen] = useState(true);
   const [backlinksOpen, setBacklinksOpen] = useState(true);
+  const { visible = false } = useContext(FrameSideTarget);
   return (
     <FrameSide>
       <Panel
@@ -110,13 +118,17 @@ export function NoteSide({
             open={backlinksOpen}
             onToggle={setBacklinksOpen}
           >
-            <Backlinks
-              store={store}
-              accountId={accountId}
-              workspaceId={workspaceId}
-              fileId={fileId}
-              restoring={restoring}
-            />
+            {/* The device can read every note for this, so a panel that
+                nobody sees does not ask. */}
+            {visible ? (
+              <Backlinks
+                store={store}
+                accountId={accountId}
+                workspaceId={workspaceId}
+                fileId={fileId}
+                restoring={restoring}
+              />
+            ) : null}
           </CollapsibleSection>
           <RelatedPlace
             store={store}

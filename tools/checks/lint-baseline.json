@@ -835,7 +835,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 307
+      "size": 192
     },
     {
       "rule": "max-lines-per-function",
