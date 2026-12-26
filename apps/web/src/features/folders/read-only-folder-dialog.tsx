@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   Button,
   Dialog,
@@ -10,6 +10,7 @@ import {
 } from '@tidynotebook/ui';
 import { baseNameOf } from '../../lib/note-name.ts';
 import { folderAppAccess } from '../../lib/read-only-folders.ts';
+import { saveLastChoice } from '../../lib/save-last-choice.ts';
 import { useReadOnlyFolders } from './use-read-only-folders.ts';
 
 /** Sets if apps can change the notes of one folder. */
@@ -27,10 +28,28 @@ export function ReadOnlyFolderDialog({
   const { folders, problem, canReload, reload, add, remove } =
     useReadOnlyFolders(workspaceId);
   const access = folders === null ? null : folderAppAccess(folders, folder);
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  const choice = useRef(false);
+  const busy = wanted !== null;
+
+  async function change(readOnly: boolean): Promise<void> {
+    choice.current = readOnly;
+    setWanted(readOnly);
+    if (busy) return;
+    await saveLastChoice(
+      () => choice.current,
+      (value) => (value ? add(folder) : remove(folder)),
+    );
+    setWanted(null);
+  }
+
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        // The message of a failed save shows only here.
+        if (!busy) onClose();
+      }}
       title={`AI app access to ${baseNameOf(folder)}`}
       titleId="read-only-folder-title"
       width="small"
@@ -46,11 +65,9 @@ export function ReadOnlyFolderDialog({
             contentEdge
             label="AI apps can only read"
             hint="Connected apps and API keys can still read these notes. They cannot change, move or delete them."
-            checked={access.kind !== 'write'}
+            checked={wanted ?? access.kind !== 'write'}
             disabled={access.kind === 'marked-above'}
-            onChange={(readOnly) =>
-              void (readOnly ? add(folder) : remove(folder))
-            }
+            onChange={(readOnly) => void change(readOnly)}
           />
         )}
         {access?.kind === 'marked-above' ? (
@@ -65,8 +82,8 @@ export function ReadOnlyFolderDialog({
             Try again
           </Button>
         ) : null}
-        <Button variant="primary" onClick={onClose}>
-          Done
+        <Button variant="primary" disabled={busy} onClick={onClose}>
+          {busy ? 'Saving' : 'Done'}
         </Button>
       </DialogFooter>
     </Dialog>

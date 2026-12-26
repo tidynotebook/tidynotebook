@@ -52,9 +52,28 @@ export type DraftDescription = {
 
 /** Where the draft of an editor stays outside it. */
 export type KeptRowDraft = {
-  read: () => RowDraft | undefined;
+  /** Whether an earlier editor left these words. */
+  isKept: () => boolean;
+  /** Whether it has options that only the full editor shows. */
+  hasOptions: () => boolean;
+  read: () => RowDraft;
   write: (draft: RowDraft) => void;
-  description: RefObject<DraftDescription | null>;
+  /** Writes only the words. */
+  type: (line: string, description: string) => void;
+  /** Forgets the draft: it is saved, or the person left it. */
+  end: () => void;
+  /** Leaves the kept words on this device, and starts again with no words. */
+  restart: () => void;
+  /**
+   * Joins a field that was there before the draft, and answers its new words.
+   * A field that the person changed keeps its own ones.
+   */
+  join: (
+    line: string,
+    description: string,
+  ) => Pick<RowDraft, 'line' | 'description'>;
+  /** The description in the open editor of a row. */
+  description?: RefObject<DraftDescription | null>;
 };
 
 /** The description of a draft, which takes the changes of the side panel. */
@@ -88,18 +107,17 @@ export function draftDescription(
 
 /** Keeps the newest draft outside the editor, and lets the side panel change its steps. */
 export function useRowDraft(
-  kept: KeptRowDraft | undefined,
-  draft: RowDraft | undefined,
+  kept: KeptRowDraft,
+  draft: RowDraft,
   change: (original: Task, description: string) => void,
 ) {
   useEffect(() => {
-    if (draft) kept?.write(draft);
+    kept.write(draft);
   });
   useEffect(() => {
-    if (!kept || !draft) return;
     const target = kept.description;
     const { original, description } = draft;
-    if (!original) return;
+    if (!target || !original) return;
     target.current = draftDescription({ original, description }, change);
     return () => {
       target.current = null;

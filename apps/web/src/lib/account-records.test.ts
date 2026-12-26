@@ -56,6 +56,7 @@ const unsentOf = (account: string) => ({
   [`notesapp.returned-notes:${account}:one`]: 'x',
   [`notesapp.returned-tasks:${account}:one`]: 'x',
   [`notesapp.returned-words:${account}:one`]: 'x',
+  [`notesapp.task-words:${account}:one`]: 'x',
 });
 const device = {
   'notesapp.theme': 'dark',

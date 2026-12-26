@@ -284,13 +284,18 @@ function toggleParts(
       return isSet ? outOfPair(state.doc, tree, part, pair) : [];
     }),
   );
+  const start = parts[0]?.from;
+  const end = parts.at(-1)?.to;
   // The next press finds a mark that Markdown does not read only at the ends.
   const { from, to } = parts.length === 1 ? (parts[0] ?? selected) : selected;
+  // Typed text replaces the selection, so it must hold both new marks or
+  // neither. A mark that stays on the text beside the selection is not in it.
+  const side = isSet || (from === start && to === end) ? 1 : -1;
   return {
     changes,
     range: EditorSelection.range(
-      changes.mapPos(from, 1),
-      changes.mapPos(to, -1),
+      changes.mapPos(from, side),
+      changes.mapPos(to, side === 1 ? -1 : 1),
     ),
   };
 }

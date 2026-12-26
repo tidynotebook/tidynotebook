@@ -78,7 +78,11 @@ export function useSignOut(workspaceId: string): {
       }
       setBesides(others);
       const [other] = others;
+      const hasWords = await import('../lib/task-words.ts')
+        .then((words) => words.hasTaskWords(accountId))
+        .catch(() => false);
       if (found !== 'none') setWaiting(found);
+      else if (hasWords) setWaiting('unsent');
       else if (other !== undefined) setWaiting(other);
       else await session.signOut();
     };

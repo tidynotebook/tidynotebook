@@ -67,7 +67,8 @@ export function backlinksState(
  * - `wait`: the note list has not said yet whether the server holds the note.
  * - `empty`: the server does not hold the note, so it holds no link to it.
  * - `ask`: the server holds the note and the device is online.
- * - `none`: the device has no connection, so no answer arrives.
+ * - `none`: no answer arrives, because the device has no connection or the
+ *   server still has the note in Trash. The device answers alone.
  */
 export type ServerBacklinkRead = 'wait' | 'empty' | 'ask' | 'none';
 
@@ -77,11 +78,13 @@ export function serverBacklinkRead(input: {
   readonly known: boolean;
   /** The note was made on this device and the server never accepted it. */
   readonly localOnly: boolean;
+  /** The server does not have the restore of the note yet. */
+  readonly restoring: boolean;
   readonly online: boolean;
 }): ServerBacklinkRead {
   if (!input.known) return 'wait';
   if (input.localOnly) return 'empty';
-  return input.online ? 'ask' : 'none';
+  return input.online && !input.restoring ? 'ask' : 'none';
 }
 
 /**

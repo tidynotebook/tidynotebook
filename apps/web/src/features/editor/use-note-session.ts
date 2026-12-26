@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type RefObject,
 } from 'react';
 import { createFactStore } from '../../lib/fact-store.ts';
@@ -98,6 +99,16 @@ export function useNoteSession(
     opened.acceptance !== 'unsent' || accepted.get();
   return { session, screen, accepted, onServer, rootRef };
 }
+
+/** Whether the server still has the open note in Trash. */
+export const useRestoring = (
+  opened: NoteAcceptanceState | undefined,
+  accepted: NoteAcceptance,
+): boolean =>
+  useSyncExternalStore(
+    accepted.subscribe,
+    () => opened === 'restoring' && !accepted.get(),
+  );
 
 /**
  * Connects the session to the store, the window and the page while the note is

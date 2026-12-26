@@ -225,13 +225,13 @@ function noteActions(
     ...offered(note.exportMarkdown, {
       id: 'export-note',
       label: 'Export as Markdown',
-      keywords: 'export download save file markdown',
+      keywords: 'this note download save file',
       icon: 'export',
     }),
     ...offered(note.exportHtml, {
       id: 'export-note-html',
       label: 'Export as HTML',
-      keywords: 'export download save file html web page',
+      keywords: 'this note download save file web page',
       icon: 'export',
     }),
     ...offered(note.printNote, {
@@ -322,8 +322,10 @@ function viewActions({
       keys: sidebarKeys,
       run: () => commands.current.toggleSidebar(),
     });
-  if (note !== null)
-    for (const [action, label, icon] of foldRows)
+  if (note !== null) {
+    const applies = note.foldActions();
+    for (const [action, label, icon] of foldRows) {
+      if (!applies.includes(action)) continue;
       actions.push({
         id: `fold-${action}`,
         label,
@@ -331,6 +333,8 @@ function viewActions({
         icon,
         run: () => note.fold(action),
       });
+    }
+  }
   if (note !== null)
     actions.push({
       id: 'toggle-focus-mode',

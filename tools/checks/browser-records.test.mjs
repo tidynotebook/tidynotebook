@@ -117,6 +117,7 @@ await test('only the known files write in a store of the browser', async () => {
       'src/lib/kept-note-keys.ts',
       'src/lib/opened-notes.ts',
       'src/lib/returned-notes.ts',
+      'src/lib/task-words.ts',
       'src/lib/view-switch.ts',
       'src/pwa/page-store.ts',
       'src/pwa/push.ts',
