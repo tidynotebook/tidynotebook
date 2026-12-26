@@ -40,7 +40,9 @@ async function endAfterSignOut(t: TestContext, removesWork: boolean) {
     return store;
   };
   const store = await open();
-  const served = openBoundNote(null, 'Text').work();
+  const opened = openBoundNote(null, 'Text');
+  const served = opened.work();
+  opened.release();
   await store.cacheServerNote(...place, {
     fileId: 'note',
     path: 'Plan.md',
@@ -60,7 +62,9 @@ async function endAfterSignOut(t: TestContext, removesWork: boolean) {
   );
   const editor = {};
   const leave = async (text: string, ends: boolean): Promise<void> => {
-    const work = openBoundNote(served, text).startWork;
+    const note = openBoundNote(served, text);
+    const work = note.startWork;
+    note.release();
     assert.ok(work);
     await assert.rejects(
       store.keepNoteWork(...place, 'note', 1, [work], 'copy', ends, editor),
