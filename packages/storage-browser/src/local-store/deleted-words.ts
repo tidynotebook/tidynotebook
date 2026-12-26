@@ -42,6 +42,7 @@ import {
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
+import { withDraftWork, withoutWork } from './draft-work.ts';
 import { proveWaitingVersion } from './new-names.ts';
 import { queueRowsOf } from './parked.ts';
 import {
@@ -49,6 +50,7 @@ import {
   draftHoldsWork,
   draftsOfFile,
   forgetFileRows,
+  hasWork,
   unknownPath,
   writeRecovery,
   type LocalStoreContext,
@@ -299,17 +301,30 @@ async function unsentWords(
   const row = await readDocumentRow(tables, key);
   const saves = await queuedTexts(ctx, key, row);
   const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
-  const { outside, areInDocument } = await draftWords(ctx, drafts, row, file);
+  // A full browser refuses the write of a document, and it must still take the
+  // deletion. The words that only the work of a draft has go out as text.
+  const joined = row && withDraftWork(row, drafts);
+  const refused = joined === row ? null : joined;
+  const others = drafts.flatMap((draft) => {
+    if (!hasWork(draft)) return draft;
+    const next = withoutWork(draft, joined);
+    return refused && next.documentVector ? [] : next;
+  });
+  const words = await draftWords(ctx, others, row, file);
+  const outside = [
+    ...(refused ? [readDocumentText(refused.bytes)] : []),
+    ...words.outside,
+  ];
   const countsDocument =
     row !== null &&
     (saves.length > 0 ||
-      areInDocument ||
+      words.areInDocument ||
       canHoldUnversionedWork(row, await pendingDocumentUpdates(tables, key))) &&
     !stateVectorCovers(coverageAfter(row, []), documentStateVector(row.bytes));
   const copies = await keptCopies(tables, key);
   const queued = new Set(saves.map(({ mutationId }) => mutationId));
   const found = [
-    countsDocument ? readDocumentText(row.bytes) : null,
+    countsDocument && !refused ? readDocumentText(row.bytes) : null,
     ...saves.map((save) => save.text),
     ...outside,
     ...copies.map(({ mutationId, text }) =>
@@ -332,7 +347,7 @@ async function unsentWords(
   return {
     texts,
     draftTexts: outside.filter((text) => texts.includes(text)),
-    areDraftsInDocument: areInDocument,
+    areDraftsInDocument: words.areInDocument,
     digest,
     path: file?.path ?? drafts[0]?.path ?? copies[0]?.path ?? unknownPath,
   };
