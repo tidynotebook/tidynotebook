@@ -13,7 +13,7 @@ import { useKeptEdit } from './use-kept-edit.ts';
 /** The cache storage of the page, in memory. */
 function memoryCaches() {
   const stores = new Map<string, Map<string, Response>>();
-  const urlOf = (path: string) => new URL(path, 'https://notes.example').href;
+  const urlOf = (path: string) => `https://notes.example${path}`;
   return {
     has: (name: string) => Promise.resolve(stores.has(name)),
     delete: (name: string) => Promise.resolve(stores.delete(name)),
