@@ -201,10 +201,10 @@ await test('a task of another workspace opens in the same list', async (t) => {
   assert.ok(apple && berry);
   await list.step(() => berry.click());
   assert.equal(list.address(), '/w/alpha/tasks/today/Berry?of=beta');
-  assert.equal(list.row('betaBerry'), berry);
+  assert.ok(list.row('betaBerry') === berry);
   await list.step(() => apple.click());
   assert.equal(list.address(), '/w/alpha/tasks/today/Apple');
-  assert.equal(list.row('alphaApple'), apple);
+  assert.ok(list.row('alphaApple') === apple);
 });
 
 await test('the other rows stay when the person loses a workspace', async (t) => {
@@ -217,7 +217,7 @@ await test('the other rows stay when the person loses a workspace', async (t) =>
   watch.observe(document.body, { childList: true, subtree: true });
   t.after(() => watch.disconnect());
   await list.show('alpha', 'beta');
-  assert.equal(list.row('gammaGrape'), null);
-  assert.equal(list.row('betaBerry'), berry);
+  assert.ok(list.row('gammaGrape') === null);
+  assert.ok(list.row('betaBerry') === berry);
   assert.ok(gone.length > 0 && !gone.includes(true));
 });
