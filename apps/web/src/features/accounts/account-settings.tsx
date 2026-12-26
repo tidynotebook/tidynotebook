@@ -121,7 +121,7 @@ import {
   otherSessionsEndedText,
   sessionFacts,
 } from '../../lib/sessions.ts';
-import { downloadAll, transferFailureMessage } from '../export/export.ts';
+import { useWorkspaceExport } from '../export/use-workspace-export.ts';
 import { DailyNoteSettingsFields } from '../daily-notes/daily-note-settings.tsx';
 import { TemplateSettingsFields } from '../templates/template-settings.tsx';
 import {
@@ -637,15 +637,12 @@ export function SettingsModal({
   );
   const session = useSession();
   const store = useLocalStore();
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
-  const [exportPart, setExportPart] = useState<{
-    workspaceId: string;
-    current: string;
-    next: string | null;
-  } | null>(null);
-  const workspaceExport =
-    exportPart?.workspaceId === workspaceId ? exportPart : null;
+  const {
+    isExporting,
+    problem: exportError,
+    part: workspaceExport,
+    start: startExport,
+  } = useWorkspaceExport(workspaceId);
   const nextExportPart = workspaceExport?.next ?? null;
   const [removing, setRemoving] = useState(false);
   const [actionHeaderTarget, setActionHeaderTarget] =
@@ -792,19 +789,6 @@ export function SettingsModal({
     )
       title.focus({ preventScroll: true });
   }, [focusScope, wideLayout, listLevel]);
-  async function startExport(part?: string): Promise<void> {
-    setExportError('');
-    setExporting(true);
-    try {
-      const next = await downloadAll(workspaceId, part);
-      if (part !== undefined)
-        setExportPart({ workspaceId, current: part, next });
-    } catch (failure: unknown) {
-      setExportError(transferFailureMessage(failure));
-    } finally {
-      setExporting(false);
-    }
-  }
   const closeSettings = (): void => {
     lastFocus.current = null;
     onClose();
@@ -877,7 +861,7 @@ export function SettingsModal({
               ? 'Includes your notes, images, tasks, reminders and completion history.'
               : 'If the download fails, download this part again.'
           }
-          disabled={exporting}
+          disabled={isExporting}
           onClick={() => {
             const useParts = session.account?.controls.planLimits !== undefined;
             void startExport(
@@ -890,14 +874,14 @@ export function SettingsModal({
             label="Next part"
             actionLabel="Download next part"
             help="Download the next part after the current file saves."
-            disabled={exporting}
+            disabled={isExporting}
             onClick={() => void startExport(nextExportPart)}
           />
         ) : workspaceExport !== null && workspaceExport.current !== 'start' ? (
           <SettingActionRow
             label="New export"
             actionLabel="Start a new export"
-            disabled={exporting}
+            disabled={isExporting}
             onClick={() => void startExport('start')}
           />
         ) : null}

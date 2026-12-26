@@ -269,7 +269,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 74
+      "size": 72
     },
     {
       "rule": "exhaustive-deps",
@@ -325,7 +325,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1287
+      "size": 1271
     },
     {
       "rule": "max-lines-per-function",
@@ -343,7 +343,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 744
+      "size": 728
     },
     {
       "rule": "complexity",
@@ -596,7 +596,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 196
+      "size": 190
     },
     {
       "rule": "complexity",
