@@ -202,6 +202,16 @@ async function device(t: TestContext) {
     assert.equal(await all.modify({ documentVector: null }), 1);
     db.close();
   };
+  /** Removes the versions of this device, as a clean up of old ones does. */
+  const dropVersions = async (): Promise<void> => {
+    const { db, tables } = createDatabase(defaultDatabaseName, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    await db.open();
+    await tables.checkpoints.clear();
+    db.close();
+  };
   /** Gives a version another parent, as no code does it. */
   const nameParent = async (
     revisionId: string,
@@ -255,6 +265,7 @@ async function device(t: TestContext) {
     asEarlierDraft,
     renameEarlier,
     nameParent,
+    dropVersions,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
       const cached = await from.readCachedNote(...note);
@@ -608,6 +619,64 @@ await test('a name that another device gave a note in Trash stays after a second
   await d.store.restoreFile(...note);
   assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
 });
+
+await test('the last of two new names of this device stays when another device moves the note to Trash', async (t) => {
+  const d = await device(t);
+  for (const toPath of ['Second.md', 'Third.md'])
+    await d.store.moveFiles(...place, [{ fileId: 'note', toPath }]);
+  await d.feed('trash', true, 'Other.md');
+  assert.equal((await d.store.readCachedNote(...note))?.path, 'Third.md');
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), [
+    'Second.md',
+    'Third.md',
+    'Third.md',
+  ]);
+});
+
+for (const [name, answers] of [
+  ['before the answer to its deletion', async () => {}],
+  [
+    'after the answer to its deletion',
+    async (d, deletion) =>
+      d.store.acknowledge('me', [answer(deletion, '9', true, 'New.md')]),
+  ],
+  [
+    'after an answer with no version on this device',
+    async (d, deletion) => {
+      await d.dropVersions();
+      await d.store.acknowledge('me', [answer(deletion, '9', true, 'New.md')]);
+    },
+  ],
+] satisfies readonly [
+  string,
+  (
+    d: Awaited<ReturnType<typeof device>>,
+    deletion: QueueEntry,
+  ) => Promise<void>,
+][])
+  for (const waits of [false, true])
+    await test(`a note that came back ${waits ? 'here and elsewhere' : 'elsewhere'} with a new name keeps it in a restore ${name}`, async (t) => {
+      const d = await device(t);
+      if (waits) await d.save('Text mine');
+      await d.feed('trash', true, 'Old.md');
+      if (waits) {
+        const [trashed] = await d.store.listAcceptedFiles(...place);
+        assert.equal(trashed?.trashPath, 'Old.md');
+        await d.store.restoreFile(...note);
+      }
+      await d.change('Text live', 'New.md');
+      for (const { input } of await d.store.pending(...place))
+        await d.store.discardQueueEntry('me', input.mutationId);
+      const [file] = await d.store.listAcceptedFiles(...place);
+      assert.equal(file?.trashPath, undefined);
+      const [deletion] = await d.store.trashFiles(...place, ['note']);
+      assert.ok(deletion);
+      await answers(d, deletion);
+      await d.store.restoreFile(...note);
+      const [last] = names(await d.store.pending(...place)).toReversed();
+      assert.equal(last, 'New.md');
+    });
 
 await test('a new name of this device stays when the feed brings an older deletion after it', async (t) => {
   const d = await device(t);
