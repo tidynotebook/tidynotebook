@@ -4,17 +4,18 @@ import {
   observedCovers,
   observeDocument,
 } from '@tidynotebook/note-document';
-import { bytesOfBase64 } from '@tidynotebook/sync';
-import { guard, type DocumentUpdateRow } from '../database.ts';
+import {
+  bytesOfBase64,
+  isLocalStorageError,
+  type UnconfirmedName,
+} from '@tidynotebook/sync';
+import { guard, isAbort, type DocumentUpdateRow } from '../database.ts';
 import { validateDocumentUpdate } from '../migrations.ts';
+import { object, partition, text, textList } from '../record-fields.ts';
 import { readDocumentRow } from './documents.ts';
 import type { ExitCopies } from './exit-copies.ts';
+import { createFileActionsSlice } from './file-actions.ts';
 import type { LocalStoreContext } from './shared.ts';
-
-type RestoreContext = Pick<
-  LocalStoreContext,
-  'serverOrigin' | 'db' | 'tables' | 'newId' | 'publish'
->;
 
 /** The updates of one copy, or none when it is damaged. */
 function updatesOf(value: string, newId: () => string): DocumentUpdateRow[] {
@@ -73,7 +74,7 @@ function missingFrom(
 
 /** Writes the updates that the document of their note lacks. */
 function writeMissing(
-  { db, tables }: RestoreContext,
+  { db, tables }: LocalStoreContext,
   updates: readonly DocumentUpdateRow[],
 ): Promise<readonly DocumentUpdateRow[]> {
   return guard('keeping the last work of a page', () =>
@@ -100,12 +101,13 @@ function writeMissing(
  * generation goes, as `removeStrayUpdates` removes such a row. Each note is
  * apart, so a note that the database refuses keeps only its own copies.
  */
-export async function restoreExitCopies(
-  ctx: RestoreContext,
+async function restoreWork(
+  ctx: LocalStoreContext,
   copies: ExitCopies,
+  held: ReturnType<ExitCopies['all']>,
 ): Promise<void> {
   const notes = Map.groupBy(
-    copies.all().map(({ key, value }) => ({
+    held.map(({ key, value }) => ({
       key,
       updates: updatesOf(value, ctx.newId).filter(
         (update) => update.serverOrigin === ctx.serverOrigin,
@@ -136,5 +138,61 @@ export async function restoreExitCopies(
     if (first === undefined) continue;
     const { accountId, workspaceId, fileId } = first;
     ctx.publish({ accountId, workspaceId, fileId, kind: 'document' });
+  }
+}
+
+/** The new name in one copy, or `null` when the copy holds none. */
+function nameOf(value: string, serverOrigin: string): UnconfirmedName | null {
+  try {
+    const where = 'name copy';
+    const copy = object(JSON.parse(value), where);
+    const { serverOrigin: origin, ...place } = partition(copy, where);
+    if (origin !== serverOrigin) return null;
+    return {
+      ...place,
+      fileId: text(copy, 'fileId', where),
+      path: text(copy, 'path', where),
+      from: textList(copy, 'from', where),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a later try can write the name. A copy that stays holds back the end
+ * of the access to its workspace, so another failure must not keep it.
+ */
+const canSucceedLater = (failure: unknown): boolean =>
+  isLocalStorageError(failure) &&
+  (failure.kind === 'quota' ||
+    failure.kind === 'unavailable' ||
+    isAbort(failure.cause));
+
+/** Gives the notes of this device the last work and names of earlier pages. */
+export async function restoreExitCopies(
+  ctx: LocalStoreContext,
+  copies: ExitCopies,
+): Promise<void> {
+  const held = copies.all().map(({ key, value }) => ({
+    key,
+    value,
+    name: nameOf(value, ctx.serverOrigin),
+  }));
+  await restoreWork(
+    ctx,
+    copies,
+    held.filter(({ name }) => name === null),
+  );
+  const { moveFiles } = createFileActionsSlice(ctx);
+  for (const { key, name } of held) {
+    if (name === null) continue;
+    const { accountId, workspaceId, fileId, path, from } = name;
+    try {
+      await moveFiles(accountId, workspaceId, [{ fileId, toPath: path, from }]);
+    } catch (failure: unknown) {
+      if (canSucceedLater(failure)) continue;
+    }
+    copies.remove(key);
   }
 }

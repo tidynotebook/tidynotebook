@@ -39,14 +39,19 @@ function browserSettings() {
   return { kept, space, copies };
 }
 
-/** Writes bytes that are no document into the row of one note. */
-async function spoil(indexedDB: IDBFactory, fileId: string): Promise<void> {
+/** Damages the row of one note. */
+async function spoil(
+  indexedDB: IDBFactory,
+  fileId: string,
+  table: 'documents' | 'acceptedFiles',
+  damage: object,
+): Promise<void> {
   const request = indexedDB.open(defaultDatabaseName);
   await new Promise((resolve) => {
     request.onsuccess = resolve;
   });
-  const write = request.result.transaction('documents', 'readwrite');
-  const cursor = write.objectStore('documents').openCursor();
+  const write = request.result.transaction(table, 'readwrite');
+  const cursor = write.objectStore(table).openCursor();
   cursor.onsuccess = () => {
     const at = cursor.result;
     if (at === null) return;
@@ -57,7 +62,7 @@ async function spoil(indexedDB: IDBFactory, fileId: string): Promise<void> {
       'fileId' in row &&
       row.fileId === fileId
     )
-      at.update({ ...row, bytes: new Uint8Array([250, 250, 9]) });
+      at.update({ ...row, ...damage });
     at.continue();
   };
   await new Promise((resolve) => {
@@ -244,15 +249,15 @@ await test('a copy that the document refuses does not take a good one with it', 
   assert.equal((await next.readCachedNote(...note))?.text, 'Text a b');
 });
 
-/** Refuses each write of note work, as a full disk does. */
-function refuseWork(t: TestContext): () => void {
+/** Refuses each write of one table, as a full disk does. */
+function refuseWrites(t: TestContext, table: string): () => void {
   const mocks = (['put', 'add'] as const).map((name) => {
     const write = IDBObjectStore.prototype[name];
     return t.mock.method(
       IDBObjectStore.prototype,
       name,
       function (this: IDBObjectStore, ...args: Parameters<typeof write>) {
-        if (this.name === 'documentUpdates')
+        if (this.name === table)
           throw new DOMException('full', 'QuotaExceededError');
         return write.apply(this, args);
       },
@@ -268,7 +273,7 @@ await test('a copy that waits for a full disk keeps only its own workspace', asy
   await cache(['you', 'area'], 'note', 'Other');
   await cache(['me', 'more'], 'note', 'More');
   await endPage([type('Text word')]);
-  const allow = refuseWork(t);
+  const allow = refuseWrites(t, 'documentUpdates');
   assert.deepEqual(await store.clearIdleAccounts('new'), ['me']);
   assert.equal(await store.readCachedNote('you', 'area', 'note'), null);
   assert.equal(await store.readCachedNote('me', 'more', 'note'), null);
@@ -288,7 +293,9 @@ await test('a note that cannot be read does not stop the words of the others', a
   await endPage([work], { fileId: 'bad' });
   await endPage([work]);
   await store.close();
-  await spoil(indexedDB, 'bad');
+  await spoil(indexedDB, 'bad', 'documents', {
+    bytes: new Uint8Array([250, 250, 9]),
+  });
   const next = await open();
   assert.equal((await next.readCachedNote(...note))?.text, 'Text word');
   assert.equal(kept.size, 1);
@@ -345,4 +352,105 @@ await test('large work gets no copy', async (t) => {
   const written = store.keepNoteWork(...note, 1, [work], 'copy', false);
   assert.equal(kept.size, 0);
   await written;
+});
+
+const newName = {
+  accountId: 'me',
+  workspaceId: 'area',
+  fileId: 'note',
+  path: 'New.md',
+  from: ['note.md', 'note.md'],
+};
+
+await test('a new name that no write took is there at the next open and goes to the server', async (t) => {
+  const { kept, open, store, type, endPage } = await device(t);
+  store.keepNoteName(newName);
+  await endPage([type('Text word')]);
+  await store.close();
+  const next = await open();
+  const cached = await next.readCachedNote(...note);
+  assert.deepEqual(
+    [cached?.path, cached?.text, kept.size],
+    ['New.md', 'Text word', 0],
+  );
+  const [move] = await next.pending(...place);
+  assert.equal(move?.input.revisions[0]?.path, 'New.md');
+  const [words] = await next.waitingWords(...place);
+  assert.deepEqual([words?.fileId, words?.sendsAtStart], ['note', true]);
+});
+
+await test('the name copy goes when the database holds the name', async (t) => {
+  const { kept, store } = await device(t);
+  const isKept = store.keepNoteName(newName);
+  assert.equal(kept.size, 1);
+  isKept();
+  assert.equal(kept.size, 0);
+});
+
+await test('an old name copy does not undo a later name, a move or a deletion', async (t) => {
+  const { kept, open, store } = await device(t);
+  store.keepNoteName(newName);
+  const [copy] = kept;
+  assert.ok(copy);
+  await store.moveFiles(...place, [{ fileId: 'note', toPath: 'Later.md' }]);
+  await store.close();
+  const next = await open();
+  assert.equal((await next.readCachedNote(...note))?.path, 'Later.md');
+  assert.equal(kept.size, 0);
+  await next.moveFiles(...place, [{ fileId: 'note', toPath: 'note.md' }]);
+  await next.trashFiles(...place, ['note']);
+  const saves = (await next.pending(...place)).length;
+  await next.close();
+  kept.set(...copy);
+  const last = await open();
+  assert.equal((await last.readCachedNote(...note))?.deleted, true);
+  assert.equal((await last.pending(...place)).length, saves);
+  assert.equal(kept.size, 0);
+});
+
+await test('a name copy of a note that is not on this device goes', async (t) => {
+  const { kept, open, store } = await device(t);
+  store.keepNoteName({ ...newName, fileId: 'gone' });
+  await store.close();
+  const next = await open();
+  assert.equal(kept.size, 0);
+  assert.deepEqual(await next.pending(...place), []);
+});
+
+await test('a name copy of a damaged note goes and holds nothing back', async (t) => {
+  const { kept, indexedDB, open, store } = await device(t);
+  store.keepNoteName(newName);
+  await store.close();
+  await spoil(indexedDB, 'note', 'acceptedFiles', { path: 7 });
+  await open();
+  assert.equal(kept.size, 0);
+});
+
+await test('a name waits for a full disk', async (t) => {
+  const { kept, open, store } = await device(t);
+  store.keepNoteName(newName);
+  await store.close();
+  const allow = refuseWrites(t, 'queue');
+  await open();
+  assert.equal(kept.size, 1);
+  allow();
+  const next = await open();
+  assert.equal((await next.readCachedNote(...note))?.path, 'New.md');
+  assert.equal(kept.size, 0);
+});
+
+await test('a page that ends while a name returns does not lose the name', async (t) => {
+  for (let steps = 0; steps < 60; steps += 3) {
+    const { open, store, type } = await device(t);
+    store.keepNoteName(newName);
+    const waiting = store.waitingWords(...place).catch(() => []);
+    for (let step = 0; step < steps; step += 1)
+      await new Promise((done) => setImmediate(done));
+    await store.keepNoteWork(...note, 1, [type('Text a')], 'copy', true);
+    await waiting;
+    await store.close();
+    const next = await open();
+    const cached = await next.readCachedNote(...note);
+    assert.equal(cached?.path, 'New.md');
+  }
 });
