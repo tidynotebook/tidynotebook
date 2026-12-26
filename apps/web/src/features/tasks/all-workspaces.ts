@@ -18,33 +18,6 @@ export type WorkspacesPage = {
 };
 
 /**
- * The kept page of one list, with each task that a waiting change can move to
- * this list from another one.
- */
-async function readListed(
-  store: LocalStore,
-  accountId: string,
-  workspaceId: string,
-  list: RemoteList,
-) {
-  const page = await store.tasks.readView(accountId, workspaceId, list);
-  const listed = new Set(page.tasks.map(({ id }) => id));
-  const changed = new Set(
-    page.queue.flatMap(({ command, refusal }) =>
-      refusal === null && 'taskId' in command && !listed.has(command.taskId)
-        ? [command.taskId]
-        : [],
-    ),
-  );
-  if (changed.size === 0) return page;
-  const { tasks } = await store.tasks.readView(accountId, workspaceId);
-  return {
-    ...page,
-    tasks: [...page.tasks, ...tasks.filter(({ id }) => changed.has(id))],
-  };
-}
-
-/**
  * Shows one task list of every other workspace until `signal` aborts: the
  * cached list first, then the list of the server.
  */
@@ -172,4 +145,31 @@ export function watchAllWorkspaces({
   window.addEventListener('online', reload, { signal });
   window.addEventListener('focus', reload, { signal });
   signal.addEventListener('abort', unsubscribe, { once: true });
+}
+
+/**
+ * The kept page of one list, with each task that a waiting change can move to
+ * this list from another one.
+ */
+async function readListed(
+  store: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  list: RemoteList,
+) {
+  const page = await store.tasks.readView(accountId, workspaceId, list);
+  const listed = new Set(page.tasks.map(({ id }) => id));
+  const changed = new Set(
+    page.queue.flatMap(({ command, refusal }) =>
+      refusal === null && 'taskId' in command && !listed.has(command.taskId)
+        ? [command.taskId]
+        : [],
+    ),
+  );
+  if (changed.size === 0) return page;
+  const { tasks } = await store.tasks.readView(accountId, workspaceId);
+  return {
+    ...page,
+    tasks: [...page.tasks, ...tasks.filter(({ id }) => changed.has(id))],
+  };
 }
