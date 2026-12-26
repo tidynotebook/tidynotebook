@@ -164,6 +164,7 @@ async function openToday(t: TestContext) {
           workspaceId,
           command,
           mutationId: command.body.mutationId,
+          createdAt: new Date().toISOString(),
           sequence: queue.length,
           refusal: null,
           digest: '',
@@ -310,6 +311,8 @@ async function openToday(t: TestContext) {
       completions = [...after.completions];
       tell('me', 'beta');
     },
+    /** The server has a task that this device does not have. */
+    onServer: (task: Task) => server.set(task.id, task),
     /** Another device changed the task or deleted it. The lists lose it. */
     changedElsewhere: (id: string, fields: Partial<Task> | null) => {
       const task = tasks.find((found) => found.id === id);
@@ -519,8 +522,20 @@ await test('a new task that waits on this device opens with no question to the s
       source: { url: 'https://notes.example.test/w/beta/notes/jam' },
     },
   });
-  await list.go('/w/alpha/tasks/today/Jam?of=beta');
+  await list.go('/w/alpha/tasks/inbox/Jam?of=beta');
   assert.ok(list.side.textContent.includes('Make jam'));
   assert.ok(list.side.textContent.includes('Jam recipe'));
   assert.equal(list.asked('/beta/tasks/Jam'), 0);
+});
+
+await test('a task that only the server has in Trash gives one message', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  list.onServer({
+    ...taskOf('Plum', 'alpha'),
+    trashedAt: '2026-01-06T10:00:00.000Z',
+  });
+  await list.go('/w/alpha/tasks/today/Plum');
+  assert.ok(document.body.textContent.includes('This task is in Trash.'));
+  assert.ok(!document.body.textContent.includes('This task is unavailable.'));
 });

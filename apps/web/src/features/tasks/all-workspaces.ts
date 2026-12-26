@@ -43,6 +43,9 @@ export function watchAllWorkspaces({
 }): void {
   if (signal.aborted) return;
   let generation = 0;
+  // A task that this device moved here stays until the next list of the
+  // server. Its row would otherwise go and come back, and lose the focus.
+  const moved = new Set<string>();
   async function read() {
     const pass = ++generation;
     const pages = await Promise.all(
@@ -54,6 +57,7 @@ export function watchAllWorkspaces({
             accountId,
             space.workspaceId,
             list,
+            moved,
           );
           const view = await tasksWithPending(
             tasks,
@@ -87,6 +91,7 @@ export function watchAllWorkspaces({
   let refreshing = false;
   let refreshAgain = false;
   async function refresh() {
+    const before = [...moved];
     const cursors = await Promise.all(
       spaces.map((space) => store.readCursor(accountId, space.workspaceId, 2)),
     );
@@ -117,6 +122,7 @@ export function watchAllWorkspaces({
         cursors[index] ?? null,
       );
     }
+    if (!refreshAgain) for (const id of before) moved.delete(id);
     await read();
   }
   void read().catch(() => {});
@@ -149,29 +155,35 @@ export function watchAllWorkspaces({
 }
 
 /**
- * The kept page of one list, with each task that a waiting change can move to
- * this list from another one.
+ * The kept page of one list, with each task that a change of this device can
+ * move to this list from another one. `moved` gets these tasks.
  */
 async function readListed(
   store: LocalStore,
   accountId: string,
   workspaceId: string,
   list: RemoteList,
+  moved: Set<string>,
 ) {
   const page = await store.tasks.readView(accountId, workspaceId, list);
   const listed = new Set(page.tasks.map(({ id }) => id));
-  const changed = new Set(
-    page.queue.flatMap(({ command, refusal }) =>
-      refusal === null && 'taskId' in command && !listed.has(command.taskId)
-        ? [command.taskId]
-        : [],
-    ),
+  for (const { command, refusal } of page.queue)
+    if ('taskId' in command) {
+      if (refusal !== null) moved.delete(command.taskId);
+      else if (!listed.has(command.taskId)) moved.add(command.taskId);
+    }
+  if (moved.size === 0) return page;
+  const { tasks, completions } = await store.tasks.readView(
+    accountId,
+    workspaceId,
   );
-  if (changed.size === 0) return page;
-  const { tasks } = await store.tasks.readView(accountId, workspaceId);
   return {
     ...page,
-    tasks: [...page.tasks, ...tasks.filter(({ id }) => changed.has(id))],
+    completions,
+    tasks: [
+      ...page.tasks,
+      ...tasks.filter(({ id }) => moved.has(id) && !listed.has(id)),
+    ],
   };
 }
 
