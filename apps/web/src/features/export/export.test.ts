@@ -469,6 +469,49 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
   assert.deepEqual(secondParts, ['b', 'b', 'b', 'b', 'b']);
 });
 
+await test('an import that must wait keeps its upload and names the time', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  let mustWait = true;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1);
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    if (action === 'complete')
+      return Response.json({
+        notes: 1,
+        attachments: 0,
+        skipped: [],
+        tasks: 0,
+        convertedLinks: 0,
+      });
+    if (action === '2' && mustWait)
+      return Response.json(
+        { status: 429, code: 'rate_limited', requestId: 'wait' },
+        { status: 429, headers: { 'retry-after': '1750' } },
+      );
+    return Response.json({ partNumber: Number(action), size: 1 });
+  });
+  const failure: unknown = await importAll(
+    placeOf(workspaceId),
+    new File(['ab'], 'archive.zip'),
+  ).then(
+    () => assert.fail('The import must wait.'),
+    (error: unknown) => error,
+  );
+  assert.ok(failure instanceof ResumableImportError);
+  assert.equal(
+    failure.message,
+    'The server cannot take more of this import now. Wait 30 minutes, then retry the import to continue.',
+  );
+  assert.deepEqual(requests, ['POST imports', 'PUT 1', 'PUT 2']);
+  mustWait = false;
+  assert.equal((await failure.retry?.())?.notes, 1);
+  assert.deepEqual(requests.slice(3), ['PUT 2', 'POST complete']);
+});
+
 await test('a stop between the parts removes the upload and gives an abort', async (t) => {
   configureClient('https://notes.invalid', undefined);
   const workspaceId = '10000000-0000-4000-8000-000000000000';

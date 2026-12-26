@@ -31,6 +31,9 @@
  *   archive that the free space, less `archiveDiskReserveBytes` and less the
  *   archives of the other running imports, cannot hold is refused with 507
  *   before the parts are joined. The parts stay for a later completion.
+ * - An account sends a bounded number of parts in an hour, and so does each
+ *   import, by the parts that its start declared. A refused part answers 429
+ *   with the time to wait, and the import goes on after it.
  * - A part body that stops ends that part, and the store keeps none of it.
  * - Every entry is checked before the first commit: the paths in NFC, each
  *   free and each once, each note under the limits of the grammar, each
@@ -50,7 +53,12 @@
  */
 import type { WorkspaceStore } from '@tidynotebook/core';
 import type { AttachmentStore } from '@tidynotebook/storage-server';
+import type { ServerConfig } from '../config.ts';
 import { multipartAbortDelay } from '../jobs/object-cleanup.ts';
+import {
+  AttemptCounters,
+  type AttemptCounter,
+} from '../plugins/attempt-store.ts';
 import type { HandlerMap } from '../plugins/register.ts';
 import type { ArchiveJobs } from './archive-jobs.ts';
 import { abortImport } from './import/abort.ts';
@@ -58,39 +66,40 @@ import { completeImport } from './import/complete.ts';
 import type { ImportService } from './import/intake.ts';
 import { sendImportPart } from './import/part.ts';
 import { startImport } from './import/start.ts';
+import { scratchFolder } from './scratch.ts';
 
 /**
  * Builds the handlers of the portable workspace import in parts.
  *
- * @param limits the largest image of one upload, from
- * `config.limits.attachmentBytes`, which bounds an image of an archive too,
- * the largest part of an import, from `config.limits.importPartBytes`, and
- * the longest gap between two chunks of a part, from
- * `config.limits.uploadIdleTimeoutMs`. One idle bound serves both bodies that
- * this server streams, so a deployment states it once.
- * @param scratch the folder of the files of one request, from `scratch.ts`.
+ * @param config the bounds of an image, of a part and of the gap between two
+ * chunks of a part, all from `config.limits`, and the storage folder that has
+ * the files of one request.
+ * @param options the counter of the installation. A test counts in its own
+ * memory.
  */
 export function createImportHandlers(
   store: WorkspaceStore,
   attachments: AttachmentStore,
   jobs: ArchiveJobs,
-  limits: ImportService['limits'],
-  scratch: string,
-  archiveIntakeV2: () => boolean,
+  config: Pick<ServerConfig, 'archiveIntakeV2' | 'limits' | 'storageRoot'>,
+  options: { readonly attempts?: AttemptCounter } = {},
 ): HandlerMap {
+  const { limits } = config;
   const service: ImportService = {
     store,
     attachments,
     jobs,
     limits,
-    scratch,
-    archiveIntakeV2,
+    scratch: scratchFolder(config.storageRoot),
+    archiveIntakeV2: () => config.archiveIntakeV2,
     multipartDelayMs: multipartAbortDelay(limits.requestTimeoutMs),
+    attempts: options.attempts ?? new AttemptCounters(),
   };
   return {
     startWorkspaceImport: (request, reply) =>
       startImport(service, request, reply),
-    sendWorkspaceImportPart: (request) => sendImportPart(service, request),
+    sendWorkspaceImportPart: (request, reply) =>
+      sendImportPart(service, request, reply),
     completeWorkspaceImport: (request, reply) =>
       completeImport(service, request, reply),
     abortWorkspaceImport: (request, reply) =>

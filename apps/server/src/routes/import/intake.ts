@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Actor, WorkspaceStore } from '@tidynotebook/core';
 import type { AttachmentStore } from '@tidynotebook/storage-server';
 import { requireActor } from '../../auth/actor.ts';
+import type { AttemptCounter } from '../../plugins/attempt-store.ts';
 import { ForbiddenError } from '../../plugins/problem.ts';
 import {
   type ArchiveJobLease,
@@ -49,6 +50,8 @@ export type ImportService = {
   /** The folder of the files of one request, from `scratch.ts`. */
   readonly scratch: string;
   readonly archiveIntakeV2: () => boolean;
+  /** Counts the parts that an account sends. */
+  readonly attempts: AttemptCounter;
   readonly multipartDelayMs: number;
 };
 

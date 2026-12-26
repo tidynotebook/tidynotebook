@@ -494,6 +494,26 @@ function waitFor(milliseconds: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** The longest wait before a page tries a step of an import again by itself. */
+const longestWaitSeconds = 30;
+
+/** The seconds that a refusal asks the sender to wait, or `null`. */
+function retryAfter({ response }: ImportAnswer): number | null {
+  const stated = response?.headers.get('retry-after') ?? '';
+  return /^\d+$/.test(stated) ? Number(stated) : null;
+}
+
+const isPartLimit = ({ error }: ImportAnswer) =>
+  problemCode(error) === 'rate_limited';
+
+/** Why an upload stopped that can go on from the same part. */
+function uploadStopMessage(answer: ImportAnswer): string {
+  const seconds = retryAfter(answer);
+  if (!isPartLimit(answer) || seconds === null)
+    return 'The upload stopped. Retry the import to continue.';
+  return `The server cannot take more of this import now. Wait ${counted(Math.ceil(seconds / 60), 'minute', 'minutes')}, then retry the import to continue.`;
+}
+
 async function sendImportWithRetries(
   accountId: string | null,
   step: 'part' | 'delete',
@@ -509,11 +529,11 @@ async function sendImportWithRetries(
   for (const delay of delays) {
     if (signal?.aborted || importResponse(step, answer).action !== 'retry')
       return answer;
-    const retry = answer.response?.headers.get('retry-after');
+    const seconds = retryAfter(answer);
+    if (isPartLimit(answer) && seconds !== null && seconds > longestWaitSeconds)
+      return answer;
     await waitFor(
-      retry && /^\d+$/.test(retry)
-        ? Math.min(Number(retry) * 1000, 30_000)
-        : delay,
+      seconds === null ? delay : Math.min(seconds, longestWaitSeconds) * 1000,
       signal,
     );
     if (signal?.aborted) return answer;
@@ -686,10 +706,8 @@ export async function importAll(
       const { action } = importResponse('part', sent);
       if (action === 'accepted') continue;
       if (action === 'retry')
-        throw new ResumableImportError(
-          importId,
-          'The upload stopped. Retry the import to continue.',
-          () => sendFrom(part.partNumber),
+        throw new ResumableImportError(importId, uploadStopMessage(sent), () =>
+          sendFrom(part.partNumber),
         );
       const refusal = refuseImport(sent);
       if (action === 'delete') await discardImport(place, importId, refusal);

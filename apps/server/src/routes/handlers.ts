@@ -405,9 +405,8 @@ export function createHandlers(
       content,
       attachments,
       archiveJobs,
-      config.limits,
-      scratchFolder(config.storageRoot),
-      () => config.archiveIntakeV2,
+      config,
+      dependencies,
     ),
     ...createWorkspaceHandlers(
       store,
