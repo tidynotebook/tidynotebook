@@ -42,6 +42,7 @@ import {
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
+import { joinDraftWork } from './draft-work.ts';
 import { proveWaitingVersion } from './new-names.ts';
 import { queueRowsOf } from './parked.ts';
 import {
@@ -296,6 +297,7 @@ async function unsentWords(
   const { tables } = ctx;
   const { accountId, workspaceId, fileId } = key;
   const file = await fileOf(tables, key);
+  await joinDraftWork(ctx, key);
   const row = await readDocumentRow(tables, key);
   const saves = await queuedTexts(ctx, key, row);
   const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);

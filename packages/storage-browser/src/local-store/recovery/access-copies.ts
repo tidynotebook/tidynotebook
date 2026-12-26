@@ -11,6 +11,7 @@ import {
   validateRecovery,
 } from '../../migrations.ts';
 import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
+import { withDraftWork } from '../draft-work.ts';
 import { lostTaskRows } from '../lost-task-rows.ts';
 import { creationOf } from '../refused-returns.ts';
 import {
@@ -54,22 +55,22 @@ async function addDrafts(
       draft.fileId,
     ]);
     const file = stored === undefined ? null : validateAcceptedFile(stored);
-    if (!(await draftHoldsWork(ctx, draft, file))) continue;
-    if (
-      !draft.deleted &&
-      (await matchesAcceptedText(file, draft.path, draft.text))
-    )
-      continue;
     const document = await readDocumentRow(tables, {
       serverOrigin,
       accountId,
       workspaceId,
       fileId: draft.fileId,
     });
-    const text =
-      document === null ? draft.text : readDocumentText(document.bytes);
+    const joined =
+      document === null ? null : (withDraftWork(document, [draft]) ?? document);
+    const isAccepted =
+      !(await draftHoldsWork(ctx, draft, file)) ||
+      (!draft.deleted &&
+        (await matchesAcceptedText(file, draft.path, draft.text)));
+    if (isAccepted && joined === document) continue;
+    const text = joined === null ? draft.text : readDocumentText(joined.bytes);
     add({ identity: draft.workingCopyId, path: draft.path, text });
-    if (text !== draft.text)
+    if (text !== draft.text && !isAccepted)
       add({
         identity: draft.workingCopyId,
         path: draft.path,

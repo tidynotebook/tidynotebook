@@ -12,6 +12,7 @@ import { documentStateVector } from '@tidynotebook/note-document';
 import {
   isLocalStorageError,
   type Draft,
+  type LocalStorageError,
   type LocalStore,
 } from '@tidynotebook/sync';
 import { guard, type DraftRow } from '../database.ts';
@@ -19,7 +20,7 @@ import { validateAcceptedFile, validateDraft } from '../migrations.ts';
 import { readDocumentRow, refuseMissing } from './documents.ts';
 import { readCachedNote } from './drafts/cached-note.ts';
 import { dropDraft } from './drafts/drop-draft.ts';
-import { draftRow, withOlderWork } from './draft-work.ts';
+import { draftRow, needsWork, withOlderWork } from './draft-work.ts';
 import {
   localVersion,
   statedPath,
@@ -130,7 +131,12 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       : { documentVector: row.documentVector }),
   });
 
-  const writeDraft = (draft: Draft, wasStored: boolean): Promise<void> =>
+  /** `refusal` is the failure of the same write with the work of the draft. */
+  const writeDraft = (
+    draft: Draft,
+    wasStored: boolean,
+    refusal: LocalStorageError | null = null,
+  ): Promise<void> =>
     guard('saving a draft', () =>
       db.transaction(
         'rw',
@@ -150,9 +156,10 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
             draft.workingCopyId,
           ]);
           const current = stored === undefined ? null : validateDraft(stored);
+          if (refusal && current && needsWork(current, draft)) throw refusal;
           // A save that arrives after a newer one must not undo it.
           if (current !== null && current.sequence > draft.sequence) {
-            if (draft.work)
+            if (draft.work && !refusal)
               await tables.drafts.put(withOlderWork(current, draft));
             return;
           }
@@ -185,7 +192,7 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
                 path,
                 deleted,
                 work:
-                  draft.work && (await hasDocument(ctx, draft))
+                  draft.work && !refusal && (await hasDocument(ctx, draft))
                     ? draft.work
                     : null,
               },
@@ -202,10 +209,10 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       try {
         await writeDraft(draft, wasStored);
       } catch (failure: unknown) {
-        // The text is smaller than its document work, so it can still fit.
+        // The text alone is smaller, so it can still fit.
         if (!draft.work || !isLocalStorageError(failure)) throw failure;
         if (failure.kind !== 'quota') throw failure;
-        await writeDraft({ ...draft, work: null }, wasStored);
+        await writeDraft(draft, wasStored, failure);
       }
       publish({
         accountId: draft.accountId,

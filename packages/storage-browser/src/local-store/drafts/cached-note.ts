@@ -4,6 +4,7 @@ import {
   documentStateVector,
   encodeDocumentDelta,
   readDocumentText,
+  readSeenText,
   stateVectorCovers,
   stateVectorHasInserts,
 } from '@tidynotebook/note-document';
@@ -319,10 +320,17 @@ function standingOf(
 } {
   // The document can already hold this draft and a newer server head.
   // Offer a choice only when the recovery text is outside the document.
+  const seen = draft.seenVector ? readableVector(draft.seenVector) : null;
   const vector =
     draft.documentVector ??
-    (isJoined && draft.work ? draft.seenVector : null) ??
-    null;
+    // A state vector names no removal. A draft with no work is in the document
+    // only when the document also shows its text.
+    (seen !== null &&
+    document !== null &&
+    ((isJoined && draft.work) ||
+      readSeenText(document.bytes, seen) === draft.text)
+      ? seen
+      : null);
   const covered =
     document !== null &&
     (vector === null

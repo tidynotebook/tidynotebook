@@ -92,6 +92,30 @@ export const draftRow = (
   savedAt: ctx.nowIso(),
 });
 
+/**
+ * Whether a write of `draft` without its work loses words. Beside held work
+ * that its editor never had, an open writes its text as new characters, so the
+ * words that both have would be there two times. A draft that is older than the
+ * row writes no text at all.
+ */
+export function needsWork(held: DraftRow, draft: Draft): boolean {
+  const { seenVector: seen, work } = draft;
+  if (!seen || !work) return false;
+  try {
+    const joins =
+      held.work?.epoch === work.epoch
+        ? documentStateVector(held.work.bytes)
+        : null;
+    if (held.sequence <= draft.sequence)
+      return joins !== null && !stateVectorCovers(seen, joins);
+    return ![held.seenVector ?? held.documentVector, joins].some(
+      (vector) => vector && stateVectorCovers(vector, seen),
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The held draft with the work of a write that is older than it. */
 export const withOlderWork = (held: DraftRow, older: Draft): DraftRow => ({
   ...held,

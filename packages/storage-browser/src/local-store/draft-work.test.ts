@@ -477,3 +477,141 @@ for (const [name, text, isAsked] of [
     assert.equal(cached.text, text);
     assert.equal(cached.acceptedText, isAsked ? 'Tent. Yours.' : null);
   });
+
+await test('a full browser does not write the words of two tabs two times', async (t) => {
+  const { store, served } = await openDevice(t);
+  await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
+  const other = edited(served, 'Map. Tent.');
+  await store.saveDraft(refused(other, 3));
+  const last = refused(edited(other, 'Map. Tent. Rope.'), 4);
+  let isFirst = true;
+  refuseWrites(t, ['drafts'], () => {
+    const isRefused = isFirst;
+    isFirst = false;
+    return isRefused;
+  });
+  await assert.rejects(store.saveDraft(last), { kind: 'quota' });
+  assert.equal((await read(store))?.text, 'Map. Tent. Stove.');
+  await store.saveDraft(last);
+  const text = (await read(store))?.text ?? '';
+  assert.deepEqual(text.split(' ').toSorted(), [
+    'Map.',
+    'Rope.',
+    'Stove.',
+    'Tent.',
+  ]);
+});
+
+await test('a draft with only text keeps the refused words of another tab', async (t) => {
+  const { store, served } = await openDevice(t);
+  await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
+  const other = edited(served, 'Map. Tent.');
+  await store.saveDraft(refused(other, 3, { work: null }));
+  await store.mergeNoteWork(...note, 1, other);
+  await store.checkpoint(written(other, 4), null, version);
+  assert.equal(await storedText(store), 'Map. Tent. Stove.');
+});
+
+await test('work of an earlier generation does not stop a draft with only text', async (t) => {
+  const { store, served } = await openDevice(t);
+  const old = startDocument('Old.');
+  await store.saveDraft(refused(old, 2, { work: { epoch: 0, bytes: old } }));
+  const isLarge = (row: Partial<Draft>) => row.work?.epoch === 1;
+  refuseWrites(t, ['drafts'], isLarge);
+  await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 3));
+  assert.equal((await read(store))?.text, 'Tent. Stove.');
+});
+
+await test('a full browser says that it left out the words of an older draft', async (t) => {
+  const { store, served } = await openDevice(t);
+  await store.saveDraft(written(served, 5));
+  refuseWrites(t, ['drafts'], (row) => row.work !== null);
+  await assert.rejects(
+    store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2)),
+    { kind: 'quota' },
+  );
+  await store.saveDraft(refused(served, 2));
+});
+
+await test('refused words that join the note are words that the server does not have', async (t) => {
+  const { store, served } = await openDevice(t);
+  const mine = edited(served, 'Tent. Stove.');
+  await store.saveDraft(refused(mine, 2));
+  await store.moveFiles(...place, [{ fileId: 'note', toPath: 'List.md' }]);
+  assert.equal((await read(store))?.unversioned, true);
+  const row = await store.readDraft(...place, 'copy');
+  assert.deepEqual(row?.documentVector, documentStateVector(mine));
+});
+
+await test('a failure that is not a lack of space stops the join of refused words', async (t) => {
+  const { store, served } = await openDevice(t);
+  await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
+  t.mock.method(IDBObjectStore.prototype, 'put', () => {
+    throw new DOMException('The database is damaged.', 'UnknownError');
+  });
+  await assert.rejects(
+    store.moveFiles(...place, [{ fileId: 'note', toPath: 'List.md' }]),
+  );
+});
+
+/** A draft with the text of one tab and the refused words of another one. */
+async function openTwoTabs(t: TestContext) {
+  const device = await openDevice(t);
+  const { store, served } = device;
+  await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
+  const other = edited(served, 'Map. Tent.');
+  await store.mergeNoteWork(...note, 1, other);
+  await store.saveDraft(written(other, 5));
+  return device;
+}
+
+await test('the copies after a loss of access have the refused words', async (t) => {
+  const { store } = await openTwoTabs(t);
+  const copies = await store.workspaceAccessCopies(...place);
+  assert.ok(copies.some(({ text }) => text === 'Map. Tent. Stove.'));
+});
+
+await test('the copies after a loss of access have refused words beside the text of the server', async (t) => {
+  const { store, served } = await openDevice(t);
+  await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
+  await store.saveDraft(written(served, 5));
+  const copies = await store.workspaceAccessCopies(...place);
+  assert.deepEqual(
+    copies.map(({ text }) => text),
+    ['Tent. Stove.'],
+  );
+});
+
+await test('a permanent deletion keeps the refused words of each tab', async (t) => {
+  const { store } = await openTwoTabs(t);
+  await store.forgetPurgedFiles(...place, ['note']);
+  const [kept] = await store.recover(...place);
+  assert.equal(kept?.text, 'Map. Tent. Stove.');
+});
+
+await test('a full download without the note keeps the refused words in it', async (t) => {
+  const { store } = await openTwoTabs(t);
+  const cursor = await store.readCursor(...place);
+  await store.stageSnapshot(...place, 'token', [], '9', cursor, 'tab', [], 2);
+  await store.activateSnapshot('token');
+  assert.equal(await storedText(store), 'Map. Tent. Stove.');
+});
+
+for (const [name, text, isAsked] of [
+  ['has', 'Tent. Old. Mine.', false],
+  ['lacks a removal of', 'Tent. Mine.', true],
+] as const)
+  await test(`a document that ${name} a draft with only text ${isAsked ? 'asks' : 'does not ask'}`, async (t) => {
+    const { store, served } = await openDevice(t, 'Tent. Old.');
+    const added = edited(served, 'Tent. Old. Mine.');
+    const mine = edited(added, text);
+    await store.saveDraft(refused(mine, 2, { work: null }));
+    await store.mergeNoteWork(
+      ...note,
+      1,
+      edited(added, 'Yours. Tent. Old. Mine.'),
+    );
+    const cached = await read(store);
+    assert.equal(cached?.stale, isAsked);
+    assert.equal(cached.text, isAsked ? text : 'Yours. Tent. Old. Mine.');
+  });
