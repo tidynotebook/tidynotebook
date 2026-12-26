@@ -9,7 +9,7 @@
  * The download name comes from the answer. The server states it in the
  * content disposition, which is the one place that knows the stored path.
  */
-import type { ImportResult } from '../../lib/import-result.ts';
+import { counted, type ImportResult } from '../../lib/import-result.ts';
 import { mustShow } from '../../app/shown-account.ts';
 import { readAllWorkspaces } from '../../lib/workspace-pages.ts';
 import {

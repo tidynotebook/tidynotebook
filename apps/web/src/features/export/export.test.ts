@@ -489,8 +489,20 @@ await test('an import that must wait keeps its upload and names the time', async
       });
     if (action === '2' && mustWait)
       return Response.json(
-        { status: 429, code: 'rate_limited', requestId: 'wait' },
-        { status: 429, headers: { 'retry-after': '1750' } },
+        {
+          type: 'about:blank',
+          title: 'Too many attempts',
+          status: 429,
+          code: 'rate_limited',
+          requestId: 'wait',
+        },
+        {
+          status: 429,
+          headers: {
+            'content-type': 'application/problem+json',
+            'retry-after': '1750',
+          },
+        },
       );
     return Response.json({ partNumber: Number(action), size: 1 });
   });
