@@ -5,8 +5,18 @@ import {
   searchWithSettings,
 } from '../lib/settings-address.ts';
 
-/** The history state that marks an entry this tab added to open Settings. */
-export const openedHere = 'settingsOpenedHere';
+/** The history state that counts the entries this tab added for Settings. */
+const openedHere = 'settingsOpenedHere';
+
+/** How many entries this tab added for Settings, up to the one of `state`. */
+export function settingsEntries(state: unknown): number {
+  return Number(stateRecord(state)[openedHere] ?? 0);
+}
+
+/** The state of the next entry that this tab adds for Settings. */
+export function nextSettingsState(state: unknown): Record<string, unknown> {
+  return { ...stateRecord(state), [openedHere]: settingsEntries(state) + 1 };
+}
 
 /** The element that opened Settings, so Close gives the focus back to it. */
 let opener: HTMLElement | null = null;
@@ -27,7 +37,7 @@ export function settingsOpenerFocus() {
 }
 
 /** A copy of a history state as a plain record, or an empty one. */
-export function stateRecord(state: unknown): Record<string, unknown> {
+function stateRecord(state: unknown): Record<string, unknown> {
   return state !== null && typeof state === 'object'
     ? Object.fromEntries(Object.entries(state))
     : {};
@@ -69,7 +79,7 @@ export function useOpenSettings(): (
           // A section change inside the open modal replaces its entry, so
           // Back closes Settings and does not walk through its sections.
           replace: open,
-          state: open ? state : { ...stateRecord(state), [openedHere]: true },
+          state: open ? state : nextSettingsState(state),
         },
       );
     },
