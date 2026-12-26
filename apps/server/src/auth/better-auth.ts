@@ -106,7 +106,7 @@ import {
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
 import { secretDigest } from './publication-secrets.ts';
-import { removeOtherResetLinks } from './reset-links.ts';
+import { removeOtherResetLinks, resetPasswordLink } from './reset-links.ts';
 import {
   answerDatabaseFailures,
   authStorageFailure,
@@ -380,17 +380,6 @@ const sessionSignOut = {
 } satisfies BetterAuthPlugin;
 
 export const resetLifetimeHours = 1;
-
-/**
- * The path of the page that takes a new password. The router of the web
- * application serves the same path.
- */
-export const resetPasswordPath = '/reset-password';
-
-/** The link of one password reset, with the token in the fragment. */
-export function resetPasswordLink(origin: string, token: string): string {
-  return `${origin}${resetPasswordPath}#${token}`;
-}
 
 /** The code of the refusal of a breached password, as the library answers. */
 export const breachedPasswordCode = 'PASSWORD_BREACHED';

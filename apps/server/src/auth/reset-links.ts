@@ -11,6 +11,17 @@ type Adapter<Options extends BetterAuthOptions> = Awaited<
 
 const resetPrefix = 'reset-password:';
 
+/**
+ * The path of the page that takes a new password. The router of the web
+ * application serves the same path.
+ */
+export const resetPasswordPath = '/reset-password';
+
+/** The link of one password reset, with the token in the fragment. */
+export function resetPasswordLink(origin: string, token: string): string {
+  return `${origin}${resetPasswordPath}#${token}`;
+}
+
 /** Removes the reset links of one person, other than the link in use. */
 async function removeResetLinks<Options extends BetterAuthOptions>(
   adapter: Adapter<Options>,
