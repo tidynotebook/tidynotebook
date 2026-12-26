@@ -17,12 +17,13 @@ function useOtherPath({ workspaceId, fileId }: SourceNote) {
   const [found, setFound] = useState<{ fileId: string; path: string }>();
   useEffect(() => {
     if (!isOther || !store || !accountId) return;
+    let stopped = false;
     const read = createCoalescedRead(async () => {
       const all = await store.readWorkspaceFiles(accountId, workspaceId, [
         fileId,
       ]);
       const [file] = all.files;
-      if (file) setFound({ fileId, path: file.path });
+      if (!stopped && file) setFound({ fileId, path: file.path });
     });
     read.ask();
     const unsubscribe = store.subscribe((change) => {
@@ -35,6 +36,7 @@ function useOtherPath({ workspaceId, fileId }: SourceNote) {
         read.ask();
     });
     return () => {
+      stopped = true;
       read.stop();
       unsubscribe();
     };

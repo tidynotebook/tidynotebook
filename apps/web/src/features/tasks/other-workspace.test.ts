@@ -119,6 +119,8 @@ async function openToday(t: TestContext) {
   /** Whether each read of the store fails. */
   let isBroken = false;
   let notePath = 'Food/Jam recipe.md';
+  /** What a read of the note `jam` waits for. */
+  let held = Promise.resolve();
   const queue: (TaskQueueEntry & { workspaceId: string })[] = [];
   const listeners = new Set<(change: LocalChange) => void>();
   const tell = (
@@ -139,10 +141,15 @@ async function openToday(t: TestContext) {
       return () => listeners.delete(listener);
     },
     readCursor: () => Promise.resolve(null),
-    readWorkspaceFiles: (_account: string, workspaceId: string) =>
-      Promise.resolve({
-        files: workspaceId === 'beta' ? [{ path: notePath }] : [],
-      }),
+    readWorkspaceFiles: async (
+      _account: string,
+      workspaceId: string,
+      [fileId]: readonly string[],
+    ) => {
+      if (fileId === 'jam') await held;
+      const path = fileId === 'plum' ? 'Food/Plums.md' : notePath;
+      return { files: workspaceId === 'beta' ? [{ path }] : [] };
+    },
     tasks: {
       readView: (_account: string, workspaceId: string, list?: string) =>
         isBroken
@@ -308,6 +315,14 @@ async function openToday(t: TestContext) {
     breakReads: () => {
       isBroken = true;
       tell('me', 'beta');
+    },
+    /** The reads of the note `jam` wait until the call of the answer. */
+    holdNote: () => {
+      let release = (): void => undefined;
+      held = new Promise((resolve) => {
+        release = resolve;
+      });
+      return release;
     },
     renameNote: (path: string) => {
       notePath = path;
@@ -581,6 +596,30 @@ await test('a new task that waits on this device opens with no question to the s
   assert.equal(list.asked('/beta/tasks/Jam'), 0);
   await list.step(() => list.renameNote('Food/Plum jam.md'));
   assert.ok(list.side.textContent.includes('Plum jam'));
+
+  const release = list.holdNote();
+  await list.step(() => list.renameNote('Food/Old jam.md'));
+  await list.step(
+    () =>
+      void list.enqueue({
+        operation: 'updateTask',
+        taskId: 'Jam',
+        body: {
+          mutationId: 'link',
+          deviceId: 'device',
+          seenRevision: 1,
+          command: {
+            kind: 'edit',
+            fields: {
+              source: { url: 'https://notes.example.test/w/beta/notes/plum' },
+            },
+          },
+        },
+      }),
+  );
+  assert.ok(list.side.textContent.includes('Plums'));
+  await list.step(release);
+  assert.ok(list.side.textContent.includes('Plums'), 'an old read is late');
 });
 
 await test('a waiting change still shows after a read of this device that failed', async (t) => {
