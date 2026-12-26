@@ -33,6 +33,7 @@ import {
 import { createDatabase, defaultDatabaseName, guard } from '../database.ts';
 import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
+import { noExitCopies, type ExitCopies } from './exit-copies.ts';
 import { createFilesSlice } from './files.ts';
 import { createLegacySlice } from './legacy.ts';
 import { createOnDemandSlices, loadFirstSyncCode } from './on-demand.ts';
@@ -54,6 +55,12 @@ const fallbackBuses = new Map<string, FallbackBus>();
 /** The wait before another try to open a connection that the browser closed. */
 const reopenRetryMs = 2000;
 
+/** How long an open waits for the work of an earlier page. */
+const restoreLimitMs = 3000;
+
+/** The wait for the tab that wrote a copy, which removes it after its write. */
+const otherTabMs = 2000;
+
 /** What `openLocalStore` accepts. */
 export type LocalStoreOptions = {
   /** The IndexedDB factory. Node tests inject `fake-indexeddb`. */
@@ -68,6 +75,8 @@ export type LocalStoreOptions = {
   readonly id?: () => string;
   /** The device identity. The stored one is used when this is absent. */
   readonly deviceId?: string;
+  /** Where a page that ends copies its last note work. */
+  readonly exitCopies?: ExitCopies;
 };
 
 /**
@@ -207,6 +216,34 @@ export async function openLocalStore(
     publish,
   };
 
+  const copies = options.exitCopies ?? noExitCopies;
+  const restore = async (): Promise<void> => {
+    if (copies.all().length === 0) return;
+    const { restoreExitCopies } = await import('./restore-exit-copies.ts');
+    await restoreExitCopies(ctx, copies);
+  };
+  // The copies stay after a failure, and the next restore tries again.
+  const tryRestore = (): Promise<void> => restore().catch(() => {});
+  let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+  const restoreLater = (): void => {
+    clearTimeout(restoreTimer);
+    restoreTimer = setTimeout(() => void tryRestore(), otherTabMs);
+  };
+  const stopHearing = copies.onWrite(restoreLater);
+  if (copies.all().length > 0) {
+    // Each reader must see this work, and a blocked database must not keep the
+    // application closed.
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      tryRestore(),
+      new Promise((resolve) => {
+        limit = setTimeout(resolve, restoreLimitMs);
+      }),
+    ]);
+    clearTimeout(limit);
+  }
+
+  const onDemand = createOnDemandSlices(ctx);
   const store: LocalStore = {
     serverOrigin,
     deviceId,
@@ -220,8 +257,22 @@ export async function openLocalStore(
       };
     },
 
-    ...createOnDemandSlices(ctx),
-    keepNoteWork: createKeepNoteWork(ctx, abortAll),
+    ...onDemand,
+    // These three decide what stays and what goes to the server, so they must
+    // know the last work of each page.
+    async waitingWords(...args) {
+      await tryRestore();
+      return onDemand.waitingWords(...args);
+    },
+    async clearIdleAccounts(...args) {
+      await restore();
+      return onDemand.clearIdleAccounts(...args);
+    },
+    async workspaceAccessCopies(...args) {
+      await restore();
+      return onDemand.workspaceAccessCopies(...args);
+    },
+    keepNoteWork: createKeepNoteWork(ctx, abortAll, copies),
     tasks: createTaskQueue(ctx),
     ...createReviewsSlice(ctx),
     ...createPreferencesSlice(ctx),
@@ -231,6 +282,8 @@ export async function openLocalStore(
     close(): Promise<void> {
       finished = true;
       clearTimeout(timer);
+      clearTimeout(restoreTimer);
+      stopHearing();
       globalThis.removeEventListener?.('pageshow', reopen);
       globalThis.document?.removeEventListener('visibilitychange', reopen);
       closeMessaging();

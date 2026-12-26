@@ -521,6 +521,21 @@ await test('a page that ends keeps its last keys and each append in flight', asy
   assert.deepEqual(editor.frames, []);
 });
 
+await test('a page that ends after a loss writes the whole document', async () => {
+  const editor = new Editor();
+  editor.appendFails = true;
+  editor.type('a');
+  editor.runFrames();
+  await settle();
+  assert.equal(editor.work.lost(), true);
+  editor.type('b');
+  editor.work.leavePage(false);
+  assert.deepEqual(editor.kept, ['ab']);
+  await settle();
+  assert.equal(editor.work.lost(), false);
+  assert.deepEqual(editor.stored, ['a', 'b']);
+});
+
 await test('a page that ends asks the store first when it can lack the document', async () => {
   const editor = new Editor();
   editor.storeHasDocument = false;

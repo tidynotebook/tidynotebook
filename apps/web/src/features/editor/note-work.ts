@@ -78,8 +78,8 @@ export type NoteWork = {
   readonly flush: () => Promise<void>;
   /**
    * Writes the work that waits, and again each work whose append did not
-   * settle, in a way that completes after the page ended. `ends` is false for a
-   * page that is only hidden.
+   * settle, in a way that completes after the page ended. After a loss it writes
+   * the whole document. `ends` is false for a page that is only hidden.
    */
   readonly leavePage: (ends: boolean) => void;
   /**
@@ -278,12 +278,26 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     });
   };
 
+  /** Writes the whole document after a loss, for a page that ends. */
+  const keepWhole = (ends: boolean): void => {
+    const repair = wholeNow();
+    const written = ports.keep([repair.whole], ends).then(() => {
+      repaired = Math.max(repaired, repair.losses);
+      if (!isLost()) taken = repair.vector;
+    }, countLoss);
+    appends = Promise.all([appends, written]).then(() => undefined);
+  };
+
   const leavePage = (ends: boolean): void => {
-    if (frozen() || isLost() || !ports.stored()) {
+    if (frozen() || !ports.stored()) {
       void flush();
       return;
     }
     stop();
+    if (isLost()) {
+      keepWhole(ends);
+      return;
+    }
     const again = [...unsettled];
     const work = ports.takeWork();
     if (work !== null)
