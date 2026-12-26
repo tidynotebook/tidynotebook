@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { mock, type TestContext } from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { configureClient, type Workspace } from '@tidynotebook/api-client';
 import { recoveryText, recoveryWords } from '../app/recovery-text.ts';
 import { showAccount } from '../app/shown-account.ts';
@@ -8,9 +8,6 @@ import {
   noteLeaving,
   recoverWorkspaceAccess,
 } from './workspace-recovery.ts';
-
-// The words have no year only while the day is in the year of the clock.
-mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T10:00:00Z') });
 
 const store = {
   workspaceAccessCopies: () => Promise.resolve([]),
@@ -86,6 +83,10 @@ await test('no workspace is made for text of an account that left the page', asy
 });
 
 await test('a waiting task change becomes a note that a person can read', async (t) => {
+  t.mock.timers.enable({
+    apis: ['Date'],
+    now: Date.parse('2026-12-25T10:00:00Z'),
+  });
   configureClient('https://notes.invalid', undefined);
   showAccount({ accountId: 'account', confirmed: true, recheck: () => {} });
   t.after(() => showAccount(null));
