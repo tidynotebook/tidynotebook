@@ -185,6 +185,11 @@ export type LogEventFields = {
   readonly 'export.stopped': { readonly reason: ExportStopReason };
   /** An export left out this number of pictures that the server cannot find. */
   readonly 'export.incomplete': { readonly count: number };
+  /**
+   * The storage refused to say which pictures it holds, so an export ran
+   * without that look. The key of the storage needs the permission to list.
+   */
+  readonly 'export.unchecked': Readonly<Record<string, never>>;
   /** One run of a maintenance job completed. It feeds the job metrics. */
   readonly 'maintenance.completed': {
     readonly job: MaintenanceJob;
@@ -440,6 +445,7 @@ export const logEventCatalog = {
   },
   'import.cleanup_failed': { level: 'warn', fields: ['step'] },
   'export.stopped': { level: 'error', fields: ['reason'] },
+  'export.unchecked': { level: 'warn', fields: [] },
   'export.incomplete': { level: 'warn', fields: ['count'] },
   'notifications.health': {
     level: 'info',

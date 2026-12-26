@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import test from 'node:test';
 import { isOperationalError } from '@tidynotebook/core';
 import {
   attachmentKey,
+  openS3ObjectStore,
   stagingKey,
   type ObjectStore,
   type StoredObject,
@@ -71,15 +74,15 @@ for (const count of [3, 40])
       { ...picture(99), kind: 'note', image: null } as const,
     ];
     assert.deepEqual(
-      [...(await missingImages(store, workspaceId, files, signal))],
-      ['file-1'],
+      await missingImages(store, workspaceId, files, signal),
+      new Set(['file-1']),
     );
   });
 
 await test('a picture whose stored size is another one counts as missing', async () => {
   const { store } = memory(held(2).set(finishedKey(0), 7));
   const missing = await missingImages(store, workspaceId, pictures(2), signal);
-  assert.deepEqual([...missing], ['file-0']);
+  assert.deepEqual(missing, new Set(['file-0']));
 });
 
 await test('a large export asks for lists and a small one for each picture', async () => {
@@ -113,6 +116,37 @@ await test('a store that fails or does not answer in time is not a missing pictu
     await assert.rejects(
       missingImages(store, workspaceId, pictures(1), signal, 20),
       (error) => isOperationalError(error) && error.kind === 'unavailable',
+    );
+});
+
+await test('an S3 key that cannot list gives no answer, and no failure', async (t) => {
+  const server = createServer((request, response) => {
+    response.writeHead(403, { 'content-type': 'application/xml' });
+    response.end(
+      request.method === 'HEAD'
+        ? undefined
+        : '<Error><Code>AccessDenied</Code></Error>',
+    );
+  });
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const store = openS3ObjectStore({
+    bucket: 'test',
+    region: 'us-east-1',
+    endpoint: `http://127.0.0.1:${String(address.port)}`,
+    accessKeyId: 'test',
+    secretAccessKey: 'test',
+  });
+  for (const count of [1, 40])
+    assert.equal(
+      await missingImages(store, workspaceId, pictures(count), signal),
+      null,
     );
 });
 

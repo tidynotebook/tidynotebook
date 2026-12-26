@@ -1,6 +1,7 @@
 import { OperationalError } from '@tidynotebook/core';
 import {
   attachmentKey,
+  isRefusedObjectError,
   stagedAttachmentsPrefix,
   stagingKey,
   workspaceAttachmentsPrefix,
@@ -45,9 +46,10 @@ async function sizesOf(
  * The files of the images whose bytes the store does not hold at the planned
  * size, so an export can name them and does not stop in the middle.
  *
- * A store that gives no answer is not a store without the image, so each
- * failure is thrown. The caller holds no transaction, because a list can take
- * seconds.
+ * The answer is `null` when the store refuses the question, because its key can
+ * read each image and still not list them. A store that gives no answer is not
+ * a store without the image, so each other failure is thrown. The caller holds
+ * no transaction, because a list can take seconds.
  */
 export async function missingImages(
   objects: Pick<ObjectStore, 'list' | 'size'>,
@@ -55,7 +57,7 @@ export async function missingImages(
   files: readonly ArchivePlanRow[],
   signal: AbortSignal,
   limitMs = lookLimitMs,
-): Promise<ReadonlySet<string>> {
+): Promise<ReadonlySet<string> | null> {
   const images = files.flatMap(({ fileId, size, image }) =>
     image === null
       ? []
@@ -98,6 +100,7 @@ export async function missingImages(
     );
   } catch (error) {
     signal.throwIfAborted();
+    if (isRefusedObjectError(error)) return null;
     throw new OperationalError(
       'unavailable',
       'The object store did not answer which images it holds.',

@@ -8,6 +8,17 @@ export function isMissing(error: unknown): boolean {
   );
 }
 
+/**
+ * Whether the service refused the call. A key that cannot list a bucket gets
+ * this answer for a list, and also for a question about a missing object.
+ */
+export function isRefusedObjectError(error: unknown): boolean {
+  return (
+    error instanceof S3ServiceException &&
+    error.$metadata.httpStatusCode === 403
+  );
+}
+
 const temporaryObjectCodes = new Set([
   'EAGAIN',
   'EBUSY',

@@ -30,6 +30,7 @@ import {
   maxArchiveEntries,
   readFile,
 } from '@tidynotebook/core';
+import type { Logger } from '@tidynotebook/logging';
 import type {
   ArchivePlanRow,
   AttachmentStore,
@@ -327,6 +328,16 @@ function exportReader(
   };
 }
 
+/** Records what the look at the storage gave for one export. */
+function recordLook(
+  log: Pick<Logger, 'emit'>,
+  look: { readonly isChecked: boolean; readonly missingPictures: number },
+): void {
+  if (!look.isChecked) log.emit('export.unchecked', {});
+  if (look.missingPictures > 0)
+    log.emit('export.incomplete', { count: look.missingPictures });
+}
+
 /** Builds the export handlers. */
 export function createExportHandlers(
   store: WorkspaceStore,
@@ -423,7 +434,7 @@ export function createExportHandlers(
             next: null,
           };
     // The look can take seconds, so it ends before the tasks open a transaction.
-    const { files, missing, notice } = await exportFiles(
+    const { files, missing, isChecked, notice } = await exportFiles(
       attachments,
       workspaceId,
       planned,
@@ -532,6 +543,7 @@ export function createExportHandlers(
         checkedPart,
         next,
         missingPictures: missing.length,
+        isChecked,
         content,
         close: async () => {
           await reading?.catch(() => undefined);
@@ -646,8 +658,7 @@ export function createExportHandlers(
       );
       const log = createServerLogger(request.log);
       const recordStop = exportStopRecorder(log, isClientGone);
-      if (plan.missingPictures > 0)
-        log.emit('export.incomplete', { count: plan.missingPictures });
+      recordLook(log, plan);
       // Fastify destroys the HTTP response if the archive stream fails after headers.
       const { signal } = lease;
       const body = new PassThrough();

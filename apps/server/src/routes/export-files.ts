@@ -32,6 +32,8 @@ export type ExportFiles = {
   /** The files whose bytes the server holds. */
   readonly files: readonly ArchivePlanRow[];
   readonly missing: readonly ArchivePlanRow[];
+  /** Whether the storage answered which pictures it holds. */
+  readonly isChecked: boolean;
   /** The entry that names the missing pictures, when there are some. */
   readonly notice: { readonly path: string; readonly bytes: Buffer } | null;
 };
@@ -44,11 +46,18 @@ export async function exportFiles(
   signal: AbortSignal,
 ): Promise<ExportFiles> {
   const gone = await attachments.missingImages(workspaceId, planned, signal);
-  if (gone.size === 0) return { files: planned, missing: [], notice: null };
+  if (gone === null || gone.size === 0)
+    return {
+      files: planned,
+      missing: [],
+      isChecked: gone !== null,
+      notice: null,
+    };
   const missing = planned.filter(({ fileId }) => gone.has(fileId));
   return {
     files: planned.filter(({ fileId }) => !gone.has(fileId)),
     missing,
+    isChecked: true,
     notice: {
       path: missingPicturesPath,
       bytes: missingPicturesText(missing.map(({ path }) => path)),

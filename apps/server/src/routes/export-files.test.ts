@@ -75,8 +75,19 @@ await test('an export names the pictures that the server cannot find', async () 
   assert.deepEqual(await exportFiles(lost(), 'w', planned, signal), {
     files: planned,
     missing: [],
+    isChecked: true,
     notice: null,
   });
+  // A storage that refuses the look does not hold the export.
+  assert.deepEqual(
+    await exportFiles(
+      { missingImages: () => Promise.resolve(null) },
+      'w',
+      planned,
+      signal,
+    ),
+    { files: planned, missing: [], isChecked: false, notice: null },
+  );
   const { files, missing, notice } = await exportFiles(
     lost('picture'),
     'w',

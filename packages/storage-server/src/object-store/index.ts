@@ -16,7 +16,10 @@ export {
   type S3StoreSettings,
   type S3Timeouts,
 } from './s3-store/bucket.ts';
-export { isTemporaryObjectError } from './s3-store/errors.ts';
+export {
+  isRefusedObjectError,
+  isTemporaryObjectError,
+} from './s3-store/errors.ts';
 export { BodyLengthError } from './exact-length.ts';
 export {
   s3CallKind,

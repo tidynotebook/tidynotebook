@@ -55,13 +55,14 @@ export type AttachmentStore = {
 
   /**
    * The files of a plan whose image the object store does not hold at the
-   * planned size. It asks the object store only, and no transaction is open.
+   * planned size, or `null` when the store refuses the question. It asks the
+   * object store only, and no transaction is open.
    */
   missingImages(
     workspaceId: string,
     files: readonly ArchivePlanRow[],
     signal: AbortSignal,
-  ): Promise<ReadonlySet<string>>;
+  ): Promise<ReadonlySet<string> | null>;
 
   /** Reads the Markdown of a batch of immutable revisions from an export plan. */
   readArchiveNotes(
