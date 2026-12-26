@@ -288,7 +288,6 @@ function standingOf(
   const unseen =
     live &&
     covered === null &&
-    vector === null &&
     seen !== null &&
     document !== null &&
     !stateVectorCovers(seen, documentStateVector(document.bytes));

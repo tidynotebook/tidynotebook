@@ -769,19 +769,27 @@ for (const [name, theirs, seesAll, isStale] of [
     assert.equal(cached.acceptedText, isStale ? theirs : null);
   });
 
+/** A note with a new name, a draft that could not reach it and text of another device. */
+async function keptApart(t: TestContext, states: Partial<Draft> = {}) {
+  const opened = await openNote(t, '二つのテント');
+  const { store, served, draft, change, feed } = opened;
+  await store.saveDraft({
+    ...draft('二つのテントとストーブ', 1),
+    seenVector: documentStateVector(served),
+    ...states,
+  });
+  await feed('水と二つのテント', change('水と二つのテント'), '0');
+  const [rename] = await store.moveFiles('me', 'area', [
+    { fileId: 'note', toPath: 'New.md' },
+  ]);
+  assert.ok(rename);
+  await store.acknowledge('me', [acceptedAt(rename, 'New.md')]);
+  return opened;
+}
+
 for (const isKept of [true, false])
   await test(`the choice of two texts ends with ${isKept ? 'the text of this device' : 'the saved version'}`, async (t) => {
-    const { store, served, draft, change, feed } = await openNote(t);
-    await store.saveDraft({
-      ...draft('Mine', 1),
-      seenVector: documentStateVector(served),
-    });
-    await feed('Text live', change('Text live'), '0');
-    const [rename] = await store.moveFiles('me', 'area', [
-      { fileId: 'note', toPath: 'New.md' },
-    ]);
-    assert.ok(rename);
-    await store.acknowledge('me', [acceptedAt(rename, 'New.md')]);
+    const { store, change, feed } = await keptApart(t);
     if (isKept) await store.rebaseDraft('me', 'area', 'copy');
     else {
       const expected = await store.readDraft('me', 'area', 'copy');
@@ -789,19 +797,50 @@ for (const isKept of [true, false])
       await store.dropDraft('me', 'area', 'copy', {
         expected,
         recoveryId: 'kept',
-        text: 'Mine',
+        text: '二つのテントとストーブ',
       });
     }
     const cached = await store.readCachedNote(...note);
     assert.equal(cached?.stale, false);
-    assert.equal(cached.text, isKept ? 'Mine' : 'Text live');
+    assert.equal(
+      cached.text,
+      isKept ? '二つのテントとストーブ' : '水と二つのテント',
+    );
     assert.equal(cached.path, 'New.md');
     const kept = await store.recover('me', 'area');
     assert.deepEqual(
       kept.map(({ text }) => text),
-      isKept ? [] : ['Mine'],
+      isKept ? [] : ['二つのテントとストーブ'],
     );
     if (!isKept) return;
-    await feed('Text live more', change('Text live more'), '1');
+    await feed('水と地図と二つのテント', change('水と地図と二つのテント'), '1');
     assert.equal((await store.readCachedNote(...note))?.stale, true);
   });
+
+await test('the choice shows the text of the document, also when no version has it', async (t) => {
+  const { store, change } = await keptApart(t);
+  const work = change('水と二つのテント。地図');
+  await store.appendNoteWork('me', 'area', 'note', 1, work, 'tab');
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.stale, true);
+  assert.equal(cached.draftText, '二つのテントとストーブ');
+  assert.equal(cached.acceptedText, '水と二つのテント。地図');
+});
+
+await test('a draft that the document holds asks nothing', async (t) => {
+  const served = startDocument('');
+  const { store } = await keptApart(t, {
+    documentVector: documentStateVector(served),
+  });
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.stale, false);
+  assert.equal(cached.text, '水と二つのテント');
+});
+
+await test('a note in Trash asks nothing', async (t) => {
+  const { store } = await keptApart(t);
+  await store.trashFiles('me', 'area', ['note']);
+  const cached = await store.readCachedNote(...note);
+  assert.equal(cached?.deleted, true);
+  assert.equal(cached.stale, false);
+});
