@@ -1107,6 +1107,18 @@ export type LocalStore = {
   ): Promise<readonly QueueEntry[]>;
 
   /**
+   * The saves of `mutationIds` that the server accepted.
+   *
+   * A save also leaves the queue without the server, for example when its
+   * words go to a recovered note.
+   */
+  acceptedSaves(
+    accountId: string,
+    workspaceId: string,
+    mutationIds: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+
+  /**
    * Every workspace of one account that still holds a queued mutation.
    *
    * A save is durable when it reaches this store and it reaches the server

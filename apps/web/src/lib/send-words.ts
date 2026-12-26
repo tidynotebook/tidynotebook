@@ -33,6 +33,11 @@ export type WordsQueue = {
       };
     }[]
   >;
+  readonly acceptedSaves: (
+    accountId: string,
+    workspaceId: string,
+    mutationIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
   readonly waitingWords: (
     accountId: string,
     workspaceId: string,
@@ -130,9 +135,10 @@ export async function sendWordsWith(
 
   /**
    * Waits for the saves that the queue has now, so a person who types on does
-   * not hold the export. Answers whether the server refused one.
+   * not hold the export. A save can also leave the queue with no answer of the
+   * server, and its words then wait in a later save or in another note.
    */
-  const emptyQueue = async (): Promise<boolean> => {
+  const emptyQueue = async (): Promise<'sent' | 'late' | 'refused'> => {
     const named = fileIds === undefined ? null : new Set(fileIds);
     const saves = (await store.pending(accountId, workspaceId)).flatMap(
       ({ input }) =>
@@ -141,26 +147,30 @@ export async function sendWordsWith(
           ? [input.mutationId]
           : [],
     );
-    if (saves.length === 0) return false;
+    if (saves.length === 0) return 'sent';
     const asked = new Set(saves);
-    let isRefused = false;
+    let refused = new Set<string>();
     const isSent = async (): Promise<boolean> => {
       const left = (await store.pending(accountId, workspaceId)).filter(
         ({ input }) => asked.has(input.mutationId),
       );
-      isRefused = left.length > 0;
+      refused = new Set(left.map(({ input }) => input.mutationId));
       return left.every(({ state }) => state === 'conflict');
     };
     await waitForStore(store, isSent, signal);
-    return isRefused;
+    const gone = saves.filter((id) => !refused.has(id));
+    const accepted = await store.acceptedSaves(accountId, workspaceId, gone);
+    if (gone.some((id) => !accepted.has(id))) return 'late';
+    return refused.size > 0 ? 'refused' : 'sent';
   };
 
+  const late = unsent('late');
   const send = async (): Promise<UnsentWords | null> => {
     const isHeld = await queueWords();
-    const isRefused = await emptyQueue();
-    return isHeld || isRefused ? unsent('refused') : null;
+    const end = await emptyQueue();
+    if (end === 'late') return late;
+    return isHeld || end === 'refused' ? unsent('refused') : null;
   };
-  const late = unsent('late');
   const answer = await within(
     limitMs,
     send().catch(() => late),
@@ -175,7 +185,7 @@ export async function sendWordsWith(
  * server. The answer is `null` when the server has them all.
  */
 export function sendWords(
-  store: WordsStore,
+  store: WordsStore & WordsQueue,
   place: WordsPlace,
   fileIds?: readonly string[],
 ): Promise<UnsentWords | null> {

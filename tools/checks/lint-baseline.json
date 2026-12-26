@@ -841,7 +841,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 321
+      "size": 308
     },
     {
       "rule": "complexity",

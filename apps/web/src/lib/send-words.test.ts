@@ -18,6 +18,7 @@ type Words = Readonly<Record<string, boolean>>;
 function device(firstSaves: readonly Save[], firstWords: Words = {}) {
   let saves = firstSaves;
   let words = firstWords;
+  const accepted = new Set<string>();
   const listeners = new Set<() => void>();
   const queue: WordsQueue = {
     pending: () =>
@@ -27,6 +28,8 @@ function device(firstSaves: readonly Save[], firstWords: Words = {}) {
           input: { mutationId: id, revisions: [{ fileId }] },
         })),
       ),
+    acceptedSaves: (_account, _workspace, ids) =>
+      Promise.resolve(new Set(ids.filter((id) => accepted.has(id)))),
     waitingWords: (_account, _workspace, named) =>
       Promise.resolve(
         Object.entries(words)
@@ -41,7 +44,15 @@ function device(firstSaves: readonly Save[], firstWords: Words = {}) {
   return {
     queue,
     listeners,
-    set: (nextSaves: readonly Save[], nextWords: Words = {}) => {
+    /** The server accepts each save that leaves, except the `dropped` ones. */
+    set: (
+      nextSaves: readonly Save[],
+      nextWords: Words = {},
+      dropped: readonly string[] = [],
+    ) => {
+      for (const { id } of saves)
+        if (!dropped.includes(id) && !nextSaves.some((save) => save.id === id))
+          accepted.add(id);
       saves = nextSaves;
       words = nextWords;
       for (const listener of listeners) listener();
@@ -146,6 +157,20 @@ await test('no connection, a refused save or a slow server gives the reason', as
   const lost = reason(device([plan]), { limitMs, isOnline: () => isOnline });
   isOnline = false;
   assert.equal(await lost, 'offline');
+});
+
+await test('a save that leaves the queue without the server gives no old text', async () => {
+  const { queue, set } = device([plan]);
+  const sent = send(queue, ['plan']);
+  assert.equal(await waits(sent), true);
+  // Its words wait in a new save, and the next export asks for that one.
+  const next = { ...plan, id: 'two' };
+  set([next], {}, ['one']);
+  assert.equal((await sent)?.reason, 'late');
+  const again = send(queue, ['plan']);
+  assert.equal(await waits(again), true);
+  set([]);
+  assert.equal(await again, null);
 });
 
 await test('in a whole workspace, a refused save does not hide one that can go', async () => {
