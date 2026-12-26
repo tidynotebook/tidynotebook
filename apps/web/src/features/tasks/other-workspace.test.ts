@@ -11,7 +11,11 @@ import {
   useNavigate,
 } from 'react-router';
 import { configureClient, type Workspace } from '@tidynotebook/api-client';
-import { floatingTimeAt, type Task } from '@tidynotebook/core';
+import {
+  floatingTimeAt,
+  type Task,
+  type TaskCompletion,
+} from '@tidynotebook/core';
 import { FrameSideTarget } from '@tidynotebook/ui';
 import type {
   LocalChange,
@@ -23,6 +27,7 @@ import { StoreContext } from '../../app/store-context.ts';
 import { WorkspaceContext } from '../../app/workspace-context.ts';
 import { readCachedAccount } from '../../lib/cached-account.ts';
 import { openNewTask } from './kept-row-draft.ts';
+import { applyPendingTasks } from './pending-commands.ts';
 import { TasksView } from './tasks-page.tsx';
 
 const page = new Window({ url: 'https://notes.example.test/' });
@@ -60,7 +65,7 @@ const taskOf = (id: string, workspaceId: string): Task => ({
   description: '',
   workspaceId,
   position: id,
-  occurrenceId: `${id}-1`,
+  occurrenceId: crypto.randomUUID(),
   revision: 1,
   state: 'open',
   assigneeId: 'me',
@@ -90,12 +95,27 @@ const workspace = (words: string): Workspace => ({
 
 async function openToday(t: TestContext) {
   const asked: string[] = [];
+  /** The answers of the server: a task, or `null` for a deleted one. */
+  const server = new Map<string, Task | null>();
   t.mock.method(globalThis, 'fetch', async (request: Request | string) => {
-    asked.push(typeof request === 'string' ? request : request.url);
+    const url = typeof request === 'string' ? request : request.url;
+    asked.push(url);
+    const id = /\/tasks\/(\w+)$/.exec(url)?.[1] ?? '';
+    if (server.has(id)) {
+      const task = server.get(id);
+      return task
+        ? Response.json({ task })
+        : Response.json({ status: 404, title: 'No task' }, { status: 404 });
+    }
     return Response.json({ status: 503, title: 'No answer' }, { status: 503 });
   });
   configureClient('https://notes.example.test', undefined);
   let tasks = allTasks;
+  let completions: TaskCompletion[] = [];
+  /** The tasks that the lists of this device do not have. */
+  const unlisted = new Set<string>();
+  /** Whether each read of the store still runs. */
+  let isStalled = false;
   const queue: (TaskQueueEntry & { workspaceId: string })[] = [];
   const listeners = new Set<(change: LocalChange) => void>();
   const tell = (accountId: string, workspaceId: string) => {
@@ -109,14 +129,32 @@ async function openToday(t: TestContext) {
       return () => listeners.delete(listener);
     },
     readCursor: () => Promise.resolve(null),
+    readWorkspaceFiles: (_account: string, workspaceId: string) =>
+      Promise.resolve({
+        files: workspaceId === 'beta' ? [{ path: 'Food/Jam recipe.md' }] : [],
+      }),
     tasks: {
-      readView: (_account: string, workspaceId: string) =>
-        Promise.resolve({
-          tasks: tasks.filter((task) => task.workspaceId === workspaceId),
-          completions: [],
-          queue: queue.filter((entry) => entry.workspaceId === workspaceId),
-          source: 'synced',
-        }),
+      readView: (_account: string, workspaceId: string, list?: string) =>
+        isStalled
+          ? new Promise(() => undefined)
+          : Promise.resolve({
+              tasks: tasks.filter(
+                (task) =>
+                  task.workspaceId === workspaceId &&
+                  (!list || (task.state === 'open' && !unlisted.has(task.id))),
+              ),
+              completions: list
+                ? []
+                : completions.filter((item) =>
+                    tasks.some(
+                      (task) =>
+                        task.id === item.taskId &&
+                        task.workspaceId === workspaceId,
+                    ),
+                  ),
+              queue: queue.filter((entry) => entry.workspaceId === workspaceId),
+              source: 'synced',
+            }),
       enqueue: (
         accountId: string,
         workspaceId: string,
@@ -125,7 +163,7 @@ async function openToday(t: TestContext) {
         queue.push({
           workspaceId,
           command,
-          mutationId: String(queue.length),
+          mutationId: command.body.mutationId,
           sequence: queue.length,
           refusal: null,
           digest: '',
@@ -245,19 +283,40 @@ async function openToday(t: TestContext) {
         void go(to);
         await settled();
       }),
-    details: () => side.textContent,
+    side,
     asked: (part: string) => asked.filter((url) => url.includes(part)).length,
-    /** The server took the completions, so no list has these tasks. */
+    stall: () => {
+      isStalled = true;
+    },
+    enqueue: (command: TaskQueueEntry['command']) =>
+      store.tasks.enqueue('me', 'beta', command),
+    seenRevisions: () =>
+      queue.flatMap(({ command }) =>
+        command.operation === 'updateTask' ? [command.body.seenRevision] : [],
+      ),
+    /** The server took the changes, and the store has the answers. */
     answer: () => {
-      const done = new Set(
-        queue
-          .splice(0)
-          .flatMap(({ command }) =>
-            'taskId' in command ? [command.taskId] : [],
-          ),
+      const after = applyPendingTasks(
+        tasks.map((task) => server.get(task.id) ?? task),
+        completions,
+        queue.splice(0),
+        'me',
+        'beta',
+        'owner',
+        () => 'UTC',
+        Date.now(),
       );
-      tasks = tasks.filter(({ id }) => !done.has(id));
+      tasks = [...after.tasks];
+      completions = [...after.completions];
       tell('me', 'beta');
+    },
+    /** Another device changed the task or deleted it. The lists lose it. */
+    changedElsewhere: (id: string, fields: Partial<Task> | null) => {
+      const task = tasks.find((found) => found.id === id);
+      assert.ok(task);
+      server.set(id, fields && { ...task, revision: 5, ...fields });
+      unlisted.add(id);
+      tell('me', task.workspaceId);
     },
   };
 }
@@ -323,17 +382,92 @@ await test('a task of a lost workspace leaves the list during its edit', async (
   assert.ok(list.row('gammaGrape') === null);
 });
 
-await test('the details of a completed task that the list keeps ask the server', async (t) => {
+/** The control of the panel with these words, or its text field. */
+const inPanel = (side: Element, words: string) =>
+  [...side.querySelectorAll<HTMLElement>('button, a, input')].find((found) =>
+    (found.getAttribute('aria-label') ?? found.textContent).startsWith(words),
+  );
+const linkField = (side: Element) => {
+  const field = side.querySelector<HTMLInputElement>(
+    '[aria-label="Edit source link"] input',
+  );
+  assert.ok(field);
+  return field;
+};
+function type(field: HTMLInputElement, words: string) {
+  Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(field),
+    'value',
+  )?.set?.call(field, words);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+const enter = (field: HTMLElement) =>
+  field.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+  );
+
+await test('the open task keeps its forms and its changes after it leaves the list', async (t) => {
   const list = await openToday(t);
   await list.show('alpha', 'beta', 'gamma');
+  await list.step(() => list.row('betaBerry')?.click());
+  await list.step(() => inPanel(list.side, 'Add source link')?.click());
+  const field = linkField(list.side);
+  await list.step(() => type(field, 'https://one.example.com'));
+  await list.step(() =>
+    list.changedElsewhere('Berry', { due: { date: '2030-01-05' } }),
+  );
+  assert.ok(list.row('betaBerry') === null);
+  assert.ok(linkField(list.side) === field);
+  assert.equal(field.value, 'https://one.example.com');
+  await list.step(() => enter(field));
+  assert.ok(list.side.textContent.includes('one.example.com'));
+  await list.step(() => inPanel(list.side, 'Edit source link')?.click());
+  await list.step(() => type(linkField(list.side), 'https://two.example.com'));
+  await list.step(() => enter(linkField(list.side)));
+  assert.ok(list.side.textContent.includes('two.example.com'));
+  assert.deepEqual(list.seenRevisions(), [5, 6]);
+  await list.step(list.answer);
+  assert.ok(list.side.textContent.includes('two.example.com'));
+  assert.equal(list.asked('/beta/tasks/Berry'), 1);
+});
+
+await test('a later visit to a completed task shows what the server has', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  const address = '/w/alpha/tasks/today/Berry?of=beta';
   await list.step(() =>
     list.row('betaBerry')?.querySelector('button')?.click(),
   );
   await list.step(list.answer);
-  assert.equal(list.asked('/beta/tasks/Berry'), 0);
-  await list.go('/w/alpha/tasks/today/Berry?of=beta');
-  assert.equal(list.asked('/beta/tasks/Berry'), 1);
-  assert.ok(!list.details().includes('Berry'), list.details());
+  await list.step(() =>
+    list.changedElsewhere('Berry', { trashedAt: '2026-01-06T10:00:00.000Z' }),
+  );
+  await list.go(address);
+  assert.ok(document.body.textContent.includes('This task is in Trash.'));
+  assert.ok(!document.body.textContent.includes('This task is unavailable.'));
+  assert.equal(
+    document.querySelector('a[href$="/trash"]')?.getAttribute('href'),
+    '/w/beta/trash',
+  );
+  await list.go('/w/alpha/tasks/today');
+  await list.step(() => list.changedElsewhere('Berry', null));
+  await list.go(address);
+  assert.ok(document.body.textContent.includes('This task is unavailable.'));
+  assert.ok(!list.side.textContent.includes('Berry'));
+});
+
+await test('a task of a lost workspace is unavailable, and its row goes at once', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  await list.step(() => list.row('gammaGrape')?.click());
+  assert.ok(list.side.textContent.includes('Grape'));
+  list.stall();
+  await list.show('alpha', 'beta');
+  assert.ok(list.row('betaBerry'));
+  assert.ok(list.row('gammaGrape') === null);
+  assert.ok(!list.side.textContent.includes('Grape'));
+  assert.ok(document.body.textContent.includes('This task is unavailable.'));
+  assert.equal(list.asked('/gamma/tasks/Grape'), 0);
 });
 
 await test('a form that opens again keeps the workspace that the person lost', async (t) => {
@@ -367,4 +501,26 @@ await test('a form that opens again keeps the workspace that the person lost', a
   assert.equal(workspaceOfForm(), undefined);
   await list.show('alpha', 'beta');
   assert.equal(workspaceOfForm(), 'Workspace, Workspace');
+});
+
+await test('a new task that waits on this device opens with no question to the server', async (t) => {
+  const list = await openToday(t);
+  await list.show('alpha', 'beta', 'gamma');
+  await list.enqueue({
+    operation: 'createTask',
+    body: {
+      mutationId: 'create',
+      deviceId: 'device',
+      id: 'Jam',
+      occurrenceId: crypto.randomUUID(),
+      position: 'b',
+      title: 'Make jam',
+      due: { date: '2030-01-05' },
+      source: { url: 'https://notes.example.test/w/beta/notes/jam' },
+    },
+  });
+  await list.go('/w/alpha/tasks/today/Jam?of=beta');
+  assert.ok(list.side.textContent.includes('Make jam'));
+  assert.ok(list.side.textContent.includes('Jam recipe'));
+  assert.equal(list.asked('/beta/tasks/Jam'), 0);
 });

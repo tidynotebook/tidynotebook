@@ -62,17 +62,8 @@ export function useTaskScope(
         : local.tasks,
     [local.tasks, current, spaces],
   );
-  const completions = useMemo(
-    () =>
-      current
-        ? [...local.completions, ...current.completions]
-        : local.completions,
-    [local.completions, current],
-  );
   return {
     tasks,
-    completions,
-    kept: current?.kept,
     names: new Map(spaces.map((s) => [s.workspaceId, s.name])),
     roles: new Map(spaces.map((s) => [s.workspaceId, s.role])),
     refusals: [

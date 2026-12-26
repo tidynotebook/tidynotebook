@@ -82,7 +82,7 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
         selection={{
           context: page.completionContext,
           rows: page.rows,
-          knownCompletions: page.known.completions,
+          knownCompletions: open.completions ?? page.known.completions,
           detailOpener: page.selection.opener,
           addButton: page.addButton,
         }}

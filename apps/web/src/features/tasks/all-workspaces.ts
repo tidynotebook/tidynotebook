@@ -3,9 +3,9 @@ import {
   type ListTasksData,
   type Workspace,
 } from '@tidynotebook/api-client';
-import type { Task, TaskCompletion } from '@tidynotebook/core';
+import type { Role, Task, TaskCompletion } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
-import { taskKey } from './completion-feedback.ts';
+import { createCoalescedRead } from '../../lib/coalesced-read.ts';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 
 export type RemoteList = NonNullable<
@@ -14,47 +14,9 @@ export type RemoteList = NonNullable<
 
 export type WorkspacesPage = {
   tasks: readonly Task[];
-  /** The completed tasks that only this page still has. */
-  kept: ReadonlySet<string>;
-  /** The completions since the list opened. */
-  completions: readonly TaskCompletion[];
   refusals: readonly { workspaceId: string; count: number }[];
   unapplied: ReadonlyMap<string, ReturnType<typeof unappliedTaskChecks>>;
 };
-
-/**
- * Keeps the tasks that the person completed in an open list. The page of the
- * list has no completed task, so without this a task is gone at the answer of
- * the server, before its row leaves and before the next task opens.
- */
-function keepCompleted() {
-  const kept = new Map<string, { task: Task; completion: TaskCompletion }>();
-  return (tasks: readonly Task[], completions: readonly TaskCompletion[]) => {
-    const now = new Map(tasks.map((task) => [task.id, task]));
-    const onlyHere = new Set<string>();
-    for (const completion of completions) {
-      const task = now.get(completion.taskId);
-      if (task) kept.set(completion.id, { task, completion });
-    }
-    for (const [id, { task, completion }] of kept) {
-      const current = now.get(task.id);
-      if (
-        current?.state === 'open' &&
-        current.occurrenceId === completion.occurrenceId
-      )
-        kept.delete(id);
-      else if (!current && task.state === 'completed') {
-        now.set(task.id, task);
-        onlyHere.add(taskKey(task));
-      }
-    }
-    return {
-      tasks: [...now.values()],
-      kept: onlyHere,
-      completions: Array.from(kept.values(), ({ completion }) => completion),
-    };
-  };
-}
 
 /**
  * Shows one task list of every other workspace until `signal` aborts: the
@@ -81,7 +43,6 @@ export function watchAllWorkspaces({
 }): void {
   if (signal.aborted) return;
   let generation = 0;
-  const withCompleted = keepCompleted();
   async function read() {
     const pass = ++generation;
     const pages = await Promise.all(
@@ -106,21 +67,15 @@ export function watchAllWorkspaces({
           );
           return {
             tasks: view.tasks,
-            completions: view.completions,
             workspaceId: space.workspaceId,
             count: queue.filter((entry) => entry.refusal !== null).length,
             unapplied: unappliedTaskChecks(queue),
           };
         }),
     );
-    // A later read can start first, and it can miss a completion of this one.
-    const shown = withCompleted(
-      pages.flatMap(({ tasks }) => tasks),
-      pages.flatMap(({ completions }) => completions),
-    );
     if (!signal.aborted && pass === generation)
       show({
-        ...shown,
+        tasks: pages.flatMap(({ tasks }) => tasks),
         refusals: pages.flatMap(({ workspaceId, count }) =>
           count ? [{ workspaceId, count }] : [],
         ),
@@ -218,4 +173,83 @@ async function readListed(
     ...page,
     tasks: [...page.tasks, ...tasks.filter(({ id }) => changed.has(id))],
   };
+}
+
+/** What this device has of one task of another workspace. */
+export type OtherTask = {
+  readonly task: Task | undefined;
+  readonly completions: ReadonlyMap<string, TaskCompletion>;
+  /** Only a waiting change has the task, which the server can lack. */
+  readonly isNew: boolean;
+};
+
+/**
+ * Shows one task of another workspace with its waiting changes until `signal`
+ * aborts. The page syncs only its own workspace, so the server can have
+ * `served` a newer copy than the one of this device.
+ */
+export function watchTask({
+  store,
+  accountId,
+  workspaceId,
+  role,
+  taskId,
+  served,
+  zoneOf,
+  signal,
+  show,
+}: {
+  store: LocalStore;
+  accountId: string;
+  workspaceId: string;
+  role: Role;
+  taskId: string;
+  served: Task | null;
+  zoneOf: (task: Task) => string;
+  signal: AbortSignal;
+  show: (task: OtherTask) => void;
+}): void {
+  if (signal.aborted) return;
+  const read = createCoalescedRead(async () => {
+    const { tasks, completions, queue } = await store.tasks
+      .readView(accountId, workspaceId)
+      .catch(() => ({ tasks: [], completions: [], queue: [] }));
+    const mine = tasks.find(({ id }) => id === taskId);
+    const held =
+      served && served.revision >= (mine?.revision ?? 0) ? served : mine;
+    const view = await tasksWithPending(
+      held ? [held] : [],
+      completions.filter((item) => item.taskId === taskId),
+      queue,
+      accountId,
+      workspaceId,
+      role,
+      zoneOf,
+      Date.now(),
+    );
+    const task = view.tasks.find(({ id }) => id === taskId);
+    if (!signal.aborted)
+      show({
+        task,
+        completions: new Map(view.completions.map((item) => [item.id, item])),
+        isNew: !held && !!task,
+      });
+  });
+  read.ask();
+  const unsubscribe = store.subscribe((change) => {
+    if (
+      change.accountId === accountId &&
+      change.workspaceId === workspaceId &&
+      ['task', 'queue', 'reset'].includes(change.kind)
+    )
+      read.ask();
+  });
+  signal.addEventListener(
+    'abort',
+    () => {
+      read.stop();
+      unsubscribe();
+    },
+    { once: true },
+  );
 }

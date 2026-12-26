@@ -45,7 +45,7 @@ export function useTaskListData({
   const { known, ...shown } = useTaskRows({
     list: list.id,
     tasks: scope.tasks,
-    completions: scope.completions,
+    completions: view.completions,
     older: history?.items,
     attempts: feedback.attempts,
     account: accountId,
@@ -53,23 +53,21 @@ export function useTaskListData({
     zone: view.zone,
     zoneOf: view.zoneOf,
     sort: sort.sort,
+    all: scope.all,
   });
   useLayoutEffect(() => {
     feedback.observe(known.tasks, scope.unapplied);
   });
   const open = useOpenTask({
+    workspaceId,
     requested,
     fromNotification: query.get('notification') === '1',
     navigation,
     accountId,
+    view,
     knownTasks: known.tasks,
-    kept: scope.kept,
     attempts: feedback.attempts,
-    member:
-      !!view.role &&
-      (requested?.workspaceId === workspaceId ||
-        scope.roles.has(requested?.workspaceId ?? '')),
-    reading: view.reading,
+    role: view.role && scope.roles.get(requested?.workspaceId ?? ''),
   });
 
   return {
