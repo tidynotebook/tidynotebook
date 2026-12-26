@@ -53,6 +53,16 @@ export type AttachmentStore = {
     readFence?: ArchiveJobFence,
   ): Promise<readonly ArchivePlanRow[]>;
 
+  /**
+   * The files of a plan whose image the object store does not hold at the
+   * planned size. It asks the object store only, and no transaction is open.
+   */
+  missingImages(
+    workspaceId: string,
+    files: readonly ArchivePlanRow[],
+    signal: AbortSignal,
+  ): Promise<ReadonlySet<string>>;
+
   /** Reads the Markdown of a batch of immutable revisions from an export plan. */
   readArchiveNotes(
     actor: Actor,
@@ -172,4 +182,9 @@ export type ArchivePlanRow = {
   readonly headRevisionId: string;
   readonly size: number;
   readonly updatedAt: Date;
+  /** Where the bytes of an image are, or `null` for a note. */
+  readonly image: {
+    readonly digest: string;
+    readonly objectId: string;
+  } | null;
 };

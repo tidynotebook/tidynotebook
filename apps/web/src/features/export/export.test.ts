@@ -14,6 +14,7 @@ import {
   importAll,
   importRefusalMessage,
   importResponse,
+  missingPicturesMessage,
   ResumableImportError,
   resumeImport,
   transferFailureMessage,
@@ -1055,4 +1056,16 @@ await test('an answer that nobody can read keeps the import for a retry', async 
       'POST complete',
     ]);
   }
+});
+
+await test('an export without some pictures says how many, and what the file has', () => {
+  assert.equal(missingPicturesMessage(0), '');
+  assert.equal(
+    missingPicturesMessage(1),
+    '1 picture is not on the server. The zip file has all notes and the name of this picture.',
+  );
+  assert.equal(
+    missingPicturesMessage(3),
+    '3 pictures are not on the server. The zip file has all notes and a list of these pictures.',
+  );
 });

@@ -11,6 +11,7 @@
 /** The prefix of every staged object and every open upload. */
 export const stagingPrefix = 'staging/';
 export const archiveImportPrefix = `${stagingPrefix}imports/`;
+export const stagedAttachmentsPrefix = `${stagingPrefix}attachments/`;
 export const uploadMarkerSuffix = '.upload';
 
 /**
@@ -29,14 +30,19 @@ export function workspacePrefix(workspaceId: string): string {
   return `workspaces/${uuid(workspaceId)}/`;
 }
 
+/** The prefix of the finished attachments of one workspace. */
+export function workspaceAttachmentsPrefix(workspaceId: string): string {
+  return `${workspacePrefix(workspaceId)}attachments/`;
+}
+
 /** The key of the finished bytes of one attachment, by digest. */
 export function attachmentKey(workspaceId: string, digest: string): string {
-  return `${workspacePrefix(workspaceId)}attachments/${sha256(digest)}`;
+  return `${workspaceAttachmentsPrefix(workspaceId)}${sha256(digest)}`;
 }
 
 /** The key of the checked bytes of an upload that waits for its finalize. */
 export function stagingKey(objectId: string): string {
-  return `${stagingPrefix}attachments/${uuid(objectId)}`;
+  return `${stagedAttachmentsPrefix}${uuid(objectId)}`;
 }
 
 /**

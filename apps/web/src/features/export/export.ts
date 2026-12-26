@@ -9,7 +9,7 @@
  * The download name comes from the answer. The server states it in the
  * content disposition, which is the one place that knows the stored path.
  */
-import type { ImportResult } from '../../lib/import-result.ts';
+import { counted, type ImportResult } from '../../lib/import-result.ts';
 import { mustShow } from '../../app/shown-account.ts';
 import { readAllWorkspaces } from '../../lib/workspace-pages.ts';
 import {
@@ -276,6 +276,19 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
     if (workspace.role === 'owner') await downloadAll(workspace.workspaceId);
 }
 
+/** A download that the browser saves by itself, so no page sees its end. */
+export type StartedDownload = {
+  readonly next: string | null;
+  /** The pictures that the server cannot find, which the zip file names. */
+  readonly missingPictures: number;
+};
+
+/** What an archive without some pictures needs to say, or an empty text. */
+export function missingPicturesMessage(count: number): string {
+  if (count === 0) return '';
+  return `${counted(count, 'picture is', 'pictures are')} not on the server. The zip file has all notes and ${count === 1 ? 'the name of this picture' : 'a list of these pictures'}.`;
+}
+
 /**
  * Saves every live note of the workspace as one zip archive.
  *
@@ -288,7 +301,7 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
 export async function downloadAll(
   workspaceId: string,
   part?: string,
-): Promise<string | null> {
+): Promise<StartedDownload> {
   const checked = await inspectWorkspaceExport({
     path: { workspaceId },
     ...(part === undefined ? {} : { query: { part } }),
@@ -316,7 +329,11 @@ export async function downloadAll(
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  return checked.response?.headers.get('notesapp-next-export-part') ?? null;
+  const headers = checked.response?.headers;
+  return {
+    next: headers?.get('notesapp-next-export-part') ?? null,
+    missingPictures: Number(headers?.get('notesapp-missing-pictures') ?? 0),
+  };
 }
 
 /** The header that names the limit of the month of a refusal. */

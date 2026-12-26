@@ -88,7 +88,7 @@ export function openAttachmentStore(
   return {
     objects,
     ...attachmentUploads(objects, withClient),
-    ...archiveReads(withClient),
+    ...archiveReads(objects, withClient),
     ...attachmentRevisions(pool, objects, withClient),
     ...attachmentReclaim(pool, objects, options.onReclaimMarked),
 

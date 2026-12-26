@@ -79,6 +79,17 @@ export type ImportCleanupStep =
   | 'close_scratch_file'
   | 'remove_closed_import';
 
+/** Why the download of an export ended before its archive was complete. */
+export type ExportStopReason =
+  | 'missing_bytes'
+  | 'missing_note'
+  | 'changed_size'
+  | 'storage_error'
+  | 'database_error'
+  | 'access_lost'
+  | 'lease_lost'
+  | 'unexpected';
+
 /** Fields accepted by each event. */
 export type LogEventFields = {
   readonly 'http.request.completed': {
@@ -170,6 +181,10 @@ export type LogEventFields = {
   };
   /** One cleanup step of an import failed. The step is a closed name. */
   readonly 'import.cleanup_failed': { readonly step: ImportCleanupStep };
+  /** The download of an export broke, and the person got no reason. */
+  readonly 'export.stopped': { readonly reason: ExportStopReason };
+  /** An export left out this number of pictures that the server cannot find. */
+  readonly 'export.incomplete': { readonly count: number };
   /** One run of a maintenance job completed. It feeds the job metrics. */
   readonly 'maintenance.completed': {
     readonly job: MaintenanceJob;
@@ -424,6 +439,8 @@ export const logEventCatalog = {
     fields: ['pool', 'waitMs', 'cause'],
   },
   'import.cleanup_failed': { level: 'warn', fields: ['step'] },
+  'export.stopped': { level: 'error', fields: ['reason'] },
+  'export.incomplete': { level: 'warn', fields: ['count'] },
   'notifications.health': {
     level: 'info',
     fields: [

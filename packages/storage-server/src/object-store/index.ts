@@ -34,9 +34,11 @@ export {
   importAttemptPrefix,
   legacyStagingKey,
   probePrefix,
+  stagedAttachmentsPrefix,
   isObjectKey,
   stagingKey,
   stagingPrefix,
+  workspaceAttachmentsPrefix,
   workspacePrefix,
 } from './keys.ts';
 export {

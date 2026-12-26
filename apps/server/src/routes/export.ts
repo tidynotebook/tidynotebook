@@ -11,13 +11,14 @@
  * path and the size of the head of every live file. A workspace past a bound of
  * the format is refused at once with an answer of its own. Otherwise the answer
  * states the exact length and streams the archive from the planned revisions,
- * one note or one image in memory at a time. `inspectWorkspaceExport`, the HEAD
+ * one note or one image in memory at a time. A picture whose bytes the server
+ * does not have stays out, and a text in the archive names it. `inspectWorkspaceExport`, the HEAD
  * of the same address, plans and sends no body.
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { addAbortListener } from 'node:events';
-import { addAbortSignal, PassThrough, type Readable } from 'node:stream';
+import { addAbortSignal, PassThrough } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -43,6 +44,13 @@ import {
   workspaceManifest,
 } from './archive-manifest.ts';
 import { readableAreas, requireActor } from '../auth/actor.ts';
+import { createServerLogger } from '../logging.ts';
+import {
+  exportFiles,
+  plannedEntries,
+  type ExportReader,
+} from './export-files.ts';
+import { exportStopRecorder, recordedEntries } from './export-stops.ts';
 import { readOptionalText, readText } from './files.ts';
 import {
   DomainProblemError,
@@ -91,6 +99,7 @@ const planPageSize = 1000;
 const maxExportPartBytes = 256 * 1024 * 1024;
 const exportPartHeader = 'notesapp-export-part';
 const nextExportPartHeader = 'notesapp-next-export-part';
+const missingPicturesHeader = 'notesapp-missing-pictures';
 
 function readPart(part: string | null): {
   after: string | null;
@@ -125,9 +134,6 @@ function invalidPart(): RequestContractError {
     { path: '/part', message: 'Use the cursor from the previous export part.' },
   ]);
 }
-
-/** How many planned entries can supply Markdown in one database read. */
-const exportReadBatchSize = 16;
 
 /**
  * The header of one export download.
@@ -202,12 +208,14 @@ function archiveHeaders({
   part,
   next,
   checkedPart,
+  missingPictures,
 }: {
   readonly workspace: string;
   readonly length: number;
   readonly part: number | null;
   readonly next: string | null;
   readonly checkedPart: string | null;
+  readonly missingPictures: number;
 }): [string, string][] {
   return [
     [
@@ -226,15 +234,97 @@ function archiveHeaders({
     ...(next === null
       ? []
       : [[nextExportPartHeader, next] satisfies [string, string]]),
+    ...(missingPictures === 0
+      ? []
+      : [
+          [missingPicturesHeader, String(missingPictures)] satisfies [
+            string,
+            string,
+          ],
+        ]),
   ];
 }
 
-/** The whole content of one readable stream. */
-async function readAll(stream: Readable): Promise<Buffer> {
-  const parts: Buffer[] = [];
-  for await (const chunk of stream)
-    parts.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-  return Buffer.concat(parts);
+/** Refuses a file that has the name of an entry that the export writes. */
+function refuseOwnNames(
+  files: readonly ArchivePlanRow[],
+  includeTasks: boolean,
+): void {
+  const conflicts = files.filter(
+    (row) =>
+      row.path === manifestPath || (includeTasks && row.path === tasksPath),
+  );
+  if (conflicts.length)
+    throw new DomainProblemError({
+      code: 'path_conflict',
+      fileIds: conflicts.map((row) => row.fileId),
+    });
+}
+
+/** What one checked part holds, so its download is the same archive. */
+function partDigest(
+  workspaceId: string,
+  cursor: string,
+  includeTasks: boolean,
+  planned: readonly ArchivePlanRow[],
+  missing: readonly ArchivePlanRow[],
+  next: string | null,
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        workspaceId,
+        cursor,
+        includeTasks,
+        planned.map(({ fileId, headRevisionId, path, size }) => [
+          fileId,
+          headRevisionId,
+          path,
+          size,
+        ]),
+        next,
+        ...missing.map(({ fileId }) => fileId),
+      ]),
+    )
+    .digest('hex');
+}
+
+/** The reads of the files of one export, for its person. */
+function exportReader(
+  attachments: AttachmentStore,
+  actor: Actor,
+  workspaceId: string,
+  lease: ArchiveJobLease,
+  signal: AbortSignal,
+  trackRead: <T>(read: Promise<T>) => Promise<T>,
+): ExportReader {
+  return {
+    notes: (ids) =>
+      trackRead(
+        attachments.readArchiveNotes(actor, workspaceId, ids, signal, lease),
+      ),
+    image: (id) =>
+      trackRead(
+        attachments.readAttachmentRevision(
+          actor,
+          workspaceId,
+          id,
+          signal,
+          lease,
+        ),
+      ),
+    isPermitted: async () => {
+      const permitted = await trackRead(
+        attachments.permitArchiveRead(actor, workspaceId, signal, lease),
+      );
+      return permitted.ok;
+    },
+    assertHeld: () => {
+      signal.throwIfAborted();
+      lease.assertHeld();
+    },
+    signal,
+  };
 }
 
 /** Builds the export handlers. */
@@ -306,72 +396,6 @@ export function createExportHandlers(
     return { files, next };
   }
 
-  /**
-   * The entries of the planned archive, in plan order.
-   *
-   * Each entry is the planned revision, which never changes, so the archive
-   * holds exactly the bytes that the plan counted. A revision that a purge
-   * removed while the archive streams stops the answer.
-   */
-  async function* plannedEntries(
-    actor: Actor,
-    workspaceId: string,
-    plan: readonly ArchivePlanRow[],
-    lease: ArchiveJobLease,
-    signal: AbortSignal,
-    trackRead: <T>(read: Promise<T>) => Promise<T>,
-  ): AsyncGenerator<ZipEntry> {
-    for (let offset = 0; offset < plan.length; offset += exportReadBatchSize) {
-      signal.throwIfAborted();
-      lease.assertHeld();
-      const batch = plan.slice(offset, offset + exportReadBatchSize);
-      const notes = await trackRead(
-        attachments.readArchiveNotes(
-          actor,
-          workspaceId,
-          batch
-            .filter((row) => row.kind === 'note')
-            .map((row) => row.headRevisionId),
-          signal,
-          lease,
-        ),
-      );
-      for (const row of batch) {
-        signal.throwIfAborted();
-        lease.assertHeld();
-        let bytes: Buffer;
-        if (row.kind === 'attachment') {
-          const found = await trackRead(
-            attachments.readAttachmentRevision(
-              actor,
-              workspaceId,
-              row.headRevisionId,
-              signal,
-              lease,
-            ),
-          );
-          if (found === null)
-            throw new Error(
-              'Tidy Notebook: a planned image of the export is gone.',
-            );
-          bytes = await readAll(found.stream);
-        } else {
-          const text = notes.get(row.headRevisionId);
-          if (text === undefined)
-            throw new Error(
-              'Tidy Notebook: a planned note of the export is gone.',
-            );
-          bytes = Buffer.from(text, 'utf8');
-        }
-        if (bytes.length !== row.size)
-          throw new Error(
-            'Tidy Notebook: a planned file of the export changed size.',
-          );
-        yield { path: row.path, bytes, modified: row.updatedAt };
-      }
-    }
-  }
-
   async function planRequest(
     request: FastifyRequest,
     actor: Actor,
@@ -389,7 +413,7 @@ export function createExportHandlers(
     const includeTasks = areas.tasks && (part === null || part.after === null);
     signal.throwIfAborted();
     lease.assertHeld();
-    const { files, next } =
+    const { files: planned, next } =
       areas.notes && part !== null
         ? await planPart(actor, workspaceId, part, signal, lease)
         : {
@@ -398,6 +422,15 @@ export function createExportHandlers(
               : [],
             next: null,
           };
+    // The look can take seconds, so it ends before the tasks open a transaction.
+    const { files, missing, notice } = await exportFiles(
+      attachments,
+      workspaceId,
+      planned,
+      signal,
+    );
+    signal.throwIfAborted();
+    lease.assertHeld();
     // HEAD and the native download are separate requests. The checked cursor
     // binds the download to the boundary that HEAD offered for the next part.
     let checkedPart = null;
@@ -405,40 +438,26 @@ export function createExportHandlers(
       part !== null &&
       (request.method === 'HEAD' || part.digest !== undefined)
     ) {
-      const digest = createHash('sha256')
-        .update(
-          JSON.stringify([
-            workspaceId,
-            part.cursor,
-            includeTasks,
-            files.map(({ fileId, headRevisionId, path, size }) => [
-              fileId,
-              headRevisionId,
-              path,
-              size,
-            ]),
-            next,
-          ]),
-        )
-        .digest('hex');
+      const digest = partDigest(
+        workspaceId,
+        part.cursor,
+        includeTasks,
+        planned,
+        missing,
+        next,
+      );
       if (part.digest !== undefined && part.digest !== digest)
         throw new ExportPartChangedError();
       checkedPart = `${part.cursor}.${digest}`;
     }
-    const conflicts = files.filter(
-      (row) =>
-        row.path === manifestPath || (includeTasks && row.path === tasksPath),
-    );
-    if (conflicts.length)
-      throw new DomainProblemError({
-        code: 'path_conflict',
-        fileIds: conflicts.map((row) => row.fileId),
-      });
+    refuseOwnNames(files, includeTasks);
     const manifest = workspaceManifest(includeTasks);
     const entries = [
       ...files.map(({ path, size }) => ({ path, size })),
       { path: manifestPath, size: manifest.length },
     ];
+    if (notice !== null)
+      entries.push({ path: notice.path, size: notice.bytes.length });
     if (includeTasks) entries.push({ path: tasksPath, size: 0 });
     const refusal = exportRefusal(entries);
     if (refusal) throw refusal;
@@ -483,6 +502,7 @@ export function createExportHandlers(
         signal.throwIfAborted();
         lease.assertHeld();
         yield { path: manifestPath, bytes: manifest, modified };
+        if (notice !== null) yield { ...notice, modified };
         if (taskArchive) {
           yield {
             path: tasksPath,
@@ -494,12 +514,15 @@ export function createExportHandlers(
           await taskArchive.close();
         }
         yield* plannedEntries(
-          actor,
-          workspaceId,
+          exportReader(
+            attachments,
+            actor,
+            workspaceId,
+            lease,
+            signal,
+            trackRead,
+          ),
           files,
-          lease,
-          signal,
-          trackRead,
         );
       }
       return {
@@ -508,6 +531,7 @@ export function createExportHandlers(
         part: part?.number ?? null,
         checkedPart,
         next,
+        missingPictures: missing.length,
         content,
         close: async () => {
           await reading?.catch(() => undefined);
@@ -563,7 +587,12 @@ export function createExportHandlers(
       try {
         const signal = AbortSignal.any([client.signal, lease.signal]);
         const plan = await planRequest(request, actor, lease, signal);
-        return { lease, plan, disconnect };
+        return {
+          lease,
+          plan,
+          disconnect,
+          isClientGone: () => client.signal.aborted,
+        };
       } catch (error) {
         await release(lease, error);
         throw error;
@@ -611,7 +640,14 @@ export function createExportHandlers(
     },
 
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
-      const { lease, plan, disconnect } = await reserveExport(request, reply);
+      const { lease, plan, disconnect, isClientGone } = await reserveExport(
+        request,
+        reply,
+      );
+      const log = createServerLogger(request.log);
+      const recordStop = exportStopRecorder(log, isClientGone);
+      if (plan.missingPictures > 0)
+        log.emit('export.incomplete', { count: plan.missingPictures });
       // Fastify destroys the HTTP response if the archive stream fails after headers.
       const { signal } = lease;
       const body = new PassThrough();
@@ -639,15 +675,28 @@ export function createExportHandlers(
         addAbortSignal(signal, body);
         // A client can count the exact response length without waiting for the
         // socket to close. Keep the ZIP end record until the slot is released.
-        void pipeline(zipArchive(plan.content(), finishExport), body, {
-          signal,
-        }).catch(() => undefined);
+        void pipeline(
+          zipArchive(recordedEntries(plan.content(), recordStop), () =>
+            finishExport().catch((error: unknown) => {
+              recordStop(error);
+              throw error;
+            }),
+          ),
+          body,
+          { signal },
+        ).catch(() => {
+          if (signal.aborted) recordStop(signal.reason);
+        });
       }
       return {
         status: 200,
         mediaType: archiveMediaType,
         body,
-        headers: archiveHeaders({ ...plan, checkedPart: null }),
+        headers: archiveHeaders({
+          ...plan,
+          checkedPart: null,
+          missingPictures: 0,
+        }),
       };
     },
   };

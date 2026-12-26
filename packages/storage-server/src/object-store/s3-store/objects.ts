@@ -35,7 +35,11 @@ export async function* objectsUnder(
     );
     for (const item of page.Contents ?? [])
       if (item.Key !== undefined)
-        yield { key: item.Key, modifiedAt: item.LastModified ?? new Date(0) };
+        yield {
+          key: item.Key,
+          size: item.Size ?? 0,
+          modifiedAt: item.LastModified ?? new Date(0),
+        };
     if (page.IsTruncated !== true || page.NextContinuationToken === undefined)
       return;
     token = page.NextContinuationToken;
