@@ -1569,12 +1569,16 @@ export type LocalStore = {
    * Local note bodies with current drafts applied, or the leading drafts
    * alone. `fileIds` limits the read to those notes; a note of the list that
    * is not searchable, such as a deleted one, is not in the answer.
+   *
+   * A read of every body goes in parts, so a write can come between two of
+   * them. `signal` stops that read.
    */
   listSearchFiles(
     accountId: string,
     workspaceId: string,
     draftsOnly?: boolean,
     fileIds?: readonly string[],
+    signal?: AbortSignal,
   ): Promise<readonly LocalSearchFile[]>;
 
   /** Whether the content body of one digest is stored locally. */

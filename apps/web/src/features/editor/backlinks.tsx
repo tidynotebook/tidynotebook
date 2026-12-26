@@ -73,9 +73,18 @@ function useBacklinks(
       const draftsOnly =
         read === 'ask' && serverRows !== null && notePath !== undefined;
       const deviceRows = await store
-        .listSearchFiles(accountId, workspaceId, draftsOnly)
+        .listSearchFiles(
+          accountId,
+          workspaceId,
+          draftsOnly,
+          undefined,
+          controller.signal,
+        )
         .then((files) =>
-          localBacklinks(fileId, files, draftsOnly ? notePath : undefined),
+          localBacklinks(fileId, files, {
+            acceptedPath: draftsOnly ? notePath : undefined,
+            signal: controller.signal,
+          }),
         )
         .catch(() => null);
       if (!controller.signal.aborted)
