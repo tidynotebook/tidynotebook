@@ -5,6 +5,7 @@ import {
   noteLoadStatusFor,
   noteRecoveryFor,
   opensFromDevice,
+  statusWithoutStore,
   type NoteLoadState,
   type NoteLoadStatus,
 } from './note-load-state.ts';
@@ -177,4 +178,24 @@ await test('recovery choices require a stale draft and its readable accepted rev
   assert.equal(noteRecoveryFor({ ...draft, workingCopyId: undefined }), null);
   assert.equal(noteRecoveryFor({ ...draft, acceptedText: null }), null);
   assert.equal(noteRecoveryFor({ ...draft, acceptedRevisionId: null }), null);
+});
+
+await test('an answer from before the store opened gets an editor when the store lacks the note', () => {
+  // A draft of the store can hold a new name, which only an editor that opened
+  // that draft sends. So the answer waits for the read of the store.
+  const answer = {
+    kind: 'ready',
+    path: 'Old name.md',
+    text: 'text',
+    headRevisionId: 'head',
+    acceptedRevisionId: 'head',
+    sequence: 0,
+  } as const;
+  const early = { ...answer, isPreview: true };
+  const open = { ...answer, isPreview: false };
+  assert.deepEqual(statusWithoutStore(early, 'missing'), open);
+  assert.deepEqual(statusWithoutStore(early, 'failed'), open);
+  assert.deepEqual(statusWithoutStore(open, 'failed'), open);
+  assert.equal(statusWithoutStore(open, 'missing'), null);
+  assert.equal(statusWithoutStore(null, 'failed'), null);
 });
