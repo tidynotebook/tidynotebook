@@ -760,6 +760,10 @@ export type Queries = {
     values: readonly [];
     row: { present: boolean; };
   };
+  "select notesapp_invitation_used($1) as used /* not null: used */": {
+    values: readonly [string | null];
+    row: { used: boolean; };
+  };
   "select notesapp_invite($1, $2, $3, $4::timestamptz, $5) as created_at": {
     values: readonly [string | null, string | null, string | null, Date | string | null, boolean | null];
     row: { created_at: Date | null; };

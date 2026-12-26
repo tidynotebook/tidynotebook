@@ -200,6 +200,8 @@ export type RegistrationStore = {
    * opens nothing.
    */
   invitationAddress(tokenDigest: string): Promise<string | null>;
+  /** Whether an account that still exists came from the invitation. */
+  invitationUsed(tokenDigest: string): Promise<boolean>;
   /** The registration policy, which is a public fact of the installation. */
   registrationPolicy(): Promise<RegistrationPolicy>;
 };

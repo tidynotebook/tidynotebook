@@ -1,7 +1,8 @@
 description: >-
   The invitation opens nothing. The code is invitation_invalid for a token
-  that expired, that somebody used, that an administrator revoked, or that
-  never existed. The answer does not say which.
+  that expired, that an administrator revoked, or that never existed. The answer
+  does not say which. The read of an account invitation answers invitation_used
+  when the invitation made an account already.
 content:
   application/problem+json:
     schema:

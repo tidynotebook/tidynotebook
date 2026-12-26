@@ -490,6 +490,12 @@ This invitation is not valid.
 
 Ask for a new invitation.
 
+### `invitation_used`
+
+This invitation was used already.
+
+Sign in to open your account.
+
 ### `registration_closed`
 
 This installation takes new accounts by invitation.

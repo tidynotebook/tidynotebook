@@ -65,6 +65,7 @@ import {
   signUpMailPausedSentence,
 } from './sign-up-problem.ts';
 import { ConsentLabel } from './legal-links.tsx';
+import { useRegistrationConsent } from './use-legal-documents.ts';
 import { AccountFeature } from './account-feature.tsx';
 import { TurnstileWidget } from './turnstile-widget.tsx';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
@@ -503,7 +504,7 @@ export function VerifyPage(): ReactNode {
 function PasswordForm({
   token,
   email,
-  documents,
+  documents: shown,
   onDone,
 }: {
   readonly token: string;
@@ -516,7 +517,8 @@ function PasswordForm({
   const focusInvalid = useAuthValidationFocus();
   const [password, setPassword] = useState('');
   const [reveal, setReveal] = useState(false);
-  const [accepted, setAccepted] = useState(false);
+  const { documents, accepted, setAccepted, renew } =
+    useRegistrationConsent(shown);
   const [fieldError, setFieldError] = useState('');
   const [consentError, setConsentError] = useState('');
   const [error, setError] = useState('');
@@ -532,6 +534,7 @@ function PasswordForm({
         ...(documents === null ? {} : { consent: consentTo(documents) }),
       },
     });
+    await renew(result.error);
     setBusy(false);
     if (result.data !== undefined) {
       if (result.data.signedIn === true) {

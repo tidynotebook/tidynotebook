@@ -47,6 +47,8 @@ const sentences: Readonly<Record<string, string>> = {
     'This access request is not valid. Go back to the client and connect again.',
   invalid_response: 'The answer of the server could not be read. Try again.',
   invitation_invalid: 'This invitation is not valid. Ask for a new one.',
+  invitation_used:
+    'This invitation was used already. Sign in to open your account.',
   setup_code_invalid:
     'The setup code is not correct. Find it in the log of the server and try again.',
   registration_closed:

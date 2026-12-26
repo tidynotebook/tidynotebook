@@ -103,7 +103,7 @@ export function passwordChangedMessage(
     heading: 'Your password changed',
     preview: 'If you did not reset your password, reset it now.',
     paragraphs: [
-      `Your ${productName} password changed. All devices were signed out.`,
+      `Your ${productName} password changed. All devices were signed out, and your API keys and connected apps stopped working.`,
     ],
     details: [['Changed at', `${date} at ${time} UTC`]],
     guidance: 'If you did not make this change, reset your password now.',

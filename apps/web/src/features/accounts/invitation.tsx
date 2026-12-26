@@ -20,8 +20,9 @@ import {
  * The link of an invitation opens this page with the token in the fragment,
  * so no server log holds it. The page reads the address that the invitation
  * binds, shows it, and asks for a name and a password. The person cannot
- * change the address. A used, revoked, expired or unknown invitation reads
- * the same, and the page offers sign in instead.
+ * change the address. A revoked, expired or unknown invitation reads the same.
+ * An invitation that made an account says so, because the person can lose the
+ * answer of the registration. The page offers sign in in each case.
  *
  * The account starts its session when it exists, so the page opens the notes
  * of the new account at once.
@@ -33,6 +34,7 @@ import {
   readInvitation,
   registerAccount,
   type LegalDocuments,
+  type ProblemDetails,
   type WorkspaceInviteRole,
 } from '@tidynotebook/api-client';
 
@@ -42,17 +44,37 @@ import { invitationTokenOf } from '../../lib/accounts.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { consentTo } from '../../lib/legal.ts';
+import { problemCode } from '../../lib/problem-text.ts';
 import { trialOffer } from '../../lib/trial.ts';
-import { AuthFrame } from './accounts.tsx';
+import { AuthFrame } from './auth-frame.tsx';
 import { ConsentLabel } from './legal-links.tsx';
+import { useRegistrationConsent } from './use-legal-documents.ts';
 
-/** The one sentence of an invitation that opens nothing. */
-const invalidInvitation = 'This invitation is not valid. Ask for a new one.';
+/** The sentence of an invitation that opens nothing. */
+function refusalMessage(error: unknown): string {
+  return problemMessage(
+    problemCode(error) === 'invitation_used'
+      ? error
+      : { code: 'invitation_invalid' },
+  );
+}
+
+/** The sentence of a registration that made no account. */
+function registrationMessage(error: ProblemDetails | undefined): string {
+  if (error?.code === 'collaboration_off' || error?.code === 'member_limit')
+    return error.title;
+  return error?.status === 403 ? refusalMessage(error) : problemMessage(error);
+}
 
 /** How far the read of the invitation got. */
 type InvitationState =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'invalid' }
+  | {
+      readonly kind: 'invalid';
+      readonly message: string;
+      /** The address of the invitation, when the page read it before. */
+      readonly email?: string;
+    }
   | { readonly kind: 'unreachable'; readonly message: string }
   | {
       readonly kind: 'ready';
@@ -73,7 +95,7 @@ export function InvitationPage(): ReactNode {
   useEffect(() => {
     const token = invitationTokenOf(location.hash);
     if (token === null) {
-      setState({ kind: 'invalid' });
+      setState({ kind: 'invalid', message: refusalMessage(null) });
       return;
     }
     let cancelled = false;
@@ -102,7 +124,7 @@ export function InvitationPage(): ReactNode {
       const status = result.response?.status ?? 0;
       setState(
         status === 403
-          ? { kind: 'invalid' }
+          ? { kind: 'invalid', message: refusalMessage(result.error) }
           : { kind: 'unreachable', message: problemMessage(result.error) },
       );
     });
@@ -117,8 +139,14 @@ export function InvitationPage(): ReactNode {
         <LoadingState label="Loading invitation" />
       ) : state.kind === 'invalid' ? (
         <Stack gap={3} as="div">
-          <Notice tone="problem" message={invalidInvitation} />
-          <Link className={buttonClassName({ variant: 'primary' })} to="/login">
+          <Notice tone="problem" message={state.message} />
+          <Link
+            className={buttonClassName({ variant: 'primary' })}
+            to="/login"
+            state={
+              state.email === undefined ? undefined : { email: state.email }
+            }
+          >
             Go to sign in
           </Link>
         </Stack>
@@ -139,6 +167,9 @@ export function InvitationPage(): ReactNode {
           email={state.email}
           documents={state.documents}
           trialSeconds={state.trialSeconds}
+          onUsed={(message) => {
+            setState({ kind: 'invalid', message, email: state.email });
+          }}
         />
       )}
     </AuthFrame>
@@ -149,14 +180,17 @@ export function InvitationPage(): ReactNode {
 export function AcceptForm({
   token,
   email,
-  documents,
+  documents: shown,
   trialSeconds,
+  onUsed,
   workspace,
 }: {
   readonly token: string;
   readonly email: string;
   readonly documents: LegalDocuments | null;
   readonly trialSeconds: number | null;
+  /** The invitation made the account at an earlier try. */
+  readonly onUsed?: (message: string) => void;
   readonly workspace?: {
     readonly id: string;
     readonly name: string;
@@ -173,7 +207,8 @@ export function AcceptForm({
   const [fieldError, setFieldError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [accepted, setAccepted] = useState(false);
+  const { documents, accepted, setAccepted, renew } =
+    useRegistrationConsent(shown);
 
   const submit = async (): Promise<void> => {
     setFieldError('');
@@ -200,16 +235,14 @@ export function AcceptForm({
         ...(documents === null ? {} : { consent: consentTo(documents) }),
       },
     });
+    await renew(result.error);
     setBusy(false);
     if (result.data === undefined) {
-      setError(
-        result.error?.code === 'collaboration_off' ||
-          result.error?.code === 'member_limit'
-          ? result.error.title
-          : result.response?.status === 403
-            ? invalidInvitation
-            : problemMessage(result.error),
-      );
+      if (problemCode(result.error) === 'invitation_used' && onUsed) {
+        onUsed(refusalMessage(result.error));
+        return;
+      }
+      setError(registrationMessage(result.error));
       return;
     }
     session.refresh();

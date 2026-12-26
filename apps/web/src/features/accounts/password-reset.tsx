@@ -239,8 +239,8 @@ export function ResetPasswordPage(): ReactNode {
         title={title}
         description={
           <>
-            Every device that was signed in is signed out. Sign in with your new
-            password.
+            Every device is signed out, and your API keys and connected apps
+            stopped working. Sign in with your new password.
           </>
         }
       >
@@ -270,8 +270,8 @@ export function ResetPasswordPage(): ReactNode {
       description={
         <>
           {' '}
-          Choose a new password for your account. Every device that is signed in
-          then signs out.{' '}
+          Choose a new password for your account. Every device then signs out,
+          and your API keys and connected apps stop working.{' '}
         </>
       }
     >
