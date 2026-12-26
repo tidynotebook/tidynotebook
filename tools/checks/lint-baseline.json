@@ -23,7 +23,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "File",
-      "size": 868
+      "size": 866
     },
     {
       "rule": "max-lines-per-function",
@@ -596,7 +596,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 201
+      "size": 196
     },
     {
       "rule": "complexity",
@@ -835,7 +835,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 307
+      "size": 192
     },
     {
       "rule": "max-lines-per-function",

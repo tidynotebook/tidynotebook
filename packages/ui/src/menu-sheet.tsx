@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import {
   Fragment,
   useLayoutEffect,
@@ -81,7 +82,9 @@ export default function MenuSheet({
       setNavigation({ path: [...navigation.path, item.id], focus: '' });
       return;
     }
-    onClose(true);
+    // The page is inert until the sheet is gone, and a phone opens its keyboard
+    // only for a focus inside the tap. So the sheet closes before the action.
+    flushSync(() => onClose(true));
     item.onSelect?.();
   };
   const pointer = () => setShowFocus(false);
