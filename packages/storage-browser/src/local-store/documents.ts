@@ -48,7 +48,6 @@ import {
   partitionRange,
   type DocumentRow,
   type DocumentUpdateRow,
-  type DraftRow,
   type SnapshotItemRow,
   type Tables,
 } from '../database.ts';
@@ -178,29 +177,6 @@ export async function readDocumentRow(
   const row = await readStoredDocumentRow(tables, key);
   return foldDocumentRow(key, row, await pendingDocumentUpdates(tables, key));
 }
-
-/**
- * Whether a draft can hold words that no save carried. An earlier release put
- * the words of a draft in the version of a new name, also when the document
- * lacked them, and the save of a name carries no words. So the text of that
- * version is no proof that the server has the words. `held` is the text of the
- * document.
- */
-export const isBeyondDocument = (draft: DraftRow, held: string): boolean =>
-  !draft.deleted &&
-  draft.documentVector == null &&
-  draft.lastCheckpointId !== null &&
-  !held.includes(draft.text);
-
-/** `isBeyondDocument` with the document as this device stores it. */
-export const isDraftUnproven =
-  (tables: Tables) =>
-  async (draft: DraftRow): Promise<boolean> => {
-    // Few drafts name no document state, so most ask for no document.
-    if (!isBeyondDocument(draft, '')) return false;
-    const row = await readDocumentRow(tables, draft);
-    return row !== null && isBeyondDocument(draft, readDocumentText(row.bytes));
-  };
 
 /** Joins a stored document and updates from the same read transaction. */
 export function foldDocumentRow(

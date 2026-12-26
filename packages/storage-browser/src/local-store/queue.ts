@@ -33,11 +33,11 @@ import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
-  isDraftUnproven,
   readStoredDocumentRow,
   type DocumentKey,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
+import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
@@ -306,7 +306,7 @@ const settleDrafts = async (
   )
     await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
   if (isRead && before?.localHeadRevisionId === revisionId) {
-    await dropSavedDrafts(ctx, checkpoint, isDraftUnproven(ctx.tables));
+    await dropSavedDrafts(ctx, checkpoint);
     // A draft that only carried the name of the save takes the one of the server.
     for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
       if (draft.path === checkpoint.path && draft.path !== after.path)
@@ -467,8 +467,14 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     }
     const newest = new Map<string, CheckpointRow>();
     for (const row of rows) {
-      const checkpoint = validateCheckpoint(row);
-      if (!accepted.has(checkpoint.revisionId)) continue;
+      const stored = validateCheckpoint(row);
+      if (!accepted.has(stored.revisionId)) continue;
+      const checkpoint = await provenVersion(
+        ctx,
+        await acceptedFileOf(ctx, accountId, workspaceId, stored.fileId),
+        stored,
+        entry.input,
+      );
       await tables.checkpoints.put(acceptedRow(result, checkpoint));
       const seen = newest.get(checkpoint.fileId);
       if (seen === undefined || checkpoint.sequence > seen.sequence)

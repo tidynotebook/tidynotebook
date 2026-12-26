@@ -37,12 +37,12 @@ import {
 import {
   canHoldUnversionedWork,
   coverageAfter,
-  isBeyondDocument,
   pendingDocumentUpdates,
   readDocumentRow,
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
+import { proveWaitingVersion } from './new-names.ts';
 import { queueRowsOf } from './parked.ts';
 import {
   bodyOfDigest,
@@ -207,15 +207,11 @@ export async function draftWords(
 ): Promise<DraftWords> {
   const held = row === null ? null : documentStateVector(row.bytes);
   const accepted = row === null ? null : coverageAfter(row, []);
-  const text = row === null ? null : readDocumentText(row.bytes);
   const outside: string[] = [];
   let areInDocument = false;
   for (const draft of drafts) {
-    if (
-      !(await draftHoldsWork(ctx, draft, file)) &&
-      (text === null || !isBeyondDocument(draft, text))
-    )
-      continue;
+    await proveWaitingVersion(ctx, file, draft.lastCheckpointId);
+    if (!(await draftHoldsWork(ctx, draft, file))) continue;
     const vector = draft.documentVector ?? null;
     if (
       held === null ||
