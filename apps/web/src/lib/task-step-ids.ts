@@ -33,6 +33,13 @@ type Operation = (before: KnownDescription) => KnownDescription & StepChange;
 const changedStep = (words: string | null) =>
   `${words ? `The step "${words}"` : 'A step with no words'} changed or is gone`;
 
+/** How many steps have the words of the first step in `text`. */
+export function countSteps(description: string, text: string): number {
+  const [first] = taskSteps(addSteps('', text).description);
+  return taskSteps(description).filter((step) => step.text === first?.text)
+    .length;
+}
+
 export const stepOf = ({ description, ids }: KnownDescription, id: number) => {
   const line = ids.indexOf(id);
   return line < 0
@@ -165,10 +172,16 @@ export function createStepIds() {
               message: `${changedStep(text)}, so nothing was saved.`,
             };
       },
-    /** Adds a step for each line. */
+    /**
+     * Adds a step for each line. An add that a page did not see the end of
+     * gives `known`: how many steps had the words of the first line before it.
+     * With more of them now, the add is already in the description.
+     */
     add:
-      (text: string): Operation =>
+      (text: string, known?: number): Operation =>
       (before) =>
-        splice(before, addSteps(before.description, text)),
+        known !== undefined && countSteps(before.description, text) > known
+          ? before
+          : splice(before, addSteps(before.description, text)),
   };
 }

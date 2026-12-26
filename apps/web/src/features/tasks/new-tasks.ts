@@ -25,7 +25,7 @@ export type SavingPage = Pick<TaskListModel, 'accountId' | 'workspaceId'> & {
     'zone' | 'zoneOf' | 'lastRead' | 'role'
   >;
   readonly selection: Pick<TaskListModel['selection'], 'show'>;
-  readonly add: Pick<TaskListModel['add'], 'open' | 'early' | 'send'>;
+  readonly add: Pick<TaskListModel['add'], 'open' | 'caret' | 'send'>;
   readonly commands: Pick<TaskListModel['commands'], 'create'>;
 };
 
@@ -33,7 +33,14 @@ export type SavingPage = Pick<TaskListModel, 'accountId' | 'workspaceId'> & {
 export type LivePage = RefObject<SavingPage | null>;
 
 /** The person, the device and the zone, or `null` while no store is open. */
-export function editorBase({ accountId, view }: TaskListModel) {
+export function editorBase({
+  accountId,
+  view,
+}: Pick<TaskListModel, 'accountId'> & {
+  readonly view: Pick<TaskListModel['view'], 'account' | 'zone'> & {
+    readonly store: { readonly deviceId: string } | null | undefined;
+  };
+}) {
   return (
     view.store && {
       accountId,
@@ -86,9 +93,15 @@ export function saveTask(
   live: LivePage,
   target: string,
   body: CreateTaskInput,
-  task: UnsavedTask,
+  words: UnsavedTask,
   saved: (() => void) | undefined,
 ): void {
+  const task = {
+    ...words,
+    id: body.id,
+    ...(target !== words.workspaceId && { target }),
+  };
+  settleTask(words);
   holdTask(task);
   const turn: Promise<void> = last.then(async () => {
     let role: Role;
@@ -106,7 +119,7 @@ export function saveTask(
       holdTask(failed);
       // Only the full editor has the message beside the field.
       const { add, view } = live.current ?? {};
-      if (add?.open && add.early && view?.role !== 'viewer')
+      if (add?.open && add.caret && view?.role !== 'viewer')
         add.send({ type: 'failed', task: failed });
       else strandTask(failed);
       return;
@@ -121,20 +134,22 @@ export function saveTask(
 
 /** Saves the lines that ended before the full editor was there. */
 export function saveLines(
-  page: TaskListModel,
+  page: SavingPage &
+    Pick<TaskListModel, 'directory'> &
+    Parameters<typeof editorBase>[0],
   live: LivePage,
   lines: readonly WaitingLine[],
 ): void {
   const { directory, workspaceId } = page;
   const base = editorBase(page);
   if (!base) return;
-  const people = directory.get(workspaceId);
   for (const task of lines) {
-    const { line, description, ended } = task;
+    const { line, description, ended, target = workspaceId } = task;
+    const people = directory.get(target);
     saveTask(
       page,
       live,
-      workspaceId,
+      target,
       lineTask(
         { line, description, instant: ended.instant, day: ended.day },
         {

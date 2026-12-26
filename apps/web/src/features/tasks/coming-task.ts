@@ -3,11 +3,11 @@
  * The next add line gets the ones that no page took.
  */
 import {
+  areTasksKept,
   dropStrandedTasks,
   isTaskPlace,
   strandTask,
   strandedTasks,
-  unsavedTasksWait,
   type TaskPlace,
 } from './unsaved-tasks.ts';
 
@@ -69,9 +69,9 @@ const comesTo = (place: TaskPlace): boolean =>
 export const isTaskComing = (place: TaskPlace): boolean =>
   comesTo(place) || strandedText(place).length > 0;
 
-/** Whether words of tasks wait that no store holds. */
+/** Whether words of tasks wait that this device does not keep. */
 export const taskWordsWait = (): boolean =>
-  unsavedTasksWait() || !!coming?.text().trim();
+  !areTasksKept() || !!coming?.text().trim();
 
 /** Takes the words. A field with words of its own takes no stranded ones. */
 export async function takeComingTask(

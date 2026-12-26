@@ -37,6 +37,7 @@ const waiting: readonly AccountRecord[] = [
   'returned-notes',
   'returned-tasks',
   'returned-words',
+  'task-words',
 ];
 
 /** Whether a record stays for the next sign-in of its account. */

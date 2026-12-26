@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { Task } from '@tidynotebook/core';
 import { linkedTextParts } from '@tidynotebook/markdown';
 import {
@@ -21,6 +22,9 @@ import {
   taskMarkClassName,
   taskStepClassNames,
 } from '@tidynotebook/ui';
+import { onPageHidden } from '../../lib/page-hidden.ts';
+import { findClosedTabs } from '../../lib/task-words.ts';
+import { createStepWords, type StepWordsKept } from './kept-steps.ts';
 import { savesOnLeave } from '../../pwa/input-hold.ts';
 import {
   createStepList,
@@ -164,10 +168,12 @@ function Step({
 function AddStep({
   workspaceId,
   list,
+  kept,
   field,
 }: {
   workspaceId: string;
   list: StepList;
+  kept: StepWordsKept;
   field: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const [text, setText] = useState('');
@@ -181,6 +187,28 @@ function AddStep({
     if (!isKept.current) void add();
   });
   useEffect(() => () => closed(), []);
+  useEffect(() => list.typeNew(text), [list, text]);
+  const hidden = useEffectEvent(() => {
+    list.leaveAll();
+    if (!text.trim()) return;
+    void add();
+    // The page can hide and close in one task. The next call sees no text.
+    flushSync(() => setText(''));
+  });
+  useEffect(() => onPageHidden(() => hidden()), []);
+  // A page that ended can leave words that it did not save.
+  useEffect(() => {
+    let live = true;
+    void findClosedTabs().then(async () => {
+      const typed = live && kept.find();
+      if (!typed) return;
+      const failed = await list.restore(typed);
+      if (failed) setText((now) => now || failed);
+    });
+    return () => {
+      live = false;
+    };
+  }, [list, kept]);
   useKeptWords(workspaceId, async () => {
     isKept.current = true;
     setText('');
@@ -259,16 +287,21 @@ function holdRows(list: StepList) {
 
 /** The words of a description and its steps, which the person can check off. */
 export function TaskDescription({
+  accountId,
   task,
   change,
 }: {
+  accountId: string;
   task: Pick<Task, 'id' | 'workspaceId' | 'description'>;
   /** Saves a change of the steps, or `undefined` for a reader. */
   change: ChangeDescription | undefined;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { description } = task;
-  const [list] = useState(() => createStepList(description));
+  const [{ kept, list }] = useState(() => {
+    const kept = createStepWords(accountId, task);
+    return { kept, list: createStepList(description, kept.write) };
+  });
   const blocks = useSyncExternalStore(list.subscribe, list.view);
   useLayoutEffect(() => {
     list.update(description, change);
@@ -307,7 +340,12 @@ export function TaskDescription({
         ),
       )}
       {change && (
-        <AddStep workspaceId={task.workspaceId} list={list} field={field} />
+        <AddStep
+          workspaceId={task.workspaceId}
+          list={list}
+          kept={kept}
+          field={field}
+        />
       )}
     </Stack>
   );

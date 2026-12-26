@@ -30,6 +30,7 @@ export const accountRecords = [
   'returned-words',
   'second-day-notes',
   'setup-hint',
+  'task-words',
   'templates',
   'workspace',
   'workspaces',
