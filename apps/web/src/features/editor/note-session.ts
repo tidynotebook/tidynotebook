@@ -118,6 +118,29 @@ async function keepDraftNow(
     );
 }
 
+/**
+ * Writes the draft of a page that can close, and then a version. When the page
+ * stays, a draft alone does not go to the server.
+ */
+async function keepWorkNow(
+  work: NoteWork,
+  versions: NoteVersions,
+): Promise<void> {
+  await keepDraftNow(work, versions);
+  await versions.checkpoint();
+  await versions.ended();
+}
+
+/** As above, but the page waits only for the draft of an unchanged note. */
+async function handOffNow(
+  work: NoteWork,
+  versions: NoteVersions,
+  identity: () => string | null,
+): Promise<void> {
+  await flushUnchangedDraft(identity, () => keepDraftNow(work, versions));
+  void versions.checkpoint();
+}
+
 /** Writes the last words and lets the next open of the note wait for them. */
 function handOverNow(
   source: NoteSource,
@@ -259,8 +282,6 @@ export function createNoteSession<Token>({
     versions.flush();
   };
 
-  const keepDraft = () => keepDraftNow(work, versions);
-
   return {
     name,
     facts,
@@ -311,15 +332,13 @@ export function createNoteSession<Token>({
      * each one reads it.
      */
     open: () => document.open(versions.resume, flush, versions.ended),
-    keepDraft,
+    keepWork: () => keepWorkNow(work, versions),
     /** Keeps the draft, and refuses when the note changes while it waits. */
-    keepDraftForHandoff: (): Promise<void> =>
-      flushUnchangedDraft(
-        () =>
-          document.released()
-            ? null
-            : `${latest().workingCopyId}:${String(note.sequence.current)}`,
-        keepDraft,
+    keepDraftForHandoff: () =>
+      handOffNow(work, versions, () =>
+        document.released()
+          ? null
+          : `${latest().workingCopyId}:${String(note.sequence.current)}`,
       ),
   };
 }
