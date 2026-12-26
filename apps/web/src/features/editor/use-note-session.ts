@@ -121,7 +121,7 @@ export function useNoteSaving(
   readOnly: boolean,
 ): void {
   useRegisterNoteDraftFlush({
-    flushDraft: session.keepDraft,
+    flushDraft: session.keepWork,
     flushDraftForHandoff: session.keepDraftForHandoff,
   });
 

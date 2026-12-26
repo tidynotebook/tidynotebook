@@ -1221,7 +1221,61 @@ await test('a full device blocks a reload, and a stale refusal does not', async 
   await clock.pass(2620);
   assert.equal(session.facts.storageError.get(), 'quota');
   assert.equal(page.reloadBlocked, true);
-  await assert.rejects(session.keepDraft());
+  await assert.rejects(session.keepWork());
+});
+
+for (const kind of ['keepWork', 'keepDraftForHandoff'] as const) {
+  await test(`${kind} gives the words of a page that stays one version`, async () => {
+    const { type, session, log, versions, clock } = openNote();
+    type('Text a');
+    await session[kind]();
+    await settle();
+    assert.deepEqual(log, ['append', 'draft Text a', 'version Text a']);
+    assert.equal(session.unwritten(), false);
+    await clock.pass(20_000);
+    await session[kind]();
+    assert.equal(versions.length, 1);
+    type('Text ab');
+    await clock.pass(5000);
+    assert.equal(versions.length, 2);
+  });
+
+  await test(`${kind} gives no version to a note in Trash or without the right to write`, async () => {
+    const trashed = openNote();
+    trashed.type('Text a');
+    await trashed.session.trash();
+    const reader = openNote({ input: { readOnly: true } });
+    for (const { session, versions, clock } of [trashed, reader]) {
+      const before = versions.length;
+      await session[kind]().catch(() => {});
+      await clock.pass(5000);
+      assert.equal(versions.length, before);
+    }
+  });
+
+  await test(`${kind} writes nothing after the data of the note left`, async () => {
+    const { type, session, tell, log, clock } = openNote();
+    session.reads.mount();
+    await settle();
+    type('Text a');
+    await tell('reset');
+    log.length = 0;
+    await assert.rejects(session[kind]());
+    await clock.pass(5000);
+    assert.deepEqual(log, []);
+  });
+}
+
+await test('a version that fails after the draft does not stop an update', async () => {
+  const { type, session, drafts, page } = openNote({
+    store: {
+      checkpoint: () => Promise.reject(new LocalStorageError('quota', 'full')),
+    },
+  });
+  type('Text a');
+  await session.keepWork();
+  assert.equal(drafts.at(-1)?.text, 'Text a');
+  assert.equal(page.reloadBlocked, false);
 });
 
 await test('a new generation opens the note again only when nothing is typed', async () => {
