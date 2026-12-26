@@ -12,7 +12,6 @@ import {
   WrapText,
   buttonClassName,
   CopyIcon,
-  Dialog,
   DialogBody,
   DialogFooter,
   LoadingState,
@@ -50,7 +49,6 @@ import {
   useRef,
   useEffect,
   useState,
-  type ComponentProps,
   type ReactNode,
 } from 'react';
 import {
@@ -74,6 +72,7 @@ import {
 
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
+import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   SettingRow,
@@ -83,6 +82,8 @@ import {
   SettingSwitchRow,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
+import { AccountQuestion, RoleDialog } from './account-dialogs.tsx';
+import { ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { relativeTime } from '../../lib/relative-time.ts';
 import {
@@ -92,12 +93,13 @@ import {
 import { useNow } from '../../shell/now.ts';
 import {
   accountActionLabel,
-  accountActionNotice,
+  accountUpdateNotice,
   accountActions,
   accountName,
   roleWord,
   enabledAdministrators,
   invitationFacts,
+  lifetimeWords,
   missingPartsOf,
   openRegistrationMissingText,
   registrationPolicyLocked,
@@ -119,11 +121,6 @@ import {
 } from '../../lib/reports.ts';
 
 export type AdministrationPage = 'accounts' | 'mail' | 'legal' | 'reports';
-
-function AdminDialog(props: ComponentProps<typeof Dialog>): ReactNode {
-  const phone = usePhoneSettings();
-  return phone ? <SettingsDialog {...props} /> : <Dialog {...props} />;
-}
 
 function AdminGroup({
   title,
@@ -173,12 +170,36 @@ type OpenDialog =
   | { readonly kind: 'invite' }
   | { readonly kind: 'controls'; readonly account: AccountSummary }
   | { readonly kind: 'remove'; readonly account: AccountSummary }
-  | { readonly kind: 'role'; readonly account: AccountSummary }
+  | {
+      readonly kind: 'role';
+      readonly account: AccountSummary;
+      readonly role: AccountSummary['installationRole'];
+    }
   | {
       readonly kind: 'state';
       readonly account: AccountSummary;
       readonly action: 'disable' | 'enable';
     };
+
+/** The dialog that a change of an account opens first. */
+function questionOf(
+  account: AccountSummary,
+  action: AccountAction,
+): OpenDialog {
+  switch (action) {
+    case 'change-controls':
+      return { kind: 'controls', account };
+    case 'remove':
+      return { kind: 'remove', account };
+    case 'make-administrator':
+      return { kind: 'role', account, role: 'administrator' };
+    case 'make-member':
+      return { kind: 'role', account, role: 'member' };
+    case 'disable':
+    case 'enable':
+      return { kind: 'state', account, action };
+  }
+}
 
 /** Administration is available only inside an administrator's Settings. */
 export function AdministrationSettings({
@@ -308,28 +329,18 @@ function AccountsPage({
     );
   };
 
-  const runAction = (account: AccountSummary, action: AccountAction): void => {
-    const name = accountName(account);
-    if (action === 'change-controls') {
-      setFailure('');
-      setDialog({ kind: 'controls', account });
-      return;
-    }
-    if (action === 'remove') {
-      setDialog({ kind: 'remove', account });
-      return;
-    }
-    const body =
-      action === 'make-administrator'
-        ? { installationRole: 'administrator' as const }
-        : action === 'make-member'
-          ? { installationRole: 'member' as const }
-          : action === 'disable'
-            ? { state: 'disabled' as const }
-            : { state: 'enabled' as const };
+  const ask = (next: OpenDialog): void => {
+    setFailure('');
+    setDialog(next);
+  };
+
+  const update = (
+    account: AccountSummary,
+    body: Parameters<typeof accountUpdateNotice>[0],
+  ): void => {
     change(
       () => updateAccount({ path: { accountId: account.accountId }, body }),
-      accountActionNotice(action, name),
+      accountUpdateNotice(body, accountName(account)),
     );
   };
 
@@ -348,8 +359,8 @@ function AccountsPage({
       fill={page === 'mail'}
       className={page === 'mail' ? 'overflow-hidden' : undefined}
     >
-      {notice === '' ? null : <Notice tone="success" message={notice} />}
-      {failure === '' ? null : <Notice tone="problem" message={failure} />}
+      <ListResult tone="success" message={notice} />
+      <ListResult tone="problem" message={failure} />
       {state.kind === 'loading' ? (
         <LoadingState
           shape="list"
@@ -480,6 +491,9 @@ function AccountsPage({
                           {account.state === 'disabled' ? (
                             <Badge>Disabled</Badge>
                           ) : null}
+                          {account.controls.standing === 'locked' ? (
+                            <Badge>Locked</Badge>
+                          ) : null}
                         </Inline>
                       ),
                       help: (
@@ -530,7 +544,7 @@ function AccountsPage({
                               label: accountActionLabel(action),
                               danger: action === 'remove',
                               disabled: busy,
-                              onSelect: () => runAction(account, action),
+                              onSelect: () => ask(questionOf(account, action)),
                             }))}
                           />
                         }
@@ -651,15 +665,21 @@ function AccountsPage({
                   label="Role"
                   help=""
                   value={roleWord(selected.installationRole)}
-                  onClick={() => setDialog({ kind: 'role', account: selected })}
+                  onClick={() =>
+                    ask({
+                      kind: 'role',
+                      account: selected,
+                      role: selected.installationRole,
+                    })
+                  }
                 />
                 <SettingChoiceRow
                   label="Limits and access"
                   help={`${storageLine(selected.storage)} · Teams ${selected.controls.features.teams ? 'on' : 'off'}`}
-                  value=""
-                  onClick={() =>
-                    setDialog({ kind: 'controls', account: selected })
+                  value={
+                    selected.controls.standing === 'locked' ? 'Locked' : ''
                   }
+                  onClick={() => ask({ kind: 'controls', account: selected })}
                 />
                 <SettingRow
                   label="Last active"
@@ -691,13 +711,7 @@ function AccountsPage({
                             ? 'The person cannot sign in. You can enable the account again.'
                             : undefined
                       }
-                      onClick={() =>
-                        setDialog(
-                          action === 'remove'
-                            ? { kind: 'remove', account: selected }
-                            : { kind: 'state', account: selected, action },
-                        )
-                      }
+                      onClick={() => ask(questionOf(selected, action))}
                     />
                   ))}
               </AdminGroup>
@@ -737,86 +751,54 @@ function AccountsPage({
       {dialog.kind === 'role' && state.kind === 'ready' ? (
         <RoleDialog
           account={dialog.account}
+          asked={dialog.role}
           administrators={enabledAdministrators(state.accounts)}
           busy={busy}
           failure={failure}
           onClose={closeDialog}
-          onSave={(role) =>
-            change(
-              () =>
-                updateAccount({
-                  path: { accountId: dialog.account.accountId },
-                  body: { installationRole: role },
-                }),
-              'The role is changed.',
-            )
-          }
+          onSave={(role) => update(dialog.account, { installationRole: role })}
         />
       ) : null}
       {dialog.kind === 'state' ? (
-        <AdminDialog
-          open
+        <AccountQuestion
           title={`${dialog.action === 'disable' ? 'Disable' : 'Enable'} ${accountName(dialog.account)}?`}
-          titleId="account-state-title"
+          message={
+            dialog.action === 'disable'
+              ? 'The person is signed out and cannot sign in. You can enable the account again.'
+              : 'The person can sign in again.'
+          }
+          answer={
+            dialog.action === 'disable' ? 'Disable account' : 'Enable account'
+          }
+          busy={busy}
+          failure={failure}
           onClose={closeDialog}
-        >
-          <DialogBody>
-            <p className="m-0 text-body text-strong">
-              {dialog.action === 'disable'
-                ? 'The person is signed out and cannot sign in. You can enable the account again.'
-                : 'The person can sign in again.'}
-            </p>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="ghost" onClick={closeDialog}>
-              Cancel
-            </Button>
-            <Button
-              tone="danger"
-              disabled={busy}
-              onClick={() => runAction(dialog.account, dialog.action)}
-            >
-              {dialog.action === 'disable'
-                ? 'Disable account'
-                : 'Enable account'}
-            </Button>
-          </DialogFooter>
-        </AdminDialog>
+          onAnswer={() =>
+            update(dialog.account, {
+              state: dialog.action === 'disable' ? 'disabled' : 'enabled',
+            })
+          }
+        />
       ) : null}
       {dialog.kind === 'remove' ? (
-        <AdminDialog
-          open
+        <AccountQuestion
           title={`Delete ${accountName(dialog.account)}?`}
-          titleId="remove-account-title"
+          message="This deletes the account and every note in its workspaces for good. The person is signed out on every device."
+          answer="Delete account"
+          permanent
+          busy={busy}
+          failure={failure}
           onClose={closeDialog}
-        >
-          <DialogBody>
-            <p className="m-0 text-body text-strong">
-              This deletes the account and every note in its workspaces for
-              good. The person is signed out on every device.
-            </p>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="ghost" onClick={closeDialog}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() =>
-                change(
-                  () =>
-                    removeAccount({
-                      path: { accountId: dialog.account.accountId },
-                    }),
-                  `${accountName(dialog.account)} is deleted.`,
-                )
-              }
-            >
-              Delete account
-            </Button>
-          </DialogFooter>
-        </AdminDialog>
+          onAnswer={() =>
+            change(
+              () =>
+                removeAccount({
+                  path: { accountId: dialog.account.accountId },
+                }),
+              `${accountName(dialog.account)} is deleted.`,
+            )
+          }
+        />
       ) : null}
     </Stack>
   );
@@ -846,17 +828,18 @@ function InviteDialog({
     readonly link: string | null;
   } | null>(null);
   const [copied, setCopied] = useState(false);
-  const days = Math.round(lifetimeHours / 24);
-  const lifetime =
-    lifetimeHours % 24 === 0
-      ? `${String(days)} ${days === 1 ? 'day' : 'days'}`
-      : `${String(lifetimeHours)} ${lifetimeHours === 1 ? 'hour' : 'hours'}`;
+  const lifetime = lifetimeWords(lifetimeHours);
 
   const focusInvalid = useValidationFocus();
   const submit = (form: HTMLFormElement): void => {
     if (busy) return;
+    const problem = emailError(email);
+    setError(problem);
+    if (problem !== '') {
+      focusInvalid(form);
+      return;
+    }
     setBusy(true);
-    setError('');
     void createInvitation({ body: { email: email.trim() } }).then((result) => {
       setBusy(false);
       if (result.data === undefined) {
@@ -869,7 +852,7 @@ function InviteDialog({
   };
 
   return (
-    <AdminDialog
+    <SettingsDialog
       open
       title="Invite a person"
       titleId="invite-title"
@@ -879,6 +862,7 @@ function InviteDialog({
       {made === null ? (
         <Form
           regions
+          noValidate
           className="ui-dialog-form"
           onSubmit={(event): void => {
             event.preventDefault();
@@ -940,12 +924,8 @@ function InviteDialog({
                 onClick={() => {
                   if (made.link === null) return;
                   void navigator.clipboard.writeText(made.link).then(
-                    () => {
-                      setCopied(true);
-                    },
-                    () => {
-                      setCopied(false);
-                    },
+                    () => setCopied(true),
+                    () => setCopied(false),
                   );
                 }}
               >
@@ -956,7 +936,7 @@ function InviteDialog({
           </DialogFooter>
         </>
       )}
-    </AdminDialog>
+    </SettingsDialog>
   );
 }
 
@@ -994,7 +974,7 @@ function ControlsDialog({
   };
   const administrator = account.installationRole === 'administrator';
   return (
-    <AdminDialog
+    <SettingsDialog
       open
       title="Change limits and access"
       titleId="controls-title"
@@ -1127,79 +1107,6 @@ function ControlsDialog({
           </Button>
         </DialogFooter>
       </Form>
-    </AdminDialog>
-  );
-}
-
-function RoleDialog({
-  account,
-  administrators,
-  busy,
-  failure,
-  onClose,
-  onSave,
-}: {
-  readonly account: AccountSummary;
-  readonly administrators: number;
-  readonly busy: boolean;
-  readonly failure: string;
-  readonly onClose: () => void;
-  readonly onSave: (role: 'administrator' | 'member') => void;
-}): ReactNode {
-  const [role, setRole] = useState(account.installationRole);
-  const actions = accountActions(account, administrators);
-  return (
-    <AdminDialog
-      open
-      title="Role"
-      titleId="account-role-title"
-      onClose={onClose}
-    >
-      <Form
-        regions
-        className="ui-dialog-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave(role);
-        }}
-      >
-        <DialogBody>
-          <SelectField
-            id="account-role"
-            label="Role"
-            value={role}
-            options={[
-              {
-                value: account.installationRole,
-                label: roleWord(account.installationRole),
-              },
-              ...(account.installationRole === 'member' &&
-              actions.includes('make-administrator')
-                ? [{ value: 'administrator', label: 'Administrator' }]
-                : []),
-              ...(account.installationRole === 'administrator' &&
-              actions.includes('make-member')
-                ? [{ value: 'member', label: 'Member' }]
-                : []),
-            ]}
-            onChange={(value) =>
-              setRole(value === 'administrator' ? 'administrator' : 'member')
-            }
-          />
-          {failure === '' ? null : <Notice tone="problem" message={failure} />}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={busy || role === account.installationRole}
-          >
-            Save
-          </Button>
-        </DialogFooter>
-      </Form>
-    </AdminDialog>
+    </SettingsDialog>
   );
 }

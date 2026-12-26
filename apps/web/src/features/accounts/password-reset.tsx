@@ -33,6 +33,7 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { resetTokenOf } from '../../lib/accounts.ts';
 import { forgotPasswordRoute } from '../../lib/account-routes.ts';
+import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
@@ -62,7 +63,9 @@ function ForgotPasswordForm({
 }: {
   readonly documents: LegalDocuments | null;
 }): ReactNode {
+  const focusInvalid = useAuthValidationFocus();
   const [email, setEmail] = useState('');
+  const [addressError, setAddressError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -116,15 +119,20 @@ function ForgotPasswordForm({
       }
     >
       <Form
+        noValidate
         gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {
           event.preventDefault();
-          void submit();
+          const problem = emailError(email);
+          setAddressError(problem);
+          if (problem === '') void submit();
+          else focusInvalid(event.currentTarget);
         }}
       >
         <Stack gap={3}>
           <TextField
             id="forgot-email"
+            error={addressError}
             label="Email address"
             value={email}
             inputType="email"
@@ -150,6 +158,12 @@ function ForgotPasswordForm({
     </AuthFrame>
   );
 }
+
+const beforeReset =
+  'Choose a new password for your account. Every device then signs out. If your account has a password now, its API keys and connected apps stop working too.';
+
+const afterReset =
+  'Every device is signed out. If your account had a password before, its API keys and connected apps stopped working too. Sign in with your new password.';
 
 function ExpiredLink({ title }: { readonly title: string }): ReactNode {
   return (
@@ -234,16 +248,7 @@ export function ResetPasswordPage(): ReactNode {
 
   if (done)
     return (
-      <AuthFrame
-        followsForm
-        title={title}
-        description={
-          <>
-            Every device that was signed in is signed out. Sign in with your new
-            password.
-          </>
-        }
-      >
+      <AuthFrame followsForm title={title} description={afterReset}>
         <Link
           className={buttonClassName({ variant: 'primary' })}
           to="/login"
@@ -265,16 +270,7 @@ export function ResetPasswordPage(): ReactNode {
   if (expired) return <ExpiredLink title={title} />;
 
   return (
-    <AuthFrame
-      title={title}
-      description={
-        <>
-          {' '}
-          Choose a new password for your account. Every device that is signed in
-          then signs out.{' '}
-        </>
-      }
-    >
+    <AuthFrame title={title} description={beforeReset}>
       <Form
         gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {

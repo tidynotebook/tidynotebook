@@ -67,6 +67,7 @@ export type ProblemCode =
   | 'last_administrator'
   | 'collaboration_off'
   | 'invitation_invalid'
+  | 'invitation_used'
   | 'account_exists'
   | 'open_registration_unavailable'
   | 'password_breached'
@@ -173,6 +174,7 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
     'The installation keeps at least one enabled administrator.',
   collaboration_off: workspaceInvitationsOffTitle,
   invitation_invalid: 'This invitation is not valid.',
+  invitation_used: 'This invitation was used already.',
   account_exists: 'An account already signs in with this address.',
   open_registration_unavailable:
     'The installation lacks a part that open registration needs.',

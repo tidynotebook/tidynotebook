@@ -112,6 +112,7 @@ await test('only the known files write in a store of the browser', async () => {
       'src/features/setup-hints/setup-hint.tsx',
       'src/lib/account-records.ts',
       'src/lib/display-settings.ts',
+      'src/lib/exit-copies.ts',
       'src/lib/folder-lists.ts',
       'src/lib/kept-images.ts',
       'src/lib/kept-moves.ts',

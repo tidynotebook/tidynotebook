@@ -19,6 +19,7 @@ import { useState, type ReactNode } from 'react';
 import { removeOwnAccount } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 
+import { deletedAccount } from '../../app/kept-account.ts';
 import { problemMessage } from '../../app/problem-message.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { signOutRemovingWork } from '../../pwa/sign-out.ts';
@@ -60,6 +61,7 @@ export function RemoveOwnAccountDialog({
       focusInvalid(form);
       return;
     }
+    deletedAccount.isLast = true;
     try {
       await signOutRemovingWork(store, accountId);
     } catch {

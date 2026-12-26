@@ -21,6 +21,7 @@ import {
   pwnedRangeQuery,
   type AuthHandle,
 } from '../auth/better-auth.ts';
+import { replacePassword } from '../auth/reset-links.ts';
 import { assertNewPassword, readArgument, readSecret } from './prompt.ts';
 
 /** What the recovery command changed. */
@@ -79,12 +80,12 @@ export async function recoverAccount(
       throw new Error(
         'Tidy Notebook: that account has no local password. It signs in through the configured provider.',
       );
-    await context.internalAdapter.updatePassword(
+    // A stolen session must not survive a recovery.
+    await replacePassword(
+      auth.auth,
       found.user.id,
       await context.password.hash(input.password),
     );
-    // A stolen session must not survive a recovery.
-    await context.internalAdapter.deleteUserSessions(found.user.id);
     const accountId = await identity.accountOf(found.user.id);
     if (accountId !== null)
       await identity.recordAccountAudit(accountId, 'account.recover');

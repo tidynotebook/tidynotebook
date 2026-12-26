@@ -32,6 +32,7 @@ const storeOf = (disabledFeatures: () => Promise<DisabledFeatures>) => ({
   register: ({ ground }: RegistrationRequest) =>
     Promise.resolve<string | null>(ground.kind),
   invitationAddress: () => Promise.resolve(null),
+  invitationUsed: () => Promise.resolve(false),
 });
 
 await test('a switch turns off what the environment permits, and nothing more', async () => {

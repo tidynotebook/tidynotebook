@@ -23,7 +23,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "File",
-      "size": 868
+      "size": 866
     },
     {
       "rule": "max-lines-per-function",
@@ -119,7 +119,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 828
+      "size": 826
     },
     {
       "rule": "max-lines-per-function",
@@ -361,19 +361,19 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `AccountsPage`",
-      "size": 35
+      "size": 34
     },
     {
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "File",
-      "size": 1144
+      "size": 1050
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `AccountsPage`",
-      "size": 617
+      "size": 577
     },
     {
       "rule": "max-lines-per-function",
@@ -396,13 +396,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `LegalDocumentEditor`",
-      "size": 241
+      "size": 233
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
-      "size": 267
+      "size": 255
     },
     {
       "rule": "max-lines-per-function",
@@ -596,7 +596,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 201
+      "size": 196
     },
     {
       "rule": "complexity",
@@ -835,7 +835,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 307
+      "size": 192
     },
     {
       "rule": "max-lines-per-function",

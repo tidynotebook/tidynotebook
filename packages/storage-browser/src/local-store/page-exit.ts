@@ -7,6 +7,7 @@
  */
 import type { LocalStore } from '@tidynotebook/sync';
 import { guard, type DocumentUpdateRow } from '../database.ts';
+import { createExitCopyWriter, type ExitCopies } from './exit-copies.ts';
 import type { LocalStoreContext } from './shared.ts';
 
 type PageExitContext = Pick<
@@ -38,16 +39,29 @@ function commitUpdates(
 export function createKeepNoteWork(
   ctx: PageExitContext,
   abortAll: () => void,
+  copies: ExitCopies,
 ): LocalStore['keepNoteWork'] {
   const { serverOrigin, newId, publish } = ctx;
+  const writeCopy = createExitCopyWriter(copies, newId);
   strays()
     .then(({ removeStrayUpdates }) => removeStrayUpdates(ctx))
     .catch(() => {
       // The next open of the store tries again.
     });
-  return (accountId, workspaceId, fileId, epoch, updates, writer, pageEnds) =>
+  return (
+    accountId,
+    workspaceId,
+    fileId,
+    epoch,
+    updates,
+    writer,
+    pageEnds,
+    editor = {},
+  ) =>
     guard('keeping the work of a note', async () => {
       const key = { serverOrigin, accountId, workspaceId, fileId };
+      // The copy comes first, because it does not wait for the database.
+      const isKept = writeCopy({ ...key, epoch }, updates, editor);
       if (pageEnds) abortAll();
       const kept = commitUpdates(
         ctx,
@@ -55,6 +69,7 @@ export function createKeepNoteWork(
       );
       publish({ accountId, workspaceId, fileId, kind: 'document', writer });
       await kept;
+      isKept();
       await (await strays()).settleKeptWork(ctx, key, epoch);
     });
 }

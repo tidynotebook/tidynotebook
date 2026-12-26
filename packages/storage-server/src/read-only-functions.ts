@@ -28,6 +28,7 @@ export const readOnlyFunctions: ReadonlySet<string> = new Set([
   'notesapp_has_attachment_content_ref',
   'notesapp_installation_settings',
   'notesapp_invitation_address',
+  'notesapp_invitation_used',
   'notesapp_is_administrator',
   'notesapp_is_attachment_digest_used',
   'notesapp_is_member',

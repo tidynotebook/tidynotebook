@@ -358,9 +358,9 @@ export type HeldSaves = {
  * the sync feed.
  *
  * `last_administrator` refuses a change that leaves the installation with no
- * enabled administrator. `invitation_invalid` is the one refusal of an invitation:
- * an expired, a used, a revoked and an unknown token all take it, so the answer
- * states nothing about the invitation. `account_exists` refuses an invitation to an
+ * enabled administrator. `invitation_invalid` refuses an expired, a revoked and an
+ * unknown invitation alike, so the answer states nothing about the invitation.
+ * `invitation_used` refuses an invitation that an account used. `account_exists` refuses an invitation to an
  * address that already signs in. `open_registration_unavailable` refuses the open
  * policy while the installation lacks a part that the policy needs.
  * `password_breached` refuses a new password that the breach service lists.
@@ -445,6 +445,7 @@ export type DomainErrorCode =
   | 'member_limit'
   | 'collaboration_off'
   | 'invitation_invalid'
+  | 'invitation_used'
   | 'account_exists'
   | 'open_registration_unavailable'
   | 'password_breached'

@@ -15,6 +15,7 @@ import type {
 } from '@tidynotebook/sync';
 import { guard, partitionRange } from '../database.ts';
 import { validateRecovery } from '../migrations.ts';
+import type { CopyWaits } from './exit-copies.ts';
 import { accessCopies } from './recovery/access-copies.ts';
 import {
   clearAccountPartition,
@@ -32,10 +33,16 @@ export type RecoverySlice = Pick<
   | 'addRecovery'
   | 'removeRecovery'
   | 'clearPrivateData'
-  | 'clearIdleAccounts'
   | 'workspaceAccessCopies'
   | 'clearWorkspaceAccess'
->;
+> & {
+  /** `copyWaits` names the partitions whose last words must stay as well. */
+  readonly clearIdleAccounts: (
+    signedInAccountId: string | null,
+    stillSignedIn?: () => boolean,
+    copyWaits?: CopyWaits,
+  ) => Promise<readonly string[]>;
+};
 
 export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
   const { serverOrigin, db, tables, publish } = ctx;
@@ -161,10 +168,11 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
     async clearIdleAccounts(
       signedInAccountId: string | null,
       stillSignedIn?: () => boolean,
+      copyWaits?: CopyWaits,
     ): Promise<readonly string[]> {
       const outcome = await guard('clearing the data of absent accounts', () =>
         db.transaction('rw', privateTables(tables), async () =>
-          clearIdlePartitions(ctx, signedInAccountId, stillSignedIn),
+          clearIdlePartitions(ctx, signedInAccountId, stillSignedIn, copyWaits),
         ),
       );
       for (const { accountId, workspaceId } of outcome.cleared)

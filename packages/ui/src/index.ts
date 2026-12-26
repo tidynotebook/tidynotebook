@@ -365,6 +365,10 @@ export { textRoleClasses } from './typography.ts';
 
 export { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 export {
+  followSideSheetViewport,
+  revealFocusedField,
+} from './phone-sheet-viewport.ts';
+export {
   openOptionsSheet,
   type OptionsSheetEvents,
 } from './open-options-sheet.ts';

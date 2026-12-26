@@ -1544,6 +1544,11 @@ export type LocalStore = {
    * it. With `pageEnds` the store therefore aborts its transactions first. They
    * could not commit without the page. When the person stays, each of them fails
    * as `aborted`, and its owner tries again.
+   *
+   * The browser can drop the write all the same, so the store also copies the
+   * work outside of the database until the write arrives. An open editor whose
+   * `updates` always hold all of its work that no write confirmed gives itself
+   * as `editor`. The store then keeps only its newest copy.
    */
   keepNoteWork(
     accountId: string,
@@ -1553,6 +1558,7 @@ export type LocalStore = {
     updates: readonly Uint8Array[],
     writer: string,
     pageEnds: boolean,
+    editor?: object,
   ): Promise<void>;
 
   /**
@@ -1583,12 +1589,16 @@ export type LocalStore = {
    * Local note bodies with current drafts applied, or the leading drafts
    * alone. `fileIds` limits the read to those notes; a note of the list that
    * is not searchable, such as a deleted one, is not in the answer.
+   *
+   * A read of every body goes in parts, so a write can come between two of
+   * them. `signal` stops that read.
    */
   listSearchFiles(
     accountId: string,
     workspaceId: string,
     draftsOnly?: boolean,
     fileIds?: readonly string[],
+    signal?: AbortSignal,
   ): Promise<readonly LocalSearchFile[]>;
 
   /** Whether the content body of one digest is stored locally. */

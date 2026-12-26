@@ -36,6 +36,7 @@ import {
   planAnswer,
 } from './database-refusal.ts';
 import { importNoteRefusals } from './import-note-refusals.ts';
+import { invitationStatus, invitationTitles } from './invitation-problems.ts';
 import { noteStatus, noteTitles } from './note-problems.ts';
 import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
 import { documentStatus, documentTitles } from './document-refusal.ts';
@@ -399,8 +400,7 @@ const domainStatus: Readonly<
   managed_quota: { status: 413, code: 'managed_quota_exceeded' },
   last_administrator: { status: 409, code: 'last_administrator' },
   collaboration_off: { status: 403, code: 'collaboration_off' },
-  // An expired, used, revoked or unknown invitation returns the same code.
-  invitation_invalid: { status: 403, code: 'invitation_invalid' },
+  ...invitationStatus,
   account_exists: { status: 409, code: 'account_exists' },
   open_registration_unavailable: {
     status: 422,
@@ -408,7 +408,6 @@ const domainStatus: Readonly<
   },
   // The library answers the same refusal with 400, so the two read alike.
   password_breached: { status: 400, code: 'password_breached' },
-  registration_closed: { status: 403, code: 'registration_closed' },
   // The one refusal of a verification link. An expired, a replaced and an
   // unknown token all answer it, so the answer states nothing more.
   verification_invalid: { status: 403, code: 'verification_invalid' },
@@ -498,14 +497,12 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   last_administrator:
     'The change would leave the installation with no enabled administrator.',
   collaboration_off: workspaceInvitationsOffTitle,
-  invitation_invalid: 'This invitation is not valid. Ask for a new one.',
+  ...invitationTitles,
   account_exists: 'An account already signs in with this address.',
   open_registration_unavailable:
     'The installation lacks a part that open registration needs.',
   password_breached:
     'This password is in a list of leaked passwords. Choose another one.',
-  registration_closed:
-    'This installation takes new accounts by invitation. Ask an administrator for one.',
   verification_invalid:
     'This link is not valid any more. Sign up again to get a new link.',
   verification_password_required:
