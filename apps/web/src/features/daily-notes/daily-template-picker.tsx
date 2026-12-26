@@ -27,6 +27,7 @@ import type { DailyNoteSettings } from '@tidynotebook/core';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useFiles } from '../../shell/files-context.ts';
+import { useNow } from '../../shell/now.ts';
 import { readNoteText } from '../../shell/note-text.ts';
 import { templateChoices } from '../../lib/templates.ts';
 import {
@@ -114,7 +115,7 @@ function TemplateSelection({
     id: string;
     text: string | null;
   } | null>(null);
-  const [instant] = useState(() => new Date());
+  const instant = new Date(useNow());
   const folder =
     templates.settings.status === 'ready'
       ? templates.settings.settings.folder

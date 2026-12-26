@@ -1,6 +1,7 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, type KeyboardEvent } from 'react';
 import { floatingTimeAt, parseCalendarDate } from '@tidynotebook/core';
 import { ListRow, Picker, Stack } from '@tidynotebook/ui';
+import { useNow } from '../../shell/now.ts';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { dayLabel } from './date-labels.ts';
 import { canRemoveDate, quickDates } from './schedule.ts';
@@ -30,7 +31,7 @@ export function TaskDatePicker({
   choose: (date: string | null) => void;
 }) {
   const id = useId();
-  const [now] = useState(Date.now);
+  const now = useNow();
   const [task] = tasks;
   // The row is as wide as the page, so the picker opens at its actions, or at
   // the action for all picked rows.

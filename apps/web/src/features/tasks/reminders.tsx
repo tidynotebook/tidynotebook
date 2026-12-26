@@ -28,6 +28,7 @@ import {
   TextField,
   SelectField,
 } from '@tidynotebook/ui';
+import { useNow } from '../../shell/now.ts';
 import { dayLabel } from './date-labels.ts';
 import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 import { TaskFieldRow } from './task-choices.tsx';
@@ -261,7 +262,9 @@ function AddReminder({
   anchor: RefObject<HTMLButtonElement | null>;
 }) {
   const { due } = task;
-  const [now, setNow] = useState(Date.now);
+  const clock = useNow();
+  const [pressedAt, setPressedAt] = useState(0);
+  const now = Math.max(clock, pressedAt);
   const problemOf = (fields: NewReminder, at: number) =>
     reminderProblem({ ...fields, id: '' }, task, zone, at);
   const [kind, setKind] = useState(due?.time ? 'relative' : 'absolute');
@@ -294,9 +297,9 @@ function AddReminder({
   const problem = fields && problemOf(fields, now);
   async function add() {
     if (!fields || busy) return;
-    // The form can be open for a long time.
+    // The time can end after the last step of the clock.
     const pressed = Date.now();
-    setNow(pressed);
+    setPressedAt(pressed);
     if (problemOf(fields, pressed)) return;
     setBusy(true);
     try {
