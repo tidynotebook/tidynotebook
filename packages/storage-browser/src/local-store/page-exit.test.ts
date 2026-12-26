@@ -184,6 +184,20 @@ await test('a copy that no document can take goes', async (t) => {
   assert.equal((await next.readCachedNote(...note))?.text, 'Text');
 });
 
+await test('a copy that the document refuses does not take a good one with it', async (t) => {
+  const { kept, open, store, type, endPage } = await device(t);
+  const first = type('Text a');
+  await endPage([type('Text a b')]);
+  await endPage([first]);
+  type('Text a b c');
+  await endPage([type('Text a b c d')]);
+  assert.equal(kept.size, 3);
+  await store.close();
+  const next = await open();
+  assert.equal(kept.size, 0);
+  assert.equal((await next.readCachedNote(...note))?.text, 'Text a b');
+});
+
 await test('large work gets no copy', async (t) => {
   const { kept, store } = await device(t);
   const work = new Uint8Array(largestCopy + 1);

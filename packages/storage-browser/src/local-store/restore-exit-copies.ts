@@ -1,7 +1,6 @@
 /** Puts the copies of pages that ended into the database. */
 import {
   applyDocumentUpdate,
-  mergeDocumentUpdates,
   observedCovers,
   observeDocument,
 } from '@tidynotebook/note-document';
@@ -18,7 +17,7 @@ type RestoreContext = Pick<
 >;
 
 /** The updates of one copy, or none when it is damaged. */
-function updatesOf(value: string, updateId: string): DocumentUpdateRow[] {
+function updatesOf(value: string, newId: () => string): DocumentUpdateRow[] {
   try {
     const copy: unknown = JSON.parse(value);
     if (copy === null || typeof copy !== 'object' || !('updates' in copy))
@@ -28,7 +27,7 @@ function updatesOf(value: string, updateId: string): DocumentUpdateRow[] {
     return updates.map((bytes) =>
       validateDocumentUpdate({
         ...key,
-        updateId,
+        updateId: newId(),
         bytes: bytesOfBase64(String(bytes)),
       }),
     );
@@ -37,31 +36,47 @@ function updatesOf(value: string, updateId: string): DocumentUpdateRow[] {
   }
 }
 
-/** The updates of each note and generation as one. */
-function byNote(updates: readonly DocumentUpdateRow[]): DocumentUpdateRow[] {
+/** The updates of each note and generation, which can build on each other. */
+function byNote(updates: readonly DocumentUpdateRow[]): DocumentUpdateRow[][] {
   const notes = Map.groupBy(updates, (row) =>
     JSON.stringify([row.accountId, row.workspaceId, row.fileId, row.epoch]),
   );
-  return [...notes.values()].flatMap((rows) => {
-    const [first] = rows;
-    if (first === undefined) return [];
-    try {
-      const bytes = mergeDocumentUpdates(rows.map((row) => row.bytes));
-      return [{ ...first, bytes }];
-    } catch {
-      return rows;
-    }
-  });
+  return [...notes.values()];
 }
 
-/** Whether the document lacks a part of the work and can take it. */
-function lacksWork(document: Uint8Array, work: Uint8Array): boolean {
-  const joined = applyDocumentUpdate(document, work);
-  if (!joined.ok) return false;
-  return !observedCovers(
-    { epoch: 1, state: observeDocument(document) },
-    { epoch: 1, state: observeDocument(joined.value.document) },
+/** Whether `after` holds nothing that `before` lacks. */
+const isSame = (before: Uint8Array, after: Uint8Array): boolean =>
+  observedCovers(
+    { epoch: 1, state: observeDocument(before) },
+    { epoch: 1, state: observeDocument(after) },
   );
+
+/**
+ * The updates that the document lacks and can take. An update can build on a
+ * later one, because the settings keep no order, so each update that joins
+ * gives the refused ones another try.
+ */
+function missingFrom(
+  document: Uint8Array,
+  updates: readonly DocumentUpdateRow[],
+): readonly DocumentUpdateRow[] {
+  const missing: DocumentUpdateRow[] = [];
+  let current = document;
+  let waiting = updates;
+  for (;;) {
+    const refused: DocumentUpdateRow[] = [];
+    for (const update of waiting) {
+      const written = applyDocumentUpdate(current, update.bytes);
+      if (!written.ok) refused.push(update);
+      else if (!isSame(current, written.value.document)) {
+        missing.push(update);
+        current = written.value.document;
+      }
+    }
+    if (refused.length === 0 || refused.length === waiting.length)
+      return missing;
+    waiting = refused;
+  }
 }
 
 /**
@@ -77,8 +92,10 @@ export async function restoreExitCopies(
   const found = copies.all();
   if (found.length === 0) return;
   const works = byNote(
-    found.flatMap(({ value }) => updatesOf(value, newId())),
-  ).filter((work) => work.serverOrigin === serverOrigin);
+    found
+      .flatMap(({ value }) => updatesOf(value, newId))
+      .filter((work) => work.serverOrigin === serverOrigin),
+  );
   const written = await guard('keeping the last work of a page', () =>
     db.transaction(
       'rw',
@@ -86,12 +103,11 @@ export async function restoreExitCopies(
       async () => {
         const rows: DocumentUpdateRow[] = [];
         for (const work of works) {
-          const document = await readDocumentRow(tables, work);
-          if (
-            document?.epoch === work.epoch &&
-            lacksWork(document.bytes, work.bytes)
-          )
-            rows.push(work);
+          const [key] = work;
+          if (key === undefined) continue;
+          const document = await readDocumentRow(tables, key);
+          if (document?.epoch === key.epoch)
+            rows.push(...missingFrom(document.bytes, work));
         }
         await tables.documentUpdates.bulkPut(rows);
         return rows;
