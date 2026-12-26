@@ -17,6 +17,7 @@ export {
   type S3Timeouts,
 } from './s3-store/bucket.ts';
 export {
+  IncompleteListError,
   isRefusedObjectError,
   isTemporaryObjectError,
 } from './s3-store/errors.ts';
@@ -37,7 +38,6 @@ export {
   importAttemptPrefix,
   legacyStagingKey,
   probePrefix,
-  stagedAttachmentsPrefix,
   isObjectKey,
   stagingKey,
   stagingPrefix,

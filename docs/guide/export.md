@@ -232,7 +232,8 @@ If the download stops before the end, export again.
 
 The zip file has this text file only if the server cannot find some of your
 pictures. All your notes are in the zip file, and the text file has the paths of
-the pictures that are not. The app also tells you how many there are.
+the pictures that are not. The app also tells you how many there are. If you get
+more than one zip file, each one names only its own pictures.
 
 A device that showed such a picture before can still have it. Do not delete the
 data of the app on your devices, and tell the person who runs your server.

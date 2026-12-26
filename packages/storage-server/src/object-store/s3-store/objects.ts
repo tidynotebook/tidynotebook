@@ -11,7 +11,7 @@ import {
 } from '@aws-sdk/client-s3';
 import type { ObjectStore, StoredObject } from '../port.ts';
 import { checkedKey, checkedPrefix, type S3Bucket } from './bucket.ts';
-import { isMissing } from './errors.ts';
+import { IncompleteListError, isMissing } from './errors.ts';
 import { guardedBody } from './guarded-body.ts';
 
 /** The most keys that one call of DeleteObjects takes. */
@@ -40,8 +40,9 @@ export async function* objectsUnder(
           size: item.Size ?? 0,
           modifiedAt: item.LastModified ?? new Date(0),
         };
-    if (page.IsTruncated !== true || page.NextContinuationToken === undefined)
-      return;
+    if (page.IsTruncated !== true) return;
+    if (page.NextContinuationToken === undefined)
+      throw new IncompleteListError();
     token = page.NextContinuationToken;
   }
 }

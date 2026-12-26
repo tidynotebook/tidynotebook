@@ -1059,13 +1059,17 @@ await test('an answer that nobody can read keeps the import for a retry', async 
 });
 
 await test('an export without some pictures says how many, and what the file has', () => {
-  assert.equal(missingPicturesMessage(0), '');
+  assert.equal(missingPicturesMessage(0, false), '');
   assert.equal(
-    missingPicturesMessage(1),
+    missingPicturesMessage(1, false),
     '1 picture is not on the server. The zip file has all notes and the name of this picture.',
   );
   assert.equal(
-    missingPicturesMessage(3),
+    missingPicturesMessage(3, false),
     '3 pictures are not on the server. The zip file has all notes and a list of these pictures.',
+  );
+  assert.equal(
+    missingPicturesMessage(3, true),
+    '3 pictures are not on the server. This part has all its notes and a list of these pictures.',
   );
 });

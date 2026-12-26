@@ -90,6 +90,10 @@ export type ExportStopReason =
   | 'lease_lost'
   | 'unexpected';
 
+/** Why an export ran with no look at the pictures of the storage. */
+export type ExportUncheckedReason =
+  'refused' | 'incomplete_list' | 'time_limit';
+
 /** Fields accepted by each event. */
 export type LogEventFields = {
   readonly 'http.request.completed': {
@@ -186,10 +190,11 @@ export type LogEventFields = {
   /** An export left out this number of pictures that the server cannot find. */
   readonly 'export.incomplete': { readonly count: number };
   /**
-   * The storage refused to say which pictures it holds, so an export ran
-   * without that look. The key of the storage needs the permission to list.
+   * The storage did not say which pictures it holds, so an export ran without
+   * that look. The reason `refused` means that the key of the storage needs the
+   * permission to list.
    */
-  readonly 'export.unchecked': Readonly<Record<string, never>>;
+  readonly 'export.unchecked': { readonly reason: ExportUncheckedReason };
   /** One run of a maintenance job completed. It feeds the job metrics. */
   readonly 'maintenance.completed': {
     readonly job: MaintenanceJob;
@@ -445,7 +450,7 @@ export const logEventCatalog = {
   },
   'import.cleanup_failed': { level: 'warn', fields: ['step'] },
   'export.stopped': { level: 'error', fields: ['reason'] },
-  'export.unchecked': { level: 'warn', fields: [] },
+  'export.unchecked': { level: 'warn', fields: ['reason'] },
   'export.incomplete': { level: 'warn', fields: ['count'] },
   'notifications.health': {
     level: 'info',

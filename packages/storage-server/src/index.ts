@@ -91,6 +91,7 @@ export {
 } from './attachments.ts';
 export type {
   ArchivePlanRow,
+  UncheckedImages,
   AttachmentBytes,
   AttachmentStore,
 } from './attachments/port.ts';

@@ -9,6 +9,7 @@ import {
 type ExportStart = {
   readonly workspaceId: string;
   readonly missingPictures: number;
+  readonly isPart: boolean;
 };
 
 type ExportPart = {
@@ -42,7 +43,12 @@ export function useWorkspaceExport(workspaceId: string) {
       // Refused words need the person, and they must not hold the other notes.
       if (unsent !== null && unsent.reason !== 'refused') return;
       const { next, missingPictures } = await downloadAll(workspaceId, asked);
-      setStarted({ workspaceId, missingPictures });
+      const isFirst = asked === undefined || asked === 'start';
+      setStarted({
+        workspaceId,
+        missingPictures,
+        isPart: !isFirst || next !== null,
+      });
       if (asked !== undefined) setPart({ workspaceId, current: asked, next });
     } catch (failure: unknown) {
       setProblem(transferFailureMessage(failure));
@@ -57,7 +63,7 @@ export function useWorkspaceExport(workspaceId: string) {
     isExporting,
     help: exportHelp(own !== null, ownPart !== null),
     problems: [
-      missingPicturesMessage(own?.missingPictures ?? 0),
+      missingPicturesMessage(own?.missingPictures ?? 0, own?.isPart === true),
       problem,
     ].filter((message) => message !== ''),
     part: ownPart,

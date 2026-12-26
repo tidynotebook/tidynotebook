@@ -284,9 +284,9 @@ export type StartedDownload = {
 };
 
 /** What an archive without some pictures needs to say, or an empty text. */
-export function missingPicturesMessage(count: number): string {
+export function missingPicturesMessage(count: number, isPart: boolean): string {
   if (count === 0) return '';
-  return `${counted(count, 'picture is', 'pictures are')} not on the server. The zip file has all notes and ${count === 1 ? 'the name of this picture' : 'a list of these pictures'}.`;
+  return `${counted(count, 'picture is', 'pictures are')} not on the server. ${isPart ? 'This part has all its notes' : 'The zip file has all notes'} and ${count === 1 ? 'the name of this picture' : 'a list of these pictures'}.`;
 }
 
 /**

@@ -11,7 +11,6 @@
 /** The prefix of every staged object and every open upload. */
 export const stagingPrefix = 'staging/';
 export const archiveImportPrefix = `${stagingPrefix}imports/`;
-export const stagedAttachmentsPrefix = `${stagingPrefix}attachments/`;
 export const uploadMarkerSuffix = '.upload';
 
 /**
@@ -42,7 +41,7 @@ export function attachmentKey(workspaceId: string, digest: string): string {
 
 /** The key of the checked bytes of an upload that waits for its finalize. */
 export function stagingKey(objectId: string): string {
-  return `${stagedAttachmentsPrefix}${uuid(objectId)}`;
+  return `${stagingPrefix}attachments/${uuid(objectId)}`;
 }
 
 /**

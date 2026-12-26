@@ -8,14 +8,27 @@ export function isMissing(error: unknown): boolean {
   );
 }
 
+/** A list that ended before its last name, so it proves nothing is absent. */
+export class IncompleteListError extends Error {
+  constructor() {
+    super('Tidy Notebook: the object store ended a list too early.');
+    this.name = 'IncompleteListError';
+  }
+}
+
 /**
- * Whether the service refused the call. A key that cannot list a bucket gets
- * this answer for a list, and also for a question about a missing object.
+ * Whether the key of the store may not ask this question. A wrong key and a
+ * wrong clock have the status 403 too, and only the body of the answer tells
+ * them apart. The answer about one object has no body, so its status decides.
  */
-export function isRefusedObjectError(error: unknown): boolean {
+export function isRefusedObjectError(
+  error: unknown,
+  question: 'list' | 'size',
+): boolean {
   return (
     error instanceof S3ServiceException &&
-    error.$metadata.httpStatusCode === 403
+    error.$metadata.httpStatusCode === 403 &&
+    (question === 'size' || error.name === 'AccessDenied')
   );
 }
 

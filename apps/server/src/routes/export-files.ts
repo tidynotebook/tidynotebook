@@ -5,6 +5,7 @@ import { missingPicturesPath } from '@tidynotebook/markdown';
 import type {
   ArchivePlanRow,
   AttachmentStore,
+  UncheckedImages,
 } from '@tidynotebook/storage-server';
 import { ExportStoppedError, imageReadFailure } from './export-stops.ts';
 import type { ZipEntry } from './zip.ts';
@@ -13,10 +14,13 @@ import type { ZipEntry } from './zip.ts';
 const exportReadBatchSize = 16;
 
 /** The text in the archive that names the pictures that are not in it. */
-function missingPicturesText(paths: readonly string[]): Buffer {
+function missingPicturesText(
+  paths: readonly string[],
+  isPart: boolean,
+): Buffer {
   return Buffer.from(
     [
-      'The server does not have the image data of these pictures, so they are not in this archive. Your notes are complete.',
+      `The server does not have the image data of these pictures, so they are not in this archive. ${isPart ? 'This is one part of your export, and the notes of this part are complete.' : 'Your notes are complete.'}`,
       '',
       'A device that showed a picture before can still have it. Do not delete the app data on your devices.',
       '',
@@ -32,8 +36,8 @@ export type ExportFiles = {
   /** The files whose bytes the server holds. */
   readonly files: readonly ArchivePlanRow[];
   readonly missing: readonly ArchivePlanRow[];
-  /** Whether the storage answered which pictures it holds. */
-  readonly isChecked: boolean;
+  /** Why the storage did not say which pictures it holds, or `null`. */
+  readonly unchecked: UncheckedImages | null;
   /** The entry that names the missing pictures, when there are some. */
   readonly notice: { readonly path: string; readonly bytes: Buffer } | null;
 };
@@ -43,24 +47,25 @@ export async function exportFiles(
   attachments: Pick<AttachmentStore, 'missingImages'>,
   workspaceId: string,
   planned: readonly ArchivePlanRow[],
+  isPart: boolean,
   signal: AbortSignal,
 ): Promise<ExportFiles> {
   const gone = await attachments.missingImages(workspaceId, planned, signal);
-  if (gone === null || gone.size === 0)
-    return {
-      files: planned,
-      missing: [],
-      isChecked: gone !== null,
-      notice: null,
-    };
+  if (typeof gone === 'string')
+    return { files: planned, missing: [], unchecked: gone, notice: null };
+  if (gone.size === 0)
+    return { files: planned, missing: [], unchecked: null, notice: null };
   const missing = planned.filter(({ fileId }) => gone.has(fileId));
   return {
     files: planned.filter(({ fileId }) => !gone.has(fileId)),
     missing,
-    isChecked: true,
+    unchecked: null,
     notice: {
       path: missingPicturesPath,
-      bytes: missingPicturesText(missing.map(({ path }) => path)),
+      bytes: missingPicturesText(
+        missing.map(({ path }) => path),
+        isPart,
+      ),
     },
   };
 }

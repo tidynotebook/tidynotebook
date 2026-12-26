@@ -34,6 +34,7 @@ import type { Logger } from '@tidynotebook/logging';
 import type {
   ArchivePlanRow,
   AttachmentStore,
+  UncheckedImages,
 } from '@tidynotebook/storage-server';
 import {
   ArchiveBackendUnconfirmedError,
@@ -49,6 +50,7 @@ import { createServerLogger } from '../logging.ts';
 import {
   exportFiles,
   plannedEntries,
+  type ExportFiles,
   type ExportReader,
 } from './export-files.ts';
 import { exportStopRecorder, recordedEntries } from './export-stops.ts';
@@ -328,12 +330,22 @@ function exportReader(
   };
 }
 
+/** What the text about missing pictures takes in the plan of an archive. */
+const sizeOfNotice = ({ path, bytes }: NonNullable<ExportFiles['notice']>) => ({
+  path,
+  size: bytes.length,
+});
+
 /** Records what the look at the storage gave for one export. */
 function recordLook(
   log: Pick<Logger, 'emit'>,
-  look: { readonly isChecked: boolean; readonly missingPictures: number },
+  look: {
+    readonly unchecked: UncheckedImages | null;
+    readonly missingPictures: number;
+  },
 ): void {
-  if (!look.isChecked) log.emit('export.unchecked', {});
+  if (look.unchecked !== null)
+    log.emit('export.unchecked', { reason: look.unchecked });
   if (look.missingPictures > 0)
     log.emit('export.incomplete', { count: look.missingPictures });
 }
@@ -434,10 +446,11 @@ export function createExportHandlers(
             next: null,
           };
     // The look can take seconds, so it ends before the tasks open a transaction.
-    const { files, missing, isChecked, notice } = await exportFiles(
+    const { files, missing, unchecked, notice } = await exportFiles(
       attachments,
       workspaceId,
       planned,
+      part !== null && (part.number > 1 || next !== null),
       signal,
     );
     signal.throwIfAborted();
@@ -467,8 +480,7 @@ export function createExportHandlers(
       ...files.map(({ path, size }) => ({ path, size })),
       { path: manifestPath, size: manifest.length },
     ];
-    if (notice !== null)
-      entries.push({ path: notice.path, size: notice.bytes.length });
+    if (notice !== null) entries.push(sizeOfNotice(notice));
     if (includeTasks) entries.push({ path: tasksPath, size: 0 });
     const refusal = exportRefusal(entries);
     if (refusal) throw refusal;
@@ -543,7 +555,7 @@ export function createExportHandlers(
         checkedPart,
         next,
         missingPictures: missing.length,
-        isChecked,
+        unchecked,
         content,
         close: async () => {
           await reading?.catch(() => undefined);
