@@ -263,10 +263,14 @@ async function forgetTrashed(
   const { saves } = await savesOf(ctx, key);
   await takeWork(ctx, key, await readFile(ctx, key), saves);
   const rows = await queueRowsOf(ctx, accountId, workspaceId);
-  // A new name and a save of several notes must still go to the server.
+  // A new name and a save of several notes must still go to the server. A save
+  // that waits for the person does not go, and its words have a copy.
   if (
-    !rows.some(({ input }) =>
-      input.revisions.some((revision) => revision.fileId === fileId),
+    !rows.some(
+      ({ state, input }) =>
+        input.revisions.some((revision) => revision.fileId === fileId) &&
+        (state !== 'conflict' ||
+          input.revisions.some((revision) => revision.fileId !== fileId)),
     )
   )
     await forgetUnlisted(ctx, accountId, workspaceId, fileId);

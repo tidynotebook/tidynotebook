@@ -791,7 +791,8 @@ const nameStart = (path: string): number => path.lastIndexOf('/') + 1;
  *
  * Work that builds on `base`, an older head of the server, keeps the path that
  * its editor knew. The server reads a newer path on an older head as a rename
- * of this device, which would undo the next rename of another device.
+ * of this device, which would undo the next rename of another device. The next
+ * version of a note in Trash is its restore, which builds on the deletion.
  *
  * The caller runs inside a transaction that covers the drafts and the
  * checkpoints.
@@ -811,7 +812,7 @@ export const statedPath = async (
   if (saved === null) return path;
   const name = path.slice(nameStart(path));
   const onOlderHead =
-    file !== null &&
+    file?.deleted === false &&
     saved === file.acceptedPath &&
     base !== file.acceptedHeadRevisionId;
   if (onOlderHead && path === knownPath) return path;
