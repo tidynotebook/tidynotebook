@@ -10,7 +10,6 @@
  */
 import type { AcceptedChangeset, AcceptedRevision } from '@tidynotebook/core';
 import {
-  isLocalStorageError,
   type LocalChange,
   type LocalConflict,
   type LocalStore,
@@ -52,7 +51,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 import { takeParked } from './parked-retry.ts';
-import { loadTrashWords } from './trash-feed.ts';
+import { keepLost, loadTrashWords } from './trash-feed.ts';
 import { renameUnsentNote } from './unsent-name.ts';
 
 export type QueueSlice = Pick<
@@ -418,30 +417,6 @@ async function forgetLeftOut(
     const file = await acceptedFileOf(ctx, accountId, workspaceId, fileId);
     if (file?.isLeftOut === true)
       await forgetUnlisted(ctx, accountId, workspaceId, fileId);
-  }
-}
-
-/** The deleted notes whose drafts can hold words that have no copy yet. */
-const lostIn = new WeakMap<LocalStoreContext, Map<string, DocumentKey>>();
-
-/**
- * Moves the lost words of each deleted note to Needs attention. A full browser
- * can refuse a copy, and the next answer or the next start then tries again.
- */
-async function keepLost(
-  ctx: LocalStoreContext,
-  withLostWords: readonly DocumentKey[],
-): Promise<void> {
-  const notes = lostIn.get(ctx) ?? new Map<string, DocumentKey>();
-  for (const key of withLostWords) notes.set(JSON.stringify(key), key);
-  if (notes.size === 0) return;
-  lostIn.set(ctx, notes);
-  try {
-    const { keepLostWords } = await loadTrashWords();
-    for (const [id, key] of notes)
-      if (await keepLostWords(ctx, key)) notes.delete(id);
-  } catch (failure: unknown) {
-    if (!isLocalStorageError(failure)) throw failure;
   }
 }
 

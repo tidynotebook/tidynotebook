@@ -17,6 +17,7 @@ import {
 } from '../documents.ts';
 import {
   bodyOfDigest,
+  canHoldLostWords,
   draftBase,
   draftLeads,
   draftsOfFile,
@@ -165,9 +166,14 @@ function readNoteSnapshot(
           readStoredDocumentRow(tables, key),
           pendingDocumentUpdates(tables, key),
         ]).then(([drafts, storedFile, row, updates]) => {
-          const draft = drafts[0] ?? null;
           const file =
             storedFile === undefined ? null : validateAcceptedFile(storedFile);
+          // Words of an earlier deletion wait for Needs attention, and they
+          // are no version of a note that is live again.
+          const draft =
+            drafts.find(
+              (one) => file?.deleted !== false || !canHoldLostWords(one),
+            ) ?? null;
           const acceptedRevision = file?.acceptedHeadRevisionId ?? null;
           const digest = file?.acceptedHeadDigest ?? null;
           return Dexie.Promise.all([

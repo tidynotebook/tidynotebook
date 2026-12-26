@@ -133,14 +133,15 @@ export function byteLength(text: string): number {
  * It does not lead when the server moved the file past the anchor and nothing
  * local is pending. The accepted row is then the newer statement of the path
  * and of the deletion state, so a draft left over from an earlier deletion
- * cannot hide a note that the server brought back.
+ * cannot hide a note that the server brought back. Nor does it lead when it
+ * only waits for Needs attention with the words of an earlier deletion.
  */
 export function draftLeads(
   file: FileRow | null | undefined,
   draft: DraftRow,
 ): boolean {
-  if (file === null || file === undefined) return true;
-  if (file.acceptedHeadRevisionId === null) return true;
+  if (!file || file.acceptedHeadRevisionId === null) return true;
+  if (!file.deleted && canHoldLostWords(draft)) return false;
   const anchor = draft.lastCheckpointId ?? draft.baseRevisionId;
   if (file.acceptedHeadRevisionId === anchor) return true;
   return file.localHeadRevisionId !== file.acceptedHeadRevisionId;

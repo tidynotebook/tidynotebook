@@ -18,6 +18,10 @@ import {
   type DocumentSave,
 } from '@tidynotebook/core';
 import {
+  documentStateVector,
+  stateVectorCovers,
+} from '@tidynotebook/note-document';
+import {
   LocalStorageError,
   type FileMove,
   type LocalStore,
@@ -27,17 +31,20 @@ import {
   guard,
   type CheckpointRow,
   type ContentRow,
+  type DocumentRow,
   type DraftRow,
   type FileRow,
   type QueueRow,
 } from '../database.ts';
 import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
+import { readDocumentRow } from './documents.ts';
 import { restoreFile, saveOfAction, type ReadDeletion } from './restore.ts';
 import { servedNamesOf } from './restored-name.ts';
 import {
   anchorOfDraft,
   byteLength,
   bodyOfDigest,
+  canHoldLostWords,
   draftLeads,
   draftsOfFile,
   expectedHeadOfNextSave,
@@ -166,6 +173,24 @@ type Ground = {
   readonly drafts: readonly DraftRow[];
 };
 
+/**
+ * The drafts of a note that goes to Trash. One that names a document state that
+ * the document does not have states it as the one of its editor, so its words
+ * count as words that no document took.
+ */
+function deletedDrafts(
+  drafts: readonly DraftRow[],
+  row: DocumentRow | null,
+): readonly DraftRow[] {
+  const held = row === null ? null : documentStateVector(row.bytes);
+  return drafts.map((draft) => {
+    const vector = draft.documentVector ?? null;
+    return vector === null || (held !== null && stateVectorCovers(held, vector))
+      ? draft
+      : { ...draft, documentVector: null, seenVector: vector };
+  });
+}
+
 /** Reads the ground of one file, and refuses a file that changed meanwhile. */
 async function readGround(
   ctx: LocalStoreContext,
@@ -174,6 +199,7 @@ async function readGround(
 ): Promise<Ground> {
   const { serverOrigin, accountId, workspaceId } = partition;
   const { state } = action;
+  const key = { ...partition, fileId: state.fileId };
   const stored: unknown = await ctx.tables.acceptedFiles.get([
     serverOrigin,
     accountId,
@@ -204,7 +230,7 @@ async function readGround(
   );
   const { save, restoredFrom } = await saveOfAction(
     ctx,
-    { ...partition, fileId: state.fileId },
+    key,
     action,
     file,
     parentId,
@@ -221,7 +247,13 @@ async function readGround(
       workspaceId,
       parentId,
     ),
-    drafts,
+    drafts: action.deleted
+      ? deletedDrafts(drafts, await readDocumentRow(ctx.tables, key))
+      : // Words of an earlier deletion wait for Needs attention. A new name
+        // does not make them words of the live note.
+        drafts.filter(
+          (draft) => file?.deleted !== false || !canHoldLostWords(draft),
+        ),
   };
 }
 

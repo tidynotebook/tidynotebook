@@ -46,7 +46,6 @@ import { proveWaitingVersion } from './new-names.ts';
 import { queueRowsOf } from './parked.ts';
 import {
   bodyOfDigest,
-  canHoldLostWords,
   draftHoldsWork,
   draftsOfFile,
   forgetFileRows,
@@ -227,7 +226,6 @@ export const isLostText = async (
   draft: DraftRow,
   row: DocumentRow | null,
 ): Promise<boolean> =>
-  canHoldLostWords(draft) &&
   draft.text.trim() !== '' &&
   (row === null || !readDocumentText(row.bytes).includes(draft.text)) &&
   ![...(await versionTexts(ctx, draft))].some((held) =>

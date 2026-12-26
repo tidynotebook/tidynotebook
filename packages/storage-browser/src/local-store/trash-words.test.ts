@@ -202,6 +202,20 @@ async function device(t: TestContext) {
     assert.equal(await all.modify({ documentVector: null }), 1);
     db.close();
   };
+  /** Makes one draft the newest of all. */
+  const saveLast = async (workingCopyId: string): Promise<void> => {
+    const { db, tables } = createDatabase(defaultDatabaseName, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    await db.open();
+    const savedAt = '2999-01-01T00:00:00.000Z';
+    const one = tables.drafts.filter(
+      (row) => row.workingCopyId === workingCopyId,
+    );
+    assert.equal(await one.modify({ savedAt }), 1);
+    db.close();
+  };
   /** Removes the versions of this device, as a clean up of old ones does. */
   const dropVersions = async (): Promise<void> => {
     const { db, tables } = createDatabase(defaultDatabaseName, {
@@ -266,6 +280,7 @@ async function device(t: TestContext) {
     renameEarlier,
     nameParent,
     dropVersions,
+    saveLast,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
       const cached = await from.readCachedNote(...note);
@@ -1463,4 +1478,197 @@ await test('a late write of another tab makes no second entry', async (t) => {
   await started.applyRemoteChanges(...place, [], cursor ?? '1', cursor);
   assert.deepEqual(await entriesOf(started), [inTrash('Text mine')]);
   assert.deepEqual(await draftsLeft(started, 'tab'), []);
+});
+
+/** Reads a page of the feed with no change, as each rest of the sync does. */
+const readOn = async (store: LocalStore): Promise<void> => {
+  const cursor = await store.readCursor(...place);
+  assert.ok(
+    await store.applyRemoteChanges(...place, [], cursor ?? '1', cursor),
+  );
+};
+
+const staleDraft = (path: string) => ({
+  text: 'Text mine',
+  reason: 'stale_draft',
+  code: null,
+  path,
+});
+
+/** A note that another device restored while its lost words wait for space. */
+async function restoredWithLostWords(t: TestContext) {
+  const d = await device(t);
+  const deletion = await deletedWithLostWords(d);
+  const refused = refuseCopies(t);
+  await d.store.acknowledge('me', [answer(deletion, '1', true)]);
+  await d.feed(deletion.input.revisions[0]?.id ?? '', true);
+  return { ...d, refused };
+}
+
+await test('lost words go to Needs attention when another device restores the note', async (t) => {
+  const { store, feed, refused } = await restoredWithLostWords(t);
+  refused.restore();
+  await feed('restored', false);
+  assert.deepEqual(await entriesOf(store), [staleDraft('Plan.md')]);
+  assert.deepEqual(await draftsLeft(store, 'copy'), []);
+});
+
+for (const isStart of [false, true])
+  await test(`a new name does not hide lost words that wait${isStart ? ', also after a start' : ''}`, async (t) => {
+    const d = await restoredWithLostWords(t);
+    await d.feed('restored', false);
+    const store = isStart ? await d.open() : d.store;
+    const [rename] = await store.moveFiles(...place, [
+      { fileId: 'note', toPath: 'New.md' },
+    ]);
+    assert.ok(rename);
+    const assertLive = async (): Promise<void> => {
+      const cached = await store.readCachedNote(...note);
+      assert.equal(cached?.deleted, false);
+      assert.equal(cached.stale, false);
+      assert.equal(cached.text, 'Text');
+      assert.equal(cached.path, 'New.md');
+      const [listed] = await store.listLocalFiles(...place);
+      assert.equal(listed?.deleted, false);
+      assert.equal(listed.path, 'New.md');
+    };
+    await assertLive();
+    await readOn(store);
+    assert.deepEqual(await draftsLeft(store, 'copy'), ['Text mine']);
+    d.refused.restore();
+    await store.acknowledge('me', [answer(rename, '9', false, 'New.md')]);
+    await assertLive();
+    assert.deepEqual(await entriesOf(store), [staleDraft('New.md')]);
+    assert.deepEqual(await draftsLeft(store, 'copy'), []);
+  });
+
+await test('lost words that wait do not hide the words of a live draft', async (t) => {
+  const d = await restoredWithLostWords(t);
+  await d.feed('restored', false);
+  await d.store.saveDraft(
+    d.draft('Text new', { workingCopyId: 'tab', baseRevisionId: 'restored' }),
+  );
+  await d.saveLast('copy');
+  const cached = await d.store.readCachedNote(...note);
+  assert.equal(cached?.text, 'Text new');
+  assert.equal(cached.deleted, false);
+});
+
+await test('the next read of the feed tries a refused copy again', async (t) => {
+  const { store, refused } = await restoredWithLostWords(t);
+  await readOn(store);
+  assert.deepEqual(await entriesOf(store), []);
+  refused.restore();
+  await readOn(store);
+  assert.deepEqual(await entriesOf(store), [inTrash('Text mine')]);
+});
+
+await test('a copy that is too large does not hold back the words of another note', async (t) => {
+  const d = await device(t);
+  const small = { fileId: 'other', workingCopyId: 'other', path: 'Other.md' };
+  await d.store.checkpoint(
+    d.draft('Other', { ...small, baseRevisionId: null }),
+    null,
+    'text',
+  );
+  const [first] = await d.store.pending(...place);
+  assert.ok(first);
+  await d.store.acknowledge('me', [answer(first, '1', false, 'Other.md')]);
+  await d.store.saveDraft(d.draft('A long text'.repeat(9)));
+  await d.store.saveDraft(d.draft('Other mine', small));
+  await d.store.trashFiles(...place, ['note', 'other']);
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- the call below gives it its store.
+  const put = IDBObjectStore.prototype.put;
+  t.mock.method(
+    IDBObjectStore.prototype,
+    'put',
+    function (this: IDBObjectStore, ...row: Parameters<typeof put>) {
+      if (this.name === 'recovery' && JSON.stringify(row[0]).includes('long'))
+        throw new DOMException('The device is full.', 'QuotaExceededError');
+      return put.apply(this, row);
+    },
+  );
+  const deletions = await d.store.pending(...place);
+  await d.store.acknowledge(
+    'me',
+    deletions.map((entry, index) => answer(entry, String(index + 2), true)),
+  );
+  assert.deepEqual(
+    (await entriesOf(d.store)).map(({ text }) => text),
+    ['Other mine'],
+  );
+  assert.deepEqual(await draftsLeft(d.store, 'copy', 'other'), [
+    'A long text'.repeat(9),
+  ]);
+});
+
+/** The state of a document with words that the stored document lacks. */
+async function unheldVector(d: Awaited<ReturnType<typeof device>>) {
+  const held = await d.store.readNoteDocument(...note);
+  assert.ok(held);
+  const next = replaceDocumentText(held.bytes, 'Text mine');
+  assert.ok(next.ok);
+  return documentStateVector(next.value.document);
+}
+
+await test('a draft whose state the document lacks keeps its words in a deletion', async (t) => {
+  const d = await device(t);
+  const documentVector = await unheldVector(d);
+  const deletion = await deletedWithLostWords(
+    d,
+    d.draft('Text mine', { documentVector }),
+  );
+  await d.store.acknowledge('me', [answer(deletion, '1', true)]);
+  assert.deepEqual(await entriesOf(d.store), [inTrash('Text mine')]);
+  assert.deepEqual(await draftsLeft(d.store, 'copy'), []);
+});
+
+await test('a permanent deletion elsewhere keeps a draft whose state the document lacks', async (t) => {
+  const d = await device(t);
+  const documentVector = await unheldVector(d);
+  await d.feed('trash', true);
+  await d.store.saveDraft(d.draft('Text mine', { documentVector }));
+  await d.store.forgetPurgedFiles(...place, ['note']);
+  assert.deepEqual(
+    (await entriesOf(d.store)).map(({ text }) => text),
+    ['Text mine'],
+  );
+});
+
+await test('a move of lost words leaves a deleted draft that the document holds', async (t) => {
+  const { store, draft, refused } = await restoredWithLostWords(t);
+  const held = await store.readNoteDocument(...note);
+  assert.ok(held);
+  await store.saveDraft(
+    draft('Text good', {
+      workingCopyId: 'tab',
+      documentVector: documentStateVector(held.bytes),
+    }),
+  );
+  refused.restore();
+  await readOn(store);
+  assert.deepEqual(await entriesOf(store), [inTrash('Text mine')]);
+  assert.deepEqual(await draftsLeft(store, 'copy', 'tab'), ['Text good']);
+});
+
+await test('a deletion that waits for the server keeps each draft', async (t) => {
+  const d = await device(t);
+  await d.type('Text good');
+  const held = await d.store.readNoteDocument(...note);
+  assert.ok(held);
+  await deletedWithLostWords(
+    d,
+    d.draft('Text good', {
+      workingCopyId: 'tab',
+      documentVector: documentStateVector(held.bytes),
+    }),
+    d.draft('Text mine'),
+  );
+  const started = await d.open();
+  await readOn(started);
+  assert.deepEqual(await entriesOf(started), []);
+  assert.deepEqual(await draftsLeft(started, 'copy', 'tab'), [
+    'Text mine',
+    'Text good',
+  ]);
 });
