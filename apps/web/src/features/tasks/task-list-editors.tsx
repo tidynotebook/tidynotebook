@@ -97,6 +97,7 @@ export function TaskRowEditor({
           row,
         )
       }
+      addButton={() => page.addButton.current}
       task={page.known.tasks.get(key) ?? task}
       taskZone={view.zoneOf(task)}
       draft={editor.edit.draft}

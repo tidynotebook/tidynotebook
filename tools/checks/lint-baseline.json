@@ -485,7 +485,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/daily-notes/calendar.tsx",
       "match": "function `SidebarCalendar`",
-      "size": 167
+      "size": 161
     },
     {
       "rule": "complexity",
@@ -661,7 +661,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 413
+      "size": 404
     },
     {
       "rule": "complexity",

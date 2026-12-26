@@ -283,5 +283,6 @@ export function useShellFrame(workspaceId: string) {
     openSettings,
     signOut,
     go: commands.go,
+    openToday: commands.openToday,
   };
 }

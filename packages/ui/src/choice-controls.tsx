@@ -62,7 +62,10 @@ export function Checkbox({
   );
 }
 
-/** A full row switch states its value and any unavailable reason. */
+/**
+ * A full row switch states its value and any unavailable reason. A switch that
+ * cannot change now keeps the focus, for example while its change is saved.
+ */
 export function Switch({
   hideLabel = false,
   contentEdge = false,
@@ -83,6 +86,9 @@ export function Switch({
   const hintId = useId(),
     classes = switchClassNames(checked);
   const settingsRow = useSettingsRowActions();
+  const change = (): void => {
+    if (!disabled) onChange(!checked);
+  };
   if (hideLabel)
     return (
       <span className="inline-flex shrink-0 items-center justify-center">
@@ -91,9 +97,9 @@ export function Switch({
           role="switch"
           aria-label={label}
           aria-checked={checked}
-          disabled={disabled}
+          aria-disabled={disabled}
           className={`${classes.compact} ${settingsRow ? 'justify-end' : 'justify-center'}`}
-          onClick={() => onChange(!checked)}
+          onClick={change}
         >
           <span className={classes.track}>
             <span className={classes.thumb} />
@@ -113,8 +119,9 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       aria-describedby={hint ? hintId : undefined}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
+      aria-disabled={disabled}
+      className="aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent"
+      onClick={change}
     />
   );
 }

@@ -363,7 +363,7 @@ export function ListRow({
       >
         <span
           data-setting-label={setting ? '' : undefined}
-          className={`${selected || current ? 'text-label' : 'text-body'} ${rowLabelTone(labelTone, nativeProps.disabled)} ${rowDensity === 'tree' ? 'truncate' : ''}`}
+          className={`${selected || current ? 'text-label' : 'text-body'} ${rowLabelTone(labelTone, nativeProps)} ${rowDensity === 'tree' ? 'truncate' : ''}`}
         >
           {label}
         </span>

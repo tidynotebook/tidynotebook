@@ -104,6 +104,17 @@ const rowOf = (
       ? 0
       : items.findIndex(({ fileId }) => fileId === target.fileId);
 
+const restoreTask = (
+  { tasks, deviceId }: LocalStore,
+  accountId: string,
+  { id, workspaceId, revision }: Task,
+) =>
+  tasks.enqueue(accountId, workspaceId, {
+    operation: 'restoreTask',
+    taskId: id,
+    body: { deviceId, mutationId: generateUUID(), seenRevision: revision },
+  });
+
 function confirmationText(
   confirming: TrashConfirmation,
   items: readonly TrashItem[],
@@ -562,7 +573,7 @@ function TrashList({
           <section aria-label="Deleted tasks">
             <h2 className={pageGroupLabelClassName()}>Deleted tasks</h2>
             <ul className={trashListClassName}>
-              {deletedTasks.map((task) => (
+              {deletedTasks.map((task, at) => (
                 <ListRow contentEdge key={task.id}>
                   <span className="min-w-0 flex-1 truncate">{task.title}</span>
                   {canRestore && (
@@ -570,20 +581,11 @@ function TrashList({
                       variant="ghost"
                       size="compact"
                       onClick={() => {
+                        leaveRow(items.length + at, 0);
                         if (store)
-                          void store.tasks
-                            .enqueue(accountId, workspaceId, {
-                              operation: 'restoreTask',
-                              taskId: task.id,
-                              body: {
-                                deviceId: store.deviceId,
-                                mutationId: generateUUID(),
-                                seenRevision: task.revision,
-                              },
-                            })
-                            .catch(() =>
-                              setFailure('The task could not be restored.'),
-                            );
+                          void restoreTask(store, accountId, task).catch(() =>
+                            setFailure('The task could not be restored.'),
+                          );
                       }}
                     >
                       Restore
