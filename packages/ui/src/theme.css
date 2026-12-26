@@ -247,6 +247,11 @@
  * block that has no line of its own, such as an image or a diagram.
  */
 @theme static {
+  /*
+   * No phone is narrower than 280 px, so only a phone with a large text size
+   * is below this width. A row of choices has no space for its words there.
+   */
+  --breakpoint-stacked: 17.5rem;
   --breakpoint-compact: 22.5rem;
   --font-sans:
     'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
@@ -422,6 +427,9 @@
   --container-settings: 58.75rem;
   --height-settings: 38.75rem;
   --height-checkout-frame: 36.25rem;
+  /* The mark is beside a word and shows as a line, so it grows with the text. */
+  --height-priority-mark: 0.75rem;
+  --width-priority-mark: 0.25rem;
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;

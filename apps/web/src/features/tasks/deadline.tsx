@@ -18,8 +18,9 @@ import {
   usePhonePicker,
 } from '@tidynotebook/ui';
 import { writableRepeat } from './input.ts';
-import { localDateOrder, useTaskParser } from './parser.ts';
+import { useTaskParser } from './parser.ts';
 import { dayLabel, deadlineLabel } from './date-labels.ts';
+import { useWordsClock } from './use-words-clock.ts';
 import { TaskCalendar } from './task-calendar.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
@@ -97,18 +98,14 @@ function DeadlineForm({
   const { parser, failed } = useTaskParser(),
     id = useId();
   const phone = usePhonePicker();
-  const [now] = useState(Date.now);
+  const words = useWordsClock();
   const [line, setLine] = useState(''),
     [manualDate, setDate] = useState(due?.date ?? ''),
     [manualTime, setTime] = useState(due?.time ?? ''),
     [rule, setRule] = useState<TaskRepeat | null>(repeat);
-  const context = {
-    instant: now,
-    timeZone: zone,
-    dateOrder: localDateOrder(now),
-    members: [],
-  };
+  const context = { ...words.reading(zone), members: [] };
   const parsed = parser?.parseTaskInput(line, context);
+  words.follow(zone, parsed);
   const datePart = parsed?.parts.find((p) => p.kind === 'date'),
     timePart = parsed?.parts.find((p) => p.kind === 'time');
   const relative = parsed?.parts.find((p) => p.kind === 'relativeTime');
@@ -120,7 +117,7 @@ function DeadlineForm({
     relative?.value.date ??
     (datePart?.kind === 'date' ? datePart.value : undefined) ??
     repeated?.value.anchor ??
-    (manualDate || (time ? floatingTimeAt(now, zone).date : ''));
+    (manualDate || (time ? floatingTimeAt(words.now, zone).date : ''));
   const effectiveRule = repeated ? writableRepeat(repeated.value) : rule;
   const value: Deadline = {
     due: date ? { date, ...(time ? { time } : {}) } : null,
@@ -190,7 +187,7 @@ function DeadlineForm({
           hideLabel={phone}
           placeholder="Friday at 9am"
           value={line}
-          onChange={setLine}
+          onChange={words.typing(setLine)}
           error={
             parser && !validPhrase
               ? 'Enter a date, time, or repeat rule.'
@@ -203,7 +200,7 @@ function DeadlineForm({
         <Stack as="section" aria-label="Quick dates" gap={0}>
           {['Today', 'Tomorrow', 'Next week'].map((day) => {
             const candidate = parser
-              ?.parseTaskInput(day, context)
+              ?.parseTaskInput(day, { ...context, instant: words.now })
               .parts.find((part) => part.kind === 'date');
             const quickDate =
               candidate?.kind === 'date' ? candidate.value : null;
@@ -232,7 +229,7 @@ function DeadlineForm({
           })}
         </Stack>
         <TaskCalendar
-          now={now}
+          now={words.now}
           zone={zone}
           date={date}
           change={(next) => {

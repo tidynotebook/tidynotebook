@@ -554,6 +554,7 @@ export const draftRow = (
   deleted: draft.deleted,
   sequence: draft.sequence,
   documentVector: draft.documentVector ?? null,
+  seenVector: draft.seenVector ?? null,
   lastCheckpointId,
   savedAt: ctx.nowIso(),
 });
@@ -959,8 +960,7 @@ async function markDrafts(
   deleted: boolean,
 ): Promise<void> {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-    if (draft.deleted !== deleted)
-      await ctx.tables.drafts.put({ ...draft, deleted });
+    await ctx.tables.drafts.put({ ...draft, deleted });
 }
 
 /** One revision of a mutation that leaves this device. */

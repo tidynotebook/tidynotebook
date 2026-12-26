@@ -38,6 +38,7 @@ import {
   type DocumentKey,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
+import { workspacesWithLostTasks } from './lost-task-marks.ts';
 import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
@@ -456,6 +457,47 @@ const keepWords = async (
   await keepLost(ctx, withLostWords);
 };
 
+/** The workspaces with saves, task changes or lost to-dos that wait. */
+async function queuedWorkspaces(
+  ctx: LocalStoreContext,
+  accountId: string,
+): Promise<readonly string[]> {
+  const { serverOrigin, db, tables } = ctx;
+  const queued = await guard('reading the queued workspaces', () =>
+    db.transaction(
+      'r',
+      [tables.queue, tables.taskQueue, tables.legacySaves, tables.legacyDrafts],
+      async () => {
+        // The account wide index of the queue table answers this without a
+        // second index and without a scan of the whole store. The caller
+        // asks only which workspaces hold work, so the rows are reduced to
+        // their distinct workspace.
+        const range = accountRange(serverOrigin, accountId);
+        const rows: unknown[] = await tables.queue
+          .where('[serverOrigin+accountId+mutationId]')
+          .between(range.lower, range.upper, true, true)
+          .toArray();
+        const found = new Set<string>();
+        for (const key of await tables.taskQueue
+          .where('[serverOrigin+accountId+workspaceId]')
+          .between(range.lower, range.upper, true, true)
+          .uniqueKeys())
+          if (Array.isArray(key) && typeof key[2] === 'string')
+            found.add(key[2]);
+        for (const row of rows) found.add(validateQueueRow(row).workspaceId);
+        // Work of release 0.4 that waits for placement is a save as well,
+        // and only the engine of its workspace places it.
+        for (const workspaceId of await legacyWorkspaces(ctx, accountId))
+          found.add(workspaceId);
+        return found;
+      },
+    ),
+  );
+  // A read of the lost to-dos that fails must not hold back the saves.
+  const lost = await workspacesWithLostTasks(ctx, accountId).catch(() => []);
+  return [...new Set([...queued, ...lost])];
+}
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -612,44 +654,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
     },
 
-    queuedWorkspaces(accountId: string): Promise<readonly string[]> {
-      return guard('reading the queued workspaces', () =>
-        db.transaction(
-          'r',
-          [
-            tables.queue,
-            tables.taskQueue,
-            tables.legacySaves,
-            tables.legacyDrafts,
-          ],
-          async () => {
-            // The account wide index of the queue table answers this without a
-            // second index and without a scan of the whole store. The caller
-            // asks only which workspaces hold work, so the rows are reduced to
-            // their distinct workspace.
-            const range = accountRange(serverOrigin, accountId);
-            const rows: unknown[] = await tables.queue
-              .where('[serverOrigin+accountId+mutationId]')
-              .between(range.lower, range.upper, true, true)
-              .toArray();
-            const found = new Set<string>();
-            for (const key of await tables.taskQueue
-              .where('[serverOrigin+accountId+workspaceId]')
-              .between(range.lower, range.upper, true, true)
-              .uniqueKeys())
-              if (Array.isArray(key) && typeof key[2] === 'string')
-                found.add(key[2]);
-            for (const row of rows)
-              found.add(validateQueueRow(row).workspaceId);
-            // Work of release 0.4 that waits for placement is a save as well,
-            // and only the engine of its workspace places it.
-            for (const workspaceId of await legacyWorkspaces(ctx, accountId))
-              found.add(workspaceId);
-            return [...found];
-          },
-        ),
-      );
-    },
+    queuedWorkspaces: queuedWorkspaces.bind(null, ctx),
 
     async markSending(
       accountId: string,

@@ -1,7 +1,7 @@
 /** Checks which to-dos a device keeps when its server lost their newer state. */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import type {
   FrozenTaskItem,
   Task,
@@ -930,6 +930,94 @@ await test('each completion goes to the server, also when there are more than 10
   }
   assert.deepEqual(news, [100, 100, 100, 50]);
   assert.equal((await shownOf(store)).completions.length, 350);
+});
+
+await test('a workspace with lost to-dos counts as queued until the server has them', async (t) => {
+  const { store, backend } = await openDevice(t);
+  const queued = () => store.queuedWorkspaces('me');
+  await takeSnapshot(store, '9', [itemOf(taskOf('plan', { revision: 5 }))]);
+  assert.deepEqual(await queued(), []);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  assert.deepEqual(await queued(), ['area']);
+  assert.deepEqual(await store.queuedWorkspaces('other'), []);
+  const next = await openLocalStore('https://notes.example.test', backend);
+  t.after(() => next.close());
+  assert.deepEqual(await next.queuedWorkspaces('me'), ['area']);
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: taskOf('plan', { revision: 6 }),
+  });
+  assert.deepEqual(await queued(), []);
+});
+
+await test('a lost answer that an empty page finds makes the workspace count as queued', async (t) => {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { revision: 5 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  await store.tasks.enqueue(...place, edit('name', 'plan', 5, { title: 'B' }));
+  await accept(store, 'name', { ...known, title: 'B', revision: 6 });
+  await readPage(store, '9', [], true);
+  assert.deepEqual(await store.tasks.list(...place), []);
+  assert.deepEqual(await store.queuedWorkspaces('me'), ['area']);
+});
+
+await test('a workspace where the person can only read or has no access does not count as queued', async (t) => {
+  const { store } = await openDevice(t);
+  const heard: string[] = [];
+  t.after(store.subscribe(({ kind }) => heard.push(kind)));
+  const lose = async (cursor: string) => {
+    await takeSnapshot(store, cursor, [
+      itemOf(taskOf('plan', { revision: 5 })),
+    ]);
+    await takeSnapshot(store, `${cursor}1`, [], { isRestored: true });
+    assert.deepEqual(await store.queuedWorkspaces('me'), ['area']);
+    heard.length = 0;
+  };
+  await lose('9');
+  await store.tasks.showServed(...place);
+  assert.ok(heard.includes('queue'));
+  assert.deepEqual(await store.queuedWorkspaces('me'), []);
+  await store.clearWorkspaceAccess(
+    ...place,
+    await store.workspaceAccessCopies(...place),
+    true,
+  );
+  await lose('8');
+  const copies = await store.workspaceAccessCopies(...place);
+  assert.deepEqual(
+    copies.map(({ path }) => path),
+    ['plan'],
+  );
+  await store.clearWorkspaceAccess(...place, copies, true);
+  assert.ok(heard.includes('reset'));
+  assert.deepEqual(await store.queuedWorkspaces('me'), []);
+});
+
+await test('lost to-dos that cannot be read do not hide the workspaces with saves', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [itemOf(taskOf('plan', { revision: 5 }))]);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  await store.tasks.enqueue(
+    'me',
+    'second',
+    edit('other', 'else', 1, { title: 'B' }),
+  );
+  const open = Reflect.get(IDBObjectStore.prototype, 'index');
+  const broken = t.mock.method(
+    IDBObjectStore.prototype,
+    'index',
+    function (this: IDBObjectStore, name: string): IDBIndex {
+      if (this.name === 'tasks') throw new DOMException('no', 'UnknownError');
+      return Reflect.apply(open, this, [name]);
+    },
+  );
+  assert.deepEqual(await store.queuedWorkspaces('me'), ['second']);
+  broken.mock.restore();
+  assert.deepEqual([...(await store.queuedWorkspaces('me'))].sort(), [
+    'area',
+    'second',
+  ]);
 });
 
 await test('a person who can only read sees the state of the server', async (t) => {

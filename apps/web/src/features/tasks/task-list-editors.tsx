@@ -48,10 +48,9 @@ export function TaskAddLine({
           : []
       }
       {...base}
-      initialDate={dayOfList(page, page.now)}
+      initialDate={(instant) => dayOfList(page, instant)}
       close={close}
-      save={(target, body, words) => {
-        const instant = Date.now();
+      save={(target, body, words, instant) => {
         saveTask(
           page,
           live,

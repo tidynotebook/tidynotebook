@@ -14,7 +14,8 @@ export function PriorityMark({
     <span
       aria-hidden="true"
       className={
-        'inline-block h-3 w-1 shrink-0 rounded-full ' + priorityStyles[priority]
+        'inline-block h-priority-mark w-priority-mark shrink-0 rounded-full ' +
+        priorityStyles[priority]
       }
     />
   );
