@@ -43,16 +43,18 @@ import {
   type FrameEdge,
 } from './control-classes.ts';
 import {
-  taskStepClassNames,
-  taskTitleMatchClasses,
-} from './task-row-classes.ts';
+  historyButtonClassName,
+  historyButtonName,
+  historyButtonVisualClassName,
+} from './history-classes.ts';
+import { taskTitleMatchClasses } from './task-row-classes.ts';
+import { taskStepClassNames } from './task-step-classes.ts';
 import { controlStripClassName, tabClassName } from './strip-classes.ts';
 import {
   bareFieldClassName,
-  selectClassName,
   inlineTextAreaClassName,
-  textAreaClassName,
 } from './field-classes.ts';
+import { selectClassName, textAreaClassName } from './form-field-classes.ts';
 import {
   calendarDayClassName,
   calendarNoteMarkClassName,
@@ -1021,12 +1023,7 @@ await test('the style of a menu that no class reaches is the style of its classe
   ]);
 });
 
-await test('history controls draw the surface of every other format tool', async () => {
-  const {
-    compactButtonVisualClassName,
-    historyButtonClassName,
-    historyButtonVisualClassName,
-  } = await import('./control-classes.ts');
+await test('history controls draw the surface of every other format tool', () => {
   const tool = compactButtonVisualClassName({
     variant: 'ghost',
     size: 'compact',
@@ -1060,9 +1057,7 @@ await test('history controls draw the surface of every other format tool', async
     assert.ok(!historyButtonClassName().includes(colour));
 });
 
-await test('history controls take the tool size of every format tool', async () => {
-  const { buttonClassName, historyButtonClassName } =
-    await import('./control-classes.ts');
+await test('history controls take the tool size of every format tool', () => {
   // The format row draws each tool as a small, compact, icon-only ghost
   // button: 44 px under touch and 28 px on a desktop. Undo and Redo take the
   // same target, so the row keeps one width and one gap.
@@ -1079,12 +1074,7 @@ await test('history controls take the tool size of every format tool', async () 
     assert.ok(history.includes(token), `${token} is missing on a history tool`);
 });
 
-await test('history controls retain their size and focus when unavailable', async () => {
-  const {
-    historyButtonClassName,
-    historyButtonName,
-    historyButtonVisualClassName,
-  } = await import('./control-classes.ts');
+await test('history controls retain their size and focus when unavailable', () => {
   const off = historyButtonClassName();
   assert.ok(off.split(' ').includes('ui-icon-button'));
   assert.ok(off.split(' ').includes('aria-disabled:cursor-not-allowed'));

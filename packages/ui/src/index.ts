@@ -111,16 +111,15 @@ export {
 } from './control-classes.ts';
 export {
   taskRowEditClassNames,
-  taskStepClassNames,
   taskTitleMatchClasses,
 } from './task-row-classes.ts';
+export { taskStepClassNames } from './task-step-classes.ts';
 export { controlStripClassName, tabClassName } from './strip-classes.ts';
 export {
   bareFieldClassName,
   inlineTextAreaClassName,
-  selectClassName,
-  textAreaClassName,
 } from './field-classes.ts';
+export { selectClassName, textAreaClassName } from './form-field-classes.ts';
 export {
   calendarDayClassName,
   weekDayClassName,
@@ -240,7 +239,7 @@ export {
   visibleArea,
 } from './visible-area.ts';
 export { AnchoredMenu, Menu } from './menu.tsx';
-export { ChoiceRow, MenuInformation } from './menu-row.tsx';
+export { ChoiceRow, MenuInformation } from './menu-choice.tsx';
 export type { NoticeTone } from './notice.tsx';
 export { Notice } from './notice.tsx';
 export { Toast, ToastStack } from './toast.tsx';
@@ -350,7 +349,7 @@ export {
   historyButtonClassName,
   historyButtonName,
   historyButtonVisualClassName,
-} from './control-classes.ts';
+} from './history-classes.ts';
 export { UndoIcon, RedoIcon } from './page-icons.tsx';
 export { SectionAddAction } from './fields.tsx';
 export { Segment, SegmentedControl, Switch } from './choice-controls.tsx';
@@ -385,7 +384,8 @@ export {
 
 export { panelMotion } from './motion.ts';
 
-export { WrapText, MetaFacts } from './inline-text.tsx';
+export { WrapText } from './inline-text.tsx';
+export { MetaFacts } from './meta-facts.tsx';
 
 export { Region, type ScrollEdges } from './scroll-region.tsx';
 export { fixedRegionClasses } from './scroll-classes.ts';
@@ -398,15 +398,19 @@ export {
 } from './settings-surface.ts';
 export {
   Stack,
-  ActionGroup,
-  CheckboxStack,
   Inline,
   Inset,
-  Grid,
   Divider,
   Panel,
   Toolbar,
 } from './primitives.tsx';
+export {
+  ActionGroup,
+  CanvasImage,
+  CheckboxStack,
+  Grid,
+} from './page-primitives.tsx';
+export { StatusLine } from './status-line.tsx';
 export {
   spaceClasses,
   insetClasses,
@@ -416,7 +420,7 @@ export {
 } from './space-classes.ts';
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
 export { PriorityMark } from './priority-mark.tsx';
-export { FieldValue, IconSlot, Rail, StatusLine } from './primitives.tsx';
+export { FieldValue, IconSlot, Rail } from './primitives.tsx';
 export { usePhonePicker } from './use-phone-picker.ts';
 export { listRowClasses, type RowDensity } from './list-row-classes.ts';
 export { type RowTrailing } from './layout.tsx';
@@ -450,7 +454,7 @@ export * from './format-toolbar-classes.ts';
 export { ApplicationContent, FrameNotices } from './application-content.tsx';
 export { NavigationHeading } from './navigation-heading.tsx';
 export { FieldPopover as Popover } from './field-popover.tsx';
-export { Viewport, CanvasImage } from './primitives.tsx';
+export { Viewport } from './primitives.tsx';
 export { FieldButton } from './fields.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
 export { tileClassName } from './choice-tile-classes.ts';
@@ -470,7 +474,7 @@ export {
   observeElementScrollEdges,
   observeHorizontalScrollEdges,
 } from './native-scroll-edges.ts';
-export { horizontalScrollFadeClassName } from './scroll-classes.ts';
+export { horizontalScrollFadeClassName } from './scroll-fade-classes.ts';
 export { horizontalScrollEdges } from './scroll-edges.ts';
 
 export { ScrollCueRegion } from './scroll-cue-region.tsx';

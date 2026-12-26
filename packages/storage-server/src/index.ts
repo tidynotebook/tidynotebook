@@ -91,6 +91,7 @@ export {
 } from './attachments.ts';
 export type {
   ArchivePlanRow,
+  UncheckedImages,
   AttachmentBytes,
   AttachmentStore,
 } from './attachments/port.ts';
@@ -116,6 +117,7 @@ export {
   s3CallKind,
   type ObjectCallCounter,
   type ObjectCallKind,
+  givenNames,
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,

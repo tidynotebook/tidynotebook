@@ -54,6 +54,13 @@ these things offline:
 
 The app sends your changes when the connection comes back.
 
+The browser can remove the notes and changes that the app keeps on this device
+when the device needs space. Safari can also remove them if you do not use the
+app for 7 days. Before that, use the app with a connection until no message shows
+that changes are waiting. The 7 days do not apply to the
+[app on the Home Screen](appearance-and-shortcuts.md#install-the-app) of an
+iPhone or iPad. Notes that are on the server stay safe.
+
 When a connection is too slow to answer, the app opens the notes of this device
 after about two seconds.
 

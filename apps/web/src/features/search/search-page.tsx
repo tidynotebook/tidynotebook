@@ -43,7 +43,7 @@ import { placeOfExcerpt } from '../../lib/place-in-note.ts';
 import { searchAddress, searchOfHash } from '../../lib/search-address.ts';
 import { searchTitle } from '../../lib/search-title.ts';
 import { morePlaces, searchNotice } from '../../lib/search-words.ts';
-import { noteCount } from '../../lib/tags.ts';
+import { noteCount } from '../../lib/note-count.ts';
 import {
   preloadNoteOnFocus,
   preloadNoteOnPointer,

@@ -5,6 +5,7 @@ import {
   Notice,
   PageHeader,
   PageRegion,
+  PreviewBlock,
 } from '@tidynotebook/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -18,6 +19,7 @@ import { AllNotesAction } from '../../shell/all-notes-action.tsx';
 import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { restoreNote } from '../trash/restore-note.ts';
 import { WaitingText } from '../trash/waiting-text.tsx';
+import { editorWaitMs, savedTextNotice } from '../../lib/note-load-state.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 
 /** Kept text is offered only when this account and note have a record. */
@@ -136,6 +138,42 @@ export function DeletedNotePage({
         ) : null}
         <AllNotesAction workspaceId={workspaceId} />
       </Inline>
+    </PageRegion>
+  );
+}
+
+/** The text of the server, before this device can open an editor. */
+export function SavedTextPage({
+  path,
+  text,
+  isStoreOpen,
+  isStoreFailed,
+}: {
+  readonly path: string;
+  readonly text: string;
+  readonly isStoreOpen: boolean;
+  readonly isStoreFailed: boolean;
+}): ReactNode {
+  const [isLate, setIsLate] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsLate(true), editorWaitMs);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const notice = savedTextNotice({ isStoreOpen, isStoreFailed, isLate });
+  return (
+    <PageRegion>
+      <PageHeader title={displayNoteName(path)} />
+      {notice === 'opening' ? (
+        <p className="text-secondary text-muted" role="status">
+          Opening the editor
+        </p>
+      ) : null}
+      {notice === 'unavailable' ? (
+        <p className="text-secondary text-danger" role="alert">
+          Editing is unavailable on this device. You can read the saved text.
+        </p>
+      ) : null}
+      <PreviewBlock className="max-h-96">{text}</PreviewBlock>
     </PageRegion>
   );
 }

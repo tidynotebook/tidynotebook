@@ -226,6 +226,20 @@ An export works on every plan. It needs a connection, and it has only the text
 that is already on the server. If something is waiting at the bottom of the
 sidebar, wait until the message goes away.
 
+If the download stops before the end, export again.
+
+### A file with the name `Missing pictures.txt`
+
+The zip file has this text file only if the server cannot find some of your
+pictures. All your notes are in the zip file, and the text file has the paths of
+the pictures that are not. The app also tells you how many there are. If you get
+more than one zip file, each one names only its own pictures.
+
+A device that showed such a picture before can still have it. Do not delete the
+data of the app on your devices, and tell the person who runs your server.
+
+An import leaves this text file out.
+
 ## Good to know
 
 - If you import an export again, you get your notes, pictures and open tasks

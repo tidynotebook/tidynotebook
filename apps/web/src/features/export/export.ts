@@ -9,7 +9,7 @@
  * The download name comes from the answer. The server states it in the
  * content disposition, which is the one place that knows the stored path.
  */
-import type { ImportResult } from '../../lib/import-result.ts';
+import { counted, type ImportResult } from '../../lib/import-result.ts';
 import { mustShow } from '../../app/shown-account.ts';
 import { readAllWorkspaces } from '../../lib/workspace-pages.ts';
 import {
@@ -276,6 +276,19 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
     if (workspace.role === 'owner') await downloadAll(workspace.workspaceId);
 }
 
+/** A download that the browser saves by itself, so no page sees its end. */
+export type StartedDownload = {
+  readonly next: string | null;
+  /** The pictures that the server cannot find, which the zip file names. */
+  readonly missingPictures: number;
+};
+
+/** What an archive without some pictures needs to say, or an empty text. */
+export function missingPicturesMessage(count: number, isPart: boolean): string {
+  if (count === 0) return '';
+  return `${counted(count, 'picture is', 'pictures are')} not on the server. ${isPart ? 'This part has all its notes' : 'The zip file has all notes'} and ${count === 1 ? 'the name of this picture' : 'a list of these pictures'}.`;
+}
+
 /**
  * Saves every live note of the workspace as one zip archive.
  *
@@ -288,7 +301,7 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
 export async function downloadAll(
   workspaceId: string,
   part?: string,
-): Promise<string | null> {
+): Promise<StartedDownload> {
   const checked = await inspectWorkspaceExport({
     path: { workspaceId },
     ...(part === undefined ? {} : { query: { part } }),
@@ -316,7 +329,11 @@ export async function downloadAll(
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  return checked.response?.headers.get('notesapp-next-export-part') ?? null;
+  const headers = checked.response?.headers;
+  return {
+    next: headers?.get('notesapp-next-export-part') ?? null,
+    missingPictures: Number(headers?.get('notesapp-missing-pictures') ?? 0),
+  };
 }
 
 /** The header that names the limit of the month of a refusal. */
@@ -494,6 +511,25 @@ function waitFor(milliseconds: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** The longest wait before a page tries a step of an import again by itself. */
+const longestWaitSeconds = 30;
+
+/** The seconds that a refusal asks the sender to wait, or `null`. */
+function retryAfter({ response }: ImportAnswer): number | null {
+  const stated = response?.headers.get('retry-after') ?? '';
+  return /^\d+$/.test(stated) ? Number(stated) : null;
+}
+
+const isLimited = ({ error }: ImportAnswer) =>
+  problemCode(error) === 'rate_limited';
+
+/** How long an import must wait at a limit before it can go on, or `null`. */
+function limitMessage(answer: ImportAnswer): string | null {
+  const seconds = retryAfter(answer);
+  if (!isLimited(answer) || seconds === null) return null;
+  return `The server cannot take more of this import now. Wait ${counted(Math.ceil(seconds / 60), 'minute', 'minutes')}, then retry the import to continue.`;
+}
+
 async function sendImportWithRetries(
   accountId: string | null,
   step: 'part' | 'delete',
@@ -509,11 +545,11 @@ async function sendImportWithRetries(
   for (const delay of delays) {
     if (signal?.aborted || importResponse(step, answer).action !== 'retry')
       return answer;
-    const retry = answer.response?.headers.get('retry-after');
+    const seconds = retryAfter(answer);
+    if (isLimited(answer) && seconds !== null && seconds > longestWaitSeconds)
+      return answer;
     await waitFor(
-      retry && /^\d+$/.test(retry)
-        ? Math.min(Number(retry) * 1000, 30_000)
-        : delay,
+      seconds === null ? delay : Math.min(seconds, longestWaitSeconds) * 1000,
       signal,
     );
     if (signal?.aborted) return answer;
@@ -578,6 +614,8 @@ async function discardImport(
     [1_000],
   );
   if (importResponse('delete', answer).action === 'clear-retry') return;
+  // The next start of an import removes this one, or the daily cleanup does.
+  if (isLimited(answer)) return;
   const code = problemCode(answer.error);
   const message =
     answer.response?.status === 401 || code === 'unauthenticated'
@@ -615,7 +653,10 @@ export async function resumeImport(
   if (answer.error !== undefined || answer.data === undefined) {
     const { action } = importResponse('complete', answer);
     if (action === 'retry' || action === 'offer-retry')
-      throw new ResumableImportError(importId, importStepMessage(answer));
+      throw new ResumableImportError(
+        importId,
+        limitMessage(answer) ?? importStepMessage(answer),
+      );
     const refusal = refuseImport(answer);
     if (action === 'delete') await discardImport(place, importId, refusal);
     throw refusal;
@@ -688,7 +729,8 @@ export async function importAll(
       if (action === 'retry')
         throw new ResumableImportError(
           importId,
-          'The upload stopped. Retry the import to continue.',
+          limitMessage(sent) ??
+            'The upload stopped. Retry the import to continue.',
           () => sendFrom(part.partNumber),
         );
       const refusal = refuseImport(sent);

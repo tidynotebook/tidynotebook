@@ -24,7 +24,7 @@ import {
   noteTrashRow,
   type NoteMenuAction,
 } from './note-menu.ts';
-import { noteCount } from './tags.ts';
+import { noteCount } from './note-count.ts';
 import type { ActionableRow } from './tree-rows.ts';
 
 /** One row of the tree that an action can start from. */

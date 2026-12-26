@@ -7,7 +7,7 @@ import {
   type TaskCompletion,
   type TaskDue,
 } from '@tidynotebook/core';
-import { taskAfterCompletion } from '../../lib/task-completion-selection.ts';
+import { taskAfterCompletion } from '../../lib/task-after-completion.ts';
 import {
   countForList,
   groupTaskRows,

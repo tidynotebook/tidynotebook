@@ -17,7 +17,7 @@ import { actionsForRole, actsAsApp, authorize } from '../identity/actor.ts';
 import type { ControlStanding } from '../identity/controls.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
-import { changedDisplayPreferences } from './display-preferences.ts';
+import { changedDisplayPreferences } from './read-display-preferences.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
 import { customIconPart, type WorkspaceIcon } from './icon.ts';
 import type {

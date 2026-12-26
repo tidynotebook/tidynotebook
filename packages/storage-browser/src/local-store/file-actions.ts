@@ -102,6 +102,8 @@ export type PlannedAction = {
   readonly digest: string;
   readonly revisionId: string;
   readonly mutationId: string;
+  /** The move that this action makes. */
+  readonly move?: FileMove;
   /** The deletion that a restore ends. */
   readonly restored?: ReadDeletion;
 };
@@ -162,6 +164,40 @@ async function stateOfDraft(
 /** Whether a move has nothing to do for a file with this path. */
 const staysInPlace = (path: string, { toPath, from }: FileMove): boolean =>
   path === toPath || from?.includes(path) === false;
+
+/** The action of one move, or `null` when the file stays where it is. */
+async function plannedMove(
+  state: FileState,
+  move: FileMove,
+  newId: () => string,
+): Promise<PlannedAction | null> {
+  // A note on its way to Trash has no place to move to. Stating it live
+  // at a new path would undo the deletion.
+  if (state.deleted)
+    throw new LocalStorageError('stale', 'a file of this move is in Trash');
+  if (staysInPlace(state.path, move)) return null;
+  // A move writes a version that keeps the text, so this device must
+  // hold the body. Without it the move would have to guess the content.
+  const { text } = state;
+  if (text === null)
+    throw new LocalStorageError(
+      'stale',
+      'the body of a file of this move is not on this device',
+    );
+  return {
+    state,
+    toPath: move.toPath,
+    move,
+    deleted: false,
+    text,
+    // The digest is computed before the transaction. WebCrypto is not a
+    // database promise, so a digest awaited inside a Dexie transaction
+    // would leave the transaction zone and the transaction would be gone.
+    digest: await guard('moving a note', () => contentDigest(text)),
+    revisionId: newId(),
+    mutationId: newId(),
+  };
+}
 
 /** What the transaction of an action reads about one file before it writes. */
 type Ground = {
@@ -529,6 +565,21 @@ export function createFileActionsSlice(
     });
   };
 
+  /** The ground of one action, or `null` when another tab moved the file. */
+  const groundOf = async (
+    partition: AccountRow,
+    action: PlannedAction,
+  ): Promise<Ground | null> => {
+    const { move, state } = action;
+    const { accountId, workspaceId } = partition;
+    if (move !== undefined) {
+      const now = await readState(accountId, workspaceId, state.fileId);
+      if (now !== null && (now.deleted || staysInPlace(now.path, move)))
+        return null;
+    }
+    return readGround(ctx, partition, action);
+  };
+
   /**
    * Writes every planned checkpoint and brings every working copy with it.
    *
@@ -566,20 +617,20 @@ export function createFileActionsSlice(
             await Promise.all([
               nextCheckpointSequence(ctx, accountId, workspaceId),
               nextQueueSequence(ctx, accountId, workspaceId),
-              Promise.all(
-                planned.map((action) => readGround(ctx, partition, action)),
-              ),
+              Promise.all(planned.map((action) => groundOf(partition, action))),
             ]);
           const clientTime = nowIso();
-          const rows = grounds.map((ground, index) =>
-            rowsOfAction(ground, {
-              partition,
-              deviceId,
-              clientTime,
-              checkpointSequence: checkpointSequence + index,
-              queueSequence: queueSequence + index,
-            }),
-          );
+          const rows = grounds
+            .filter((ground) => ground !== null)
+            .map((ground, index) =>
+              rowsOfAction(ground, {
+                partition,
+                deviceId,
+                clientTime,
+                checkpointSequence: checkpointSequence + index,
+                queueSequence: queueSequence + index,
+              }),
+            );
           const contents = new Map(
             rows.map(({ content }) => [content.digest, content]),
           );
@@ -628,36 +679,8 @@ export function createFileActionsSlice(
       const planned: PlannedAction[] = [];
       for (const [index, state] of states.entries()) {
         const move = moves[index];
-        if (move === undefined) continue;
-        // A note on its way to Trash has no place to move to. Stating it live
-        // at a new path would undo the deletion.
-        if (state.deleted)
-          throw new LocalStorageError(
-            'stale',
-            'a file of this move is in Trash',
-          );
-        if (staysInPlace(state.path, move)) continue;
-        // A move writes a version that keeps the text, so this device must
-        // hold the body. Without it the move would have to guess the content.
-        const text = state.text;
-        if (text === null)
-          throw new LocalStorageError(
-            'stale',
-            'the body of a file of this move is not on this device',
-          );
-        // The digest is computed before the transaction. WebCrypto is not a
-        // database promise, so a digest awaited inside a Dexie transaction
-        // would leave the transaction zone and the transaction would be gone.
-        const digest = await guard('moving a note', () => contentDigest(text));
-        planned.push({
-          state,
-          toPath: move.toPath,
-          deleted: false,
-          text,
-          digest,
-          revisionId: newId(),
-          mutationId: newId(),
-        });
+        const action = move && (await plannedMove(state, move, newId));
+        if (action) planned.push(action);
       }
       if (planned.length === 0) return [];
       const queued = await commit(

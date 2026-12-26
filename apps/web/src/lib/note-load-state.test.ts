@@ -5,6 +5,7 @@ import {
   noteLoadStatusFor,
   noteRecoveryFor,
   opensFromDevice,
+  savedTextNotice,
   statusWithoutStore,
   type NoteLoadState,
   type NoteLoadStatus,
@@ -198,4 +199,15 @@ await test('an answer from before the store opened gets an editor when the store
   assert.deepEqual(statusWithoutStore(open, 'failed'), open);
   assert.equal(statusWithoutStore(open, 'missing'), null);
   assert.equal(statusWithoutStore(null, 'failed'), null);
+});
+
+await test('the text of the server says why it has no editor, but not at first', () => {
+  const store = { isStoreOpen: true, isStoreFailed: false };
+  assert.equal(savedTextNotice({ ...store, isLate: false }), null);
+  assert.equal(savedTextNotice({ ...store, isLate: true }), 'opening');
+  const closed = { isStoreOpen: false, isStoreFailed: false };
+  assert.equal(savedTextNotice({ ...closed, isLate: false }), null);
+  assert.equal(savedTextNotice({ ...closed, isLate: true }), 'unavailable');
+  const failed = { isStoreOpen: false, isStoreFailed: true };
+  assert.equal(savedTextNotice({ ...failed, isLate: false }), 'unavailable');
 });

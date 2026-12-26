@@ -10,11 +10,11 @@ import {
 await test('import reserves the entries named by the supported workspace format', () => {
   assert.deepEqual(
     [...manifestEntries(workspaceManifest(true))],
-    [manifestPath, tasksPath],
+    [manifestPath, tasksPath, 'Missing pictures.txt'],
   );
   assert.deepEqual(
     [...manifestEntries(workspaceManifest(false))],
-    [manifestPath],
+    [manifestPath, 'Missing pictures.txt'],
   );
   for (const manifest of [
     { format: 'other-app', version: 1, entries: [manifestPath, tasksPath] },

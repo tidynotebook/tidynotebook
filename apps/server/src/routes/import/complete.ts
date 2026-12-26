@@ -37,6 +37,7 @@ import { joinImportUpload } from './join.ts';
 import type { ImportContext } from './plan.ts';
 import { importDeletes, removeRetiredIntake } from './remove.ts';
 import { checkBodyRoom } from './room.ts';
+import { accountEndSends, countImportSend } from './sends.ts';
 
 /** One completion that holds its archive job, and how far it came. */
 type Completion = {
@@ -268,6 +269,12 @@ export async function completeImport(
   const initialStatus = await importStatus();
   if (initialStatus.result) return importAnswer(initialStatus.result, true);
   if (initialStatus.upload?.closed) return savedOrNotFound();
+  await countImportSend(
+    service.attempts,
+    reply,
+    `completions:${actor.accountId}`,
+    accountEndSends,
+  );
   const key = importKey(workspaceId, actor.accountId, importId);
   // An open upload states its parts. An upload that a refusal below
   // stopped after the join is one object of the store already.
