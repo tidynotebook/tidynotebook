@@ -82,7 +82,15 @@ await test('no workspace is made for text of an account that left the page', asy
   assert.equal(send.mock.callCount(), 0);
 });
 
-await test('a waiting task change becomes a note that a person can read', async () => {
+await test('a waiting task change becomes a note that a person can read', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  showAccount({ accountId: 'account', confirmed: true, recheck: () => {} });
+  t.after(() => showAccount(null));
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.resolve(
+      Response.json({ members: [], memberCount: 1, nextCursor: null }),
+    ),
+  );
   const written: string[] = [];
   const home: Workspace = {
     ...club,
@@ -143,7 +151,13 @@ const own: Workspace = {
 const created: Workspace = {
   ...own,
   workspaceId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  name: 'Recovered text',
+};
+const mine: Workspace = {
+  ...own,
+  workspaceId: 'personal',
   name: 'Personal',
+  personal: true,
 };
 
 /** Chooses the workspace of the text, with these answers of the server. */
@@ -156,7 +170,10 @@ async function chooseHome(
     makes = true,
   }: {
     readonly list?: readonly Workspace[] | null;
-    /** The number of members, for the workspaces where the server says it. */
+    /**
+     * The number of members, or 404 for a workspace that is gone. The server
+     * gives no answer for the other workspaces.
+     */
     readonly members?: Readonly<Record<string, number>>;
     readonly makes?: boolean;
   } = {},
@@ -181,6 +198,8 @@ async function chooseHome(
       if (part === undefined)
         return list ? answer({ workspaces: list, nextCursor: null }) : refuse();
       const memberCount = members[id ?? ''];
+      if (memberCount === 404)
+        return answer({ code: 'not_found', title: 'No.' }, 404);
       return memberCount === undefined
         ? refuse()
         : answer({ members: [], memberCount, nextCursor: null });
@@ -191,10 +210,10 @@ async function chooseHome(
 }
 
 await test('kept text goes to the personal workspace of this person', async (t) => {
-  const personal = { ...own, workspaceId: 'personal', personal: true };
-  assert.deepEqual(await chooseHome(t, [club, own, personal]), {
-    home: 'personal',
-    requests: [],
+  const members = { [mine.workspaceId]: 1, [own.workspaceId]: 1 };
+  assert.deepEqual(await chooseHome(t, [club, own, mine], { members }), {
+    home: mine.workspaceId,
+    requests: ['GET members'],
   });
 });
 
@@ -210,17 +229,42 @@ for (const [name, shared] of [
   ['the members', { memberCount: 2 }],
 ] as const)
   await test(`kept text goes to a workspace that only this person can see: ${name}`, async (t) => {
-    const personal = { ...own, workspaceId: 'personal', personal: true };
-    const { home } = await chooseHome(t, [{ ...personal, ...shared }, own], {
-      members: { personal: 2, [own.workspaceId]: 1 },
+    const { home } = await chooseHome(t, [{ ...mine, ...shared }, own], {
+      members: { [mine.workspaceId]: 2, [own.workspaceId]: 1 },
     });
     assert.equal(home, own.workspaceId);
   });
 
+await test('kept text goes to a workspace that only this person can see: an old list', async (t) => {
+  const members = { [mine.workspaceId]: 2, [own.workspaceId]: 1 };
+  for (const list of [[mine, own], [{ ...mine, memberCount: 2 }, own], [own]]) {
+    const { home } = await chooseHome(t, [mine, own], { list, members });
+    assert.equal(home, own.workspaceId);
+  }
+});
+
 await test('kept text gets a new workspace when there is no such one', async (t) => {
-  for (const members of [{ [own.workspaceId]: 2 }, {}]) {
-    const { home } = await chooseHome(t, [club, own], { members });
+  const members = { [mine.workspaceId]: 2, [own.workspaceId]: 2 };
+  for (const held of [[club, own], [mine], [club]]) {
+    const { home } = await chooseHome(t, held, { members });
     assert.equal(home, created.workspaceId);
+  }
+});
+
+await test('kept text goes past a workspace that this person lost', async (t) => {
+  const members = { [mine.workspaceId]: 404, [own.workspaceId]: 1 };
+  const { home } = await chooseHome(t, [mine, own], { members });
+  assert.equal(home, own.workspaceId);
+});
+
+await test('kept text stays when the server does not say who is in a workspace', async (t) => {
+  for (const [held, members] of [
+    [[mine, own], { [own.workspaceId]: 1 }],
+    [[club, own], {}],
+  ] as const) {
+    const { home, requests } = await chooseHome(t, held, { members });
+    assert.equal(home, undefined);
+    assert.equal(requests.includes('POST workspaces'), false);
   }
 });
 

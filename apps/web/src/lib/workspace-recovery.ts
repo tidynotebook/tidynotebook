@@ -67,25 +67,31 @@ async function recoveryId(value: string): Promise<string> {
 const isOwn = ({ role, memberCount = 1 }: Workspace): boolean =>
   role === 'owner' && memberCount === 1;
 
-/** Whether the server says that no other person is in the workspace. */
-async function isAlone(workspaceId: string): Promise<boolean> {
-  const members = await listWorkspaceMembers({ path: { workspaceId } }).catch(
-    () => null,
-  );
-  return members?.data?.memberCount === 1;
+/** Whether the server says that no other person is in the workspace now. */
+async function isAlone(
+  accountId: string,
+  { workspaceId }: Workspace,
+): Promise<boolean> {
+  mustShow(accountId);
+  const { data, response } = await listWorkspaceMembers({
+    path: { workspaceId },
+  });
+  // The person lost the workspace, or it is gone.
+  if (response?.status === 403 || response?.status === 404) return false;
+  // With no answer, a new workspace would be one too many.
+  if (data === undefined) throw new Error('The members are not known.');
+  return data.memberCount === 1;
 }
 
 async function findOrMakeHome(accountId: string): Promise<Workspace> {
   mustShow(accountId);
   // Another tab or device can have made the workspace a moment ago.
   const { data } = await readAllWorkspaces();
-  for (const space of data?.workspaces.filter(isOwn) ?? []) {
-    mustShow(accountId);
-    if (await isAlone(space.workspaceId)) return space;
-  }
+  for (const space of data?.workspaces.filter(isOwn) ?? [])
+    if (await isAlone(accountId, space)) return space;
   mustShow(accountId);
   const created =
-    data && (await createWorkspace({ body: { name: 'Personal' } }));
+    data && (await createWorkspace({ body: { name: 'Recovered text' } }));
   if (created?.data === undefined)
     throw new Error('No workspace can hold the recovered text.');
   return created.data;
@@ -93,15 +99,15 @@ async function findOrMakeHome(accountId: string): Promise<Workspace> {
 
 /**
  * The workspace that takes kept text. No other person can see it: it is the
- * personal one, or one with no other member, or a new one. A workspace whose
- * members are not known counts as shared.
+ * personal one, or one with no other member, or a new one. The server says who
+ * is in each one. With no answer, this throws and the text stays where it is.
  */
 export async function homeFor(
   accountId: string,
   workspaces: readonly Workspace[],
 ): Promise<Workspace> {
   const personal = workspaces.find((space) => space.personal && isOwn(space));
-  if (personal !== undefined) return personal;
+  if (personal && (await isAlone(accountId, personal))) return personal;
   const find = () => findOrMakeHome(accountId);
   const { locks } = navigator;
   return locks == null

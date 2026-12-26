@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, mock, test } from 'node:test';
 import { Window } from 'happy-dom';
-import type { Workspace } from '@tidynotebook/api-client';
+import { configureClient, type Workspace } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
+import { showAccount } from '../../app/shown-account.ts';
 import { hasTaskWords, recordKey, writeWords } from '../../lib/task-words.ts';
 import * as recovery from '../../lib/workspace-recovery.ts';
 import { syncTabKey } from '../../pwa/sync-tab.ts';
@@ -108,6 +109,14 @@ const keepEdit = (): boolean =>
     line: 'Water the plants',
     description: 'Twice a week',
   });
+
+configureClient('https://notes.invalid', undefined);
+showAccount({ accountId: 'me', confirmed: true, recheck: () => {} });
+mock.method(globalThis, 'fetch', () =>
+  Promise.resolve(
+    Response.json({ members: [], memberCount: 1, nextCursor: null }),
+  ),
+);
 
 beforeEach(() => {
   page.localStorage.clear();
@@ -247,7 +256,7 @@ await test('the words of a lost workspace stay when no note can be made', async 
 await test('the words stay on the device when no note can be made', async () => {
   const safe = {
     message:
-      'Your unsent text is safe on this device. Recovery will try again after sync.',
+      'Your unsent text is safe on this device. The app tries again when you open a task list.',
     notes: [],
   };
   assert.deepEqual(await look({ tasks: [trashed] }, true), safe);

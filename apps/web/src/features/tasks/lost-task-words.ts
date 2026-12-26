@@ -196,7 +196,7 @@ export async function keepDeletedWords(
   } catch {
     return {
       message:
-        'Your unsent text is safe on this device. Recovery will try again after sync.',
+        'Your unsent text is safe on this device. The app tries again when you open a task list.',
     };
   }
 }
