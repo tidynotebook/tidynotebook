@@ -1623,7 +1623,7 @@ const otherPaths = (versions: readonly Draft[]): readonly string[] =>
 await test('the end of the page keeps a name that the person still types', async () => {
   const { session, log } = openNote();
   session.name.type('New');
-  session.endPage();
+  session.endPage(false);
   assert.equal(log.includes('keep name Work/New.md'), true);
   assert.equal(session.name.typing(), false);
 });
@@ -1632,7 +1632,7 @@ await test('the end of the page keeps no name that the field refuses', async () 
   for (const words of ['', '   ', 'Taken', '..']) {
     const { session, versions, clock } = openNote();
     session.name.type(words);
-    session.endPage();
+    session.endPage(false);
     assert.equal(session.name.view.get().name, 'Plan');
     await clock.pass(5000);
     assert.equal(session.name.path.current, 'Work/Plan.md', words);
@@ -1644,7 +1644,7 @@ await test('a member who can only read names no note', async () => {
   const { session, latest, drafts, clock } = openNote();
   session.name.type('New');
   latest.readOnly = true;
-  session.endPage();
+  session.endPage(false);
   await clock.pass(5000);
   assert.equal(session.name.path.current, 'Work/Plan.md');
   assert.deepEqual(drafts, []);
@@ -1657,7 +1657,7 @@ await test('a note that left the device takes no name at the end of the page', a
   session.name.type('New');
   await tell('purge');
   log.length = 0;
-  session.endPage();
+  session.endPage(false);
   await settle();
   assert.deepEqual(log, []);
 });
@@ -1673,7 +1673,7 @@ await test('a page that can still stay keeps the typed name in the field', () =>
 await test('a page that comes back shows the kept name and takes another one', async () => {
   const { session, versions, clock } = openNote();
   session.name.type('New');
-  session.endPage();
+  session.endPage(false);
   await clock.pass(5000);
   assert.deepEqual(session.name.view.get(), { name: 'New', problem: '' });
   assert.deepEqual(otherPaths(versions), ['Work/New.md']);
@@ -1700,7 +1700,7 @@ await test('a page that comes back writes at once what its end dropped', async (
     },
   });
   session.name.type('New');
-  session.endPage();
+  session.endPage(true);
   await settle();
   assert.equal(taken.length, 0);
   ending = false;
@@ -1717,4 +1717,17 @@ await test('a page that comes back with nothing to write writes nothing', async 
   session.comeBack();
   await settle();
   assert.deepEqual(log, []);
+});
+
+await test('a page that can come back starts no write of more than one step', async () => {
+  const { session, type, log } = openNote();
+  await settle();
+  log.length = 0;
+  type('More');
+  session.endPage(true);
+  await settle();
+  assert.deepEqual(log, ['keep']);
+  session.comeBack();
+  await settle();
+  assert.equal(log.includes('version More'), true);
 });

@@ -186,6 +186,12 @@ function leavePageNow(
   flush();
 }
 
+/**
+ * A page in the page cache stops in the middle of a write that takes more than
+ * one step, and that write would block the other pages. `comeBack` writes it.
+ */
+const noFlush = (): void => {};
+
 /** Keeps the typed name, and answers whether the note has it. */
 function commitNameNow(
   { notesInUse, fileId }: NoteSessionInput,
@@ -395,9 +401,9 @@ export function createNoteSession<Token>({
      */
     leavePage: (ends: boolean): void =>
       leavePageNow(latest(), name, work, flush, ends),
-    endPage: (): void => {
+    endPage: (isCached: boolean): void => {
       leaveNameField(latest(), name, work, changed);
-      leavePageNow(latest(), name, work, flush, true);
+      leavePageNow(latest(), name, work, isCached ? noFlush : flush, true);
     },
     comeBack: () => writeDroppedWork(facts, save),
     stopWaiting: () => stopWaitingWork(documentWork, left),
