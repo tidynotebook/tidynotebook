@@ -592,8 +592,8 @@ await test('the notice of a refused change goes with its workspace', async (t) =
       body: { deviceId: 'device', mutationId: 'purge', seenRevision: 1 },
     }),
   );
-  const notice = 'A task change could not be saved in gamma.';
-  assert.ok(document.body.textContent.includes(notice));
+  const notice = 'A task change could not be saved';
+  assert.ok(document.body.textContent.includes(`${notice} in gamma.`));
   list.stall();
   await list.show('alpha', 'beta');
   assert.ok(!document.body.textContent.includes(notice));
