@@ -238,11 +238,10 @@ export function AcceptForm({
     await renew(result.error);
     setBusy(false);
     if (result.data === undefined) {
-      if (problemCode(result.error) === 'invitation_used' && onUsed) {
-        onUsed(refusalMessage(result.error));
-        return;
-      }
-      setError(registrationMessage(result.error));
+      const message = registrationMessage(result.error);
+      if (onUsed && problemCode(result.error) === 'invitation_used')
+        onUsed(message);
+      else setError(message);
       return;
     }
     session.refresh();
