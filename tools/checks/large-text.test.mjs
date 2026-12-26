@@ -37,3 +37,26 @@ await test('the normal text size keeps its layout', () => {
     assert.equal(Number(rem) * normalTextPx, px, name);
   }
 });
+
+const component = (name) =>
+  readFileSync(
+    new URL(`../../packages/ui/src/${name}`, import.meta.url),
+    'utf8',
+  );
+const remOf = (name) =>
+  Number(new RegExp(`\\n  ${name}: ([\\d.]+)rem;`).exec(theme)?.[1]);
+
+await test('a row of choices becomes a list for a large text size only', () => {
+  const narrowestPhonePx = 280;
+  assert.match(component('choice-controls.tsx'), /max-stacked:grid-flow-row/);
+  assert.equal(remOf('--breakpoint-stacked') * normalTextPx, narrowestPhonePx);
+});
+
+await test('the mark of a priority grows with the word beside it', () => {
+  assert.match(
+    component('priority-mark.tsx'),
+    /h-priority-mark w-priority-mark/,
+  );
+  assert.equal(remOf('--height-priority-mark') * normalTextPx, 12);
+  assert.equal(remOf('--width-priority-mark') * normalTextPx, 4);
+});

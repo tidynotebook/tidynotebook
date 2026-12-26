@@ -131,7 +131,7 @@ export function SegmentedControl({
     <div
       role="group"
       aria-label={label}
-      className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-hover p-1"
+      className="grid auto-cols-fr grid-flow-col max-stacked:grid-flow-row gap-1 rounded-lg bg-hover p-1"
     >
       {children}
     </div>
