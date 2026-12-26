@@ -41,6 +41,7 @@ import { legacyWorkspaces } from './legacy.ts';
 import { workspacesWithLostTasks } from './lost-task-marks.ts';
 import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
+import { showDrafts } from './restored-name.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
   canHoldLostWords,
@@ -324,7 +325,10 @@ type TrashedNotes = {
   readonly withLostWords: DocumentKey[];
 };
 
-/** Settles the drafts of a file that an accepted version leaves without work. */
+/**
+ * Settles the drafts of a file that an accepted version leaves without work, and
+ * shows those of a note that the answer brought back.
+ */
 const settleDrafts = async (
   ctx: LocalStoreContext,
   checkpoint: CheckpointRow,
@@ -351,6 +355,8 @@ const settleDrafts = async (
       if (draft.path === checkpoint.path && draft.path !== after.path)
         await ctx.tables.drafts.put({ ...draft, path: after.path });
   }
+  // The drafts of an accepted deletion are gone now. The others are live again.
+  if (before?.deleted === true && !after.deleted) await showDrafts(ctx, after);
   if (!checkpoint.deleted) return;
   const left = await draftsOfFile(ctx, accountId, workspaceId, fileId);
   if (left.some(canHoldLostWords))

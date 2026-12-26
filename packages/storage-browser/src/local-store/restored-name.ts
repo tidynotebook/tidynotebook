@@ -1,6 +1,12 @@
-import type { FileRow } from '../database.ts';
+import type { DraftRow, FileRow } from '../database.ts';
 import { validateAcceptedFile } from '../migrations.ts';
-import { localVersion, type LocalStoreContext } from './shared.ts';
+import type { DocumentKey } from './documents.ts';
+import {
+  canHoldLostWords,
+  draftsOfFile,
+  localVersion,
+  type LocalStoreContext,
+} from './shared.ts';
 
 /** One row after its head moved, without the marks of the head before. */
 export const movedRow = (
@@ -15,6 +21,26 @@ export const servedNamesOf = (
   acceptedPath: file?.acceptedPath ?? null,
   ...(file?.trashPath !== undefined && { trashPath: file.trashPath }),
 });
+
+/**
+ * Whether a draft with the mark of a deletion would hide its note when the note
+ * is live. One that waits for Needs attention hides nothing.
+ */
+export const hidesNote = (draft: DraftRow): boolean =>
+  draft.deleted && !canHoldLostWords(draft);
+
+/**
+ * Makes the drafts of a note live with the note. A page can write its draft
+ * after the deletion arrived, and the draft then has the mark of it.
+ */
+export const showDrafts = async (
+  ctx: LocalStoreContext,
+  { accountId, workspaceId, fileId }: Omit<DocumentKey, 'serverOrigin'>,
+): Promise<void> => {
+  for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
+    if (hidesNote(draft))
+      await ctx.tables.drafts.put({ ...draft, deleted: false });
+};
 
 /**
  * Shows a note live again that the server restored while a rename of this
@@ -35,6 +61,8 @@ export const showRestored = async (
   ]);
   if (stored === undefined) return;
   const file = validateAcceptedFile(stored);
-  if (file.deleted && (await localVersion(ctx, file))?.deleted === false)
+  if (file.deleted && (await localVersion(ctx, file))?.deleted === false) {
     await ctx.tables.acceptedFiles.put({ ...file, deleted: false });
+    await showDrafts(ctx, file);
+  }
 };
