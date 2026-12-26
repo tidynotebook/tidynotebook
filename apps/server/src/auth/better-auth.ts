@@ -367,10 +367,8 @@ const sessionSignOut = {
       '/sign-out',
       { method: 'POST', requireHeaders: true },
       async (ctx) => {
-        const token = await ctx.getSignedCookie(
-          ctx.context.authCookies.sessionToken.name,
-          ctx.context.secret,
-        );
+        const { name } = ctx.context.authCookies.sessionToken;
+        const token = await ctx.getSignedCookie(name, ctx.context.secret);
         if (token) await ctx.context.internalAdapter.deleteSession(token);
         deleteSessionCookie(ctx);
         // This clears the HTTP cache of this site only. The files of the
