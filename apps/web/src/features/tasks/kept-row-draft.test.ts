@@ -24,6 +24,27 @@ const open = (options: Partial<Parameters<typeof openNewTask>[0]> = {}) =>
     ...options,
   });
 
+const task: Task = {
+  id: 'task',
+  title: 'Buy milk',
+  description: '',
+  workspaceId: 'a',
+  position: 'b',
+  occurrenceId: 'occurrence',
+  revision: 1,
+  state: 'open',
+  assigneeId: null,
+  createdBy: 'me',
+  createdByGrant: null,
+  due: null,
+  repeat: null,
+  priority: 4,
+  reminders: [],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+};
+
 beforeEach(() => {
   page.localStorage.clear();
   page.localStorage.setItem(
@@ -115,26 +136,6 @@ await test('only a list of all workspaces shows a draft of another one', () => {
 });
 
 await test('a changed task has its words again, an unchanged one keeps nothing', () => {
-  const task: Task = {
-    id: 'task',
-    title: 'Buy milk',
-    description: '',
-    workspaceId: 'a',
-    position: 'b',
-    occurrenceId: 'occurrence',
-    revision: 1,
-    state: 'open',
-    assigneeId: null,
-    createdBy: 'me',
-    createdByGrant: null,
-    due: null,
-    repeat: null,
-    priority: 4,
-    reminders: [],
-    source: null,
-    trashedAt: null,
-    trashToken: null,
-  };
   const description = { current: null };
   const draft = openRowDraft(task, description);
   draft.type('Buy milk and tea', '');
@@ -144,4 +145,75 @@ await test('a changed task has its words again, an unchanged one keeps nothing',
   assert.equal(next.read().original?.revision, 1);
   next.type('Buy milk', '');
   assert.equal(openRowDraft(newer, description).isKept(), false);
+});
+
+const records = () =>
+  Object.keys(page.localStorage).filter((key) => key.includes(':edit:task:'));
+const editor = (at: Task) => openRowDraft(at, { current: null });
+
+await test('a draft that the task has already does not start the next edit', () => {
+  const due = { date: '2026-12-26', time: '09:00' };
+  editor(task).write({
+    ...editor(task).read(),
+    line: 'Buy tea ',
+    date: due.date,
+    time: due.time,
+    assignee: 'me',
+    priority: 1,
+  });
+  const saved: Task = {
+    ...task,
+    revision: 2,
+    title: 'Buy tea',
+    due,
+    assigneeId: 'me',
+    priority: 1,
+  };
+  const next = editor(saved);
+  assert.equal(next.isKept(), false);
+  assert.equal(next.read().original?.revision, 2);
+  assert.deepEqual(records(), []);
+  next.type('Buy tea and milk', '');
+  assert.equal(editor(saved).read().line, 'Buy tea and milk');
+});
+
+await test('a draft stays with its start when the task does not have all of it', () => {
+  const saved = { ...task, revision: 2, title: 'Buy tea' };
+  const words = { ...editor(task).read(), line: 'Buy tea' };
+  for (const [draft, now] of [
+    [{ ...words, description: 'two litres' }, saved],
+    [{ ...words, date: '2026-12-26' }, saved],
+    [{ ...words, time: '09:00' }, saved],
+    [{ ...words, assignee: 'me' }, saved],
+    [{ ...words, priority: 1 }, saved],
+    [{ ...words, repeat: null }, saved],
+    [words, { ...saved, title: 'Buy coffee' }],
+    [words, { ...saved, revision: 1 }],
+  ] as const) {
+    page.localStorage.clear();
+    page.localStorage.setItem(
+      'notesapp.cached-account',
+      JSON.stringify({ accountId: 'me' }),
+    );
+    editor(task).write(draft);
+    const next = editor(now);
+    assert.equal(next.isKept(), true);
+    assert.equal(next.read().original?.revision, 1);
+    assert.equal(records().length, 1);
+  }
+});
+
+await test('a draft of another open tab stays, also when the task has its words', () => {
+  page.sessionStorage.setItem(syncTabKey, 'two');
+  const other = editor(task);
+  other.type('Buy tea', '');
+  const [key] = records();
+  page.sessionStorage.setItem(syncTabKey, 'one');
+  assert.equal(
+    editor({ ...task, revision: 2, title: 'Buy tea' }).isKept(),
+    false,
+  );
+  assert.deepEqual(records(), [key]);
+  other.type('Buy tea and milk', '');
+  assert.match(page.localStorage.getItem(key ?? '') ?? '', /tea and milk/);
 });

@@ -54,6 +54,24 @@ const isChanged = (draft: RowDraft): boolean =>
   draft.description !== draft.original.description ||
   hasChoices(draft);
 
+const isTaken = (choice: string | null, saved: string | undefined): boolean =>
+  choice === null || choice === (saved ?? '');
+
+/**
+ * Whether the task has all of a kept draft. A page can end after a save and
+ * before it removes the draft. The server would refuse the next edit from that
+ * draft, because its start is older than the save.
+ */
+const isSaved = (draft: RowDraft, task: Task): boolean =>
+  task.revision > (draft.original?.revision ?? task.revision) &&
+  draft.line.trim() === task.title &&
+  draft.description === task.description &&
+  isTaken(draft.date, task.due?.date) &&
+  isTaken(draft.time, task.due?.time) &&
+  isTaken(draft.assignee, task.assigneeId ?? undefined) &&
+  (draft.priority === null || draft.priority === task.priority) &&
+  draft.repeat === undefined;
+
 /**
  * A draft in the memory of the page, which `keep` writes to this device. A
  * sync change that moves the row can mount a new editor, which reads it again.
@@ -180,11 +198,19 @@ export function openRowDraft(
     else words.clear();
   };
   const kept = words.find([task.workspaceId])?.value;
-  if (!ended)
+  if (!ended) {
+    const isLeft = kept !== undefined && isSaved(kept, task);
+    if (isLeft) words.clear();
     return {
-      ...openDraft(untouchedDraft(task, task), kept, keep, words),
+      ...openDraft(
+        untouchedDraft(task, task),
+        isLeft ? undefined : kept,
+        keep,
+        words,
+      ),
       description,
     };
+  }
   const isSame =
     kept?.line === ended.line && kept.description === ended.description;
   if (!isSame) words.release();
