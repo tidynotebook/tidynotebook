@@ -50,7 +50,7 @@ export type ImportService = {
   /** The folder of the files of one request, from `scratch.ts`. */
   readonly scratch: string;
   readonly archiveIntakeV2: () => boolean;
-  /** Counts the parts that an account sends. */
+  /** Counts the parts, the completions and the aborts of an account. */
   readonly attempts: AttemptCounter;
   readonly multipartDelayMs: number;
 };

@@ -7,6 +7,12 @@ const hourMs = 3_600_000;
 /** The parts that one account can send in one hour, in all its imports. */
 export const accountPartSends = 1000;
 
+/**
+ * The completions that one account can send in one hour, and also its aborts.
+ * The page tries one completion 4 times and one abort 2 times by itself.
+ */
+export const accountEndSends = 500;
+
 /** How often the page sends one part before it asks the person. */
 const sendsOfOnePart = 4;
 
@@ -19,21 +25,23 @@ export function importPartSends(size: number): number {
 }
 
 /**
- * Counts one send of a part, or refuses it and states when the sender can go
- * on. The upload and its earlier parts stay.
+ * Counts one send of a step of an import, or refuses it and states when the
+ * sender can go on. The upload and its earlier parts stay.
+ *
+ * @param key the step, with the account and the import that it counts for.
  */
-export async function countPartSend(
+export async function countImportSend(
   attempts: Pick<AttemptCounter, 'count'>,
-  setHeader: (name: string, value: string) => void,
+  reply: { header(name: string, value: string): unknown },
   key: string,
   max: number,
 ): Promise<void> {
   const { current, ttl } = await attempts.count(
-    `import-parts:${key}`,
+    `import-${key}`,
     hourMs,
     Date.now(),
   );
   if (current <= max) return;
-  setHeader('retry-after', String(Math.max(1, Math.ceil(ttl / 1000))));
+  reply.header('retry-after', String(Math.max(1, Math.ceil(ttl / 1000))));
   throw new AttemptsExceededError();
 }

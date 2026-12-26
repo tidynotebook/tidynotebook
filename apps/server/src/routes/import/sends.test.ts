@@ -8,10 +8,11 @@ import {
 import { AttemptCounters } from '../../plugins/attempt-store.ts';
 import { AttemptsExceededError } from '../../plugins/problem.ts';
 import {
+  accountEndSends,
   accountPartSends,
-  countPartSend,
+  countImportSend,
   importPartSends,
-} from './part-sends.ts';
+} from './sends.ts';
 
 await test('an import can send each of its parts again, and more', () => {
   assert.equal(importPartSends(1), 40);
@@ -22,11 +23,18 @@ await test('an import can send each of its parts again, and more', () => {
   assert.ok(accountPartSends > 2 * importPartSends(maxArchiveBytes));
 });
 
-await test('a part past the limit states the time to wait', async () => {
+await test('each import of an hour can end after every try of the page', () => {
+  const startsInOneHour = 120;
+  assert.ok(accountEndSends > startsInOneHour * 4);
+});
+
+await test('a send past the limit states the time to wait', async () => {
   const attempts = new AttemptCounters();
   const headers = new Map<string, unknown>();
-  const send = (key: string) =>
-    countPartSend(attempts, (name, value) => headers.set(name, value), key, 2);
+  const reply = {
+    header: (name: string, value: string) => headers.set(name, value),
+  };
+  const send = (key: string) => countImportSend(attempts, reply, key, 2);
   await send('me:import');
   await send('me:import');
   assert.equal(headers.size, 0);

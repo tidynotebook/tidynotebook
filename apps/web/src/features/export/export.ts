@@ -503,14 +503,13 @@ function retryAfter({ response }: ImportAnswer): number | null {
   return /^\d+$/.test(stated) ? Number(stated) : null;
 }
 
-const isPartLimit = ({ error }: ImportAnswer) =>
+const isLimited = ({ error }: ImportAnswer) =>
   problemCode(error) === 'rate_limited';
 
-/** Why an upload stopped that can go on from the same part. */
-function uploadStopMessage(answer: ImportAnswer): string {
+/** How long an import must wait at a limit before it can go on, or `null`. */
+function limitMessage(answer: ImportAnswer): string | null {
   const seconds = retryAfter(answer);
-  if (!isPartLimit(answer) || seconds === null)
-    return 'The upload stopped. Retry the import to continue.';
+  if (!isLimited(answer) || seconds === null) return null;
   return `The server cannot take more of this import now. Wait ${counted(Math.ceil(seconds / 60), 'minute', 'minutes')}, then retry the import to continue.`;
 }
 
@@ -530,7 +529,7 @@ async function sendImportWithRetries(
     if (signal?.aborted || importResponse(step, answer).action !== 'retry')
       return answer;
     const seconds = retryAfter(answer);
-    if (isPartLimit(answer) && seconds !== null && seconds > longestWaitSeconds)
+    if (isLimited(answer) && seconds !== null && seconds > longestWaitSeconds)
       return answer;
     await waitFor(
       seconds === null ? delay : Math.min(seconds, longestWaitSeconds) * 1000,
@@ -598,6 +597,8 @@ async function discardImport(
     [1_000],
   );
   if (importResponse('delete', answer).action === 'clear-retry') return;
+  // The next start of an import removes this one, or the daily cleanup does.
+  if (isLimited(answer)) return;
   const code = problemCode(answer.error);
   const message =
     answer.response?.status === 401 || code === 'unauthenticated'
@@ -635,7 +636,10 @@ export async function resumeImport(
   if (answer.error !== undefined || answer.data === undefined) {
     const { action } = importResponse('complete', answer);
     if (action === 'retry' || action === 'offer-retry')
-      throw new ResumableImportError(importId, importStepMessage(answer));
+      throw new ResumableImportError(
+        importId,
+        limitMessage(answer) ?? importStepMessage(answer),
+      );
     const refusal = refuseImport(answer);
     if (action === 'delete') await discardImport(place, importId, refusal);
     throw refusal;
@@ -706,8 +710,11 @@ export async function importAll(
       const { action } = importResponse('part', sent);
       if (action === 'accepted') continue;
       if (action === 'retry')
-        throw new ResumableImportError(importId, uploadStopMessage(sent), () =>
-          sendFrom(part.partNumber),
+        throw new ResumableImportError(
+          importId,
+          limitMessage(sent) ??
+            'The upload stopped. Retry the import to continue.',
+          () => sendFrom(part.partNumber),
         );
       const refusal = refuseImport(sent);
       if (action === 'delete') await discardImport(place, importId, refusal);

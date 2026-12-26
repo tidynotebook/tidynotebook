@@ -33,7 +33,9 @@
  *   before the parts are joined. The parts stay for a later completion.
  * - An account sends a bounded number of parts in an hour, and so does each
  *   import, by the parts that its start declared. A refused part answers 429
- *   with the time to wait, and the import goes on after it.
+ *   with the time to wait, and the import goes on after it. The completions
+ *   and the aborts of an account have a bound too. An import that an abort did
+ *   not remove goes with the next start of the account or the daily cleanup.
  * - A part body that stops ends that part, and the store keeps none of it.
  * - Every entry is checked before the first commit: the paths in NFC, each
  *   free and each once, each note under the limits of the grammar, each

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
 import { showAccount } from '../../app/shown-account.ts';
 import {
+  cancelImport,
   completeWithRetries,
   completionRetryDelaysMs,
   downloadName,
@@ -523,6 +524,42 @@ await test('an import that must wait keeps its upload and names the time', async
   assert.equal((await failure.retry?.())?.notes, 1);
   assert.deepEqual(requests.slice(3), ['PUT 2', 'POST complete']);
 });
+
+for (const step of ['complete', 'cancel'] as const)
+  await test(`a ${step} step past its limit leaves a way to go on`, async (t) => {
+    configureClient('https://notes.invalid', undefined);
+    const workspaceId = '10000000-0000-4000-8000-000000000000';
+    const importId = '20000000-0000-4000-8000-000000000000';
+    let requests = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+      requests += 1;
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Too many attempts',
+          status: 429,
+          code: 'rate_limited',
+          requestId: 'wait',
+        },
+        {
+          status: 429,
+          headers: {
+            'content-type': 'application/problem+json',
+            'retry-after': '60',
+          },
+        },
+      );
+    });
+    if (step === 'cancel') await cancelImport(placeOf(workspaceId), importId);
+    else
+      await assert.rejects(
+        resumeImport(placeOf(workspaceId), importId),
+        (error) =>
+          error instanceof ResumableImportError &&
+          error.message.includes('Wait 1 minute, then retry the import'),
+      );
+    assert.equal(requests, 1);
+  });
 
 await test('a stop between the parts removes the upload and gives an abort', async (t) => {
   configureClient('https://notes.invalid', undefined);

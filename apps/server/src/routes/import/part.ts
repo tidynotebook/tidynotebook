@@ -20,12 +20,8 @@ import type { HandlerResult } from '../../plugins/register.ts';
 import { readText } from '../files.ts';
 import { noImport, withImportStorage } from './failures.ts';
 import { type ImportService, readCount, writer } from './intake.ts';
-import {
-  accountPartSends,
-  countPartSend,
-  importPartSends,
-} from './part-sends.ts';
 import { checkStoreRoom } from './room.ts';
+import { accountPartSends, countImportSend, importPartSends } from './sends.ts';
 
 /** The length that a request states for its body, or `null`. */
 function statedLength(request: FastifyRequest): number | null {
@@ -227,10 +223,12 @@ export async function sendImportPart(
   const partNumber = readCount(request.params, 'partNumber');
   const stated = readPartLength(request, partNumber, limits.importPartBytes);
   const key = importKey(workspaceId, actor.accountId, importId);
-  const setHeader = (name: string, value: string) => {
-    reply.header(name, value);
-  };
-  await countPartSend(attempts, setHeader, actor.accountId, accountPartSends);
+  await countImportSend(
+    attempts,
+    reply,
+    `parts:${actor.accountId}`,
+    accountPartSends,
+  );
   // Order the check with retirement and workspace deletion. The sender's
   // stream stays outside the workspace write lock.
   const assertOpen = (recordActivity = false) =>
@@ -249,10 +247,10 @@ export async function sendImportPart(
   );
   if (declared === null) throw noImport();
   checkPartPlace(declared, partNumber, stated);
-  await countPartSend(
+  await countImportSend(
     attempts,
-    setHeader,
-    `${actor.accountId}:${importId}`,
+    reply,
+    `parts:${actor.accountId}:${importId}`,
     importPartSends(declared),
   );
   await checkStoreRoom(attachments, stated);
