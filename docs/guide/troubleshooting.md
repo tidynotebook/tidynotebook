@@ -36,16 +36,39 @@ is waiting.
 
 If the message stays, select it. Then select **Try again**.
 
+A note that needs your help also shows a button beside its name, such as **Not
+saved** or **Needs attention**. On a phone, the button is only a round mark. Select
+it to see what to do.
+
 If a message at the top of the page says that a new version is ready or needed,
 select **Update now**. The app keeps your text and loads again in each open tab.
 
 Do not clear the data of your browser while something is waiting. This deletes
 the changes that are not on the server yet.
 
+## "Not saved"
+
+Your device cannot store your words, for example because it is full. The words are
+only on this page, so do not close it.
+
+1. Select **Not saved**, then **Copy text**, and paste the text in a safe place.
+2. Make space on your device.
+3. Select **Not saved** again, then **Try again**.
+
+## "Two versions of this note"
+
+Your device has text that it could not store in the note, and the note changed on
+another device. Compare **This device** with **Saved version**, then choose:
+
+- **Keep this device's text** puts your text in the note. The other text stays in the
+  [version history](saving-and-history.md#go-back-to-an-older-version).
+- **Use saved version** keeps the note as it is. Your text goes to **Needs
+  attention**.
+
 ## A save needs attention
 
-This means that the server did not accept a change. Your text is still on your
-device.
+This means that the server did not accept a change, or that the app needs your
+decision. Your text is still on your device.
 
 A change also comes here when the server fails on it again and again for more
 than an hour. Your other changes continue to go to the server in that time.
@@ -61,7 +84,8 @@ than an hour. Your other changes continue to go to the server in that time.
    - **Discard** removes the refused save. You cannot undo this. The note keeps
      its text, and the app sends that text again when you next open the note.
 
-For a change to a task, the list shows the name of the task and what you changed.
+A change to a task also comes here when it would replace a newer value that you did
+not see. The list shows the name of the task and what you changed.
 Select **Apply again** or **Discard**. **Copy text** gives you a copy of the words
 that you typed. If the name or the description is too long, copy the text and
 add it again in a shorter form. **Apply again** puts only the lines that you
@@ -69,7 +93,7 @@ changed in the newest description, so the words of the other person stay.
 
 If the note is too large, make it into two notes and save again.
 
-If another person or device deleted the note for good, this device keeps the text
+If another person or device deleted the note permanently, this device keeps the text
 that it did not send. There is no **Retry**, because the note is gone. The text is
 only on this device until you select **Save as new note** or **Discard**.
 

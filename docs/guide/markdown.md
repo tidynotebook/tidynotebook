@@ -32,6 +32,9 @@ If you like to type the marks, these are the most common ones:
 The app hides the marks when you move to another line. To see them again, put
 the cursor on that line.
 
+To write a mark as a normal character, type a backslash before it, for example
+`\*`. The app shows the backslash only when the cursor is beside it.
+
 To move a block without cut and paste, press <kbd>Alt + Up</kbd> or
 <kbd>Alt + Down</kbd>. You can also use the arrow buttons above the note.
 
