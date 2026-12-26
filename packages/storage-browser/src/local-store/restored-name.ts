@@ -8,6 +8,14 @@ export const movedRow = (
   head: Partial<FileRow>,
 ): FileRow => ({ ...file, ...head });
 
+/** The names that the server holds, which local work never moves. */
+export const servedNamesOf = (
+  file: FileRow | null,
+): Pick<FileRow, 'acceptedPath' | 'trashPath'> => ({
+  acceptedPath: file?.acceptedPath ?? null,
+  ...(file?.trashPath !== undefined && { trashPath: file.trashPath }),
+});
+
 /**
  * Shows a note live again that the server restored while a rename of this
  * device waits. The feed leaves a note with such work as it is, and only the

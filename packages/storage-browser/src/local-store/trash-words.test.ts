@@ -591,6 +591,43 @@ await test('a restore after the answer to a deletion takes the name that another
   assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
 });
 
+await test('a name that another device gave a note in Trash stays after a second deletion here', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  const [deletion] = await d.store.trashFiles(...place, ['note']);
+  assert.ok(deletion);
+  for (const { input } of await d.store.pending(...place))
+    if (input.mutationId !== deletion.input.mutationId)
+      await d.store.discardQueueEntry('me', input.mutationId);
+  await d.store.acknowledge('me', [answer(deletion, '9', true)]);
+  await d.store.restoreFile(...note);
+  await d.feed('trash', true, 'Other.md');
+  await d.store.trashFiles(...place, ['note']);
+  await d.store.keepInTrash(...place, ['note'], false);
+  assert.deepEqual(await d.store.pending(...place), []);
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
+await test('a new name of this device stays when the feed brings an older deletion after it', async (t) => {
+  const d = await device(t);
+  const [rename] = await d.store.moveFiles(...place, [
+    { fileId: 'note', toPath: 'New.md' },
+  ]);
+  assert.ok(rename);
+  await d.store.acknowledge('me', [answer(rename, '9', true)]);
+  await d.store.restoreFile(...note);
+  await d.store.trashFiles(...place, ['note']);
+  await d.feed('trash', true);
+  await d.feed(rename.input.revisions[0]?.id ?? '', true, 'New.md');
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), [
+    'New.md',
+    'New.md',
+    'New.md',
+  ]);
+});
+
 for (const isDeleted of [true, false])
   await test(`a name that another device gave a note ${isDeleted ? 'before Trash ' : ''}stays when the answer to an earlier name comes late`, async (t) => {
     const d = await device(t);

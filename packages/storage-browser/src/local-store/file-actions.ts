@@ -33,6 +33,7 @@ import {
 } from '../database.ts';
 import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
 import { restoreFile, saveOfAction, type ReadDeletion } from './restore.ts';
+import { servedNamesOf } from './restored-name.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -303,8 +304,7 @@ function rowsOfAction(
       ...version,
       acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
       acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
-      // Local work never moves the path that the server holds.
-      acceptedPath: file?.acceptedPath ?? null,
+      ...servedNamesOf(file),
       ...(file?.isLeftOut === true && { isLeftOut: true }),
       localHeadRevisionId: revisionId,
       updatedAt: clientTime,
