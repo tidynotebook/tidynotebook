@@ -3,14 +3,26 @@
  *
  * The rules match the log: no header, cookie, body, query value, address,
  * email or note text. An error message can hold any of them, so an exception
- * keeps its type and its stack, and loses its message. The project settings of
+ * keeps its type and its stack, and loses its message. A code of a closed set
+ * (`faults.ts`) takes the place of the message. The project settings of
  * Sentry scrub again on arrival, so these two layers do not depend on each
  * other.
  *
  * Each service gives the names of its own attributes and the rule for its own
  * paths. This module does not import the SDK.
  */
+import { faultCode, type FaultCode } from './faults.ts';
 import { redactText } from './redact.ts';
+
+export {
+  createFailureStreaks,
+  createOutageWatch,
+  createRepeatLimit,
+  faultCode,
+  lastingMs,
+  networkCodes,
+  type FaultCode,
+} from './faults.ts';
 
 export {
   isEnvironmentName,
@@ -157,7 +169,6 @@ const keptEventFields = new Set([
   'sdk',
   'type',
   'logger',
-  'fingerprint',
   'message',
   'transaction',
   'request',
@@ -208,12 +219,15 @@ function scrubContexts(
   return scrubbed;
 }
 
-/** One exception, with its type and its stack, and without its message. */
-function scrubException(value: ScrubbableException): ScrubbableException {
+/** One exception, with its type and its stack, and `text` for its message. */
+function scrubException(
+  value: ScrubbableException,
+  text: string,
+): ScrubbableException {
   const { type, mechanism, stacktrace } = value;
   return {
     ...(type === undefined ? {} : { type }),
-    ...(value.value === undefined ? {} : { value: removedMessage }),
+    ...(value.value === undefined ? {} : { value: text }),
     ...(mechanism === undefined
       ? {}
       : {
@@ -306,6 +320,7 @@ export type ScrubbableEvent = {
   exception?: {
     values?: ScrubbableException[];
   };
+  fingerprint?: string[];
   breadcrumbs?: ScrubbableBreadcrumb[];
   extra?: unknown;
   server_name?: string;
@@ -337,7 +352,50 @@ export type ScrubRules = {
    * replace a build commit, so a value of this form stays.
    */
   readonly release?: RegExp;
+  /**
+   * The code of a fault that only this service knows. It answers a code that
+   * the service writes itself, never a value that it reads from the error.
+   */
+  readonly faultCode?: (error: object) => FaultCode | null;
 };
+
+/**
+ * The scrubbed exceptions of an event, with the code of its fault in place of
+ * the last message. The last exception is the one that was thrown, and it
+ * names the issue.
+ */
+function nameFault(
+  values: readonly ScrubbableException[] | undefined,
+  fault: FaultCode | null,
+): Pick<ScrubbableEvent, 'exception' | 'fingerprint'> {
+  if (values === undefined) return {};
+  const thrown = values.length - 1;
+  const exception = {
+    values: values.map((value, index) =>
+      scrubException(
+        value,
+        index === thrown && fault !== null ? fault.code : removedMessage,
+      ),
+    ),
+  };
+  if (fault === null) return { exception };
+  return {
+    exception,
+    fingerprint: fault.outage
+      ? [values[thrown]?.type ?? 'Error', fault.code]
+      : ['{{ default }}', fault.code],
+  };
+}
+
+/** The text that two scrubbed events of one fault share. */
+export function faultKey(event: ScrubbableEvent): string {
+  const { fingerprint } = event;
+  return JSON.stringify(
+    fingerprint !== undefined && fingerprint[0] !== '{{ default }}'
+      ? fingerprint
+      : [fingerprint, event.message, event.exception],
+  );
+}
 
 /** Builds the scrubbing of one service. */
 export function createScrubber(service: ScrubRules) {
@@ -444,8 +502,14 @@ export function createScrubber(service: ScrubRules) {
    *
    * The request keeps its method and its route template, never the URL that
    * the client sent, so no token, id or encoded text in a path leaves.
+   *
+   * `error` is the thrown value of the event. Its code names the issue, and
+   * two codes are two issues. An event without `error` keeps no code.
    */
-  function scrubEvent<Event extends ScrubbableEvent>(event: Event): Event {
+  function scrubEvent<Event extends ScrubbableEvent>(
+    event: Event,
+    error?: unknown,
+  ): Event {
     const scrubbed: Event = { ...event };
     for (const key of Object.keys(scrubbed))
       if (!keptEventFields.has(key)) Reflect.deleteProperty(scrubbed, key);
@@ -468,10 +532,8 @@ export function createScrubber(service: ScrubRules) {
     if (scrubbed.contexts !== undefined) {
       scrubbed.contexts = scrubContexts(scrubbed.contexts);
     }
-    if (scrubbed.exception?.values !== undefined)
-      scrubbed.exception = {
-        values: scrubbed.exception.values.map(scrubException),
-      };
+    const fault = faultCode(error, service.faultCode);
+    Object.assign(scrubbed, nameFault(event.exception?.values, fault));
     if (scrubbed.breadcrumbs !== undefined)
       scrubbed.breadcrumbs = scrubbed.breadcrumbs.flatMap((crumb) => {
         const kept = scrubBreadcrumb(crumb);

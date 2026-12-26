@@ -2,8 +2,11 @@
 import {
   clearOAuthRepeats,
   expireOAuthClients,
+  isDatabaseTimeout,
+  isDatabaseUnavailable,
 } from '@tidynotebook/storage-server';
 import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
+import { createFailureStreaks } from '@tidynotebook/logging/sentry';
 import type { FastifyInstance } from 'fastify';
 import { createAccountRemoval } from '../jobs/account-removal.ts';
 import { createAttachmentCleanup } from '../jobs/attachment-cleanup.ts';
@@ -74,16 +77,23 @@ export function startMaintenance(
         reportFailure,
       ),
     );
+  // The next run repairs a job that met a short outage of the database, so
+  // only a second one in a row makes a report.
+  const outages = createFailureStreaks<MaintenanceJob>();
   const runHourly = async (): Promise<void> => {
     const runId = telemetry().checkIn('core-maintenance', 'in_progress');
     let failed = false;
     try {
       for (const job of hourly) {
         if (stopped) return;
+        let outage = false;
         await run(job, (failure) => {
           failed = true;
-          telemetry().reportFault(failure, currentLogContext());
+          outage = isDatabaseUnavailable(failure) || isDatabaseTimeout(failure);
+          if (!outage || outages.failed(job.name, Date.now()))
+            telemetry().reportFault(failure, currentLogContext());
         });
+        if (!outage) outages.succeeded(job.name);
       }
     } finally {
       telemetry().checkIn('core-maintenance', failed ? 'error' : 'ok', runId);

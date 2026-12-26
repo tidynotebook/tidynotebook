@@ -7,11 +7,11 @@
  * project of the organization, and the billing service and the jobs use the
  * same quota.
  *
- * 90 a day is at most 2,790 in a month of 31 days, which leaves more than
- * 2,000 errors for the other projects also when a fault never stops. 15 an
- * hour keeps room for a second fault later in the same day. One account
- * sends at most 10 browser reports a day, so one browser in a loop cannot use
- * the day.
+ * 50 a day is at most 1,550 in a month of 31 days, so two installations of one
+ * organization leave 1,900 errors for the other projects also when a fault
+ * never stops. 15 an hour keeps room for a second fault later in the same day.
+ * One account sends at most 10 browser reports a day, so one browser in a loop
+ * cannot use the day.
  *
  * This module imports no SDK, because the adapter reads it before the server
  * modules load. Until the server shares its counter, and when the counter
@@ -21,7 +21,7 @@ import type { AttemptCounter } from '../plugins/attempt-store.ts';
 
 export const errorBudget = {
   hour: 15,
-  day: 90,
+  day: 50,
   accountDay: 10,
 } as const;
 

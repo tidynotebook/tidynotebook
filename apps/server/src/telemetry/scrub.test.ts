@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { OperationalError } from '@tidynotebook/core';
 import { removedMessage, scrubQueryText } from '@tidynotebook/logging/sentry';
 import {
   scrubAttributes,
@@ -333,4 +334,15 @@ await test('a free text span status becomes a status code', () => {
     scrubEvent({ contexts: { trace: { status: 'not_found' } } }).contexts,
     { trace: { status: 'not_found' } },
   );
+});
+
+await test('a storage failure names its kind and not its message', () => {
+  const event = scrubEvent(
+    { exception: { values: [{ type: 'Error', value: 'a@example.com' }] } },
+    new OperationalError('unavailable', 'a@example.com /home/a tn_token'),
+  );
+  assert.deepEqual(event, {
+    exception: { values: [{ type: 'Error', value: 'storage_unavailable' }] },
+    fingerprint: ['Error', 'storage_unavailable'],
+  });
 });

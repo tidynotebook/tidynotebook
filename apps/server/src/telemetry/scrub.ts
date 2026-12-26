@@ -1,4 +1,5 @@
 /** What the server lets out to Sentry beside the shared rules. */
+import { isOperationalError } from '@tidynotebook/core';
 import { logContextSchema, logEventCatalog } from '@tidynotebook/logging';
 import { createScrubber } from '@tidynotebook/logging/sentry';
 import { redactPath } from '../request-log.ts';
@@ -40,4 +41,11 @@ export const {
   ],
   path: templatePath,
   release: /^core@[0-9a-f]{40}$/,
+  faultCode: (error) =>
+    isOperationalError(error)
+      ? {
+          code: `storage_${error.kind}`,
+          outage: error.kind === 'unavailable' || error.kind === 'capacity',
+        }
+      : null,
 });

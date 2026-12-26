@@ -146,7 +146,7 @@ TIDYNOTEBOOK_SENTRY_WEB_DSN=https://key@sentry.example.com/2
 ```
 
 Then start the app again. No report holds note text, an email address or an IP
-address. The app sends at most 15 errors in one hour and 90 in one day.
+address. The app sends at most 15 errors in one hour and 50 in one day.
 
 <details>
 <summary>Which requests have no trace?</summary>
