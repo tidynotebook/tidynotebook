@@ -95,9 +95,8 @@ async function showLiveNotes(
   workspaceId: string,
 ): Promise<void> {
   const { db, tables, publish } = ctx;
-  const notes = await notesWithDraft(ctx, accountId, workspaceId, hidesNote);
-  for (const { serverOrigin, fileId } of notes) {
-    const isShown = await guard('showing the drafts of a live note', () =>
+  const show = ({ serverOrigin, fileId }: DocumentKey): Promise<boolean> =>
+    guard('showing the drafts of a live note', () =>
       db.transaction('rw', [tables.drafts, tables.acceptedFiles], async () => {
         const stored: unknown = await tables.acceptedFiles.get([
           serverOrigin,
@@ -111,9 +110,25 @@ async function showLiveNotes(
         return true;
       }),
     );
-    if (isShown)
-      publish({ accountId, workspaceId, fileId, kind: 'file', restored: true });
-  }
+  for (const key of await notesWithDraft(
+    ctx,
+    accountId,
+    workspaceId,
+    hidesNote,
+  ))
+    try {
+      if (await show(key))
+        publish({
+          accountId,
+          workspaceId,
+          fileId: key.fileId,
+          kind: 'file',
+          restored: true,
+        });
+    } catch (failure: unknown) {
+      // One damaged row must not hold back the other notes.
+      if (!isLocalStorageError(failure)) throw failure;
+    }
 }
 
 /** The workspaces that this store has compared with Trash. */

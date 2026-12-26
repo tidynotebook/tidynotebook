@@ -226,6 +226,28 @@ async function device(t: TestContext) {
     assert.equal((await store.readCachedNote(...note))?.deleted, true);
     return rename;
   };
+  /** Adds the damaged draft of another live note, with the mark of a deletion. */
+  const damageDraft = async (): Promise<void> => {
+    const { db, tables } = createDatabase(defaultDatabaseName, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    await db.open();
+    const [row] = await tables.drafts.toArray();
+    const [file] = await tables.acceptedFiles.toArray();
+    assert.ok(row && file);
+    const other = { fileId: 'another', path: 'Another.md' };
+    await tables.acceptedFiles.put({ ...file, ...other, deleted: false });
+    await tables.drafts.put({
+      ...row,
+      ...other,
+      workingCopyId: 'damaged',
+      deleted: true,
+      documentVector: documentStateVector(served),
+      sequence: Number.NaN,
+    });
+    db.close();
+  };
   /** Marks the draft of a live note, as an earlier version left it. */
   const markDraft = async (): Promise<void> => {
     const { db, tables } = createDatabase(defaultDatabaseName, {
@@ -293,6 +315,37 @@ async function device(t: TestContext) {
     );
     await store.activateSnapshot('token');
   };
+  /** A full download that names the note, because another device restored it. */
+  const bringBack = async (cursor: string): Promise<void> => {
+    read = Number(cursor);
+    const base = await store.readCursor(...place);
+    const token = 'token';
+    const revisionId = 'restored';
+    await store.stageSnapshot(
+      ...place,
+      token,
+      [revisionId],
+      cursor,
+      base,
+      'tab',
+      [],
+      2,
+    );
+    await store.storeSnapshotRevision(...place, {
+      token,
+      revisionId,
+      fileId: 'note',
+      path: 'Plan.md',
+      kind: 'note',
+      deleted: false,
+      digest: await contentDigest('Text'),
+      text: 'Text',
+      document: served,
+      epoch: 1,
+      serverTime: null,
+    });
+    await store.activateSnapshot(token);
+  };
   /** Another device moves the note to Trash, or restores it. */
   const feed = (
     revisionId: string,
@@ -309,11 +362,13 @@ async function device(t: TestContext) {
     feed,
     feedAll,
     leaveOut,
+    bringBack,
     change,
     asEarlier,
     asEarlierDraft,
     draftInTrash,
     markDraft,
+    damageDraft,
     renameEarlier,
     nameParent,
     dropVersions,
@@ -647,6 +702,39 @@ await test('a note that an earlier version hid behind its draft comes back at th
   assert.deepEqual(await updated.waitingWords(...place), [
     { fileId: 'note', sendsAtStart: true },
   ]);
+});
+
+await test('a damaged draft does not hold back the lost words of another note', async (t) => {
+  const d = await device(t);
+  await d.store.saveDraft(d.draft('Lost words'));
+  await d.markDraft();
+  await d.damageDraft();
+  const updated = await d.open();
+  const cursor = await updated.readCursor(...place);
+  await updated.applyRemoteChanges(...place, [], '0', cursor);
+  const kept = await updated.recover(...place);
+  assert.deepEqual(
+    kept.map(({ text }) => text),
+    ['Lost words'],
+  );
+});
+
+await test('the late answer to a deletion leaves no draft on the note that another device restored', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  const held = await d.store.readNoteDocument(...note);
+  assert.ok(held);
+  const documentVector = documentStateVector(held.bytes);
+  await d.store.saveDraft(d.draft('Text mine', { documentVector }));
+  const [deletion] = await d.store.trashFiles(...place, ['note']);
+  assert.ok(deletion);
+  await d.store.markSending('me', deletion.input.mutationId, 'digest');
+  await d.bringBack('9');
+  await d.store.acknowledge('me', [answer(deletion, '7', true)]);
+  await d.feed('renamed', false, 'Other.md');
+  const [listed] = await d.store.listLocalFiles(...place);
+  assert.equal(listed?.path, 'Other.md');
+  assert.equal(listed.deleted, false);
 });
 
 await test('a deletion that waits stays after a start, with the draft of an editor', async (t) => {

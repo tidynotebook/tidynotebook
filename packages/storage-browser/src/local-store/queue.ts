@@ -338,7 +338,6 @@ const settleDrafts = async (
   { withLostWords }: TrashedNotes,
 ): Promise<void> => {
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
-  if (before?.deleted === true && !after.deleted) await showDrafts(ctx, after);
   // A tombstone that the server accepted needs no draft. A leftover
   // deleted draft would shadow a later restore of the same file, so
   // it goes once this checkpoint is the local head and no later
@@ -356,6 +355,8 @@ const settleDrafts = async (
       if (draft.path === checkpoint.path && draft.path !== after.path)
         await ctx.tables.drafts.put({ ...draft, path: after.path });
   }
+  // The drafts of an accepted deletion are gone now. The others are live again.
+  if (before?.deleted === true && !after.deleted) await showDrafts(ctx, after);
   if (!checkpoint.deleted) return;
   const left = await draftsOfFile(ctx, accountId, workspaceId, fileId);
   if (left.some(canHoldLostWords))
