@@ -96,6 +96,7 @@ export function NoteView(): ReactNode {
       >
         <NoteEditorLoader
           store={store.store}
+          isStoreFailed={store.error !== null}
           accountId={accountId}
           workspaceId={workspaceId}
           fileId={fileId}
