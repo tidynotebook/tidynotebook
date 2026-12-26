@@ -1,5 +1,10 @@
 /** The search of notes: its use case, its words and its order. */
-export type { ExcerptPart, SearchHit } from './service.ts';
+export type {
+  ExcerptPart,
+  SearchAnswer,
+  SearchHit,
+  SearchKind,
+} from './service.ts';
 export {
   defaultSearchLimit,
   maxSearchLimit,

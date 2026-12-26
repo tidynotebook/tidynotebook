@@ -285,7 +285,11 @@ await test('each MCP read tool projects valid REST responses', async () => {
     listFiles: { files: [file], nextCursor: null },
     getFile: { ...file, head: { ...noteHead, document: null } },
     getRevision: noteHead,
-    searchFiles: { hits: [{ ...reference, excerpt }] },
+    searchFiles: {
+      hits: [{ ...reference, excerpt }],
+      moreMatches: false,
+      searchKind: 'words',
+    },
     listBacklinks: { backlinks: [reference], nextCursor: null },
     listTags: {
       tags: [{ name: 'area', notes: 2 }],
@@ -381,7 +385,13 @@ await test('each MCP read tool projects valid REST responses', async () => {
       'search_notes',
       { query: 'Text' },
       ['listWorkspaces', 'searchFiles'],
-      { hits: [{ ...summary, excerpt }], nextOffset: null, nextCursor: null },
+      {
+        hits: [{ ...summary, excerpt }],
+        nextOffset: null,
+        nextCursor: null,
+        moreMatches: false,
+        searchKind: 'words',
+      },
     ],
     [
       'list_backlinks',
@@ -755,6 +765,8 @@ await test('search keeps only text and match marks from REST excerpts', async ()
     hits: [{ ...identity, version, excerpt }],
     nextOffset: null,
     nextCursor: null,
+    moreMatches: false,
+    searchKind: null,
   });
 });
 
@@ -1026,6 +1038,103 @@ await test('account search continues after a workspace loses access', async () =
     await invoke('search_notes', { query: 'find', cursor: oldCursor }, call),
     second,
   );
+});
+
+/** An account with one workspace, whose search has another kind each time. */
+function changingSearch(kinds: readonly ('words' | 'index')[]) {
+  const ids = Array.from({ length: 5 }, () => randomUUID());
+  let asked = 0;
+  const call: ContractCall = (id, input) => {
+    if (id === 'listWorkspaces')
+      return accepted(
+        workspaceFixturePage(
+          [{ workspaceId, name: 'Shared', personal: false }],
+          input,
+        ),
+      );
+    const searchKind = kinds[Math.min(asked, kinds.length - 1)];
+    asked += 1;
+    const order = searchKind === 'words' ? ids : ids.toReversed();
+    return accepted({
+      hits: order.map((note) => ({
+        fileId: note,
+        path: identity.path,
+        revisionId: version,
+        excerpt: [],
+      })),
+      moreMatches: searchKind === 'index',
+      searchKind,
+    });
+  };
+  return { ids, call };
+}
+
+await test('search tells its kind and that more notes can match', async () => {
+  const { call } = changingSearch(['words', 'index']);
+  const input = { workspaceId, query: 'find', limit: 2 };
+  const first = await invoke('search_notes', input, call);
+  assert.equal(first.searchKind, 'words');
+  assert.equal(first.moreMatches, false);
+  const second = await invoke('search_notes', { ...input, offset: 2 }, call);
+  assert.equal(second.searchKind, 'index');
+  assert.equal(second.moreMatches, true);
+});
+
+await test('account search gives each match when the kind of search changes', async () => {
+  for (const kinds of [
+    ['words'],
+    ['words', 'index'],
+    ['index', 'words'],
+  ] as const) {
+    const { ids, call } = changingSearch(kinds);
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const body = await invoke(
+        'search_notes',
+        {
+          query: 'find',
+          limit: 2,
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+        call,
+      );
+      for (const hit of rows(body, 'hits')) seen.add(text(hit, 'fileId'));
+      cursor =
+        typeof body.nextCursor === 'string' ? body.nextCursor : undefined;
+      pages += 1;
+    } while (cursor !== undefined);
+    assert.equal(seen.size, ids.length);
+    assert.equal(pages, kinds.length === 1 ? 3 : 4);
+  }
+});
+
+await test('account search ends when the kind of search changes on each page', async () => {
+  const { call } = changingSearch([
+    'words',
+    'index',
+    'words',
+    'index',
+    'words',
+  ]);
+  const pages: unknown[] = [];
+  let cursor: string | undefined;
+  do {
+    const body = await invoke(
+      'search_notes',
+      { query: 'find', limit: 2, ...(cursor === undefined ? {} : { cursor }) },
+      call,
+    );
+    pages.push([body.searchKind, body.moreMatches]);
+    cursor = typeof body.nextCursor === 'string' ? body.nextCursor : undefined;
+  } while (cursor !== undefined);
+  assert.deepEqual(pages, [
+    ['words', false],
+    ['mixed', true],
+    ['mixed', true],
+    ['mixed', true],
+  ]);
 });
 
 await test('contract errors use safe messages with no source detail', async () => {

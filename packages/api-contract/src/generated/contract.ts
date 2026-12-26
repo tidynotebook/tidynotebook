@@ -30345,6 +30345,20 @@ export const operations: readonly OperationEntry[] = [
                   }
                 }
               }
+            },
+            "moreMatches": {
+              "type": "boolean",
+              "readOnly": true,
+              "description": "True when more notes can match than the hits show. An older server does not send it."
+            },
+            "searchKind": {
+              "type": "string",
+              "readOnly": true,
+              "enum": [
+                "words",
+                "index"
+              ],
+              "description": "How the server found the notes. With words, the search knows the words of the notes and their typing errors. With index, it uses the text index alone, because the other search is not ready or the server has too much work. The two kinds give the notes in a different order and can find different notes, so do not put their answers together. An older server does not send it."
             }
           }
         }

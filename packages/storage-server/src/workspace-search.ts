@@ -13,6 +13,7 @@ import {
   queryParts,
   readFilters,
   type FilteredQuery,
+  type SearchAnswer,
   type SearchHit,
 } from '@tidynotebook/core';
 import { splitExcerpt } from './excerpt.ts';
@@ -92,6 +93,16 @@ async function filteredNotes(
   }));
 }
 
+const indexAnswer = (
+  hits: readonly SearchHit[],
+  limit: number,
+  moreMatches = false,
+): SearchAnswer => ({
+  hits: hits.slice(0, limit),
+  moreMatches: moreMatches || hits.length >= limit,
+  searchKind: 'index',
+});
+
 /** The text index knows no filter, so the filters choose from its best notes. */
 async function searchTexts(
   client: pg.PoolClient,
@@ -99,13 +110,17 @@ async function searchTexts(
   query: string,
   limit: number,
   now: number,
-): Promise<readonly SearchHit[]> {
+): Promise<SearchAnswer> {
   const { text, filters } = await readQuery(client, workspaceId, query, now);
   if (filters.length > 0 && queryParts(text).length === 0)
-    return filteredNotes(client, workspaceId, filters, null, limit);
+    return indexAnswer(
+      await filteredNotes(client, workspaceId, filters, null, limit),
+      limit,
+    );
+  const most = filters.length === 0 ? limit : maxSearchLimit;
   const { rows } = await client.query(
     'select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */',
-    [workspaceId, text, filters.length === 0 ? limit : maxSearchLimit],
+    [workspaceId, text, most],
   );
   const hits = rows.map((row) => ({
     fileId: row.file_id,
@@ -113,7 +128,7 @@ async function searchTexts(
     revisionId: row.revision_id,
     excerpt: splitExcerpt(row.excerpt),
   }));
-  if (filters.length === 0) return hits;
+  if (filters.length === 0) return indexAnswer(hits, limit);
   const passing = new Set(
     (
       await filteredNotes(
@@ -125,7 +140,11 @@ async function searchTexts(
       )
     ).map(({ fileId }) => fileId),
   );
-  return hits.filter(({ fileId }) => passing.has(fileId)).slice(0, limit);
+  return indexAnswer(
+    hits.filter(({ fileId }) => passing.has(fileId)),
+    limit,
+    hits.length >= most,
+  );
 }
 
 /**
@@ -141,8 +160,8 @@ export async function searchWorkspace(
   query: string,
   limit: number,
   now = Date.now(),
-): Promise<readonly SearchHit[]> {
-  let found: readonly SearchHit[] | null = null;
+): Promise<SearchAnswer> {
+  let found: SearchAnswer | null = null;
   if (
     !rests(workspaceId) &&
     (await startWords(mustBeComplete(query, limit, now)))

@@ -3614,6 +3614,14 @@ export type SearchHit = {
  */
 export type SearchResults = {
     readonly hits: Array<SearchHit>;
+    /**
+     * True when more notes can match than the hits show. An older server does not send it.
+     */
+    readonly moreMatches?: boolean;
+    /**
+     * How the server found the notes. With words, the search knows the words of the notes and their typing errors. With index, it uses the text index alone, because the other search is not ready or the server has too much work. The two kinds give the notes in a different order and can find different notes, so do not put their answers together. An older server does not send it.
+     */
+    readonly searchKind?: 'words' | 'index';
 };
 
 /**

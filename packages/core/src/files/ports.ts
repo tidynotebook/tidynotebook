@@ -30,7 +30,7 @@ import type {
 import type { DailyNoteSettings } from '../daily-notes/model.ts';
 import type { TemplateSettings } from '../templates/model.ts';
 import type { StoredFavorites } from '../favorites/model.ts';
-import type { SearchHit } from '../search/service.ts';
+import type { SearchAnswer } from '../search/service.ts';
 import type { Backlink, BacklinkBoundary } from './backlinks.ts';
 import type {
   TagCount,
@@ -438,7 +438,7 @@ export type WorkspaceTransaction = ReadOnlyFolderRepository & {
     revisionIds: readonly string[],
   ): Promise<readonly SnapshotRevisionRecord[] | null>;
   /** Searches the accepted live note index of this workspace. */
-  search(query: string, limit: number): Promise<readonly SearchHit[]>;
+  search(query: string, limit: number): Promise<SearchAnswer>;
   /** Lists accepted live notes that link to one resolved target path. */
   backlinks(
     targetPath: string,

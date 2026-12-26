@@ -5,18 +5,14 @@ import {
   workspaceRoles,
 } from '@tidynotebook/core';
 import { classifyUrl } from '@tidynotebook/markdown';
+import { shareSearchWait } from '@tidynotebook/storage-server';
 import {
   decodeWorkspaceCursor,
-  encodeWorkspaceCursor,
   maxWorkspaceCursorLength,
 } from '../workspace-cursor.ts';
 import type { ContractCall, McpTool } from './registry.ts';
-import {
-  searchCursor,
-  searchPosition,
-  workspaceBoundary,
-  workspacePage,
-} from './search-position.ts';
+import { searchKinds, workspacePage } from './search-position.ts';
+import { searchAccount, searchHits } from './search-pages.ts';
 import {
   headingOccurrenceSchema,
   headingSchema,
@@ -53,7 +49,6 @@ import {
   record,
   rows,
   searchMatchLimit,
-  searchWorkspaceLimit,
   text,
   tooLarge,
   ToolFailure,
@@ -606,30 +601,10 @@ const listNoteHistory = readTool(
   (input, call) => cursorPage(input, call, true),
 );
 
-async function searchHits(
-  call: ContractCall,
-  workspaceId: string,
-  query: string,
-  skipUnavailable = false,
-) {
-  const answer = await call('searchFiles', {
-    params: { workspaceId },
-    query: { query, limit: searchMatchLimit },
-  });
-  if (skipUnavailable && [403, 404, 410].includes(answer.status)) return [];
-  return rows(readContractAnswer(answer), 'hits').map((entry) => ({
-    ...noteIdentity(workspaceId, entry),
-    version: text(entry, 'revisionId'),
-    excerpt: rows(entry, 'excerpt').map(({ text, marked }) => ({
-      text,
-      marked,
-    })),
-  }));
-}
 const searchNotes = readTool(
   {
     name: 'search_notes',
-    description: `Find notes by name or body text for a query. Give workspaceId to search one workspace, or omit it to search the account. Each workspace returns at most ${searchMatchLimit} matches. Use a narrower query to find more. For one workspace pass nextOffset as offset. For the account pass nextCursor as cursor with the same query. An account page can be empty and still have a nextCursor. Refuses a continuation for the wrong search mode.`,
+    description: `Find notes by name or body text for a query. Give workspaceId to search one workspace, or omit it to search the account. Each workspace returns at most ${searchMatchLimit} matches. When moreMatches is true, use a narrower query to find more. For one workspace pass nextOffset as offset, and start again with no offset when searchKind changes between two pages, because the pages then have a different order. For the account pass nextCursor as cursor with the same query. When the search kind of a workspace changes there, its matches start again, so a match can come two times. An account page can be empty and still have a nextCursor. Refuses a continuation for the wrong search mode.`,
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -644,6 +619,8 @@ const searchNotes = readTool(
         hits: arraySchema(searchHitSchema),
         nextOffset: nextOffsetSchema,
         nextCursor: nextCursorSchema,
+        moreMatches: { type: 'boolean' },
+        searchKind: { enum: [...searchKinds, null] },
       },
       ['hits', 'nextOffset', 'nextCursor'],
     ),
@@ -657,74 +634,22 @@ const searchNotes = readTool(
         throw new ToolFailure(
           'This search needs a numeric position. Use the next position from the last page.',
         );
+      const { matches, ...about } = await searchHits(
+        call,
+        input.workspaceId,
+        query,
+      );
       // Include every output field in the size check.
       const page = offsetPage(
-        await searchHits(call, input.workspaceId, query),
+        matches,
         number(input, 'offset', 0),
         limit,
         'hits',
-        { nextCursor: null },
+        { nextCursor: null, ...about },
       );
-      return { ...page, nextCursor: null };
+      return { ...page, nextCursor: null, ...about };
     }
-    if (input.offset !== undefined)
-      throw new ToolFailure(
-        'This search needs its cursor. Use the cursor from the last page.',
-      );
-    const position = await searchPosition(input, query, call);
-    const page = await workspacePage(
-      call,
-      searchWorkspaceLimit - (position.activeWorkspace === null ? 0 : 1),
-      position.after,
-    );
-    const visits = page.workspaces
-      .map((workspace) => {
-        const boundary = workspaceBoundary(workspace);
-        return {
-          workspaceId: boundary.workspaceId,
-          after: encodeWorkspaceCursor(boundary),
-          hitOffset: 0,
-        };
-      })
-      .filter(({ workspaceId }) => workspaceId !== position.activeWorkspace);
-    if (position.activeWorkspace !== null && position.after !== null)
-      visits.unshift({
-        workspaceId: position.activeWorkspace,
-        after: position.after,
-        hitOffset: position.hitOffset,
-      });
-    const hits: Record<string, unknown>[] = [];
-    let lastCursor: string | null = null;
-    for (const [index, visit] of visits.entries()) {
-      const matches = await searchHits(call, visit.workspaceId, query, true);
-      for (let offset = visit.hitOffset; offset < matches.length; offset += 1) {
-        const item = matches[offset];
-        if (item === undefined) throw new Error('The search match is missing.');
-        const moreInWorkspace = offset + 1 < matches.length;
-        const moreWorkspaces =
-          index + 1 < visits.length || page.nextCursor !== null;
-        const nextCursor = moreInWorkspace
-          ? searchCursor(query, visit.after, visit.workspaceId, offset + 1)
-          : moreWorkspaces
-            ? searchCursor(query, visit.after)
-            : null;
-        if (!fits({ hits: [...hits, item], nextOffset: null, nextCursor })) {
-          if (hits.length === 0) tooLarge();
-          return { hits, nextOffset: null, nextCursor: lastCursor };
-        }
-        hits.push(item);
-        lastCursor = nextCursor;
-        if (hits.length === limit)
-          return { hits, nextOffset: null, nextCursor };
-      }
-    }
-    const body = {
-      hits,
-      nextOffset: null,
-      nextCursor:
-        page.nextCursor === null ? null : searchCursor(query, page.nextCursor),
-    };
-    return fits(body) ? body : { ...body, nextCursor: lastCursor };
+    return shareSearchWait(() => searchAccount(input, query, limit, call));
   },
 );
 

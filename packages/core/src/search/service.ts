@@ -31,6 +31,22 @@ export type SearchHit = {
   readonly excerpt: readonly ExcerptPart[];
 };
 
+/**
+ * How a search found its notes: by the words of the notes, with the rules of a
+ * device, or with the text index, which finds no typing error and uses another
+ * order. Two pages of one query fit together only when their kinds agree.
+ */
+export type SearchKind = 'words' | 'index';
+
+/** The best notes for a query. */
+export type SearchAnswer = {
+  readonly hits: readonly SearchHit[];
+  /** True when more notes can match than the hits show. */
+  readonly moreMatches: boolean;
+  /** `null` when the query has nothing to search for. */
+  readonly searchKind: SearchKind | null;
+};
+
 /** Default and maximum result counts at the domain boundary. */
 export const defaultSearchLimit = 50;
 export const maxSearchLimit = 100;
@@ -48,10 +64,13 @@ export function searchFiles(
   workspaceId: string,
   query: string,
   limit: number | null = null,
-): Promise<Result<readonly SearchHit[]>> {
+): Promise<Result<SearchAnswer>> {
   const normalized = query.trim();
-  if (normalized === '') return Promise.resolve(ok([]));
-  return store.transact<Result<readonly SearchHit[]>>(
+  if (normalized === '')
+    return Promise.resolve(
+      ok({ hits: [], moreMatches: false, searchKind: null }),
+    );
+  return store.transact<Result<SearchAnswer>>(
     actor,
     workspaceId,
     async (tx) => {

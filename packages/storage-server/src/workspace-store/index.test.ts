@@ -487,7 +487,7 @@ void test('a search finds words, starts of words and letters with no accent', as
   const gone = await writeNote(store, actor, workspaceId, 'x.md', 'Dinner two');
   valueOf(await changeNote(store, actor, workspaceId, gone, 'delete'));
   const paths = async (query: string, by = { actor, workspaceId }) =>
-    valueOf(await searchFiles(store, by.actor, by.workspaceId, query)).map(
+    valueOf(await searchFiles(store, by.actor, by.workspaceId, query)).hits.map(
       ({ path }) => path,
     );
   assert.deepEqual(await paths('dinner'), ['trip.md']);
