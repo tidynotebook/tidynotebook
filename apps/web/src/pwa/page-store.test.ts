@@ -23,6 +23,7 @@ type Server = {
 
 /** A device with the caches of earlier builds, by name. */
 function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
+  const answers = new Map<string, Response>();
   const stored = new Map(
     Object.entries(held).map(([name, files]) => [name, [...files]]),
   );
@@ -40,10 +41,12 @@ function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
     limit: 2,
     load: async (url) => {
       const isGone = missing.includes(url) || (url === '/index.html' && !page);
-      return new Response(url === '/index.html' ? page : url, {
+      const answer = new Response(url === '/index.html' ? page : url, {
         status: isGone ? 503 : 200,
         headers: replaced.includes(url) ? { 'content-type': 'text/html' } : {},
       });
+      answers.set(url, answer);
+      return answer;
     },
     caches: {
       keys: async () => [...stored.keys()],
@@ -68,6 +71,7 @@ function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
   return {
     names: () => [...stored.keys()],
     files: (name: string) => stored.get(name),
+    letGo: (url: string) => answers.get(url)?.bodyUsed,
     keep: (name: string, server: Server = {}) =>
       keepBuild(portsOf(name, server)),
     refuses: (name: string, server: Server = {}) =>
@@ -123,6 +127,7 @@ await test('a page of the network is no file of the build', async () => {
   const first = deviceWith();
   assert.equal(await first.refuses('notesapp-app-new', server), false);
   assert.deepEqual(first.files('notesapp-app-new'), ['/manifest.webmanifest']);
+  assert.equal(first.letGo(main), true);
   assert.equal(await first.keep('notesapp-app-new'), 'kept');
 });
 
