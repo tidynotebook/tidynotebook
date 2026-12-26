@@ -188,8 +188,15 @@ export async function restoreExitCopies(
   for (const { key, name } of held) {
     if (name === null) continue;
     const { accountId, workspaceId, fileId, path, from } = name;
+    const move = () =>
+      moveFiles(accountId, workspaceId, [{ fileId, toPath: path, from }]);
     try {
-      await moveFiles(accountId, workspaceId, [{ fileId, toPath: path, from }]);
+      // A version of the server can arrive between the read and the write.
+      await move().catch((failure: unknown) => {
+        if (!isLocalStorageError(failure) || failure.kind !== 'stale')
+          throw failure;
+        return move();
+      });
     } catch (failure: unknown) {
       if (canSucceedLater(failure)) continue;
     }
