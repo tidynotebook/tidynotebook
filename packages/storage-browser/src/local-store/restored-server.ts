@@ -39,7 +39,6 @@ import { receiptsOf } from './saves-to-check.ts';
 import {
   draftBase,
   draftsOfFile,
-  markDrafts,
   moveOffRemoved,
   type LocalStoreContext,
 } from './shared.ts';
@@ -296,7 +295,6 @@ async function keepLostNote(
     for (const save of await queueRowsOf(ctx, accountId, workspaceId))
       if (save.input.revisions.every((entry) => entry.fileId === fileId))
         await discardSave(ctx, save, 'keep');
-    await markDrafts(ctx, accountId, workspaceId, fileId, true);
     // Another device can bring the note back with fewer words. The document
     // keeps its words for that, and no accepted text says that they are saved.
     await tables.acceptedFiles.put({ ...file, acceptedHeadDigest: null });

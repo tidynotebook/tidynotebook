@@ -951,7 +951,7 @@ export const matchesPartition = (
   row.workspaceId === workspaceId;
 
 /** Marks each draft of one file as part of its deletion, or as live again. */
-export async function markDrafts(
+async function markDrafts(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,

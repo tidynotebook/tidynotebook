@@ -1352,8 +1352,8 @@ await test('a draft that waits for space does not hide a note that another devic
   const d = await device(t);
   const deletion = await deletedWithLostWords(d);
   const refused = refuseCopies(t);
-  await d.store.acknowledge('me', [answer(deletion, '1', true)]);
-  await d.feed(deletion.input.revisions[0]?.id ?? '', true);
+  await d.store.acknowledge('me', [answer(deletion, '1', true, 'Other.md')]);
+  await d.feed(deletion.input.revisions[0]?.id ?? '', true, 'Other.md');
   await d.feed('restored', false, 'New.md');
   const cached = await d.store.readCachedNote(...note);
   assert.equal(cached?.deleted, false);
