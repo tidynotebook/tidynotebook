@@ -6,6 +6,7 @@ import {
   isWorkRemoved,
   leaveAccount,
   openAccount,
+  rememberAccount,
   sessionEnded,
 } from './kept-account.ts';
 import {
@@ -60,4 +61,46 @@ await test('the page keeps the message when the storage refuses the record', (t)
   forgetRefusedRemoval();
   assert.equal(refusedRemoval(), null);
   setItem.mock.restore();
+});
+
+for (const isStorageFull of [false, true])
+  await test(`the message does not come back after a sign-in, ${isStorageFull ? 'also with a full storage' : 'with a record'}`, (t) => {
+    /** The browser refuses to remove a part of the data of account a. */
+    const refuse = () => {
+      signIn('a');
+      leaveAccount(true);
+      const full = t.mock.method(page.localStorage, 'setItem', () => {
+        throw new Error('Full.');
+      });
+      if (!isStorageFull) full.mock.restore();
+      noteRefusedRemoval('a');
+      full.mock.restore();
+      assert.equal(refusedRemoval(), 'a');
+    };
+    refuse();
+    signIn('a');
+    rememberAccount(null);
+    assert.equal(refusedRemoval(), null);
+    for (const removes of [false, true]) {
+      refuse();
+      signIn('b');
+      leaveAccount(removes);
+      assert.equal(refusedRemoval(), null);
+    }
+  });
+
+await test('a sign-in in another tab ends the message that only this page knows', (t) => {
+  signIn('a');
+  leaveAccount(true);
+  const full = t.mock.method(page.localStorage, 'setItem', () => {
+    throw new Error('Full.');
+  });
+  noteRefusedRemoval('a');
+  full.mock.restore();
+  assert.equal(refusedRemoval(), 'a');
+  page.localStorage.setItem('notesapp.open-account', 'a');
+  assert.equal(refusedRemoval(), null);
+  page.localStorage.removeItem('notesapp.removed-work');
+  page.localStorage.setItem('notesapp.open-account', 'ends');
+  assert.equal(refusedRemoval(), null);
 });

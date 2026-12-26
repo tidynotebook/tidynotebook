@@ -7,6 +7,7 @@ import {
 import {
   forgetRefusedRemoval,
   noteRefusedRemoval,
+  refusedRemoval,
 } from '../app/refused-removal.ts';
 import { dropKeptImagesOf } from '../lib/kept-images.ts';
 import { closeAccount, withPageImages } from './account-tabs.ts';
@@ -84,12 +85,17 @@ async function removeWork(
 
 /**
  * Tries again to remove what the browser kept at the sign-out. The sessions
- * stay as they are, because another account can be open after that sign-out.
+ * stay as they are, because another account can be open after that sign-out. An
+ * account that is open again keeps its data, and only the message closes.
  */
 export async function removeWorkAgain(
   store: Pick<LocalStore, 'clearPrivateData'> | null,
   accountId: string,
 ): Promise<void> {
+  if (refusedRemoval() !== accountId) {
+    forgetRefusedRemoval();
+    return;
+  }
   if (store === null) throw new Error('The local store is not open.');
   await removeWork(store, accountId);
 }

@@ -185,6 +185,39 @@ await test('a new try after a refusal removes the data and leaves the sessions a
   assert.equal(sent.mock.callCount(), requests);
 });
 
+for (const isStorageFull of [false, true])
+  await test(`a new try keeps the new words of an account that is open again, ${isStorageFull ? 'also with a full storage' : 'with a record'}`, async (t) => {
+    t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+    const cleared = t.mock.fn<() => Promise<void>>(() =>
+      Promise.reject(new Error('Refused.')),
+    );
+    const store = { clearPrivateData: cleared };
+    page.localStorage.clear();
+    sessionEnded();
+    openAccount(accountOf('a'));
+    const setItem = page.localStorage.setItem.bind(page.localStorage);
+    const full = t.mock.method(
+      page.localStorage,
+      'setItem',
+      (key: string, value: string) => {
+        if (isStorageFull && key === 'notesapp.removed-work' && value === 'a')
+          throw new Error('Full.');
+        setItem(key, value);
+      },
+    );
+    await assert.rejects(signOutRemovingWork(store, 'a'));
+    assert.equal(refusedRemoval(), 'a');
+    full.mock.restore();
+    cleared.mock.mockImplementation(() => Promise.resolve());
+    // Another tab signs in, and this page did not hear it yet.
+    page.localStorage.setItem('notesapp.open-account', 'a');
+    page.localStorage.setItem('notesapp.favourites:a:one', waits);
+    await removeWorkAgain(store, 'a');
+    assert.equal(refusedRemoval(), null);
+    assert.equal(cleared.mock.callCount(), 1);
+    assert.deepEqual(keys(), ['notesapp.favourites:a:one']);
+  });
+
 for (const [name, signOut, left] of [
   ['removes', () => signOutRemovingWork(null, 'a'), 0],
   ['keeps', () => signOutKeepingWork(null), 2],

@@ -37,6 +37,7 @@ export function RemovalRefused(): ReactNode {
     <Dialog
       open
       onClose={forgetRefusedRemoval}
+      returnFocus={() => document.getElementById('login-email')?.focus()}
       title="Signed out"
       titleId={titleId}
       width="small"

@@ -5,34 +5,48 @@
  * each tab knows it, also after a reload. The next sign-in clears that record.
  */
 import { useSyncExternalStore } from 'react';
-import { isAccountLeft, removedWork, removedWorkKey } from './kept-account.ts';
+import {
+  isAccountLeft,
+  pageRefusal,
+  removedWork,
+  removedWorkKey,
+} from './kept-account.ts';
 import { readStored, writeStored } from './stored-value.ts';
-
-/** The account when the storage refused the record. Only this page knows it. */
-let unkept: string | null = null;
 
 const listeners = new Set<() => void>();
 
+function tellListeners(): void {
+  for (const listener of listeners) listener();
+}
+
+function namedAccount(): string | null {
+  const record = readStored(removedWorkKey);
+  if (record !== null && record !== removedWork) return record;
+  // A sign-in in another tab changes the record.
+  const refusal = pageRefusal.current;
+  return refusal?.record === record ? refusal.accountId : null;
+}
+
+/** Null also when the account is open again, because its data is then in use. */
 export function refusedRemoval(): string | null {
-  const kept = readStored(removedWorkKey);
-  return kept === null || kept === removedWork ? unkept : kept;
+  const accountId = namedAccount();
+  return accountId !== null && isAccountLeft(accountId) ? accountId : null;
 }
 
 /** Says that the browser kept a part of the data of an account that left. */
 export function noteRefusedRemoval(accountId: string): void {
-  // The account can be open again, and its data is then in use.
   if (!isAccountLeft(accountId)) return;
   writeStored(removedWorkKey, accountId);
-  unkept = readStored(removedWorkKey) === accountId ? null : accountId;
-  for (const listener of listeners) listener();
+  const record = readStored(removedWorkKey);
+  pageRefusal.current = record === accountId ? null : { accountId, record };
+  tellListeners();
 }
 
-/** The data is gone, or the person closed the message. */
+/** The data is gone or in use again, or the person closed the message. */
 export function forgetRefusedRemoval(): void {
-  if (refusedRemoval() === null) return;
-  unkept = null;
-  writeStored(removedWorkKey, removedWork);
-  for (const listener of listeners) listener();
+  if (refusedRemoval() !== null) writeStored(removedWorkKey, removedWork);
+  pageRefusal.current = null;
+  tellListeners();
 }
 
 function subscribe(listener: () => void): () => void {

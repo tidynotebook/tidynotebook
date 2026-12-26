@@ -29,6 +29,17 @@ export const removedWorkKey = 'notesapp.removed-work';
 export const removedWork = 'yes';
 
 /**
+ * The account of that record when the storage refused its name, and the value
+ * that the record had then. Only this page knows it.
+ */
+export const pageRefusal: {
+  current: {
+    readonly accountId: string;
+    readonly record: string | null;
+  } | null;
+} = { current: null };
+
+/**
  * Whether the person signed out and the server did not end the session yet.
  * The cookie then still names the account that left.
  */
@@ -38,6 +49,7 @@ export function endsAccount(): boolean {
 }
 
 function noteRemovedWork(isRemoved: boolean): void {
+  pageRefusal.current = null;
   if (isRemoved) writeStored(removedWorkKey, removedWork);
   else if (readStored(removedWorkKey) !== null)
     window.localStorage.removeItem(removedWorkKey);
