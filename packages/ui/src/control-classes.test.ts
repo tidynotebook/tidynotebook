@@ -888,6 +888,10 @@ await test('a task box takes the component edge, a task radius and the page fill
   assert.ok(completed.includes('text-on-accent'));
   assert.ok(completed.includes('border-accent-fill'));
 
+  const picked = taskBoxClassName(false, true).split(' ');
+  assert.ok(picked.includes('border-accent-fill'));
+  assert.ok(picked.includes('bg-app'), 'A selected box is not filled');
+
   const target = taskCheckTargetClassName().split(' ');
   assert.ok(target.includes('rounded-sm'));
   assert.ok(target.includes('focus-visible:focus-outline'));

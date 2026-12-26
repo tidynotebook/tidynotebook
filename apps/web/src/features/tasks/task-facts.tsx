@@ -12,13 +12,14 @@ import {
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
+  taskPickedDotClassName,
 } from '@tidynotebook/ui';
 import {
   taskDueState,
   type Task,
   type TaskCompletion,
 } from '@tidynotebook/core';
-import { stepCount } from '../../lib/task-step-count.ts';
+import { stepCountOf } from '../../lib/task-step-count.ts';
 import { NoteSourceName } from './note-source-name.tsx';
 import { sourceNote } from './note-source.ts';
 import { sourceAddress, sourceHost } from './source-link.ts';
@@ -56,16 +57,21 @@ export function TaskCheck({
       <span
         data-task-check-pulse={checking ? '' : undefined}
         className={
-          'inline-flex items-center justify-center ' + taskBoxClassName(checked)
+          'inline-flex items-center justify-center ' +
+          taskBoxClassName(checked, picked)
         }
       >
-        <CheckIcon
-          className={
-            checked
-              ? undefined
-              : 'stroke-transparent forced-colors:forced-color-adjust-none'
-          }
-        />
+        {picked && !checked ? (
+          <span className={taskPickedDotClassName()} />
+        ) : (
+          <CheckIcon
+            className={
+              checked
+                ? undefined
+                : 'stroke-transparent forced-colors:forced-color-adjust-none'
+            }
+          />
+        )}
       </span>
     </button>
   );
@@ -109,18 +115,25 @@ function PanelMark({
 /** The marks of the fields that only the side panel edits. */
 export function TaskPanelMarks({
   task,
+  completion,
   open,
   linkNote = false,
 }: {
   task: Pick<
     Task,
-    'description' | 'reminders' | 'repeat' | 'source' | 'workspaceId'
+    | 'description'
+    | 'occurrenceId'
+    | 'reminders'
+    | 'repeat'
+    | 'source'
+    | 'workspaceId'
   >;
+  completion?: TaskCompletion | undefined;
   /** Opens the note that the task comes from, in place of the side panel. */
   linkNote?: boolean;
   open?: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
 }) {
-  const steps = stepCount(task.description);
+  const steps = stepCountOf(task, completion);
   const source = sourceAddress(task.source?.url);
   const note = sourceNote(task);
   return (
@@ -240,7 +253,12 @@ export function TaskFacts({
           </span>
         </Inline>
       )}
-      <TaskPanelMarks task={task} open={openPanel} linkNote />
+      <TaskPanelMarks
+        task={task}
+        completion={completion}
+        open={openPanel}
+        linkNote
+      />
       {workspace && <span className="min-w-0 truncate">{workspace}</span>}
     </Inline>
   );

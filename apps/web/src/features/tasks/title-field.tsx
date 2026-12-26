@@ -11,8 +11,11 @@ import { taskTextFieldClassName } from './title-field-classes.ts';
 
 function matchValue(part: TaskPart, memberName: (id: string) => string) {
   switch (part.kind) {
-    case 'repeat':
-      return 'Repeat, ' + repeatLabel(part.value, true);
+    case 'repeat': {
+      const { until } = part.value;
+      const end = until ? ' until ' + dayLabel(until) : '';
+      return 'Repeat, ' + repeatLabel(part.value, true) + end;
+    }
     case 'date':
       return 'Deadline, ' + dayLabel(part.value);
     case 'time':
@@ -24,6 +27,21 @@ function matchValue(part: TaskPart, memberName: (id: string) => string) {
     case 'assignee':
       return 'Assignee, ' + memberName(part.value);
   }
+}
+
+/** What a screen reader says about each match. Two matches can say the same. */
+export function matchWords(
+  matches: ReturnType<typeof taskTitleMatches>,
+  memberName: (id: string) => string,
+) {
+  const said = new Set<string>();
+  return matches.flatMap(({ parts }) => {
+    const words = parts
+      .map((part) => matchValue(part, memberName))
+      .filter((value) => !said.has(value) && said.add(value));
+    const kind = parts[0]?.kind;
+    return kind && words.length ? [{ kind, words: words.join(', ') }] : [];
+  });
 }
 
 export function TaskTitleField({
@@ -124,16 +142,14 @@ export function TaskTitleField({
         aria-relevant="additions text"
         className="sr-only"
       >
-        {matches.map(({ parts }, i) => (
+        {matchWords(matches, memberName).map(({ kind, words }, i, all) => (
           <span
             key={
-              parts[0]?.kind +
-              (matches.findIndex((m) => m.parts[0]?.kind === parts[0]?.kind) < i
-                ? '-more'
-                : '')
+              kind +
+              (all.findIndex((one) => one.kind === kind) < i ? '-more' : '')
             }
           >
-            {parts.map((part) => matchValue(part, memberName)).join(', ')}.{' '}
+            {words}.{' '}
           </span>
         ))}
       </div>

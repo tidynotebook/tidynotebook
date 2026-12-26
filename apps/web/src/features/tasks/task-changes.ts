@@ -92,6 +92,19 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
   }
 
   return {
+    /** States that an edit moved the task to another list. */
+    moved: (saved: SavedEdit, list: string) =>
+      show(
+        named([saved.task], `Moved to ${list}`, String),
+        // The server adds a reminder to the first time of a task. This device
+        // does not know it, and a task with it cannot lose the time.
+        saved.fields.due?.time && !saved.task.due?.time
+          ? undefined
+          : undoOfEdits(
+              [saved],
+              (what) => `Undo the move of ${what} to ${list}`,
+            ),
+      ),
     async reschedule(pressed: readonly Task[], date: string | null) {
       const edits = (await openOccurrencesNow(ports, pressed)).flatMap(
         (task) => {

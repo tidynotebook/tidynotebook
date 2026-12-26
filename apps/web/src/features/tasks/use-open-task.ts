@@ -71,6 +71,8 @@ export function useOpenTask({
     selected,
     checking,
     createdAt: selected?.createdAt ?? linked?.task?.createdAt,
+    /** The task of the address is in Trash. */
+    isTrashed: !!task?.trashedAt,
     /** The server refused the task or did not answer. */
     refused: requestedTask && !local && !selected ? linked : null,
     retry: () => retry((value) => value + 1),

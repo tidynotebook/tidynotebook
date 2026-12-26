@@ -78,6 +78,7 @@ async function setUp(
       leaves: () => true,
       addButton: () => null,
       show: (text, undo) => shown.push({ text, undo }),
+      showRunning: () => () => {},
       fail: (message) => failures.push(message),
     },
     (work) => work(),
@@ -335,4 +336,58 @@ await test('quick changes of the steps each keep the one before', async () => {
     'The description is too long. Remove some of its text.',
   );
   assert.equal((await device.queue()).length, 2);
+});
+
+await test('the undo of a move takes back the date, the repeat and the person', async () => {
+  const due = { date: '2030-12-09' };
+  const repeat = { ...daily.repeat, anchor: due.date } as const;
+  for (const [before, fields] of [
+    [task, { due }],
+    [
+      { ...task, due: null },
+      { due, repeat },
+    ],
+    [task, { assigneeId: 'kim' }],
+  ] as const) {
+    const device = await setUp([before]);
+    const mutationId = 'c8b9ab0e-3bd2-4b3b-9d5c-0c0f5e0d8a11';
+    await device.commands.update(
+      before,
+      {
+        kind: 'edit',
+        fields: { title: 'Send it', ...fields },
+        ...('due' in fields && { nextOccurrenceId: daily.occurrenceId }),
+      },
+      { mutationId },
+    );
+    device.changes.moved({ task: before, fields, mutationId }, 'Upcoming');
+    assert.equal(
+      device.shown[0]?.text,
+      'Moved to Upcoming: "Send the drawings"',
+    );
+    await undoEach(device, 'updateTask');
+    const command = (await device.queue()).at(-1)?.command;
+    assert.deepEqual(
+      command?.operation === 'updateTask' &&
+        command.body.command.kind === 'edit' &&
+        command.body.command.fields,
+      Object.fromEntries(
+        Object.keys(fields).map((key) => [
+          key,
+          before[key as keyof typeof fields],
+        ]),
+      ),
+    );
+  }
+});
+
+await test('the undo of a reopened task completes it again, one time', async () => {
+  const device = await setUp([task]);
+  device.changes.reopened(task, 'Upcoming');
+  const [{ text, undo } = { text: '', undo: undefined }] = device.shown;
+  assert.equal(text, 'Reopened in Upcoming: "Send the drawings"');
+  assert.equal(await undo?.run(), true);
+  assert.equal(await undo?.run(), true);
+  const operations = (await device.queue()).map(({ operation }) => operation);
+  assert.deepEqual(operations, ['completeTask']);
 });

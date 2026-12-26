@@ -16,6 +16,21 @@ export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
   const { commands, show, fail } = ports;
   const undoOf = createUndo(ports, inTurn);
   return {
+    /** States a completed task that is open again. */
+    reopened: (task: Task, list: string) =>
+      show(
+        named([task], `Reopened in ${list}`, String),
+        undoOf(
+          [task],
+          (what) => `Undo the reopening of ${what}`,
+          async () => {
+            const [now] = await openOccurrencesNow(ports, [task]);
+            if (now)
+              await commands.complete(now, generateUUID(), generateUUID());
+            return true;
+          },
+        ),
+      ),
     /** Completes a set of tasks. One task goes through its check. */
     async complete(
       pressed: readonly Task[],
