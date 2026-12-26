@@ -40,6 +40,7 @@ import { createNoteTrash } from './note-trash.ts';
 import type { NoteWork } from './note-work.ts';
 import type { NoteSource, OpenNote } from './open-note.ts';
 import type { ScreenNote } from './screen-note.ts';
+import type { TypedNames } from '../../lib/typed-names.ts';
 
 /**
  * Delay before work that reads the complete document: the word count, the
@@ -76,6 +77,7 @@ export type NoteSessionOptions<Token> = {
   readonly timers: NoteTimers<Token>;
   /** Runs `run` on the next frame and answers how to cancel it. */
   readonly frame: (run: () => void) => () => void;
+  readonly typedNames: TypedNames;
 };
 
 export type NoteSession = ReturnType<typeof createNoteSession>;
@@ -184,6 +186,79 @@ function leavePageNow(
   work.leavePage(ends);
 }
 
+/**
+ * The commit of the name field, and what the page does with the name as it
+ * leaves. The end of the page is a move out of the field. A page that is only
+ * hidden keeps the typed words apart, because a change of the tab must not
+ * name the note.
+ */
+function createNotePage(
+  {
+    latest,
+    name,
+    work,
+    typedNames,
+    changed,
+    flush,
+  }: Pick<NoteSessionOptions<never>, 'latest' | 'typedNames'> & {
+    readonly name: NoteNameState;
+    readonly work: NoteWork;
+    readonly changed: () => void;
+    readonly flush: () => void;
+  },
+  openDocument: () => () => void,
+) {
+  const canName = (): boolean => !latest().readOnly && !work.frozen();
+  const isTyping = (): boolean => name.typing() && canName();
+  /**
+   * Keeps the typed name. Answers whether the note has the name that the
+   * field shows. A new name saves as a change of the text does: a rename
+   * that wrote a draft alone would stop at this device.
+   */
+  const commitName = (): boolean => {
+    const outcome = name.commit(latest().notesInUse(), latest().fileId);
+    if (outcome === 'renamed') changed();
+    return outcome !== 'refused';
+  };
+  /**
+   * Writes everything that waits, for a page that is hidden or `ends`. The
+   * person can still stay on a page that asks before it ends.
+   */
+  const leavePage = (ends: boolean): void => {
+    leavePageNow(latest(), name, work, ends);
+    flush();
+  };
+  return {
+    commitName,
+    leavePage,
+    hidePage: (): void => {
+      if (isTyping())
+        typedNames.keep(latest(), name.view.get().name, name.path.current);
+      leavePage(false);
+    },
+    showPage: (): void => typedNames.drop(latest()),
+    endPage: (): void => {
+      typedNames.drop(latest());
+      if (isTyping()) commitName();
+      leavePage(true);
+    },
+    /**
+     * Opens the note for writes, and keeps the name of a hidden page that this
+     * tab lost. The answer leaves the note: it writes the work, the draft and a
+     * version while the document is still open, because each one reads it.
+     */
+    open: (): (() => void) => {
+      const leave = openDocument();
+      const words = typedNames.take(latest(), name.path.current);
+      if (words !== null && canName()) {
+        name.type(words);
+        commitName();
+      }
+      return leave;
+    },
+  };
+}
+
 /** Drops the work that waits for a quiet time. */
 function stopWaitingWork(
   documentWork: { readonly cancel: () => void },
@@ -201,6 +276,7 @@ export function createNoteSession<Token>({
   show,
   timers,
   frame,
+  typedNames,
 }: NoteSessionOptions<Token>) {
   const note: OpenNote = {
     epoch: openedGeneration(opened.document),
@@ -314,6 +390,11 @@ export function createNoteSession<Token>({
   };
   const save = () => saveNow(flush, versions, facts);
 
+  const page = createNotePage(
+    { latest, typedNames, name, work, changed, flush },
+    () => document.open(versions.resume, flush, versions.ended),
+  );
+
   return {
     name,
     facts,
@@ -340,32 +421,12 @@ export function createNoteSession<Token>({
       if (remoteChangeWritesDraft(note.sequence.current))
         versions.saveReceived();
     },
-    /**
-     * Keeps the typed name. Answers whether the note has the name that the
-     * field shows. A new name saves as a change of the text does: a rename
-     * that wrote a draft alone would stop at this device.
-     */
-    commitName: (): boolean => {
-      const outcome = name.commit(latest().notesInUse(), latest().fileId);
-      if (outcome === 'renamed') changed();
-      return outcome !== 'refused';
-    },
+    ...page,
     fileId: () => latest().fileId,
     save,
     saveVersion: () => saveVersionNow(note, latest(), work, save),
     unwritten: () => hasUnwrittenWords(note, latest(), work, facts),
-    /** Writes everything that waits, for a page that is hidden or `ends`. */
-    leavePage: (ends: boolean): void => {
-      leavePageNow(latest(), name, work, ends);
-      flush();
-    },
     stopWaiting: () => stopWaitingWork(documentWork, left),
-    /**
-     * Opens the note for writes. The answer leaves the note: it writes the
-     * work, the draft and a version while the document is still open, because
-     * each one reads it.
-     */
-    open: () => document.open(versions.resume, flush, versions.ended),
     keepWork: () => keepWorkNow(work, versions),
     /** Keeps the draft, and refuses when the note changes while it waits. */
     keepDraftForHandoff: () =>

@@ -13,6 +13,7 @@ import {
   type QueueEntry,
 } from '@tidynotebook/sync';
 import { whileNoteIsClosed } from '../../lib/open-note-lock.ts';
+import { createTypedNames } from '../../lib/typed-names.ts';
 import { closedNotesEnd } from './closing-notes.ts';
 import type { SessionDocument } from './note-document.ts';
 import { createNoteSession, type NoteSessionInput } from './note-session.ts';
@@ -114,6 +115,16 @@ function createClock() {
   };
 }
 
+function tabStorage() {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+    size: () => items.size,
+  };
+}
+
 /** One open note over a store that logs its writes. */
 function openNote({
   store: storeChange = {},
@@ -121,12 +132,17 @@ function openNote({
   input = {},
   snapshot = saved,
   text = 'Text',
+  path = 'Work/Plan.md',
+  tab = tabStorage(),
 }: {
   readonly store?: Partial<EditorStore>;
   readonly bound?: Partial<Bound>;
   readonly input?: Partial<NoteSessionInput>;
   readonly snapshot?: FileSaveSnapshot;
   readonly text?: string;
+  readonly path?: string;
+  /** The storage of the browser tab, which outlives the page. */
+  readonly tab?: ReturnType<typeof tabStorage>;
 } = {}) {
   const log: string[] = [];
   const versions: Draft[] = [];
@@ -260,7 +276,7 @@ function openNote({
     latest: () => latest,
     opened: {
       text,
-      path: 'Work/Plan.md',
+      path,
       document: null,
       baseRevisionId: 'opened',
     },
@@ -277,6 +293,7 @@ function openNote({
     },
     timers: clock.timers,
     frame: () => () => {},
+    typedNames: createTypedNames(() => tab),
   });
   session.facts.mount();
   const leave = session.open();
@@ -290,6 +307,7 @@ function openNote({
     page,
     clock,
     leave,
+    tab,
     tell: async (
       kind: LocalChange['kind'],
       more: Pick<LocalChange, 'isRestored'> = {},
@@ -1614,4 +1632,124 @@ await test('an opened draft with only a new name gets its version at once', asyn
       readOnly ? [] : [draft.path],
     );
   }
+});
+
+/** The paths of these versions that are not the path of the note. */
+const otherPaths = (versions: readonly Draft[]): readonly string[] =>
+  versions.map(({ path }) => path).filter((path) => path !== 'Work/Plan.md');
+
+await test('the end of the page keeps a name that the person still types', async () => {
+  const { session, log } = openNote();
+  session.name.type('New');
+  session.endPage();
+  assert.equal(log.includes('keep name Work/New.md'), true);
+  assert.equal(session.name.typing(), false);
+});
+
+await test('the end of the page keeps no name that the field refuses', async () => {
+  for (const words of ['', '   ', 'Taken', '..']) {
+    const { session, versions, clock, tab } = openNote();
+    session.name.type(words);
+    session.hidePage();
+    session.endPage();
+    await clock.pass(5000);
+    assert.equal(session.name.path.current, 'Work/Plan.md', words);
+    assert.deepEqual(otherPaths(versions), [], words);
+    assert.equal(tab.size(), 0);
+  }
+});
+
+await test('a member who can only read names no note', async () => {
+  const { session, latest, tab, drafts, clock } = openNote();
+  session.name.type('New');
+  latest.readOnly = true;
+  session.hidePage();
+  assert.equal(tab.size(), 0);
+  session.endPage();
+  await clock.pass(5000);
+  assert.equal(session.name.path.current, 'Work/Plan.md');
+  assert.deepEqual(drafts, []);
+});
+
+await test('a note that left the device takes no name at the end of the page', async () => {
+  const { session, tell, log, tab } = openNote();
+  session.reads.mount();
+  await settle();
+  session.name.type('New');
+  await tell('purge');
+  log.length = 0;
+  session.hidePage();
+  session.endPage();
+  await settle();
+  assert.deepEqual(log, []);
+  assert.equal(tab.size(), 0);
+});
+
+await test('a change of the tab names no note, and the person types on', async () => {
+  const { session, versions, clock, log, tab } = openNote();
+  session.name.type('Half');
+  session.hidePage();
+  await clock.pass(60_000);
+  assert.deepEqual(otherPaths(versions), []);
+  assert.equal(
+    log.some((entry) => entry.includes('name')),
+    false,
+  );
+  session.showPage();
+  assert.equal(tab.size(), 0);
+  assert.equal(session.name.view.get().name, 'Half');
+  session.name.type('Half a name');
+  assert.equal(session.commitName(), true);
+  await clock.pass(5000);
+  assert.deepEqual(otherPaths(versions), ['Work/Half a name.md']);
+});
+
+await test('a page that can still stay keeps the typed name in the field', () => {
+  const { session } = openNote();
+  session.name.type('Half');
+  session.leavePage(true);
+  assert.equal(session.name.typing(), true);
+  assert.equal(session.name.path.current, 'Work/Plan.md');
+});
+
+await test('the same tab keeps the name of a hidden page that the device ended', async () => {
+  const first = openNote();
+  first.session.name.type('New');
+  first.session.hidePage();
+  const other = openNote();
+  assert.equal(other.session.name.path.current, 'Work/Plan.md');
+  const next = openNote({ tab: first.tab });
+  await next.clock.pass(5000);
+  assert.equal(next.versions[0]?.path, 'Work/New.md');
+  assert.equal(first.tab.size(), 0);
+});
+
+await test('the name of a hidden page does not replace a newer name', async () => {
+  const first = openNote();
+  first.session.name.type('New');
+  first.session.hidePage();
+  const next = openNote({ tab: first.tab, path: 'Work/Other.md' });
+  await next.clock.pass(5000);
+  assert.equal(next.session.name.path.current, 'Work/Other.md');
+  assert.deepEqual(next.versions, []);
+  assert.equal(first.tab.size(), 0);
+});
+
+await test('a browser that blocks the storage of the tab keeps the note open', () => {
+  const blocked = (): never => {
+    throw new Error('blocked');
+  };
+  const { session } = openNote({
+    tab: {
+      getItem: blocked,
+      setItem: blocked,
+      removeItem: blocked,
+      size: () => 0,
+    },
+  });
+  session.name.type('New');
+  session.hidePage();
+  session.showPage();
+  session.endPage();
+  assert.equal(session.name.path.current, 'Work/New.md');
 });

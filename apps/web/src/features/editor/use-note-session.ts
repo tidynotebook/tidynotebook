@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { createFactStore } from '../../lib/fact-store.ts';
 import { registerOpenNote } from '../../lib/save-open-notes.ts';
+import { typedNames } from '../../lib/typed-names.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
 import type { NoteAcceptanceState } from './device-note.ts';
@@ -89,6 +90,7 @@ export function useNoteSession(
           window.cancelAnimationFrame(token);
         };
       },
+      typedNames,
     }),
   );
   leavePage.current = () => {
@@ -161,16 +163,14 @@ export function useNoteSaving(
   // A hidden tab runs no frame, so everything is written before the leave.
   useEffect(() => {
     const onVisibility = (): void => {
-      if (document.visibilityState === 'hidden') session.leavePage(false);
-    };
-    const onPageHide = (): void => {
-      session.leavePage(true);
+      if (document.visibilityState === 'hidden') session.hidePage();
+      else session.showPage();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pagehide', session.endPage);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pagehide', session.endPage);
     };
   }, [session]);
 
