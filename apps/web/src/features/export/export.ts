@@ -18,6 +18,7 @@ import {
   exportNote,
   getAccount,
   exportWorkspaceAddress,
+  failedStatus,
   inspectWorkspaceExport,
   sendWorkspaceImportPart,
   startWorkspaceImport,
@@ -163,9 +164,11 @@ export function transferFailureMessage(failure: unknown): string {
     : 'The request did not finish. Try again.';
 }
 
-/** Why one step of an import failed. An answer that did not come has no code. */
+/** Why one step of an import failed. An answer that nobody can read has no code. */
 function importStepMessage({ error, response }: ImportAnswer): string {
-  return response === undefined ? unreachable : importRefusalMessage(error);
+  return failedStatus(response) === 0
+    ? unreachable
+    : importRefusalMessage(error);
 }
 
 /** The error of a refused import. */
