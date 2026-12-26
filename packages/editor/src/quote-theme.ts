@@ -12,6 +12,10 @@ const quoteBarWidth = 'calc(var(--spacing) * 0.5)';
 /** The distance from one quote bar to the next, and to the quoted text. */
 export const quoteBarStep = 4;
 
+/** The distance of one bar of a quote from the side where its lines start. */
+const barOffset = (index: number): string =>
+  `calc(var(--spacing) * ${String(index * quoteBarStep)})`;
+
 /**
  * The bars and the text inset of one block quote level.
  *
@@ -38,7 +42,7 @@ function quoteLevel(level: number): Record<string, string> {
     layers.push(
       'linear-gradient(var(--cm-np-quote-bar, var(--notes-border-line)), var(--cm-np-quote-bar, var(--notes-border-line)))',
     );
-    positions.push(`calc(var(--spacing) * ${String(index * quoteBarStep)}) 0`);
+    positions.push(`${barOffset(index)} 0`);
   }
   return {
     backgroundImage: layers.join(', '),
@@ -48,6 +52,14 @@ function quoteLevel(level: number): Record<string, string> {
     paddingInlineStart: `calc(var(--spacing) * ${String(level * quoteBarStep)})`,
   };
 }
+
+/** The bars of a quote from right to left. A background has no logical side. */
+const barsAtRight = (level: number): Record<string, string> => ({
+  backgroundPosition: Array.from(
+    { length: level },
+    (_, index) => `right ${barOffset(index)} top 0`,
+  ).join(', '),
+});
 
 export const quoteStyle = {
   // A quoted line keeps the quieter text color of the palette. The bars
@@ -64,6 +76,10 @@ export const quoteStyle = {
   '.cm-np-quote-2': quoteLevel(2),
   '.cm-np-quote-3': quoteLevel(3),
   '.cm-np-quote-4': quoteLevel(4),
+  '.cm-np-quote-1[dir="rtl"]': barsAtRight(1),
+  '.cm-np-quote-2[dir="rtl"]': barsAtRight(2),
+  '.cm-np-quote-3[dir="rtl"]': barsAtRight(3),
+  '.cm-np-quote-4[dir="rtl"]': barsAtRight(4),
 
   // An alert is a block quote that states a tone (`alerts.ts` of
   // `@tidynotebook/markdown`). It is content and not a quotation, so it takes

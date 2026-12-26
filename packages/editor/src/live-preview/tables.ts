@@ -1,8 +1,9 @@
-import { Decoration } from '@codemirror/view';
+import { Decoration, Direction } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
 import { cellMark } from './cells.ts';
 import { isTableDraft } from '../table-draft.ts';
+import { hasRightToLeft, startsRightToLeft } from '../text-direction.ts';
 import { tableAlignments, type ColumnAlign } from './delimiter-row.ts';
 
 /** The hidden separator between two cells of a table row, as a cell. */
@@ -28,6 +29,9 @@ function tableCellMark(
   // writes into.
   const active =
     draw.selection.from === draw.selection.to && draw.touches(from, to);
+  // The text of the other cells is no reason to turn the text of this one.
+  const isMixed = hasRightToLeft(draw.doc.lineAt(from).text);
+  const isRightToLeft = isMixed && startsRightToLeft(draw.state, { from, to });
   // The cell is inclusive (`cellMark`), so the hidden padding at its start
   // and at its end lands inside it.
   if (to > from)
@@ -38,7 +42,11 @@ function tableCellMark(
           align === null ? '' : `cm-np-align-${align}`,
           active ? 'cm-np-table-active' : '',
         ],
-        { style: `grid-column: ${String(column + 2)}; grid-row: 1` },
+        {
+          style: `grid-column: ${String(column + 2)}; grid-row: 1`,
+          ...(isRightToLeft ? { dir: 'rtl' } : {}),
+        },
+        isMixed ? (isRightToLeft ? Direction.RTL : Direction.LTR) : undefined,
       ).range(from, to),
     );
   tablePaddingHide(draw, from, to);
