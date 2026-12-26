@@ -32,6 +32,7 @@ import {
 } from '../../pwa/shared-items.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { dropHeldText } from '../editor/held-text.ts';
+import { refusedImagesLine } from './send-images.ts';
 import { draftOf, type SharedDraft } from './shared-draft.ts';
 import { useSaveShared } from './use-save-shared.ts';
 import { useSharedItem } from './use-shared-item.ts';
@@ -114,8 +115,16 @@ function SaveForm({
     discarded: onDiscarded,
     stopped: onStopped,
   });
-  const { name, text, busy, waitsForNetwork } = form;
-  const { images, others } = draft;
+  const { name, text, busy, waitsForNetwork, images, refused } = form;
+  const { others } = draft;
+  const hasRest = images.length + others.length > 0 || text.trim() !== '';
+  if (refused.size > 0 && !hasRest)
+    return (
+      <DiscardOnly
+        message={refusedImagesLine(refused, false)}
+        onDiscard={form.discard}
+      />
+    );
   return (
     <Stack gap={4}>
       <TextField
@@ -152,6 +161,9 @@ function SaveForm({
         <p className="text-secondary text-muted" role="status">
           {form.sending}
         </p>
+      )}
+      {refused.size > 0 && (
+        <Notice tone="problem" message={refusedImagesLine(refused, true)} />
       )}
       {form.problem !== '' && <Notice tone="problem" message={form.problem} />}
       <Inline gap={2} wrap>
