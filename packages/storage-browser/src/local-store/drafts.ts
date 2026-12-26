@@ -213,7 +213,7 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
             tables.documents,
             tables.documentUpdates,
           ],
-          () => rebasedDraft(ctx, accountId, workspaceId, workingCopyId),
+          async () => rebasedDraft(ctx, accountId, workspaceId, workingCopyId),
         ),
       );
       if (rebased === null) return;
