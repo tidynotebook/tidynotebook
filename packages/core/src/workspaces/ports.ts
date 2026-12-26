@@ -1,9 +1,7 @@
 import type { WorkspaceIcon } from './icon.ts';
 import type { RemadeWorkspace, WorkspaceAccess } from './lost-workspace.ts';
-import type {
-  DisplayPreferences,
-  DisplayPreferencesChange,
-} from './display-preferences.ts';
+import type { DisplayPreferences } from './display-preferences.ts';
+import type { DisplayPreferencesChange } from './read-display-preferences.ts';
 import type { AccountChannels } from '../tasks/channels.ts';
 import type {
   TaskPreferences,

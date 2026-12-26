@@ -41,6 +41,12 @@ import {
 export const attachmentsFolder = 'attachments/';
 
 /**
+ * The text at the top of an export that names the pictures that the server
+ * could not find. An import leaves it out.
+ */
+export const missingPicturesPath = 'Missing pictures.txt';
+
+/**
  * The folder and the name prefix of the AppleDouble files of macOS.
  *
  * An archive that macOS writes holds `__MACOSX/<folder>/._<name>` beside

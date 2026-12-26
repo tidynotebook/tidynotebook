@@ -6,7 +6,8 @@
  * the template keeps the choice. The folder and the name format are the
  * layout of `path.ts`.
  */
-import { defaultDailyNoteLayout, type DailyNoteLayout } from './path.ts';
+import { defaultDailyNoteLayout } from './layout.ts';
+import type { DailyNoteLayout } from './path.ts';
 
 /** The daily note settings that one member keeps in one workspace. */
 export type DailyNoteSettings = DailyNoteLayout & {

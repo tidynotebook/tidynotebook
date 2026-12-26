@@ -244,6 +244,7 @@ export {
   CanonicalJsonError,
   canonicalJson,
   contentDigest,
+  prepareDigests,
   requestDigest,
 } from './files/digest.ts';
 export type {
@@ -356,6 +357,7 @@ export type {
 export { startViews } from './workspaces/ports.ts';
 export * from './workspaces/lost-workspace.ts';
 export * from './workspaces/display-preferences.ts';
+export * from './workspaces/read-display-preferences.ts';
 export {
   readAccountOverview,
   readOwnStanding,
@@ -505,8 +507,7 @@ export type {
   PublishedAttachmentRequest,
 } from './publications/attachment-reference.ts';
 export { resolvePublishedAttachment } from './publications/attachment-reference.ts';
-export type { DailyNoteSettings } from './daily-notes/model.ts';
-export { defaultDailyNoteSettings } from './daily-notes/model.ts';
+export * from './daily-notes/model.ts';
 export type { CalendarDate, Weekday } from './dates/calendar.ts';
 export {
   addDays,
@@ -520,15 +521,7 @@ export {
   weekdays,
 } from './dates/calendar.ts';
 export { calendarClockAt, type ClockTime } from './dates/clock.ts';
-export type { DateFormatProblem } from './dates/format.ts';
-export {
-  dateFormatProblem,
-  formatDate,
-  formatDateTime,
-  isDateFormat,
-  isDateTimeFormat,
-  parseDate,
-} from './dates/format.ts';
+export * from './dates/format.ts';
 export type { TemplateContext } from './templates/template.ts';
 export {
   fillTemplate,
@@ -555,6 +548,7 @@ export {
   type ReadOnlyFolder,
   type ReadOnlyFolderRepository,
 } from './files/read-only.ts';
+export * from './daily-notes/layout.ts';
 export * from './daily-notes/path.ts';
 export {
   isTemplateNote,

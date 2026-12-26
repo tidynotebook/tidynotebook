@@ -9,6 +9,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getAccount } from '@tidynotebook/api-client';
+import { prepareDigests } from '@tidynotebook/core';
 import { installTooltips, trackFocusInput } from '@tidynotebook/ui';
 import { AppProviders } from './app.tsx';
 import { keptAccountId } from './app/kept-account.ts';
@@ -23,6 +24,7 @@ import { askEarly } from './lib/early-list.ts';
 import { askSetupStatus, startsAtSignIn } from './lib/sign-in-start.ts';
 import { removeRetiredWritingTips } from './lib/retired-writing-tips.ts';
 import { scheduleErrorReports } from './lib/error-reports-start.ts';
+import { reportStartLoadFailure } from './lib/start-load-failure.ts';
 
 trackFocusInput(document);
 installTooltips();
@@ -48,17 +50,22 @@ const root = document.getElementById('root');
 if (root === null) throw new Error('The application root is missing.');
 
 const app = createRoot(root);
-startSyncTab((tabId, currentTabId) => {
-  app.render(
-    <StrictMode>
-      <AppProviders
-        tabId={tabId}
-        currentTabId={currentTabId}
-        initialAccount={initialAccount}
-        initialWorkspaces={initialWorkspaces}
-      >
-        <AppRouter />
-      </AppProviders>
-    </StrictMode>,
-  );
-});
+const openApp = (): void =>
+  startSyncTab((tabId, currentTabId) => {
+    app.render(
+      <StrictMode>
+        <AppProviders
+          tabId={tabId}
+          currentTabId={currentTabId}
+          initialAccount={initialAccount}
+          initialWorkspaces={initialWorkspaces}
+        >
+          <AppRouter />
+        </AppProviders>
+      </StrictMode>,
+    );
+  });
+
+const digests = prepareDigests();
+if (digests === undefined) openApp();
+else digests.then(openApp, reportStartLoadFailure);

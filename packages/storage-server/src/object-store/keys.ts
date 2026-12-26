@@ -29,9 +29,14 @@ export function workspacePrefix(workspaceId: string): string {
   return `workspaces/${uuid(workspaceId)}/`;
 }
 
+/** The prefix of the finished attachments of one workspace. */
+export function workspaceAttachmentsPrefix(workspaceId: string): string {
+  return `${workspacePrefix(workspaceId)}attachments/`;
+}
+
 /** The key of the finished bytes of one attachment, by digest. */
 export function attachmentKey(workspaceId: string, digest: string): string {
-  return `${workspacePrefix(workspaceId)}attachments/${sha256(digest)}`;
+  return `${workspaceAttachmentsPrefix(workspaceId)}${sha256(digest)}`;
 }
 
 /** The key of the checked bytes of an upload that waits for its finalize. */

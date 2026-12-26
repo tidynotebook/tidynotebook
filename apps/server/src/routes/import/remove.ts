@@ -8,6 +8,7 @@ import {
   accountImportPrefix,
   type ArchiveDeleteClaim,
   deleteArchiveObject,
+  givenNames,
   importAttemptPrefix,
   importIntakeFromKey,
   type ObjectStore,
@@ -93,7 +94,8 @@ export async function removeImportObjects(
 ): Promise<void> {
   assertHeld();
   const joined: string[] = [];
-  for await (const item of objects.list(prefix, signal)) {
+  const list = givenNames(objects.list(prefix, signal));
+  for await (const item of list.items) {
     assertHeld();
     joined.push(item.key);
   }
@@ -104,6 +106,8 @@ export async function removeImportObjects(
       return true;
     });
   }
+  const cut = list.cut();
+  if (cut !== null) throw cut;
 }
 
 export function archiveDeleteDeadline(claim: ArchiveDeleteClaim) {

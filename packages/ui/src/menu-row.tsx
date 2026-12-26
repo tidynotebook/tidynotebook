@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { rowClassName } from './control-classes.ts';
+import { menuLeadingSlot } from './menu-row-classes.ts';
 import { CheckIcon, ChevronRightIcon } from './icons.tsx';
-import { Divider, Inline, Stack } from './primitives.tsx';
 
 /** One row of a menu. */
 export type MenuItem = {
@@ -38,8 +38,6 @@ export type MenuItem = {
   /** Load an action when a pointer or keyboard shows intent. */
   readonly onIntent?: () => void;
 };
-
-const menuLeadingSlot = 'w-5 shrink-0';
 
 /** One row of an open menu, in either region. */
 export function MenuRow({
@@ -114,38 +112,5 @@ export function MenuRow({
         </span>
       ) : null}
     </button>
-  );
-}
-
-export function ChoiceRow({
-  item,
-}: {
-  readonly item: MenuItem & { readonly selected: boolean };
-}): ReactNode {
-  return (
-    <MenuRow
-      item={item}
-      leadingSlot={item.icon !== undefined}
-      tabIndex={0}
-      onRun={(choice) => choice.onSelect?.()}
-    />
-  );
-}
-
-export function MenuInformation({
-  children,
-  className,
-}: {
-  readonly children: ReactNode;
-  readonly className?: string;
-}): ReactNode {
-  return (
-    <Stack gap={1} className={className} role="presentation">
-      <Divider />
-      <Inline gap={2} padX={{ fine: 2, coarse: 3 }} padY={1}>
-        <span aria-hidden="true" className={menuLeadingSlot} />
-        {children}
-      </Inline>
-    </Stack>
   );
 }

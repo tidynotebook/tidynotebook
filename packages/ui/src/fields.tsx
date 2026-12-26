@@ -13,7 +13,7 @@ import {
   requiredFieldMessage,
   fieldLabelClassName,
 } from './control-classes.ts';
-import { selectClassName, textAreaClassName } from './field-classes.ts';
+import { selectClassName, textAreaClassName } from './form-field-classes.ts';
 import { PlusIcon } from './icons.tsx';
 import { ChevronDownIcon } from './page-icons.tsx';
 import { Button } from './controls.tsx';

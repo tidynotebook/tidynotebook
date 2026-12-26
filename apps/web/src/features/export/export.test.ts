@@ -3,6 +3,7 @@ import test from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
 import { showAccount } from '../../app/shown-account.ts';
 import {
+  cancelImport,
   completeWithRetries,
   completionRetryDelaysMs,
   downloadName,
@@ -14,6 +15,7 @@ import {
   importAll,
   importRefusalMessage,
   importResponse,
+  missingPicturesMessage,
   ResumableImportError,
   resumeImport,
   transferFailureMessage,
@@ -468,6 +470,97 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
   ]);
   assert.deepEqual(secondParts, ['b', 'b', 'b', 'b', 'b']);
 });
+
+await test('an import that must wait keeps its upload and names the time', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  let mustWait = true;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1);
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    if (action === 'complete')
+      return Response.json({
+        notes: 1,
+        attachments: 0,
+        skipped: [],
+        tasks: 0,
+        convertedLinks: 0,
+      });
+    if (action === '2' && mustWait)
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Too many attempts',
+          status: 429,
+          code: 'rate_limited',
+          requestId: 'wait',
+        },
+        {
+          status: 429,
+          headers: {
+            'content-type': 'application/problem+json',
+            'retry-after': '1750',
+          },
+        },
+      );
+    return Response.json({ partNumber: Number(action), size: 1 });
+  });
+  const failure: unknown = await importAll(
+    placeOf(workspaceId),
+    new File(['ab'], 'archive.zip'),
+  ).then(
+    () => assert.fail('The import must wait.'),
+    (error: unknown) => error,
+  );
+  assert.ok(failure instanceof ResumableImportError);
+  assert.equal(
+    failure.message,
+    'The server cannot take more of this import now. Wait 30 minutes, then retry the import to continue.',
+  );
+  assert.deepEqual(requests, ['POST imports', 'PUT 1', 'PUT 2']);
+  mustWait = false;
+  assert.equal((await failure.retry?.())?.notes, 1);
+  assert.deepEqual(requests.slice(3), ['PUT 2', 'POST complete']);
+});
+
+for (const step of ['complete', 'cancel'] as const)
+  await test(`a ${step} step past its limit leaves a way to go on`, async (t) => {
+    configureClient('https://notes.invalid', undefined);
+    const workspaceId = '10000000-0000-4000-8000-000000000000';
+    const importId = '20000000-0000-4000-8000-000000000000';
+    let requests = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+      requests += 1;
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Too many attempts',
+          status: 429,
+          code: 'rate_limited',
+          requestId: 'wait',
+        },
+        {
+          status: 429,
+          headers: {
+            'content-type': 'application/problem+json',
+            'retry-after': '60',
+          },
+        },
+      );
+    });
+    if (step === 'cancel') await cancelImport(placeOf(workspaceId), importId);
+    else
+      await assert.rejects(
+        resumeImport(placeOf(workspaceId), importId),
+        (error) =>
+          error instanceof ResumableImportError &&
+          error.message.includes('Wait 1 minute, then retry the import'),
+      );
+    assert.equal(requests, 1);
+  });
 
 await test('a stop between the parts removes the upload and gives an abort', async (t) => {
   configureClient('https://notes.invalid', undefined);
@@ -1055,4 +1148,20 @@ await test('an answer that nobody can read keeps the import for a retry', async 
       'POST complete',
     ]);
   }
+});
+
+await test('an export without some pictures says how many, and what the file has', () => {
+  assert.equal(missingPicturesMessage(0, false), '');
+  assert.equal(
+    missingPicturesMessage(1, false),
+    '1 picture is not on the server. The zip file has all notes and the name of this picture.',
+  );
+  assert.equal(
+    missingPicturesMessage(3, false),
+    '3 pictures are not on the server. The zip file has all notes and a list of these pictures.',
+  );
+  assert.equal(
+    missingPicturesMessage(3, true),
+    '3 pictures are not on the server. This part has all its notes and a list of these pictures.',
+  );
 });
