@@ -159,7 +159,7 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
           if (refusal && current && needsWork(current, draft)) throw refusal;
           // A save that arrives after a newer one must not undo it.
           if (current !== null && current.sequence > draft.sequence) {
-            if (draft.work && !refusal)
+            if (draft.work && !refusal && (await hasDocument(ctx, draft)))
               await tables.drafts.put(withOlderWork(current, draft));
             return;
           }

@@ -17,7 +17,7 @@ import {
   pendingDocumentUpdates,
   readStoredDocumentRow,
 } from '../documents.ts';
-import { withDraftWork } from '../draft-work.ts';
+import { hasDraftWork, withDraftWork } from '../draft-work.ts';
 import {
   bodyOfDigest,
   canHoldLostWords,
@@ -305,8 +305,6 @@ function standingOf(
   draft: DraftRow,
   accepted: AcceptedHead,
   document: NoteDocument | null,
-  /** Whether the document has the work of the draft. */
-  isJoined: boolean,
 ): {
   /** The document, when it already holds the draft. */
   readonly covered: NoteDocument | null;
@@ -327,7 +325,7 @@ function standingOf(
     // only when the document also shows its text.
     (seen !== null &&
     document !== null &&
-    ((isJoined && draft.work) ||
+    (hasDraftWork(document, draft) ||
       readSeenText(document.bytes, seen) === draft.text)
       ? seen
       : null);
@@ -393,7 +391,7 @@ export async function readCachedNote(
   const isJoined =
     joined !== null &&
     draft !== null &&
-    standingOf(draft, accepted, joined, true).covered !== null;
+    standingOf(draft, accepted, joined).covered !== null;
   const document = isJoined ? joined : stored;
   const withDocument = (note: CachedText | null): LocalCachedNote | null =>
     note === null
@@ -437,7 +435,6 @@ export async function readCachedNote(
     draft,
     accepted,
     document,
-    isJoined,
   );
 
   // The draft no longer describes its file and holds no stale text to

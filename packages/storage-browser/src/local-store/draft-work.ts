@@ -16,6 +16,7 @@ import {
   documentStateVector,
   mergeDocumentUpdates,
   observeDocument,
+  observedCovers,
   stateVectorCovers,
 } from '@tidynotebook/note-document';
 import {
@@ -92,25 +93,28 @@ export const draftRow = (
   savedAt: ctx.nowIso(),
 });
 
+const observed = ({ epoch, bytes }: DraftWork) => ({
+  epoch,
+  state: observeDocument(bytes),
+});
+
 /**
- * Whether a write of `draft` without its work loses words. Beside held work
- * that its editor never had, an open writes its text as new characters, so the
- * words that both have would be there two times. A draft that is older than the
- * row writes no text at all.
+ * Whether a write of `draft` without its work loses words or a removal. Beside
+ * held work that its editor never had, an open writes its text as new
+ * characters, so the words that both have would be there two times. A draft
+ * that is older than the row writes no text at all.
  */
 export function needsWork(held: DraftRow, draft: Draft): boolean {
   const { seenVector: seen, work } = draft;
   if (!seen || !work) return false;
   try {
-    const joins =
-      held.work?.epoch === work.epoch
-        ? documentStateVector(held.work.bytes)
-        : null;
-    if (held.sequence <= draft.sequence)
-      return joins !== null && !stateVectorCovers(seen, joins);
-    return ![held.seenVector ?? held.documentVector, joins].some(
-      (vector) => vector && stateVectorCovers(vector, seen),
-    );
+    const isOlder = held.sequence > draft.sequence;
+    if (held.work?.epoch === work.epoch) {
+      const [kept, gone] = isOlder ? [held.work, work] : [work, held.work];
+      return !observedCovers(observed(kept), observed(gone));
+    }
+    const vector = held.seenVector ?? held.documentVector;
+    return isOlder && !(vector && stateVectorCovers(vector, seen));
   } catch {
     return false;
   }
@@ -149,6 +153,10 @@ export function withDraftWork<Stored extends NoteDocument>(
   return joined;
 }
 
+/** Whether a document has the work of a draft. */
+export const hasDraftWork = (document: NoteDocument, draft: DraftRow) =>
+  withDraftWork(document, [draft]) === document;
+
 /** A draft after its work joined a document, or after it could join none. */
 export function withoutWork(
   draft: DraftRow,
@@ -158,6 +166,7 @@ export function withoutWork(
   const isHeld =
     joined &&
     seen &&
+    hasDraftWork(joined, draft) &&
     stateVectorCovers(documentStateVector(joined.bytes), seen);
   return {
     ...draft,

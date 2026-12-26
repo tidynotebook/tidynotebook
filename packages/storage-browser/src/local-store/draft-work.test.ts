@@ -650,3 +650,62 @@ for (const [name, text, isAsked] of [
     assert.equal(cached?.stale, isAsked);
     assert.equal(cached.text, isAsked ? text : 'Yours. Tent. Old. Mine.');
   });
+
+await test('an older draft of a new note with no document adds no second text', async (t) => {
+  const { store } = await openDevice(t, '', false);
+  await store.saveDraft(draft('Tent. Map.', 5, { baseRevisionId: null }));
+  const older = refused(startDocument('Tent.'), 2, { baseRevisionId: null });
+  await store.saveDraft(older);
+  assert.equal((await read(store))?.text, 'Tent. Map.');
+  await store.mergeNoteWork(...note, 1, startDocument('Tent. Map.'));
+  await store.checkpoint(
+    draft('Tent. Map.', 6, { baseRevisionId: null }),
+    null,
+    version,
+  );
+  assert.equal(await storedText(store), 'Tent. Map.');
+});
+
+for (const isOlder of [false, true])
+  await test(`a full browser does not leave out a removal of ${isOlder ? 'an older' : 'the held'} draft`, async (t) => {
+    const { store, served } = await openDevice(t, 'Tent. Old.');
+    const drafts = [
+      refused(edited(served, 'Tent.'), 2),
+      refused(served, 3),
+    ] as const;
+    const [first, second] = isOlder ? drafts.toReversed() : drafts;
+    assert.ok(first && second);
+    await store.saveDraft(first);
+    let isFirst = true;
+    refuseWrites(t, ['drafts'], () => {
+      const isRefused = isFirst;
+      isFirst = false;
+      return isRefused;
+    });
+    await assert.rejects(store.saveDraft(second), { kind: 'quota' });
+    await store.saveDraft(second);
+    assert.equal((await read(store))?.text, 'Tent.');
+  });
+
+/** A draft that removed text, with damaged work, beside a draft that joins. */
+async function openDamaged(t: TestContext) {
+  const device = await openDevice(t, 'Tent. Stove.');
+  const { store, served } = device;
+  await store.saveDraft(refused(served, 1, { workingCopyId: 'other' }));
+  const bytes = new Uint8Array([9, 200, 200]);
+  await store.saveDraft(
+    refused(edited(served, 'Tent.'), 2, { work: { epoch: 1, bytes } }),
+  );
+  return device;
+}
+
+await test('damaged work is not in the note because the work of another draft is', async (t) => {
+  const { store } = await openDamaged(t);
+  assert.equal((await read(store))?.text, 'Tent.');
+});
+
+await test('a draft with damaged work keeps its text when the work of another draft joins', async (t) => {
+  const { store } = await openDamaged(t);
+  await store.moveFiles(...place, [{ fileId: 'note', toPath: 'List.md' }]);
+  assert.equal((await read(store))?.text, 'Tent.');
+});
