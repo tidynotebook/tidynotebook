@@ -525,7 +525,11 @@ async function incremental(
         assert.equal(id, 'commitChangeset');
         assert.deepEqual(request?.params, { workspaceId });
         assert.equal(request?.expectedVersion, undefined);
-        const body = record(request?.body);
+        const { strictHeads, ...body } = record(request?.body);
+        assert.equal(
+          strictHeads,
+          JSON.stringify(input.changes).includes('"replace') ? true : undefined,
+        );
         assert.deepEqual(Object.keys(body).sort(), [
           'deviceId',
           'expectedHeads',
@@ -1301,6 +1305,110 @@ await test('concurrent receipt wins over note-state refusal but never authorizat
     assert.equal(probes, at);
   }
 });
+await test('a replacement is saved on the version that it read, and a merge ends the tries', async () => {
+  const table = '| A | B |\n| - | - |\n| 1 | x |\n| 2 | y |\n\n## One\n\na\n';
+  const patch = async (
+    change: object,
+    sources: readonly string[],
+    busyReads = false,
+  ) => {
+    const strict: unknown[] = [];
+    let source = sources[0] ?? '';
+    let bytes = Buffer.alloc(0);
+    let saved: string | null = null;
+    const answer = await tool('patch_note').run(
+      { ...existing, changes: [change] },
+      {
+        grantId,
+        call: async (id, request) => {
+          if (id === 'getMutationReceipt')
+            return { status: 200, body: { status: 'absent' } };
+          if (id === 'getFile') {
+            if (busyReads && strict.length > 0)
+              return { status: 503, body: { code: 'storage_unavailable' } };
+            source = sources[strict.length] ?? source;
+            const body = noteHead(source);
+            bytes = Buffer.from(body.head.document, 'base64');
+            return { status: 200, body };
+          }
+          const body = record(request?.body);
+          strict.push(body.strictHeads);
+          if (strict.length < sources.length)
+            return { status: 412, body: { code: 'stale_head' } };
+          assert.ok(Array.isArray(body.revisions));
+          const revision = record(body.revisions[0]);
+          const update = record(record(revision.content).document);
+          const applied = documents.apply(
+            bytes,
+            Buffer.from(textField(update, 'update'), 'base64'),
+          );
+          assert.ok(applied.ok);
+          saved = applied.value.text;
+          return {
+            status: 200,
+            body: {
+              revisions: [{ ...revision, merged: false }],
+              superseded: [],
+            },
+          };
+        },
+      },
+    );
+    return { answer, strict, saved };
+  };
+  const row = {
+    operation: 'replace_table_row',
+    firstCell: '1',
+    text: '| 1 | done |',
+  };
+  const section = {
+    operation: 'replace_section',
+    heading: '## One',
+    text: 'b\n',
+  };
+  const others = [1, 2, 3].map((at) => table.replace('y', `y${String(at)}`));
+
+  const retried = await patch(row, [table, ...others.slice(0, 1)]);
+  assert.deepEqual(retried.strict, [true, true]);
+  assert.equal(
+    retried.saved,
+    table.replace('| 1 | x |', row.text).replace('y', 'y1'),
+  );
+  assert.equal(record(retried.answer.structuredContent).headMoved, true);
+
+  const busy = await patch(row, [table, ...others]);
+  assert.deepEqual(busy.strict, [true, true, true, undefined]);
+  assert.equal(
+    busy.saved,
+    table.replace('| 1 | x |', row.text).replace('y', 'y3'),
+  );
+
+  const unread = await patch(row, [table, ...others.slice(0, 1)], true);
+  assert.deepEqual(unread.strict, [true, undefined]);
+  assert.equal(unread.saved, table.replace('| 1 | x |', row.text));
+
+  const same = await patch(row, [table, table.replace('| 1 | x |', row.text)]);
+  assert.equal(same.answer.isError, undefined);
+
+  for (const [change, source, reason] of [
+    [row, table.replace('x', 'x2'), /changed the table row 1 at the same time/],
+    [section, `${table}c\n`, /changed the section ## One at the same time/],
+    [row, table.replace('| 1 |', '| 3 |'), /No row has this first cell/],
+  ] as const) {
+    const refused = await patch(change, [table, source]);
+    assert.equal(refused.answer.isError, true);
+    assert.match(JSON.stringify(refused.answer.content), reason);
+    assert.deepEqual(refused.strict, [true]);
+    assert.equal(refused.saved, null);
+  }
+
+  const inserted = await patch(
+    { operation: 'insert_after', anchor: '## One', text: '\nnew' },
+    [table],
+  );
+  assert.deepEqual(inserted.strict, [undefined]);
+});
+
 await test('commit conflicts use their code, retry one epoch, and report stale input or merged work', async () => {
   for (const code of [
     'mutation_reused',
