@@ -73,6 +73,9 @@ const draftOf = (text: string, sequence: number): Draft => ({
   sequence,
 });
 
+/** The document that each editor of these tests has. */
+const wholeWork = { epoch: 1, bytes: new Uint8Array([2]) };
+
 /** Lets every settled promise run its handlers. */
 const settle = () => new Promise<void>((done) => setImmediate(done));
 
@@ -875,6 +878,7 @@ await test('an editor that gives up claims no work that the store lacks', async 
     assert.equal(held.draft?.text, 'Text a');
     assert.equal(held.draft.documentVector, undefined);
     assert.deepEqual(held.draft.seenVector, new Uint8Array([3]));
+    assert.deepEqual(held.draft.work, wholeWork);
   }
   // The draft holds the words now, so the document must not get them too.
   started.resolve();
@@ -1059,6 +1063,7 @@ for (const [kind, isLost] of [
     assert.equal(draft?.text, 'Text a');
     assert.deepEqual(draft.seenVector, isLost ? vector : undefined);
     assert.deepEqual(draft.documentVector, isLost ? undefined : vector);
+    assert.deepEqual(draft.work, isLost ? wholeWork : undefined);
   });
 
 await test('text typed before the access went gets one version when it is back', async () => {

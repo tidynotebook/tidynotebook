@@ -9,24 +9,44 @@
  * already say.
  */
 import { documentStateVector } from '@tidynotebook/note-document';
-import type { Draft, LocalStore } from '@tidynotebook/sync';
+import {
+  isLocalStorageError,
+  type Draft,
+  type LocalStore,
+} from '@tidynotebook/sync';
 import { guard, type DraftRow } from '../database.ts';
 import { validateAcceptedFile, validateDraft } from '../migrations.ts';
 import { readDocumentRow, refuseMissing } from './documents.ts';
 import { readCachedNote } from './drafts/cached-note.ts';
 import { dropDraft } from './drafts/drop-draft.ts';
+import { draftRow, withOlderWork } from './draft-work.ts';
 import {
-  draftRow,
   localVersion,
   statedPath,
   storedCursor,
   type LocalStoreContext,
 } from './shared.ts';
 
+type DocumentPlace = Pick<Draft, 'accountId' | 'workspaceId' | 'fileId'>;
+
 export type DraftsSlice = Pick<
   LocalStore,
   'saveDraft' | 'readDraft' | 'readCachedNote' | 'rebaseDraft' | 'dropDraft'
 >;
+
+/**
+ * Whether this device has a document of the note. The open of a note with none
+ * starts one from the text of its draft, so work of that draft would join it as
+ * a second copy.
+ */
+const hasDocument = async (
+  { serverOrigin, tables }: LocalStoreContext,
+  { accountId, workspaceId, fileId }: DocumentPlace,
+): Promise<boolean> =>
+  (await tables.documents
+    .where('[serverOrigin+accountId+workspaceId+fileId]')
+    .equals([serverOrigin, accountId, workspaceId, fileId])
+    .count()) > 0;
 
 /**
  * Refuses the draft of an open editor after the data of its account left this
@@ -38,13 +58,8 @@ async function refuseAfterClear(
   { accountId, workspaceId, fileId }: Draft,
 ): Promise<void> {
   if ((await storedCursor(ctx, accountId, workspaceId)) !== null) return;
-  const document: unknown = await ctx.tables.documents.get([
-    ctx.serverOrigin,
-    accountId,
-    workspaceId,
-    fileId,
-  ]);
-  if (document === undefined) refuseMissing(null);
+  if (!(await hasDocument(ctx, { accountId, workspaceId, fileId })))
+    refuseMissing(null);
 }
 
 /**
@@ -88,6 +103,8 @@ async function rebasedDraft(
     // the next checkpoint names the accepted head the server has.
     lastCheckpointId: null,
     seenVector: document === null ? null : documentStateVector(document.bytes),
+    // The person chose the text, which the next save writes.
+    work: null,
     savedAt: nowIso(),
   };
   await tables.drafts.put(next);
@@ -113,62 +130,83 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       : { documentVector: row.documentVector }),
   });
 
+  const writeDraft = (draft: Draft, wasStored: boolean): Promise<void> =>
+    guard('saving a draft', () =>
+      db.transaction(
+        'rw',
+        [
+          tables.drafts,
+          tables.acceptedFiles,
+          tables.checkpoints,
+          tables.documents,
+          tables.cursors,
+        ],
+        async () => {
+          if (wasStored) await refuseAfterClear(ctx, draft);
+          const stored: unknown = await tables.drafts.get([
+            serverOrigin,
+            draft.accountId,
+            draft.workspaceId,
+            draft.workingCopyId,
+          ]);
+          const current = stored === undefined ? null : validateDraft(stored);
+          // A save that arrives after a newer one must not undo it.
+          if (current !== null && current.sequence > draft.sequence) {
+            if (draft.work)
+              await tables.drafts.put(withOlderWork(current, draft));
+            return;
+          }
+          // A draft never states a file live that the store holds as
+          // deleted. The text is kept, because a draft is recovery data,
+          // but the tombstone stays until a restore clears it.
+          const storedFile: unknown = await tables.acceptedFiles.get([
+            serverOrigin,
+            draft.accountId,
+            draft.workspaceId,
+            draft.fileId,
+          ]);
+          const file =
+            storedFile === undefined ? null : validateAcceptedFile(storedFile);
+          const deleted =
+            draft.deleted ||
+            (current?.deleted ?? false) ||
+            (file?.deleted ?? false);
+          const path = await statedPath(
+            ctx,
+            file,
+            draft,
+            current?.lastCheckpointId ?? draft.baseRevisionId,
+          );
+          await tables.drafts.put(
+            draftRow(
+              ctx,
+              {
+                ...draft,
+                path,
+                deleted,
+                work:
+                  draft.work && (await hasDocument(ctx, draft))
+                    ? draft.work
+                    : null,
+              },
+              current,
+              current?.lastCheckpointId ?? null,
+            ),
+          );
+        },
+      ),
+    );
+
   return {
     async saveDraft(draft: Draft, wasStored = false): Promise<void> {
-      await guard('saving a draft', () =>
-        db.transaction(
-          'rw',
-          [
-            tables.drafts,
-            tables.acceptedFiles,
-            tables.checkpoints,
-            tables.documents,
-            tables.cursors,
-          ],
-          async () => {
-            if (wasStored) await refuseAfterClear(ctx, draft);
-            const stored: unknown = await tables.drafts.get([
-              serverOrigin,
-              draft.accountId,
-              draft.workspaceId,
-              draft.workingCopyId,
-            ]);
-            const current = stored === undefined ? null : validateDraft(stored);
-            // A save that arrives after a newer one must not undo it.
-            if (current !== null && current.sequence > draft.sequence) return;
-            // A draft never states a file live that the store holds as
-            // deleted. The text is kept, because a draft is recovery data,
-            // but the tombstone stays until a restore clears it.
-            const storedFile: unknown = await tables.acceptedFiles.get([
-              serverOrigin,
-              draft.accountId,
-              draft.workspaceId,
-              draft.fileId,
-            ]);
-            const file =
-              storedFile === undefined
-                ? null
-                : validateAcceptedFile(storedFile);
-            const deleted =
-              draft.deleted ||
-              (current?.deleted ?? false) ||
-              (file?.deleted ?? false);
-            const path = await statedPath(
-              ctx,
-              file,
-              draft,
-              current?.lastCheckpointId ?? draft.baseRevisionId,
-            );
-            await tables.drafts.put(
-              draftRow(
-                ctx,
-                { ...draft, path, deleted },
-                current?.lastCheckpointId ?? null,
-              ),
-            );
-          },
-        ),
-      );
+      try {
+        await writeDraft(draft, wasStored);
+      } catch (failure: unknown) {
+        // The text is smaller than its document work, so it can still fit.
+        if (!draft.work || !isLocalStorageError(failure)) throw failure;
+        if (failure.kind !== 'quota') throw failure;
+        await writeDraft({ ...draft, work: null }, wasStored);
+      }
       publish({
         accountId: draft.accountId,
         workspaceId: draft.workspaceId,

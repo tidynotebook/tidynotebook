@@ -225,6 +225,33 @@ await test('a note opened over an older document reads its text once after a sav
   note.release();
 });
 
+await test('a note opened with work that its document lacks keeps the characters of that work', () => {
+  const stored = startDocument('# Note\n');
+  const refused = replaceDocumentText(stored, '# Note\nmine\n');
+  assert.ok(refused.ok);
+  const work = refused.value.document;
+  const note = openBoundNote(stored, '# Note\nmine\n', work);
+  const start = note.startWork;
+  assert.ok(start);
+  // Another device has the same work, and a new character would come two times.
+  const other = replaceDocumentText(work, '# Note\nmine\nyours\n');
+  assert.ok(other.ok);
+  const joined = applyDocumentUpdate(other.value.document, start);
+  assert.ok(joined.ok);
+  assert.equal(joined.value.text, '# Note\nmine\nyours\n');
+  note.join(other.value.document);
+  assert.equal(note.text(), '# Note\nmine\nyours\n');
+  note.release();
+});
+
+await test('a note opened with damaged work has the text of the read', () => {
+  const stored = startDocument('# Note\n');
+  const work = new Uint8Array([9, 200, 200]);
+  const note = openBoundNote(stored, '# Note\nmine\n', work);
+  assert.equal(note.text(), '# Note\nmine\n');
+  note.release();
+});
+
 await test('a note opened over its own document states no start work', () => {
   const note = openBoundNote(startDocument('# Note\n'), '# Note\n');
   assert.equal(note.startWork, null);

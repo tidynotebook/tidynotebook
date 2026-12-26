@@ -13,6 +13,7 @@ import {
   byteLength,
   canHoldLostWords,
   draftsOfFile,
+  hasWork,
   type HeadState,
   type LocalStoreContext,
 } from './shared.ts';
@@ -112,6 +113,9 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
    * arriving head either states it or supersedes it, so the file follows the
    * server and `readCachedNote` removes the draft on the next open.
    *
+   * A draft with the text of a head can also keep refused words of another tab.
+   * Only a deletion has to move them now. All other heads join them later.
+   *
    * A draft that an accepted deletion left with lost words is no work on the
    * note. It waits for Needs attention, and it must not hide the server.
    */
@@ -123,7 +127,10 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
   ): Promise<boolean> => {
     const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
     return drafts.some(
-      (draft) => !canHoldLostWords(draft) && draftIsUnsentWork(draft, heads),
+      (draft) =>
+        !canHoldLostWords(draft) &&
+        (draftIsUnsentWork(draft, heads) ||
+          (hasWork(draft) && heads.at(-1)?.deleted === true)),
     );
   };
 
@@ -148,7 +155,11 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
     heads: readonly HeadState[],
   ): Promise<void> => {
     for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-      if (!canHoldLostWords(draft) && !draftIsUnsentWork(draft, heads))
+      if (
+        !canHoldLostWords(draft) &&
+        !hasWork(draft) &&
+        !draftIsUnsentWork(draft, heads)
+      )
         await tables.drafts.delete([
           serverOrigin,
           accountId,

@@ -16,6 +16,7 @@ export type {
   CheckpointSource,
   AccessRecoveryCopy,
   Draft,
+  DraftWork,
   FileMove,
   HeldPath,
   LeaseState,
