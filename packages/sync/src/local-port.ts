@@ -411,8 +411,8 @@ export type LocalAcceptedFile = {
    */
   readonly isLeftOut?: boolean;
   /**
-   * The name that the server has for a note in Trash, while a new name of this
-   * device waits and `path` states that one.
+   * The name that the server has for a note in Trash. `path` can state another
+   * one, of work of this device that waits or that the server did not take.
    */
   readonly trashPath?: string;
 };

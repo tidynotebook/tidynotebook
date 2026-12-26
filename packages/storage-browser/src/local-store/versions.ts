@@ -61,6 +61,7 @@ import {
   validateDraft,
 } from '../migrations.ts';
 import { placeOfNextSave } from './parked.ts';
+import { servedNamesOf } from './restored-name.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -578,8 +579,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             deleted: draft.deleted,
             acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
             acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
-            // Local work never moves the path that the server holds.
-            acceptedPath: file?.acceptedPath ?? null,
+            ...servedNamesOf(file),
             localHeadRevisionId: revisionId,
             updatedAt: clientTime,
           };

@@ -509,11 +509,18 @@ export function sidebarViewClassName(options: {
  * that names the task box edge, so the `stateful-edge` rule reads it here and
  * needs no exception.
  */
-export function taskBoxClassName(completed = false): string {
+export function taskBoxClassName(completed = false, picked = false): string {
   const state = completed
     ? 'border-accent-fill bg-accent-fill text-on-accent forced-colors:forced-color-adjust-none forced-colors:border-system-highlight forced-colors:bg-system-highlight forced-colors:text-system-highlight-text'
-    : 'border-edge bg-app';
+    : picked
+      ? 'border-accent-fill bg-app forced-colors:border-system-highlight'
+      : 'border-edge bg-app';
   return `size-4 appearance-none rounded-sm border align-(--alignment-note-task) ${state}`;
+}
+
+/** The dot in the box of a selected task. A completed task has a check. */
+export function taskPickedDotClassName(): string {
+  return 'size-2 rounded-full bg-accent-fill forced-colors:forced-color-adjust-none forced-colors:bg-system-highlight';
 }
 
 /**

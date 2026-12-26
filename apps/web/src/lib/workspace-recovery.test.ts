@@ -83,6 +83,10 @@ await test('no workspace is made for text of an account that left the page', asy
 });
 
 await test('a waiting task change becomes a note that a person can read', async (t) => {
+  t.mock.timers.enable({
+    apis: ['Date'],
+    now: Date.parse('2026-12-25T10:00:00Z'),
+  });
   configureClient('https://notes.invalid', undefined);
   showAccount({ accountId: 'account', confirmed: true, recheck: () => {} });
   t.after(() => showAccount(null));

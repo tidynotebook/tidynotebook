@@ -1,29 +1,63 @@
-/** Changes of the deadline or the priority that a person can undo. */
+/** Changes of a task that a person can undo. */
 import {
   floatingTimeAt,
   generateUUID,
   taskDueState,
+  type RepeatPattern,
   type Task,
 } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
+import { writableRepeat } from './input.ts';
 import type { TaskCommands } from './task-commands.ts';
 
 type EditFields = Partial<Pick<Task, 'due' | 'priority'>>;
+type UndoFields = EditFields & Partial<Pick<Task, 'repeat' | 'assigneeId'>>;
 export type TaskEdit = {
   /** The task before the change. */
   readonly task: Task;
   readonly fields: EditFields;
 };
 /** A change in the queue of this device. */
-export type SavedEdit = TaskEdit & { readonly mutationId: string };
+export type SavedEdit = {
+  /** The task before the change. */
+  readonly task: Task;
+  readonly fields: UndoFields;
+  readonly mutationId: string;
+};
 type Commands = Pick<TaskCommands, 'readOnly' | 'update'>;
 
+/** The days of a rule as text, so that two rules can be compared. */
+function daysOf(pattern: RepeatPattern) {
+  switch (pattern.frequency) {
+    case 'daily':
+    case 'weekdays':
+      return '';
+    case 'weekly':
+      return pattern.weekdays.toSorted((a, b) => a - b).join();
+    case 'monthly':
+      return 'day' in pattern.on
+        ? `day ${pattern.on.day}`
+        : `${pattern.on.ordinal} weekday ${pattern.on.weekday}`;
+    case 'yearly':
+      return `${pattern.month}-${pattern.day}`;
+  }
+}
+
+const isSameRepeat = (one: Task['repeat'], other: Task['repeat']) =>
+  one?.anchor === other?.anchor &&
+  one?.interval === other?.interval &&
+  one?.until === other?.until &&
+  one?.pattern.frequency === other?.pattern.frequency &&
+  (one && daysOf(one.pattern)) === (other && daysOf(other.pattern));
+
 /** Whether the task still has the values that the change gave it. */
-function holds(task: Task, { due, priority }: EditFields) {
+function holds(task: Task, { due, priority, repeat, assigneeId }: UndoFields) {
   return (
     (due === undefined ||
       (task.due?.date === due?.date && task.due?.time === due?.time)) &&
-    (priority === undefined || task.priority === priority)
+    (priority === undefined || task.priority === priority) &&
+    (repeat === undefined || isSameRepeat(task.repeat, repeat)) &&
+    (assigneeId === undefined || task.assigneeId === assigneeId)
   );
 }
 
@@ -117,6 +151,12 @@ export async function undoEdits(
           fields: {
             ...(fields.due !== undefined && { due: task.due }),
             ...(fields.priority !== undefined && { priority: task.priority }),
+            ...(fields.repeat !== undefined && {
+              repeat: task.repeat && writableRepeat(task.repeat),
+            }),
+            ...(fields.assigneeId !== undefined && {
+              assigneeId: task.assigneeId,
+            }),
           },
           ...(fields.due !== undefined && {
             nextOccurrenceId: task.occurrenceId,

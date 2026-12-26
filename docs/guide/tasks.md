@@ -61,6 +61,8 @@ back.
 
 In **Today**, select **Move to today** to move all the late tasks at once. After
 each of these changes, select **Undo** in the message to take the change back.
+If an edit moves the task to a different list, the message has the name of that
+list. It also has **Undo**, but not when the edit gives the task its first time.
 
 With the keyboard, use the arrow keys to go to a task. Then press <kbd>T</kbd>
 to reschedule it, <kbd>1</kbd> to <kbd>4</kbd> to set its priority, or
@@ -193,6 +195,8 @@ weekend`, `24 Dec`, `on the 1st`, `in 2 weeks`, `end of the month`.
   `evening` is 19:00 and `night` is 21:00. `tonight at 8` is 20:00.
 - **Repeats:** `daily`, `every weekday`, `every Mon, Wed and Fri`, `every other
 Friday`, `every 15th`, `every last day of the month`, `every year on 5 March`.
+  If the time is over today, as with `every day at 8am` in the afternoon, the
+  task starts on its next day.
 - **An end date:** `every week until 30 June`, `every day for 2 weeks`.
 - **A person:** `+` and the name of a member, in a
   [shared workspace](workspaces.md).

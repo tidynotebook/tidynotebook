@@ -26,6 +26,8 @@ export type TaskChangePorts = {
   readonly leaves: (task: Task) => boolean;
   readonly addButton: () => HTMLElement | null;
   readonly show: (text: string, undo?: ChangeUndo) => void;
+  /** States a change that takes some time. Answers how to remove the message. */
+  readonly showRunning: (text: string) => () => void;
   readonly fail: (message?: string) => void;
 };
 

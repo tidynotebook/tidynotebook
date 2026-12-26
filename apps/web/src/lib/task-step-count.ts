@@ -1,4 +1,4 @@
-import { stepLine } from '@tidynotebook/core';
+import { stepLine, type Task, type TaskCompletion } from '@tidynotebook/core';
 
 /**
  * What a row shows of the steps in a description. The rules that change the
@@ -12,6 +12,24 @@ export function stepCount(description: string) {
   return {
     total: marks.length,
     done: marks.filter((mark) => mark !== ' ').length,
+  };
+}
+
+/**
+ * The steps as a completion left them. A task that repeats starts its next
+ * date with no checks, and the completion keeps the numbers of the old ones.
+ */
+export function stepCountOf(
+  { description, occurrenceId }: Pick<Task, 'description' | 'occurrenceId'>,
+  completion?: Pick<TaskCompletion, 'occurrenceId' | 'checkedSteps'>,
+) {
+  const { total, done } = stepCount(description);
+  return {
+    total,
+    done:
+      completion && completion.occurrenceId !== occurrenceId
+        ? Math.min(completion.checkedSteps?.length ?? 0, total)
+        : done,
   };
 }
 

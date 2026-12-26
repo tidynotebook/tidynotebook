@@ -1,7 +1,7 @@
 /**
  * The grip that moves a list item.
  *
- * With a mouse or a pen, a grip stands to the left of the item under the
+ * With a mouse or a pen, a grip stands before the start of the item under the
  * pointer. A drag of the grip moves the item among its siblings, a line shows
  * where it lands, and the release moves it through `list-move.ts`, so one
  * undo puts it back. Escape cancels the drag.
@@ -27,6 +27,7 @@ import {
   moveListItemSpec,
   type ListItemSpan,
 } from './list-move.ts';
+import { beforeStart, startEdge } from './text-direction.ts';
 import {
   dragStep,
   dropPlace,
@@ -247,7 +248,7 @@ class ListControls {
         const item = place?.items[place.index];
         if (place === null || item === undefined || place.items.length < 2)
           return null;
-        const marker = view.coordsAtPos(item.from, 1);
+        const marker = startEdge(view, item.from);
         if (marker === null) return null;
         this.active = item.from;
 
@@ -263,7 +264,7 @@ class ListControls {
         const middle = (marker.top + marker.bottom) / 2;
         const grip: Place = {
           top: y(middle - height / 2),
-          left: x(marker.left) - width,
+          left: x(beforeStart(marker, width)),
           width,
           height,
         };
@@ -278,13 +279,14 @@ class ListControls {
         const { node } = view.domAtPos(item.from);
         const element = node instanceof Element ? node : node.parentElement;
         const line = element?.closest('.cm-line')?.getBoundingClientRect();
-        const end = line?.right ?? marker.right;
+        const end =
+          (marker.isRightToLeft ? line?.left : line?.right) ?? marker.x;
         return {
           grip,
           dropLine: {
             top: y(edge) - dropLineWidth / 2,
-            left: x(marker.left),
-            width: end - marker.left,
+            left: x(Math.min(marker.x, end)),
+            width: Math.abs(end - marker.x),
             height: dropLineWidth,
           },
         };

@@ -49,7 +49,7 @@ const quotedText = (text: string): string =>
  * skipped, because the reference renderer reads the first paragraph and an
  * empty line makes no paragraph.
  */
-function alertMarkerAt(
+export function alertMarkerAt(
   doc: Text,
   from: number,
   to: number,

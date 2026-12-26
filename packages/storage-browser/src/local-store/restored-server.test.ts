@@ -727,6 +727,21 @@ await test('a note in Trash that another device gives back gets the words of thi
   assert.equal(server.text('fresh'), 'One\nTwo\nThree\n');
 });
 
+await test('a note that the server has live again keeps no name of its time in Trash', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await store.trashFiles(...place, ['note']);
+  await push(store, server);
+  const [trashed] = await store.listAcceptedFiles(...place);
+  assert.equal(trashed?.trashPath, 'note.md');
+  await store.restoreFile(...place, 'note');
+
+  server.state = backup;
+  await takeSnapshot(store, server);
+  const [file] = await store.listAcceptedFiles(...place);
+  assert.equal(file?.deleted, false);
+  assert.equal(file.trashPath, undefined);
+});
+
 await test('a note in Trash that the server still knows keeps its state', async (t) => {
   const { server, store } = await synced(t);
   await store.trashFiles(...place, ['note']);
