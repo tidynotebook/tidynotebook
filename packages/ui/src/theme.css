@@ -497,8 +497,11 @@
 @variant max-compact {
   :root {
     --spacing: 4px;
+    /* The header has one row of buttons, which keep their height. */
     --spacing-header: 44px;
+    /* A finger does not grow with the text, and 44 px is its target. */
     --spacing-touch-target: 44px;
+    /* The letters of a picture stay inside it. The name is beside it. */
     --text-avatar: 11px;
     --text-avatar--line-height: 16px;
   }
