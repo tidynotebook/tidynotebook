@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
+import { useWorkspace, writeAccessIn } from '../../app/workspace.ts';
 import { strandText } from './coming-task.ts';
 import { editorsKey } from './editors-load.ts';
 import {
@@ -61,12 +62,14 @@ export function useEarlyLines(page: TaskListModel) {
   );
   const { accountId, workspaceId, settle } = page;
   const { open } = page.add;
+  const { state, showRecoveryNotice } = useWorkspace();
   /** The lines of an earlier add line, which ended with Enter. */
   const takeEnded = useEffectEvent(() => {
     const found = strandedTasks().filter(
       (task) =>
         isTaskPlace(task, { accountId, workspaceId }) &&
-        (task.ended ?? task.again),
+        (task.ended ?? task.again) &&
+        writeAccessIn(state, task.target ?? workspaceId),
     );
     dropStrandedTasks(found);
     for (const { ended, again, ...task } of found)
@@ -80,6 +83,23 @@ export function useEarlyLines(page: TaskListModel) {
     if (!open) settleCode();
   }, [canCreate, open, page.view.role]);
 
+  const isRead = !!page.view.store && !page.view.loading;
+  const restore = useEffectEvent(async () => {
+    const { store } = page.view;
+    const drafts = await page.code.loadDrafts();
+    if (store)
+      await drafts?.restoreWords({
+        store,
+        accountId,
+        workspaceId,
+        workspaces: state.status === 'ready' ? state.workspaces : [],
+        show: showRecoveryNotice,
+      });
+  });
+  useEffect(() => {
+    if (isRead) void restore();
+  }, [workspaceId, isRead]);
+
   function waitFor(line: WaitingLine): void {
     holdTask(line);
     waiting.current.push(line);
@@ -92,9 +112,10 @@ export function useEarlyLines(page: TaskListModel) {
       void (waiting.current.length ? flush() : page.code.load());
     },
     /** Keeps the text of a person who can no longer write here. */
-    leave: (text: string, description: string): void => {
-      if (live.current?.view.role === 'viewer')
-        strandText({ accountId, workspaceId }, text, description);
+    leave: (text: string, description: string): boolean => {
+      if (live.current?.view.role !== 'viewer') return false;
+      strandText({ accountId, workspaceId }, text, description);
+      return true;
     },
     add: (lines: readonly string[], description: string): void => {
       const { send, saved } = page.add;

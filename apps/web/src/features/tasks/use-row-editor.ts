@@ -1,16 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
-import type { EarlyText } from './early-editor.tsx';
+import type { EarlyCaret } from './early-editor.tsx';
 import type { EditAnchor } from './edit-anchor.ts';
 import type { useEditors } from './editors-load.ts';
-import type { DraftDescription, RowDraft } from './row-draft.ts';
+import type { DraftDescription, KeptRowDraft } from './row-draft.ts';
 import type { TaskRow } from './lists.ts';
 import type { TaskGroups } from './task-list-rows.ts';
 import {
+  dropStrandedTasks,
   holdTask,
   settleTask,
   strandTask,
+  strandedTasks,
   type TaskPlace,
   type TaskWords,
   type UnsavedTask,
@@ -21,10 +23,14 @@ type RowEdit = {
   /** The task at the start of the edit. */
   readonly task: Task;
   readonly focusTitle: boolean;
+  /** The words of an edit of this task that no store has. */
+  readonly lost: UnsavedTask | undefined;
+  /** Null until the code that keeps typed words is there. */
+  readonly draft: KeptRowDraft | null;
   /** The row at the start, once the full editor has its place. */
   readonly anchor?: EditAnchor<TaskRow> | null;
-  /** The text of the small editor, which the full one starts with. */
-  readonly early?: EarlyText;
+  /** The caret of the small editor. */
+  readonly caret?: EarlyCaret;
   /** The words that the person ended with Enter in the small editor. */
   readonly done?: UnsavedTask;
 };
@@ -39,16 +45,23 @@ const isUnsaved = ({ anchor }: RowEdit) => anchor === undefined;
 /** The one row of the list that shows its editor. */
 export function useRowEditor(
   groups: TaskGroups,
-  { editors }: ReturnType<typeof useEditors>,
+  { editors, drafts }: ReturnType<typeof useEditors>,
   place: TaskPlace,
 ) {
   const [edit, setEdit] = useState<RowEdit | null>(null);
-  const drafts = useRef<{ key: string; draft: RowDraft } | null>(null);
   const description = useRef<DraftDescription | null>(null);
+  const draftOf = (task: Task, lost?: UnsavedTask) =>
+    drafts?.openRowDraft(task, description, lost) ?? null;
+  if (edit && !edit.draft && drafts)
+    setEdit({ ...edit, draft: draftOf(edit.task, edit.lost) });
   const isFull = edit?.anchor !== undefined;
   /** Shows ended words in a message, unless the full editor saves them. */
   const leave = (last: RowEdit | null) => {
-    if (last?.done) (isUnsaved(last) ? strandTask : settleTask)(last.done);
+    if (!last?.done) return;
+    if (isUnsaved(last)) {
+      strandTask(last.done);
+      last.draft?.end();
+    } else settleTask(last.done);
   };
   const latest = useRef(edit);
   useLayoutEffect(() => {
@@ -59,7 +72,6 @@ export function useRowEditor(
     edit,
     /** The code of the full editor, once it has the place of the small one. */
     editors: isFull ? editors : null,
-    drafts,
     /** The description in the open editor. */
     description,
     /** The groups with the edited row in the place where its edit started. */
@@ -80,40 +92,51 @@ export function useRowEditor(
         open.focus();
         return;
       }
+      const lost = strandedTasks().findLast(
+        ({ isEdit, id }) => isEdit && id === task.id,
+      );
+      const draft = draftOf(task, lost);
+      if (lost) dropStrandedTasks([lost]);
       setEdit({
         key,
         task,
         focusTitle,
+        lost,
+        draft,
         ...(editors && {
           anchor: editors.editAnchor(groups, key, editRowKey),
         }),
       });
     },
-    /** Gives the text of the small editor to the full one. */
-    ready: (early: EarlyText) => {
-      if (!edit || !editors) return;
-      const { key, task } = edit;
-      const { text: line, description } = early;
-      if (line !== task.title || description !== task.description)
-        drafts.current = {
-          key,
-          draft: { ...editors.untouchedDraft(task, task), line, description },
-        };
-      setEdit({
-        ...edit,
-        early,
-        anchor: editors.editAnchor(groups, key, editRowKey),
-      });
+    /** Puts the full editor in the place of the small one. */
+    ready: (caret: EarlyCaret) => {
+      if (edit && editors)
+        setEdit({
+          ...edit,
+          caret,
+          anchor: editors.editAnchor(groups, edit.key, editRowKey),
+        });
     },
+    /** Enter ended the edit before the full editor was there. */
     done: (words: TaskWords) => {
       if (!edit) return;
       if (edit.done) settleTask(edit.done);
-      const done = { ...place, ...words, isEdit: true };
+      const { task, lost, draft } = edit;
+      const done = {
+        ...place,
+        ...words,
+        id: task.id,
+        isEdit: true,
+        start: draft?.read().original ?? lost?.start ?? task,
+      };
       holdTask(done);
       setEdit({ ...edit, done });
     },
     close: (key: string) => {
-      if (edit?.key === key) leave(edit);
+      if (edit?.key === key) {
+        leave(edit);
+        edit.draft?.end();
+      }
       setEdit((current) => (current?.key === key ? null : current));
     },
   };

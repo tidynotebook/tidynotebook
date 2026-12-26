@@ -3,12 +3,18 @@ import { beforeEach, test } from 'node:test';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
 import type { AddTaskEvent } from './add-task.ts';
 import { newTaskBody } from './input.ts';
-import { saveTask, type LivePage, type SavingPage } from './new-tasks.ts';
 import {
+  saveLines,
+  saveTask,
+  type LivePage,
+  type SavingPage,
+} from './new-tasks.ts';
+import { prepareTaskParser } from './parser.ts';
+import {
+  areTasksKept,
   dropStrandedTasks,
   keepTasksOf,
   strandedTasks,
-  unsavedTasksWait,
   wordsOfTasks,
 } from './unsaved-tasks.ts';
 
@@ -29,13 +35,7 @@ function list() {
     selection: { show: () => undefined },
     add: {
       open: true,
-      early: {
-        text: '',
-        description: '',
-        inDescription: false,
-        from: 0,
-        to: 0,
-      },
+      caret: { inDescription: false, from: 0, to: 0 },
       send: (event: AddTaskEvent) => events.push(event),
     },
     commands: {
@@ -139,7 +139,7 @@ await test('a task that fails after the person left waits for the next line', as
   const { add, end, live, tries } = list();
   add('Alpha');
   live.current = null;
-  assert.equal(unsavedTasksWait(), true);
+  assert.equal(areTasksKept(), false);
   await end(new Error('Full'));
   assert.equal(waiting(), '"Alpha"');
   const [task] = strandedTasks();
@@ -148,7 +148,7 @@ await test('a task that fails after the person left waits for the next line', as
   task.again();
   await end();
   assert.equal(tries[1], tries[0]);
-  assert.equal(unsavedTasksWait(), false);
+  assert.equal(areTasksKept(), true);
 });
 
 await test('a slow read of the list does not hold the next save', async () => {
@@ -169,5 +169,54 @@ await test('a task that fails after a sign-out goes away', async () => {
   keepTasksOf('mia');
   await end(new Error('Closed'));
   assert.equal(waiting(), '');
-  assert.equal(unsavedTasksWait(), false);
+  assert.equal(areTasksKept(), true);
+});
+
+await test('a task for another workspace goes there after a reload too', async () => {
+  const { page, live, end } = list();
+  const targets: string[] = [];
+  const words = { line: 'My plan', description: '' };
+  const place = { accountId: 'me', workspaceId: 'workspace' };
+  const ended = { instant: 5, day: '', saved: undefined };
+  const body = newTaskBody({
+    deviceId: 'device',
+    occurrenceId: 'occurrence',
+    title: 'My plan',
+    description: '',
+    due: null,
+    repeat: null,
+    priority: 4,
+    assigneeId: 'me',
+  });
+  saveTask(
+    page,
+    live,
+    'private',
+    body,
+    { ...place, ...words, ended },
+    undefined,
+  );
+  live.current = null;
+  await end(new Error('Full'));
+  const [kept] = strandedTasks();
+  assert.equal(kept?.target, 'private');
+  await prepareTaskParser();
+  const { create } = page.commands;
+  saveLines(
+    {
+      ...page,
+      view: { ...page.view, account: null, store: { deviceId: 'device' } },
+      directory: new Map(),
+      commands: {
+        create: (target, task) => {
+          targets.push(target);
+          return create(target, task);
+        },
+      },
+    },
+    live,
+    [{ ...kept, ended }],
+  );
+  await end();
+  assert.deepEqual(targets, ['private']);
 });

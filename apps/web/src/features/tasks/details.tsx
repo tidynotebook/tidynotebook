@@ -104,6 +104,18 @@ function TaskName({
   );
 }
 
+/** The completion of the occurrence that the task shows. */
+const completionOf = (
+  task: Task,
+  completions: ReadonlyMap<string, TaskCompletion>,
+) =>
+  Array.from(completions.values()).find(
+    (entry) =>
+      entry.workspaceId === task.workspaceId &&
+      entry.taskId === task.id &&
+      entry.occurrenceId === task.occurrenceId,
+  );
+
 /**
  * The full description of a task, and the fields that a person does not always
  * need. The row cuts the description to one line. The editor of the row keeps
@@ -239,12 +251,7 @@ export function TaskDetails({
     });
   const done = task.state === 'completed';
   const completion = done
-    ? Array.from(selection.knownCompletions.values()).find(
-        (entry) =>
-          entry.workspaceId === task.workspaceId &&
-          entry.taskId === task.id &&
-          entry.occurrenceId === task.occurrenceId,
-      )
+    ? completionOf(task, selection.knownCompletions)
     : undefined;
   const stamp = Date.parse(createdAt ?? '');
   const created = Number.isFinite(stamp)
@@ -265,7 +272,11 @@ export function TaskDetails({
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={3} padX={4} padY={3}>
         <TaskName title={task.title} edit={openEditor} />
-        <TaskDescription task={task} change={readOnly ? undefined : describe} />
+        <TaskDescription
+          accountId={accountId}
+          task={task}
+          change={readOnly ? undefined : describe}
+        />
         <fieldset className="min-w-0" disabled={readOnly}>
           <legend className="sr-only">Fields of {task.title}</legend>
           <Stack gap={0}>

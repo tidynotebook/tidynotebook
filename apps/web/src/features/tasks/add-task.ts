@@ -1,5 +1,5 @@
 /** The line that adds tasks to a list. */
-import type { EarlyText } from './early-editor.tsx';
+import type { EarlyCaret } from './early-editor.tsx';
 import type { newTaskDestination } from './input.ts';
 import type { UnsavedTask } from './unsaved-tasks.ts';
 
@@ -14,15 +14,15 @@ export type AddTaskState = {
   readonly added: number;
   /** Where the last task went, when it is not in the list on the page. */
   readonly addedTo: ReturnType<typeof newTaskDestination>;
-  /** The text of the small editor, once the full one has its place. */
-  readonly early: EarlyText | null;
+  /** The caret of the small editor, once the full one has its place. */
+  readonly caret: EarlyCaret | null;
   readonly failed: readonly FailedTask[];
 };
 
 export type AddTaskEvent =
   | { readonly type: 'open'; readonly date?: string }
   | { readonly type: 'noticeEnded' | 'close' | 'added' | 'retry' }
-  | { readonly type: 'ready'; readonly early: EarlyText }
+  | { readonly type: 'ready'; readonly caret: EarlyCaret }
   | { readonly type: 'failed'; readonly task: FailedTask }
   | { readonly type: 'saved'; readonly addedTo: AddTaskState['addedTo'] };
 
@@ -31,16 +31,14 @@ export const closedAddTask: AddTaskState = {
   date: '',
   added: 0,
   addedTo: null,
-  early: null,
+  caret: null,
   failed: [],
 };
 
-const noEarlyText: EarlyText = {
-  text: '',
-  description: '',
+const firstPlace: EarlyCaret = {
   inDescription: false,
-  from: 0,
-  to: 0,
+  from: undefined,
+  to: undefined,
 };
 
 export function addTaskReducer(
@@ -53,14 +51,14 @@ export function addTaskReducer(
         ? state
         : { ...state, open: true, date: event.date ?? '' };
     case 'ready':
-      return { ...state, early: event.early };
+      return { ...state, caret: event.caret };
     case 'saved':
       return { ...state, addedTo: event.addedTo };
     case 'added':
       return {
         ...state,
         added: state.added + 1,
-        early: state.early && noEarlyText,
+        caret: state.caret && firstPlace,
       };
     case 'failed':
       return { ...state, failed: [...state.failed, event.task] };

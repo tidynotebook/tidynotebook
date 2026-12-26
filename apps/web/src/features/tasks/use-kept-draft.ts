@@ -11,6 +11,8 @@ type OpenDraft = {
   line: string;
   description: string;
   edited: EditFields | undefined;
+  /** Forgets the draft of this device. */
+  end: () => void;
 };
 
 /**
@@ -34,7 +36,7 @@ export function useKeptDraft(
   keepNew: (words: { title: string; description: string }) => Promise<unknown>,
 ) {
   useKeptWords(workspaceId, async () => {
-    const { existing, original, line, description, edited } = draft;
+    const { existing, original, line, description, edited, end } = draft;
     if (existing && original) {
       const fields = keptFields(original, line, edited);
       if (fields && !(await existing.keep(original, fields)))
@@ -43,5 +45,6 @@ export function useKeptDraft(
       const words = keptWords(line, description);
       if (words) await keepNew(words);
     }
+    end();
   });
 }
