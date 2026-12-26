@@ -6,10 +6,11 @@ const html = readFileSync(
   new URL('../../apps/web/index.html', import.meta.url),
   'utf8',
 );
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-const script = scripts.find(([, body]) => body.includes('notesapp:page-end'));
-assert.ok(script);
+const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(
+  ([element]) => element.includes('notesapp:page-end'),
+);
 await test('the page passes its end on, with a listener older than each module', () => {
+  assert.ok(script?.[1]);
   assert.ok(script.index < html.indexOf('<script type="module"'));
   const page = new EventTarget();
   runInNewContext(script[1], { window: page, CustomEvent });
