@@ -8,7 +8,6 @@ import { Dexie } from 'dexie';
 import { contentDigest } from '@tidynotebook/core';
 import { validateCursor } from '../migrations.ts';
 import type { DraftRow, FileRow } from '../database.ts';
-import { isDraftUnproven } from './documents.ts';
 import {
   bodyOfDigest,
   byteLength,
@@ -62,7 +61,6 @@ export async function storeServedText(
 
 export function createRemoteHeads(ctx: LocalStoreContext) {
   const { serverOrigin, tables } = ctx;
-  const isUnproven = isDraftUnproven(tables);
 
   /** The proof time of the stored cursor, which a new cursor row keeps. */
   const keptCurrentAt = async (
@@ -88,16 +86,16 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
    * the file for ever, and a restore on the server would never reach the
    * device.
    */
-  const draftIsUnsentWork = async (
+  const draftIsUnsentWork = (
     draft: DraftRow,
     heads: readonly HeadState[],
-  ): Promise<boolean> =>
+  ): boolean =>
     !heads.some(
       (head) =>
         draft.path === head.path &&
         draft.deleted === head.deleted &&
         (draft.deleted || (head.text !== null && draft.text === head.text)),
-    ) || (await isUnproven(draft));
+    );
 
   /**
    * Whether a draft of one file holds work that no head of it holds.
@@ -120,9 +118,7 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
     heads: readonly HeadState[],
   ): Promise<boolean> => {
     const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
-    for (const draft of drafts)
-      if (await draftIsUnsentWork(draft, heads)) return true;
-    return false;
+    return drafts.some((draft) => draftIsUnsentWork(draft, heads));
   };
 
   /**
@@ -145,7 +141,7 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
     heads: readonly HeadState[],
   ): Promise<void> => {
     for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-      if (!(await draftIsUnsentWork(draft, heads)))
+      if (!draftIsUnsentWork(draft, heads))
         await tables.drafts.delete([
           serverOrigin,
           accountId,

@@ -9,6 +9,7 @@ import {
   startDocument,
 } from '@tidynotebook/note-document';
 import {
+  createNote,
   isLocalStorageError,
   type Draft,
   type LocalChange,
@@ -116,6 +117,39 @@ async function device(t: TestContext) {
     const next = String((read += steps.length));
     assert.ok(await store.applyRemoteChanges(...place, changes, next, cursor));
   };
+  /** Another device replaces the text, after all that this device sent. */
+  const change = async (text: string, path: string): Promise<void> => {
+    const held = await store.readNoteDocument(...note);
+    assert.ok(held);
+    const next = replaceDocumentText(held.bytes, text);
+    assert.ok(next.ok);
+    const file = {
+      fileId: 'note',
+      path,
+      fileKind: 'note' as const,
+      deleted: false,
+      revisionId: `change-${String(read)}`,
+      digest: await contentDigest(text),
+      text: null,
+      document: {
+        kind: 'update' as const,
+        bytes: encodeDocumentDelta(
+          next.value.document,
+          documentStateVector(startDocument('')),
+        ),
+        epoch: 1,
+      },
+    };
+    const cursor = await store.readCursor(...place);
+    assert.ok(
+      await store.applyRemoteChanges(
+        ...place,
+        [{ file, purgedFileId: null }],
+        String((read += 1)),
+        cursor,
+      ),
+    );
+  };
   /** Changes the row of the note to one that an earlier version wrote. */
   const asEarlier = async (row: {
     readonly deleted?: false;
@@ -133,24 +167,40 @@ async function device(t: TestContext) {
    * Keeps `text` in a draft that the document lacks, and renames the note as an
    * earlier version did it: the version of the new name has the text.
    */
-  const renameEarlier = async (text: string): Promise<QueueEntry> => {
+  const renameEarlier = async (
+    text: string,
+    toPath = 'New.md',
+  ): Promise<QueueEntry> => {
     await store.saveDraft(draft(text));
     const [entry] = await store.moveFiles(...place, [
-      { fileId: 'note', toPath: 'New.md' },
+      { fileId: 'note', toPath },
     ]);
     assert.ok(entry);
+    const id = entry.input.revisions[0]?.id;
     const { db, tables } = createDatabase(defaultDatabaseName, {
       indexedDB,
       IDBKeyRange,
     });
     await db.open();
     const digest = await contentDigest(text);
-    assert.equal(await tables.checkpoints.toCollection().modify({ digest }), 1);
+    const versions = tables.checkpoints.filter((one) => one.revisionId === id);
+    assert.equal(await versions.modify({ digest }), 1);
     const content = await tables.contents.toCollection().first();
     assert.ok(content);
     await tables.contents.put({ ...content, digest, text });
     db.close();
     return entry;
+  };
+  /** Changes each draft to one that an earlier version wrote. */
+  const asEarlierDraft = async (): Promise<void> => {
+    const { db, tables } = createDatabase(defaultDatabaseName, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    await db.open();
+    const all = tables.drafts.toCollection();
+    assert.equal(await all.modify({ documentVector: null }), 1);
+    db.close();
   };
   /** A full download that names no note, because the note is in Trash. */
   const leaveOut = async (cursor: string): Promise<void> => {
@@ -184,7 +234,9 @@ async function device(t: TestContext) {
     feed,
     feedAll,
     leaveOut,
+    change,
     asEarlier,
+    asEarlierDraft,
     renameEarlier,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
@@ -838,6 +890,65 @@ await test('a new name of an earlier version keeps the words of a draft in Trash
     (await d.store.recover(...place)).map(({ text }) => text),
     ['Text mine'],
   );
+});
+
+await test('two new names of an earlier version keep the words of a draft', async (t) => {
+  for (const isTrashed of [false, true]) {
+    const d = await device(t);
+    const first = await d.renameEarlier('Text mine');
+    const second = await d.renameEarlier('Text mine', 'Newer.md');
+    if (isTrashed) await d.feed('trash', true);
+    await d.store.acknowledge('me', [
+      answer(first, '8', isTrashed),
+      answer(second, '9', isTrashed),
+    ]);
+    if (isTrashed) {
+      const copies = await d.store.recover(...place);
+      assert.deepEqual(
+        copies.map(({ text }) => text),
+        ['Text mine'],
+      );
+    } else {
+      await d.feed(second.input.revisions[0]?.id ?? '', false, 'Newer.md');
+      const opened = await d.store.readCachedNote(...note);
+      assert.equal(opened?.text, 'Text mine');
+    }
+  }
+});
+
+for (const isRenamed of [false, true])
+  await test(`a draft with nothing new goes when another device changes the note${isRenamed ? ' and this one names it' : ''}`, async (t) => {
+    const d = await device(t);
+    const save = await d.save('Text one');
+    await d.store.saveDraft(d.draft('Text one two'));
+    await d.store.saveDraft(d.draft('Text one'));
+    const [rename] = isRenamed
+      ? await d.store.moveFiles(...place, [
+          { fileId: 'note', toPath: 'New.md' },
+        ])
+      : [];
+    await d.change('Text live', rename ? 'New.md' : 'Plan.md');
+    await d.store.acknowledge('me', [answer(save, '1', false)]);
+    if (rename) await d.store.acknowledge('me', [answer(rename, '1', false)]);
+    assert.equal(await d.store.readDraft(...place, 'copy'), null);
+    const opened = await d.store.readCachedNote(...note);
+    assert.equal(opened?.stale, false);
+    assert.equal(opened.text, 'Text live');
+  });
+
+await test('the first draft of a note made with text goes when another device changes the note', async (t) => {
+  const d = await device(t);
+  await d.store.forgetPurgedFiles(...place, ['note']);
+  await createNote(d.store, d.draft('Text one', { baseRevisionId: null }));
+  const [made] = await d.store.pending(...place);
+  assert.ok(made);
+  await d.store.acknowledge('me', [answer(made, '1', false)]);
+  await d.asEarlierDraft();
+  await d.change('Text live', 'Plan.md');
+  await d.change('Text again', 'Plan.md');
+  const opened = await d.store.readCachedNote(...note);
+  assert.equal(opened?.stale, false);
+  assert.equal(opened.text, 'Text again');
 });
 
 await test('a read of the feed does not fail when the look for notes of Trash fails', async (t) => {

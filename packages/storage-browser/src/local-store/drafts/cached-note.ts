@@ -12,7 +12,6 @@ import { validateAcceptedFile, validateDraft } from '../../migrations.ts';
 import {
   foldDocumentRow,
   holdsUnversionedWork,
-  isBeyondDocument,
   pendingDocumentUpdates,
   readStoredDocumentRow,
 } from '../documents.ts';
@@ -339,11 +338,7 @@ export async function readCachedNote(
   if (draft === null) return withHead(snapshot.head);
   const accepted = snapshot.accepted;
 
-  if (
-    (document === null ||
-      !isBeyondDocument(draft, readDocumentText(document.bytes))) &&
-    (await acceptedHolds(snapshot, draft))
-  ) {
+  if (await acceptedHolds(snapshot, draft)) {
     await dropStaleDraft(ctx, accountId, workspaceId, draft);
     return withHead(snapshot.head);
   }
