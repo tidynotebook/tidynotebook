@@ -41,6 +41,7 @@ import {
 } from '@tidynotebook/ui';
 import { useRowDraft, type KeptRowDraft } from './row-draft.ts';
 import { LengthNotes, LineIssues } from './line-notes.tsx';
+import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { isTooLong } from '../../lib/task-limits.ts';
 import type { EarlyCaret } from './early-editor.tsx';
 import type { SavedEdit } from './task-edits.ts';
@@ -53,6 +54,7 @@ import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
 import { placeCaret } from './place-caret.ts';
+import { focusOrHeading, rowAfterPlace } from './row-focus.ts';
 import type { TaskWords } from './unsaved-tasks.ts';
 import { usePressOutside } from './use-press-outside.ts';
 import { DescriptionField } from './description-field.tsx';
@@ -724,6 +726,7 @@ export function TaskInlineEditor({
   moved,
   close,
   complete,
+  addButton,
   openPanel,
   moreDetails,
   focusTitle,
@@ -736,6 +739,8 @@ export function TaskInlineEditor({
 > & {
   close: () => void;
   complete: (row: HTMLElement | undefined) => void;
+  /** Takes the focus when the last task leaves the list. */
+  addButton: () => HTMLElement | null;
   task: Task;
   /** The time zone of the task in the list: its assignee's, or its creator's. */
   taskZone: string;
@@ -749,24 +754,20 @@ export function TaskInlineEditor({
   selected: boolean;
   isDone: boolean | undefined;
 }) {
-  const key = task.workspaceId + task.id;
   const left = useRef(false);
   function closeEditor(restoreFocus: boolean) {
     if (!restoreFocus) {
       close();
       return;
     }
+    const form = document.getElementById('task-edit-title');
+    const next = left.current
+      ? ((form && rowAfterPlace(form)) ?? addButton())
+      : null;
     // The row must be back in the list before it can take the focus.
     flushSync(close);
-    // A task that left the list gives the focus to the page heading.
-    const row = left.current
-      ? null
-      : document.querySelector<HTMLElement>(
-          `[data-task-row="${CSS.escape(key)}"]`,
-        );
-    const target = row ?? document.querySelector<HTMLElement>('main h1');
-    if (target?.tagName === 'H1') target.tabIndex = -1;
-    target?.focus();
+    const row = left.current ? undefined : taskRowElement(task);
+    focusOrHeading(row ?? next, document.querySelector('main h1'));
     return row ?? undefined;
   }
   return (
