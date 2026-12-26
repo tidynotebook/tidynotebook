@@ -66,6 +66,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- **Fold this section**, **Fold all sections** and **Open all sections** are in the search only when they change something. ([PR 1449](https://github.com/tidynotebook/tidynotebook/pull/1449))
 - A published folder link follows its folder when you rename or move it. If all notes leave the folder and you put another note in it, the link closes and the app tells you. ([PR 1405](https://github.com/tidynotebook/tidynotebook/pull/1405))
 - **Published links** shows when each link stops, and **Revoke** asks before it stops a link. Only owners and admins, who can publish, see the page. ([PR 1437](https://github.com/tidynotebook/tidynotebook/pull/1437))
 - Pictures in a published page, an HTML file and a note from **Print note** do not have the place, the date and the other data that a camera writes. The original picture in your workspace does not change. ([PR 1392](https://github.com/tidynotebook/tidynotebook/pull/1392))
@@ -107,6 +108,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **Add task** and **Edit** keep the words that you did not save when you open another list, reload the page or close the tab. A changed step is saved when you leave its field. ([PR 1444](https://github.com/tidynotebook/tidynotebook/pull/1444))
+- The words that you typed in a task go to a note when the task was deleted or completed, or when you lost the access to its workspace, before you saved. Recovered text goes to a workspace that only you can see. ([PR 1444](https://github.com/tidynotebook/tidynotebook/pull/1444))
+- The task editor shows the limit of a name and a description, and keeps the words that are too long. **Needs attention** has **Copy text**. ([PR 1444](https://github.com/tidynotebook/tidynotebook/pull/1444))
+- After you restore a note, live editing with other people starts again by itself, and **Links to this note** shows the links at once. ([PR 1441](https://github.com/tidynotebook/tidynotebook/pull/1441), [PR 1447](https://github.com/tidynotebook/tidynotebook/pull/1447))
+- The message that a note is in Trash goes away when you restore the note in another place, **Empty Trash** names only what it deletes, and the keyboard focus stays in the list after you delete something permanently. ([PR 1442](https://github.com/tidynotebook/tidynotebook/pull/1442))
+- When you make a full list bold and then type, no stars stay after the new text. ([PR 1446](https://github.com/tidynotebook/tidynotebook/pull/1446))
+- The switch that lets AI apps only read a folder shows the new state at once, and shows that it saves. ([PR 1446](https://github.com/tidynotebook/tidynotebook/pull/1446))
+- The search finds the export of a note again with **Export this note as Markdown** and **Export this note as HTML**. ([PR 1446](https://github.com/tidynotebook/tidynotebook/pull/1446))
+- **Restore** brings a note back for everyone, also when the note is open in two tabs. A note in Trash does not stay in the list after an update. ([PR 1450](https://github.com/tidynotebook/tidynotebook/pull/1450))
+- Text that a device could not store in a note stays on the device after an update. ([PR 1452](https://github.com/tidynotebook/tidynotebook/pull/1452))
 - Your first letters go where you expect them: into a new note or the note of today, a note that you open from the search, the first field of a dialog, and a new task. ([PR 1398](https://github.com/tidynotebook/tidynotebook/pull/1398), [PR 1399](https://github.com/tidynotebook/tidynotebook/pull/1399), [PR 1400](https://github.com/tidynotebook/tidynotebook/pull/1400), [PR 1411](https://github.com/tidynotebook/tidynotebook/pull/1411))
 - The app loses no typed words when it updates, and **Update now** waits for the first words of a note or a task that the app could not save yet. ([PR 1421](https://github.com/tidynotebook/tidynotebook/pull/1421), [PR 1439](https://github.com/tidynotebook/tidynotebook/pull/1439))
 - **Delete** and **F2** in the sidebar act only on a row that you see marked. Before, **Delete** could move another note to Trash. ([PR 1400](https://github.com/tidynotebook/tidynotebook/pull/1400))
