@@ -7434,7 +7434,7 @@
       "delete": {
         "operationId": "abortWorkspaceImport",
         "summary": "Remove an import upload and every part that it holds.",
-        "description": "Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped. A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion.",
+        "description": "Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped. A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion. An account sends a bounded number of these requests in an hour. A request past it answers 429 rate_limited with Retry-After. The next startWorkspaceImport of the account then removes the upload, or the daily cleanup does.",
         "tags": [
           "files"
         ],
@@ -7481,7 +7481,7 @@
       "post": {
         "operationId": "completeWorkspaceImport",
         "summary": "Complete an import and read its zip archive into the workspace.",
-        "description": "Joins the parts of an import into one archive and imports it. Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link. The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. The work is bounded: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result.",
+        "description": "Joins the parts of an import into one archive and imports it. Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link. The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. The work is bounded: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result. An account sends a bounded number of completions in an hour. A completion past it answers 429 rate_limited with Retry-After, and the parts stay.",
         "tags": [
           "files"
         ],
@@ -7543,7 +7543,7 @@
       "put": {
         "operationId": "sendWorkspaceImportPart",
         "summary": "Send one part of a workspace zip archive.",
-        "description": "Stores one part of an import that startWorkspaceImport started. The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read.",
+        "description": "Stores one part of an import that startWorkspaceImport started. The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read. An account, and each import by its declared size, sends a bounded number of parts in an hour. A part past it answers 429 rate_limited with Retry-After, and the import can go on after that time.",
         "tags": [
           "files"
         ],
@@ -7591,6 +7591,9 @@
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
