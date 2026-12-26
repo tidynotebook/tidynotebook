@@ -853,7 +853,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 357
+      "size": 352
     },
     {
       "rule": "complexity",
