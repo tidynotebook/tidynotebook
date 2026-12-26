@@ -222,7 +222,7 @@ function SourceLink({
       <Link to={note.path} data-button-role="field" className={className}>
         <FieldValue icon={<FileTextIcon />}>
           <span className="min-w-0 truncate text-accent underline">
-            <NoteSourceName fileId={note.fileId} />
+            <NoteSourceName note={note} />
           </span>
         </FieldValue>
       </Link>
