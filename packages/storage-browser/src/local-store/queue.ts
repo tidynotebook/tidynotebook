@@ -314,17 +314,23 @@ function takeSaved({ waiting }: ReadQueue, entry: QueueRow): QueueRow[] {
   return [...waiting.values()].filter((row) => row.sequence > entry.sequence);
 }
 
-/**
- * Settles the drafts of a file that an accepted version leaves without work.
- * Answers whether a draft of its deletion can hold words that no document took.
- */
+/** The notes of an answer whose words need another place on this device. */
+type TrashedNotes = {
+  /** The server has them in Trash, and this device showed them live. */
+  readonly live: DocumentKey[];
+  /** A draft of their deletion can hold words that no document took. */
+  readonly withLostWords: DocumentKey[];
+};
+
+/** Settles the drafts of a file that an accepted version leaves without work. */
 const settleDrafts = async (
   ctx: LocalStoreContext,
   checkpoint: CheckpointRow,
   before: FileRow | null,
   after: FileRow,
   isRead: boolean,
-): Promise<boolean> => {
+  { withLostWords }: TrashedNotes,
+): Promise<void> => {
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
   // A tombstone that the server accepted needs no draft. A leftover
   // deleted draft would shadow a later restore of the same file, so
@@ -343,12 +349,15 @@ const settleDrafts = async (
       if (draft.path === checkpoint.path && draft.path !== after.path)
         await ctx.tables.drafts.put({ ...draft, path: after.path });
   }
-  return (
-    checkpoint.deleted &&
-    (await draftsOfFile(ctx, accountId, workspaceId, fileId)).some(
-      canHoldLostWords,
-    )
-  );
+  if (!checkpoint.deleted) return;
+  const left = await draftsOfFile(ctx, accountId, workspaceId, fileId);
+  if (left.some(canHoldLostWords))
+    withLostWords.push({
+      serverOrigin: ctx.serverOrigin,
+      accountId,
+      workspaceId,
+      fileId,
+    });
 };
 
 /** Notes that the answer to a save brought a note back, or put it in Trash. */
@@ -356,7 +365,7 @@ function noteMove(
   before: FileRow | null,
   after: FileRow,
   changes: LocalChange[],
-  trashed: DocumentKey[],
+  { live }: TrashedNotes,
 ): void {
   const { serverOrigin, accountId, workspaceId, fileId } = after;
   // Another device restored the note before a rename of this device arrived.
@@ -370,17 +379,8 @@ function noteMove(
     });
   // The server has the note in Trash, and this device showed it live.
   if (before?.deleted === false && after.acceptedPath === null)
-    trashed.push({ serverOrigin, accountId, workspaceId, fileId });
+    live.push({ serverOrigin, accountId, workspaceId, fileId });
 }
-
-/** Keeps the unsent words of each note that an answer put in Trash. */
-const keepWords = async (
-  ctx: LocalStoreContext,
-  notes: readonly DocumentKey[],
-): Promise<void> => {
-  const { keepAnswered } = await loadTrashWords();
-  for (const change of await keepAnswered(ctx, notes)) ctx.publish(change);
-};
 
 async function acceptedFileOf(
   { serverOrigin, tables }: LocalStoreContext,
@@ -429,10 +429,10 @@ const lostIn = new WeakMap<LocalStoreContext, Map<string, DocumentKey>>();
  */
 async function keepLost(
   ctx: LocalStoreContext,
-  deleted: readonly DocumentKey[],
+  withLostWords: readonly DocumentKey[],
 ): Promise<void> {
   const notes = lostIn.get(ctx) ?? new Map<string, DocumentKey>();
-  for (const key of deleted) notes.set(JSON.stringify(key), key);
+  for (const key of withLostWords) notes.set(JSON.stringify(key), key);
   if (notes.size === 0) return;
   lostIn.set(ctx, notes);
   try {
@@ -443,6 +443,18 @@ async function keepLost(
     if (!isLocalStorageError(failure)) throw failure;
   }
 }
+
+/** Keeps the unsent words of each note that an answer put in Trash. */
+const keepWords = async (
+  ctx: LocalStoreContext,
+  { live, withLostWords }: TrashedNotes,
+): Promise<void> => {
+  if (live.length > 0) {
+    const { keepAnswered } = await loadTrashWords();
+    for (const change of await keepAnswered(ctx, live)) ctx.publish(change);
+  }
+  await keepLost(ctx, withLostWords);
+};
 
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
@@ -471,8 +483,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     rebasedQueue: Map<string, QueueRow>,
     readQueue: ReturnType<typeof queueReader>,
     changes: LocalChange[],
-    trashed: DocumentKey[],
-    lost: DocumentKey[],
+    trashed: TrashedNotes,
   ): Promise<QueueRow | null> => {
     const entry =
       rebasedQueue.get(result.mutationId) ??
@@ -558,8 +569,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
       await tables.acceptedFiles.put(next);
       noteMove(file, next, changes, trashed);
-      if (await settleDrafts(ctx, checkpoint, file, next, isRead))
-        lost.push({ serverOrigin, accountId, workspaceId, fileId });
+      await settleDrafts(ctx, checkpoint, file, next, isRead, trashed);
 
       for (const row of advanceFollowers(
         entry,
@@ -791,8 +801,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       results: readonly AcceptedChangeset[],
     ): Promise<void> {
       const changes: LocalChange[] = [];
-      const trashed: DocumentKey[] = [];
-      const lost: DocumentKey[] = [];
+      const trashed: TrashedNotes = { live: [], withLostWords: [] };
       await guard('acknowledging a request', () =>
         db.transaction(
           'rw',
@@ -809,7 +818,6 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
                 readQueue,
                 changes,
                 trashed,
-                lost,
               );
               if (entry !== null) applied.push(entry);
             }
@@ -825,8 +833,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         ),
       );
       for (const change of changes) publish(change);
-      if (trashed.length > 0) await keepWords(ctx, trashed);
-      await keepLost(ctx, lost);
+      await keepWords(ctx, trashed);
     },
 
     listLocalConflicts(
