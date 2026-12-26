@@ -7,7 +7,6 @@
  * sends.
  */
 import {
-  editorWaitMs,
   statusWithoutStore,
   type editorStatus,
   type NoteLoadIdentity,
@@ -21,28 +20,6 @@ import {
   type DeviceOpens,
   type WatchedStore,
 } from './device-note.ts';
-
-/**
- * Gives the server answer on the screen its editor when the read of the
- * device takes too long, as it does when that read fails.
- */
-function startEarlyEditor(
-  shown: ReturnType<typeof editorStatus>,
-  open: (status: NoteLoadStatus) => void,
-): { readonly isStarted: () => boolean; readonly stop: () => void } {
-  const early =
-    shown?.isPreview === true ? statusWithoutStore(shown, 'failed') : null;
-  if (early === null) return { isStarted: () => false, stop: () => {} };
-  let isStarted = false;
-  const timer = setTimeout(() => {
-    isStarted = true;
-    open(early);
-  }, editorWaitMs);
-  return {
-    isStarted: () => isStarted,
-    stop: () => clearTimeout(timer),
-  };
-}
 
 /** What the read of the device needs of the loader that shows it. */
 export type DeviceNoteScreen<Store extends WatchedStore> = {
@@ -65,15 +42,7 @@ export async function showDeviceNote<
   opening: NoteLoadIdentity,
   screen: DeviceNoteScreen<Store>,
 ): Promise<boolean> {
-  const early = startEarlyEditor(screen.shown(), (status) => {
-    if (!screen.hasLeft()) screen.keep(status);
-  });
-  const answer = await readForOpen(
-    screen.opens,
-    store,
-    opening,
-    screen,
-  ).finally(early.stop);
+  const answer = await readForOpen(screen.opens, store, opening, screen);
   if (answer === null) return true;
   const { device, isCurrent } = answer;
   const shown = screen.shown();
@@ -82,8 +51,7 @@ export async function showDeviceNote<
     if (kept !== null) screen.keep(kept);
     return kept !== null && device === 'failed';
   }
-  const isOpen = early.isStarted() || screen.isSameLoad;
-  if (!isOpen || !keepsEditor(shown, device)) screen.show(device);
+  if (!screen.isSameLoad || !keepsEditor(shown, device)) screen.show(device);
   if (isCurrent) return true;
   // A deletion or a restore can land in the last read, before this screen
   // follows the note.

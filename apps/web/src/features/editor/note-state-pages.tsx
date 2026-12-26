@@ -19,7 +19,7 @@ import { AllNotesAction } from '../../shell/all-notes-action.tsx';
 import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { restoreNote } from '../trash/restore-note.ts';
 import { WaitingText } from '../trash/waiting-text.tsx';
-import { editorWaitMs } from '../../lib/note-load-state.ts';
+import { editorWaitMs, savedTextNotice } from '../../lib/note-load-state.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 
 /** Kept text is offered only when this account and note have a record. */
@@ -142,13 +142,7 @@ export function DeletedNotePage({
   );
 }
 
-/**
- * The text of the server, before this device can open an editor.
- *
- * The store and the note open in a moment on most devices, so the page says
- * that editing is unavailable only when that is known, or when the store stays
- * closed.
- */
+/** The text of the server, before this device can open an editor. */
 export function SavedTextPage({
   path,
   text,
@@ -165,10 +159,16 @@ export function SavedTextPage({
     const timer = window.setTimeout(() => setIsLate(true), editorWaitMs);
     return () => window.clearTimeout(timer);
   }, []);
+  const notice = savedTextNotice({ isStoreOpen, isStoreFailed, isLate });
   return (
     <PageRegion>
       <PageHeader title={displayNoteName(path)} />
-      {!isStoreOpen && (isStoreFailed || isLate) ? (
+      {notice === 'opening' ? (
+        <p className="text-secondary text-muted" role="status">
+          Opening the editor
+        </p>
+      ) : null}
+      {notice === 'unavailable' ? (
         <p className="text-secondary text-danger" role="alert">
           Editing is unavailable on this device. You can read the saved text.
         </p>

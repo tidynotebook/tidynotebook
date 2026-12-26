@@ -92,11 +92,25 @@ export const statusWithoutStore = (
     ? { ...shown, isPreview: false }
     : null;
 
-/**
- * How long the text of the server stays without an editor while this device
- * opens its store and reads the note.
- */
+/** How long the text of the server shows alone before the page says why. */
 export const editorWaitMs = 5000;
+
+/**
+ * What the page says while it shows the text of the server alone.
+ *
+ * The store and the note open in a moment on most devices, so nothing shows at
+ * first. A read that takes long gets no editor from the server text, because
+ * this device can hold a draft with words or a name that only the read shows.
+ */
+export function savedTextNotice(facts: {
+  readonly isStoreOpen: boolean;
+  readonly isStoreFailed: boolean;
+  /** Whether the text shows alone for longer than `editorWaitMs`. */
+  readonly isLate: boolean;
+}): 'opening' | 'unavailable' | null {
+  if (facts.isStoreOpen) return facts.isLate ? 'opening' : null;
+  return facts.isStoreFailed || facts.isLate ? 'unavailable' : null;
+}
 
 /** A loader result and the note that owns it. */
 export type NoteLoadState = {

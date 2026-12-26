@@ -156,31 +156,44 @@ await test('a restore during the last read shows the note', async () => {
   assert.equal(seen.at(-1)?.kind, 'ready');
 });
 
-await test('a read that takes too long gives the server answer its editor, which then stays', async (t) => {
+await test('a late read opens the draft, and no editor starts before it', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const { answer, isShown, seen } = screenOf(serverAnswer);
-  t.mock.timers.tick(editorWaitMs - 1);
-  assert.deepEqual(seen, []);
-  t.mock.timers.tick(1);
-  assert.deepEqual(seen, [{ ...serverAnswer, isPreview: false }]);
-  await answer(draft);
-  assert.equal(await isShown, true);
-  assert.equal(seen.length, 1);
+  const question: Ready = {
+    ...draft,
+    recovery: {
+      workingCopyId: 'copy',
+      draftText: 'words of the draft',
+      acceptedText: 'text',
+      acceptedRevisionId: 'head',
+    },
+  };
+  // A new name, words that the document lacks, and a draft with a question.
+  for (const late of [draft, { ...draft, text: 'older words' }, question]) {
+    const { answer, isShown, seen } = screenOf(serverAnswer);
+    t.mock.timers.tick(editorWaitMs * 10);
+    assert.deepEqual(seen, []);
+    await answer(late);
+    assert.equal(await isShown, true);
+    assert.deepEqual(seen, [late]);
+  }
 });
 
 await test('a late read still shows a deletion', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { answer, seen } = screenOf(serverAnswer);
-  t.mock.timers.tick(editorWaitMs);
+  t.mock.timers.tick(editorWaitMs * 10);
   await answer({ kind: 'deleted', path: 'New name.md' });
   assert.equal(seen.at(-1)?.kind, 'deleted');
 });
 
-await test('no editor starts early without a server answer', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const { answer, isShown, seen } = screenOf({ kind: 'loading' });
-  t.mock.timers.tick(editorWaitMs);
-  assert.deepEqual(seen, []);
-  await answer('missing');
-  assert.equal(await isShown, false);
+await test('the server answer gets its editor when the device lacks the note or cannot read it', async () => {
+  for (const [read, isLast] of [
+    ['missing', false],
+    ['failed', true],
+  ] as const) {
+    const { answer, isShown, seen } = screenOf(serverAnswer);
+    await answer(read);
+    assert.equal(await isShown, isLast);
+    assert.deepEqual(seen, [{ ...serverAnswer, isPreview: false }]);
+  }
 });
