@@ -40,6 +40,7 @@ const notStored = [
   // Headers.
   'notesapp-export-part',
   'notesapp-limit',
+  'notesapp-missing-pictures',
   'notesapp-next-export-part',
 ];
 

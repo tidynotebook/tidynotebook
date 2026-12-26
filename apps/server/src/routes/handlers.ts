@@ -132,6 +132,7 @@ function missingAttachmentStore(): AttachmentStore {
     readAttachmentRevision: fail,
     readPublishedAttachmentRevision: fail,
     archivePlan: fail,
+    missingImages: fail,
     permitArchiveRead: fail,
     taskArchive: fail,
     readArchiveNotes: fail,
@@ -400,7 +401,7 @@ export function createHandlers(
       config.limits,
       scratchFolder(config.storageRoot),
     ),
-    ...createExportHandlers(content, attachments, archiveJobs),
+    ...createExportHandlers(content, attachments, archiveJobs, dependencies),
     ...createImportHandlers(
       content,
       attachments,

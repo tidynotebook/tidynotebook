@@ -36,9 +36,9 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null];
     row: { fileId: string; path: string; headRevisionId: string | null; text: string | null; };
   };
-  "SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.content_digest FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n      AND NOT r.deleted\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.size FROM contents c\n    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE f.workspace_id = $1 AND NOT f.deleted": {
+  "SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, c.object_id,\n    r.content_digest AS digest, f.updated_at\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.content_digest FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n      AND NOT r.deleted\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.size, c.object_id FROM contents c\n    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE f.workspace_id = $1 AND NOT f.deleted": {
     values: readonly [string | null];
-    row: { id: string; path: string; kind: "note" | "attachment"; head_revision_id: string | null; size: string; updated_at: Date; };
+    row: { id: string; path: string; kind: "note" | "attachment"; head_revision_id: string | null; size: string; object_id: string | null; digest: string; updated_at: Date; };
   };
   "SELECT f.path, r.id AS \"revisionId\"\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.id FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n    LIMIT 1\n  ) r\n  WHERE f.workspace_id = $1 AND f.kind = 'attachment' AND NOT f.deleted\n    AND f.head_revision_id IS NOT NULL\n    AND f.path = ANY($2::text[])\n  LIMIT $3": {
     values: readonly [string | null, readonly (string | null)[] | null, string | number | bigint | null];

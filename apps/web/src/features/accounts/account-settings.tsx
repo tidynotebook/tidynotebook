@@ -642,7 +642,8 @@ export function SettingsModal({
   const store = useLocalStore();
   const {
     isExporting,
-    problem: exportError,
+    help: exportHelp,
+    problems: exportProblems,
     part: workspaceExport,
     start: startExport,
   } = useWorkspaceExport(workspaceId);
@@ -859,11 +860,7 @@ export function SettingsModal({
           actionLabel={
             workspaceExport === null ? 'Export' : 'Download this part again'
           }
-          help={
-            workspaceExport === null
-              ? 'Includes your notes, images, tasks, reminders and completion history.'
-              : 'If the download fails, download this part again.'
-          }
+          help={exportHelp}
           disabled={isExporting}
           onClick={() => {
             const useParts = session.account?.controls.planLimits !== undefined;
@@ -888,9 +885,9 @@ export function SettingsModal({
             onClick={() => void startExport('start')}
           />
         ) : null}
-        {exportError === '' ? null : (
-          <Notice tone="problem" message={exportError} />
-        )}
+        {exportProblems.map((message) => (
+          <Notice key={message} tone="problem" message={message} />
+        ))}
       </SettingsSection>
     ),
     import: <ImportSettings onImport={onImport} />,

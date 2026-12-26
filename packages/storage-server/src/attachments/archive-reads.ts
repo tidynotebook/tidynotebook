@@ -6,15 +6,18 @@ import {
 } from '../archive-queries.ts';
 import { setQueryWorkload } from '../pool.ts';
 import { membershipRepository } from '../workspace-store/membership-repository.ts';
+import type { ObjectStore } from '../object-store/index.ts';
+import { missingImages } from './missing-images.ts';
 import type { AttachmentStore } from './port.ts';
 import type { WithWorkspaceClient } from './workspace-client.ts';
 
 /** What an export of a workspace reads before and while it writes its archive. */
 export function archiveReads(
+  objects: ObjectStore,
   withClient: WithWorkspaceClient,
 ): Pick<
   AttachmentStore,
-  'permitArchiveRead' | 'archivePlan' | 'readArchiveNotes'
+  'permitArchiveRead' | 'archivePlan' | 'missingImages' | 'readArchiveNotes'
 > {
   return {
     permitArchiveRead(actor, workspaceId, signal, readFence) {
@@ -59,6 +62,8 @@ export function archiveReads(
             kind: string;
             head_revision_id: string;
             size: string;
+            digest: string;
+            object_id: string | null;
             updated_at: Date;
           }>(order === 'id' ? archivePlanById : archivePlanByPath, [
             workspaceId,
@@ -72,11 +77,18 @@ export function archiveReads(
             headRevisionId: row.head_revision_id,
             size: Number(row.size),
             updatedAt: row.updated_at,
+            image:
+              row.object_id === null
+                ? null
+                : { digest: row.digest, objectId: row.object_id },
           }));
         },
         { readOnly: true, signal, readFence },
       );
     },
+
+    missingImages: (workspaceId, files, signal) =>
+      missingImages(objects, workspaceId, files, signal),
 
     async readArchiveNotes(actor, workspaceId, revisionIds, signal, readFence) {
       if (revisionIds.length === 0) return new Map();
