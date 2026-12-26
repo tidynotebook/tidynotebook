@@ -137,7 +137,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/register.ts",
       "match": "File",
-      "size": 881
+      "size": 860
     },
     {
       "rule": "max-lines-per-function",
