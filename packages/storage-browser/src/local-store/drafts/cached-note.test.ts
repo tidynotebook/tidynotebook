@@ -837,11 +837,14 @@ await test('a text that arrives after the choice asks again, also with no new ve
   assert.equal(cached.acceptedText, '水と地図と二つのテント');
 });
 
-await test('a draft with the text of the document asks nothing', async (t) => {
-  const { store } = await keptApart(t, { text: '水と二つのテント' });
+await test('an open that wrote its words and not its draft asks nothing at the next open', async (t) => {
+  const { store, served, draft, change } = await openNote(t);
+  const seenVector = documentStateVector(served);
+  await store.saveDraft({ ...draft('Text mine', 1), seenVector });
+  await store.mergeNoteWork(...note, 1, change('Text mine'));
   const cached = await store.readCachedNote(...note);
   assert.equal(cached?.stale, false);
-  assert.equal(cached.text, '水と二つのテント');
+  assert.equal(cached.text, 'Text mine');
 });
 
 for (const [name, seenVector] of [
