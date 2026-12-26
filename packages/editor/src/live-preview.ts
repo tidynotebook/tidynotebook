@@ -49,6 +49,7 @@ import {
   type DrawNode,
   type PreviewRange,
 } from './live-preview/canvas.ts';
+import { isDirected } from './live-preview/cells.ts';
 import { codeNodes } from './live-preview/code.ts';
 import { emphasisNodes } from './live-preview/emphasis.ts';
 import { footnoteNodes } from './live-preview/footnotes.ts';
@@ -69,6 +70,8 @@ export type PreviewBuild = {
    * The view draws them outside every other mark, so no mark splits one.
    */
   readonly layout: DecorationSet;
+  /** The cells of `layout` that state the direction of their own text. */
+  readonly directed: DecorationSet;
   /**
    * The structure the decorations describe, in document order.
    *
@@ -160,6 +163,10 @@ export function buildPreview(
   return {
     decorations: Decoration.set(draw.items, true),
     layout: Decoration.set(draw.cells, true),
+    directed: Decoration.set(
+      draw.cells.filter(({ value }) => isDirected(value)),
+      true,
+    ),
     structure: draw.structure,
     visited: draw.visited,
   };
@@ -243,6 +250,7 @@ export function livePreview(): Extension {
     class {
       decorations: DecorationSet;
       layout: DecorationSet;
+      directed: DecorationSet;
 
       constructor(view: EditorView) {
         const build = buildPreview(
@@ -252,6 +260,7 @@ export function livePreview(): Extension {
         );
         this.decorations = build.decorations;
         this.layout = build.layout;
+        this.directed = build.directed;
       }
 
       update(update: ViewUpdate): void {
@@ -271,6 +280,7 @@ export function livePreview(): Extension {
         );
         this.decorations = build.decorations;
         this.layout = build.layout;
+        this.directed = build.directed;
       }
     },
     {
@@ -296,6 +306,11 @@ export function livePreview(): Extension {
         }),
         EditorView.outerDecorations.of(
           (view) => view.plugin(self)?.layout ?? Decoration.none,
+        ),
+        // CodeMirror isolates the text of every mark in this set, so it has
+        // only the cells of a row with text from right to left.
+        EditorView.bidiIsolatedRanges.of(
+          (view) => view.plugin(self)?.directed ?? Decoration.none,
         ),
       ],
     },

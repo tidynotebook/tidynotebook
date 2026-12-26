@@ -5,26 +5,8 @@ import {
   taskTitleMatchClasses,
 } from '@tidynotebook/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
-import { repeatLabel } from './repeat-label.ts';
-import { dayLabel } from './date-labels.ts';
+import { matchWords } from './match-words.ts';
 import { taskTextFieldClassName } from './title-field-classes.ts';
-
-function matchValue(part: TaskPart, memberName: (id: string) => string) {
-  switch (part.kind) {
-    case 'repeat':
-      return 'Repeat, ' + repeatLabel(part.value, true);
-    case 'date':
-      return 'Deadline, ' + dayLabel(part.value);
-    case 'time':
-      return 'Time, ' + part.value;
-    case 'relativeTime':
-      return 'Deadline, ' + dayLabel(part.value.date) + ', ' + part.value.time;
-    case 'priority':
-      return 'Priority, P' + part.value;
-    case 'assignee':
-      return 'Assignee, ' + memberName(part.value);
-  }
-}
 
 export function TaskTitleField({
   id,
@@ -124,16 +106,14 @@ export function TaskTitleField({
         aria-relevant="additions text"
         className="sr-only"
       >
-        {matches.map(({ parts }, i) => (
+        {matchWords(matches, memberName).map(({ kind, words }, i, all) => (
           <span
             key={
-              parts[0]?.kind +
-              (matches.findIndex((m) => m.parts[0]?.kind === parts[0]?.kind) < i
-                ? '-more'
-                : '')
+              kind +
+              (all.findIndex((one) => one.kind === kind) < i ? '-more' : '')
             }
           >
-            {parts.map((part) => matchValue(part, memberName)).join(', ')}.{' '}
+            {words}.{' '}
           </span>
         ))}
       </div>

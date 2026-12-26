@@ -78,6 +78,7 @@ async function setUp(
       leaves: () => true,
       addButton: () => null,
       show: (text, undo) => shown.push({ text, undo }),
+      showRunning: () => () => {},
       fail: (message) => failures.push(message),
     },
     (work) => work(),
@@ -335,4 +336,67 @@ await test('quick changes of the steps each keep the one before', async () => {
     'The description can have 10,000 characters at most. Remove some of its text.',
   );
   assert.equal((await device.queue()).length, 2);
+});
+
+await test('the undo of a move takes back the date, the repeat and the person', async () => {
+  const due = { date: '2030-12-09' };
+  const repeat = {
+    anchor: due.date,
+    interval: 1,
+    pattern: { frequency: 'daily' },
+  } as const;
+  for (const [before, fields, back] of [
+    [task, { due }, { due: task.due }],
+    [
+      { ...task, due: null },
+      { due, repeat },
+      { due: null, repeat: null },
+    ],
+    [task, { assigneeId: 'kim' }, { assigneeId: task.assigneeId }],
+  ] as const) {
+    const device = await setUp([before]);
+    const mutationId = 'c8b9ab0e-3bd2-4b3b-9d5c-0c0f5e0d8a11';
+    await device.commands.update(
+      before,
+      {
+        kind: 'edit',
+        fields: { title: 'Send it', ...fields },
+        ...('due' in fields && {
+          nextOccurrenceId: '0f0f8f5e-6a51-4d0b-8a57-3f4e6a3c1b22',
+        }),
+      },
+      { mutationId },
+    );
+    device.changes.moved({ task: before, fields, mutationId }, 'Upcoming');
+    assert.equal(
+      device.shown[0]?.text,
+      'Moved to Upcoming: "Send the drawings"',
+    );
+    await undoEach(device, 'updateTask');
+    const command = (await device.queue()).at(-1)?.command;
+    assert.deepEqual(
+      command?.operation === 'updateTask' &&
+        command.body.command.kind === 'edit' &&
+        command.body.command.fields,
+      back,
+    );
+  }
+});
+
+await test('a move that adds the first time has no undo', async () => {
+  const device = await setUp([task]);
+  const fields = { due: { date: '2030-12-09', time: '09:00' } };
+  device.changes.moved({ task, fields, mutationId: 'edit' }, 'Upcoming');
+  assert.equal(device.shown[0]?.undo, undefined);
+});
+
+await test('the undo of a reopened task completes it again, one time', async () => {
+  const device = await setUp([task]);
+  device.changes.reopened(task, 'Upcoming');
+  const [{ text, undo } = { text: '', undo: undefined }] = device.shown;
+  assert.equal(text, 'Reopened in Upcoming: "Send the drawings"');
+  assert.equal(await undo?.run(), true);
+  assert.equal(await undo?.run(), true);
+  const operations = (await device.queue()).map(({ operation }) => operation);
+  assert.deepEqual(operations, ['completeTask']);
 });

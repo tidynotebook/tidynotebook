@@ -471,7 +471,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           fileId: workspaceChangeFile(written),
           kind: 'file',
         });
-      trash.announce();
+      await trash.announce();
       if (
         changes.some(
           (change) => change.file === null && change.purgedFileId === null,

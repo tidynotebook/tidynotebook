@@ -201,11 +201,20 @@ async function readTrashed(
     key.workspaceId,
     key.fileId,
   ]);
-  const localHead =
-    stored === undefined
-      ? null
-      : validateAcceptedFile(stored).localHeadRevisionId;
-  return { state, text, read: { epoch: row.epoch, localHead } };
+  const file = stored === undefined ? null : validateAcceptedFile(stored);
+  const localHead = file?.localHeadRevisionId ?? null;
+  // The editor of another tab writes a draft when the deletion closes it, and
+  // that draft still names the version from before the deletion.
+  const parentId = localHead ?? file?.acceptedHeadRevisionId ?? state.parentId;
+  // A deletion of this device states the name that the device had, and the
+  // server can hold the note at a newer one. Work that waits states its own.
+  const served =
+    localHead === file?.acceptedHeadRevisionId ? file?.trashPath : undefined;
+  return {
+    state: { ...state, path: served ?? state.path, parentId },
+    text,
+    read: { epoch: row.epoch, localHead },
+  };
 }
 
 /** The path of before the deletion, or a free one beside it. */

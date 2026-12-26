@@ -212,9 +212,15 @@ export async function keepWordsInTrash(
   const before =
     servedPath === undefined
       ? stored
-      : namesNote(waiting, stored)
-        ? { ...stored, trashPath: servedPath }
-        : { ...stored, path: servedPath };
+      : {
+          ...stored,
+          trashPath: servedPath,
+          // An older deletion of the feed can have changed the name before.
+          path:
+            (namesNote(waiting, stored)
+              ? waiting.saves[0]?.input.revisions.at(-1)?.path
+              : undefined) ?? servedPath,
+        };
   if (before !== stored) await ctx.tables.acceptedFiles.put(before);
   if (!refused && isDecidedByServer(waiting)) return false;
   const renamed = await takeWork(ctx, key, before, waiting.saves);
@@ -263,10 +269,14 @@ async function forgetTrashed(
   const { saves } = await savesOf(ctx, key);
   await takeWork(ctx, key, await readFile(ctx, key), saves);
   const rows = await queueRowsOf(ctx, accountId, workspaceId);
-  // A new name and a save of several notes must still go to the server.
+  // A new name and a save of several notes must still go to the server. A save
+  // that waits for the person does not go, and its words have a copy.
   if (
-    !rows.some(({ input }) =>
-      input.revisions.some((revision) => revision.fileId === fileId),
+    !rows.some(
+      ({ state, input }) =>
+        input.revisions.some((revision) => revision.fileId === fileId) &&
+        (state !== 'conflict' ||
+          input.revisions.some((revision) => revision.fileId !== fileId)),
     )
   )
     await forgetUnlisted(ctx, accountId, workspaceId, fileId);

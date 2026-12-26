@@ -1,4 +1,5 @@
-import { useContext } from 'react';
+import { useContext, useRef } from 'react';
+import { generateUUID } from '@tidynotebook/core';
 import { FrameSideTarget } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
 import { TaskComposer, TaskInlineEditor } from './editor.tsx';
@@ -82,6 +83,7 @@ export function TaskRowEditor({
 }) {
   const side = useContext(FrameSideTarget);
   const { view, editor, actions, newestTasks } = page;
+  const saved = useRef('');
   const base = editorBase(page);
   const key = taskKey(task);
   if (!base || !editor.edit?.draft) return null;
@@ -100,13 +102,20 @@ export function TaskRowEditor({
       taskZone={view.zoneOf(task)}
       draft={editor.edit.draft}
       write={async (seen, command) => {
-        if (!(await page.update(seen, command))) return false;
+        const mutationId = generateUUID();
+        if (!(await page.update(seen, command, { mutationId }))) return false;
+        saved.current = mutationId;
         // The row shows the edit when the editor closes.
         await view.lastRead.current;
         return true;
       }}
       destinationOf={page.destinationOf}
-      moved={(label) => page.change.show(`Moved to ${label}.`)}
+      moved={(seen, fields, label) =>
+        void page.changes.moved(
+          { task: seen, fields, mutationId: saved.current },
+          label,
+        )
+      }
       openPanel={(field, opener) =>
         side.open?.(opener, field ? taskPanelFieldId(field, task) : undefined)
       }

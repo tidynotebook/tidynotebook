@@ -61,6 +61,7 @@ import {
   type FormatContext,
 } from './format-context.ts';
 import { tableGridView } from './table-grid.ts';
+import { textDirection } from './text-direction.ts';
 import { textMetrics } from './text-metrics.ts';
 import {
   codeLanguageOpener,
@@ -226,6 +227,7 @@ export function livePreviewExtensions(
     gatedMarkdown(noteMarkdownExtensions(), within),
     // The remote caret reads the replacement ranges from this update.
     Prec.high(livePreview()),
+    textDirection(),
     richCompartment.of(richWidgets(resolvers)),
     tableGridView(),
     highlightActiveLine(),

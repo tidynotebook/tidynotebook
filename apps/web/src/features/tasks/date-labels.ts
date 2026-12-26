@@ -20,8 +20,16 @@ const fullDay = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 });
 
-export function dayLabel(date: string, full = false) {
-  return (full ? fullDay : shortDay).format(new Date(date + 'T12:00:00Z'));
+/** The day, with its year when `now` is in another year. */
+export function dayLabel(
+  date: string,
+  full = false,
+  now: Date | number = new Date(),
+) {
+  const at = new Date(date + 'T12:00:00Z');
+  const day = (full ? fullDay : shortDay).format(at);
+  const year = at.getUTCFullYear();
+  return year === new Date(now).getFullYear() ? day : `${day} ${year}`;
 }
 
 export function deadlineLabel(
@@ -39,7 +47,7 @@ export function deadlineLabel(
     else if (local && due.date === formatCalendarDate(addDays(local, 1)))
       day = 'Tomorrow';
   }
-  day ??= dayLabel(due.date);
+  day ??= dayLabel(due.date, false, now);
   if (!due.time) return day;
   const time = day + ', ' + due.time;
   if (!showTimeZone || zone === displayZone) return time;
