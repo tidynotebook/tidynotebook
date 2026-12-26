@@ -212,9 +212,15 @@ export async function keepWordsInTrash(
   const before =
     servedPath === undefined
       ? stored
-      : namesNote(waiting, stored)
-        ? { ...stored, trashPath: servedPath }
-        : { ...stored, path: servedPath };
+      : {
+          ...stored,
+          trashPath: servedPath,
+          // An older deletion of the feed can have changed the name before.
+          path:
+            (namesNote(waiting, stored)
+              ? waiting.saves[0]?.input.revisions.at(-1)?.path
+              : undefined) ?? servedPath,
+        };
   if (before !== stored) await ctx.tables.acceptedFiles.put(before);
   if (!refused && isDecidedByServer(waiting)) return false;
   const renamed = await takeWork(ctx, key, before, waiting.saves);
