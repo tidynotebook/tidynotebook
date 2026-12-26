@@ -157,6 +157,10 @@ async function stateOfDraft(
   };
 }
 
+/** Whether a move has nothing to do for a file with this path. */
+const staysInPlace = (path: string, { toPath, from }: FileMove): boolean =>
+  path === toPath || from?.includes(path) === false;
+
 /** What the transaction of an action reads about one file before it writes. */
 type Ground = {
   readonly action: PlannedAction;
@@ -374,10 +378,6 @@ function rowsOfAction(
     },
   };
 }
-
-/** Whether a move has nothing to do for a file with this path. */
-const staysInPlace = (path: string, { toPath, from }: FileMove): boolean =>
-  path === toPath || from?.includes(path) === false;
 
 export function createFileActionsSlice(
   ctx: LocalStoreContext,
