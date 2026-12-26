@@ -59,7 +59,7 @@ export function keepTasksHere(): void {
   });
 }
 
-type KeptTask = Omit<UnsavedTask, keyof TaskPlace | 'again'>;
+export type KeptTask = Omit<UnsavedTask, keyof TaskPlace | 'again'>;
 
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
   value !== null && typeof value === 'object';
@@ -90,6 +90,7 @@ const readTask = (task: unknown): KeptTask | null =>
         ...(typeof task.target === 'string' && { target: task.target }),
         ...(task.isEdit === true && { isEdit: true }),
         ...(isTask(task.start) && { start: task.start }),
+        ...(isObject(task.fields) && { fields: task.fields }),
         ...readEnded(task.ended),
       }
     : null;
@@ -102,12 +103,12 @@ export function readTasks(value: unknown): readonly KeptTask[] | null {
 }
 
 /**
- * Shows the words that a closed page did not save. `savedIn` answers the IDs
- * of the tasks that a workspace has on this device.
+ * Shows the words that a closed page did not save. `savedIn` answers which
+ * tasks and changes a workspace has on this device.
  */
 export async function restoreLines(
   place: TaskPlace,
-  savedIn: (workspaceId: string) => Promise<ReadonlySet<string>>,
+  savedIn: (workspaceId: string) => Promise<(task: KeptTask) => boolean>,
 ): Promise<void> {
   await findClosedTabs();
   const record = createTaskWords(
@@ -116,19 +117,21 @@ export async function restoreLines(
     readTasks,
     linesId,
   );
-  const targetOf = ({ target }: KeptTask) => target ?? place.workspaceId;
+  const targetOf = ({ target, start }: KeptTask) =>
+    target ?? start?.workspaceId ?? place.workspaceId;
   const take = () => record.takeAll([place.workspaceId]).toReversed().flat();
-  const saved = new Map<string, ReadonlySet<string>>();
+  const saved = new Map<string, (task: KeptTask) => boolean>();
   for (const target of new Set(
     take().flatMap((task) =>
-      task.isEdit || task.id === undefined ? [] : [targetOf(task)],
+      task.id === undefined || (task.isEdit && !task.fields)
+        ? []
+        : [targetOf(task)],
     ),
   ))
     saved.set(target, await savedIn(target));
   if (taskOwner() !== place.accountId) return;
   // Another list can take them during the wait, so this looks again.
   for (const task of take())
-    if (task.isEdit || !saved.get(targetOf(task))?.has(task.id ?? ''))
-      strandTask({ ...place, ...task });
+    if (!saved.get(targetOf(task))?.(task)) strandTask({ ...place, ...task });
   if (areTasksKept()) record.clear();
 }

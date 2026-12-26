@@ -47,7 +47,7 @@ const water: Task = {
   trashToken: null,
 };
 const changed = { ...water, revision: 2, description: 'Words of Mia' };
-const nothingSaved = () => Promise.resolve(new Set<string>());
+const nothingSaved = () => Promise.resolve(() => false);
 
 /** A list with the row editor. The code of the full editor does not come. */
 function openList(hasDrafts = true) {

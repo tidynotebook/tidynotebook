@@ -3,6 +3,7 @@ import type { Workspace } from '@tidynotebook/api-client';
 import type { WorkspaceRecoveryNotice } from '../../lib/workspace-recovery.ts';
 import { keepDeletedWords, type TaskWordsStore } from './lost-task-words.ts';
 import { restoreLines } from './kept-tasks.ts';
+import { isOnDevice } from './saved-words.ts';
 import { taskOwner, type TaskPlace } from './unsaved-tasks.ts';
 
 export { watchClosedTabs } from '../../lib/task-words.ts';
@@ -23,13 +24,8 @@ export async function restoreWords({
 }): Promise<void> {
   try {
     await restoreLines({ accountId, workspaceId }, async (target) => {
-      const { tasks, queue } = await store.tasks.readView(accountId, target);
-      return new Set([
-        ...tasks.map(({ id }) => id),
-        ...queue.flatMap(({ command }) =>
-          command.operation === 'createTask' ? [command.body.id] : [],
-        ),
-      ]);
+      const view = await store.tasks.readView(accountId, target);
+      return (task) => isOnDevice(task, view);
     });
     const workspace = workspaces.find((one) => one.workspaceId === workspaceId);
     if (!workspace) return;

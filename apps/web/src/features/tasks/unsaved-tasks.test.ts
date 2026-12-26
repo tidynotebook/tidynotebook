@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { Window } from 'happy-dom';
+import type { Task } from '@tidynotebook/core';
 import { recordKey } from '../../lib/task-words.ts';
 import { syncTabKey } from '../../pwa/sync-tab.ts';
 import {
@@ -36,7 +37,28 @@ const milk = {
 const call = { ...place, line: 'Call Bob', description: '' };
 const edit = { ...call, id: 'task-1', isEdit: true };
 
-const nothingSaved = () => Promise.resolve(new Set<string>());
+const start: Task = {
+  id: 'task-1',
+  title: 'Call',
+  description: '',
+  workspaceId: 'private',
+  position: 'b',
+  occurrenceId: 'occurrence',
+  revision: 1,
+  state: 'open',
+  assigneeId: null,
+  createdBy: 'me',
+  createdByGrant: null,
+  due: null,
+  repeat: null,
+  priority: 4,
+  reminders: [],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+};
+
+const nothingSaved = () => Promise.resolve(() => false);
 
 const signIn = (accountId: string): void =>
   page.localStorage.setItem(
@@ -98,7 +120,7 @@ await test('a task that the list has does not come back, but its edit does', asy
   holdTask({ ...milk, id: 'task-1' });
   holdTask(edit);
   closePage();
-  await restoreLines(place, () => Promise.resolve(new Set(['task-1'])));
+  await restoreLines(place, () => Promise.resolve(({ isEdit }) => !isEdit));
   assert.deepEqual(strandedTasks(), [edit]);
 });
 
@@ -165,10 +187,28 @@ await test('a task for another workspace is looked for there', async () => {
   const asked: string[] = [];
   await restoreLines(place, (workspaceId) => {
     asked.push(workspaceId);
-    return Promise.resolve(new Set(['task-1']));
+    return Promise.resolve(() => true);
   });
   assert.deepEqual(asked, ['private']);
   assert.deepEqual(strandedTasks(), []);
+});
+
+await test('an edit with its fields comes back only when its workspace does not have it', async () => {
+  const renamed = { ...edit, start, fields: { title: 'Call Bob' } };
+  for (const isSaved of [true, false]) {
+    dropStrandedTasks(strandedTasks());
+    holdTask(renamed);
+    closePage();
+    const asked: unknown[] = [];
+    await restoreLines(place, (workspaceId) =>
+      Promise.resolve((task) => {
+        asked.push([workspaceId, task.fields]);
+        return isSaved;
+      }),
+    );
+    assert.deepEqual(asked, [['private', { title: 'Call Bob' }]]);
+    assert.deepEqual(strandedTasks(), isSaved ? [] : [renamed]);
+  }
 });
 
 await test('a record that this version cannot read stays', async () => {

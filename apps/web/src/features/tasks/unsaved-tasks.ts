@@ -5,6 +5,7 @@
  * does. The page asks before it closes while the device does not have them.
  */
 import type { Task } from '@tidynotebook/core';
+import type { EditFields } from './inline-edit.ts';
 
 export type TaskWords = {
   readonly line: string;
@@ -35,6 +36,8 @@ export type UnsavedTask = TaskWords &
     readonly isEdit?: boolean;
     /** The task at the start of that change. */
     readonly start?: Task;
+    /** What the save of that change writes, once it runs. */
+    readonly fields?: EditFields;
     /** The workspace that the person chose, if it is not the one of the list. */
     readonly target?: string;
   };
