@@ -149,6 +149,23 @@ export function withDraftWork<Stored extends NoteDocument>(
   return joined;
 }
 
+/** A draft after its work joined a document, or after it could join none. */
+export function withoutWork(
+  draft: DraftRow,
+  joined: NoteDocument | null,
+): DraftRow {
+  const seen = draft.seenVector ?? null;
+  const isHeld =
+    joined &&
+    seen &&
+    stateVectorCovers(documentStateVector(joined.bytes), seen);
+  return {
+    ...draft,
+    ...(isHeld && { documentVector: seen, seenVector: null }),
+    work: null,
+  };
+}
+
 /**
  * Moves the work of the drafts of some notes to their documents. Work that
  * cannot join goes, and the text of its draft stays as before. A browser that
@@ -225,14 +242,6 @@ export async function joinDraftWork(
   const joined = withDraftWork(row, drafts);
   if (joined !== null && joined !== row)
     await writeDocumentRow(tables, { ...joined, unversioned: true });
-  const held = joined && documentStateVector(joined.bytes);
-  for (const draft of drafts.filter(hasWork)) {
-    const seen = draft.seenVector ?? null;
-    const isHeld = held && seen && stateVectorCovers(held, seen);
-    await tables.drafts.put({
-      ...draft,
-      ...(isHeld && { documentVector: seen, seenVector: null }),
-      work: null,
-    });
-  }
+  for (const draft of drafts.filter(hasWork))
+    await tables.drafts.put(withoutWork(draft, joined));
 }

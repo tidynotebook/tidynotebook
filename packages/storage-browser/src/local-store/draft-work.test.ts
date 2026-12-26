@@ -546,13 +546,32 @@ await test('refused words that join the note are words that the server does not 
 await test('a failure that is not a lack of space stops the join of refused words', async (t) => {
   const { store, served } = await openDevice(t);
   await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
-  t.mock.method(IDBObjectStore.prototype, 'put', () => {
-    throw new DOMException('The database is damaged.', 'UnknownError');
-  });
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- the call below gives it its store.
+  const put = IDBObjectStore.prototype.put;
+  let isFirst = true;
+  t.mock.method(
+    IDBObjectStore.prototype,
+    'put',
+    function (this: IDBObjectStore, row: unknown, key?: IDBValidKey) {
+      if (isFirst && this.name === 'documents') {
+        isFirst = false;
+        throw new DOMException('The database is damaged.', 'UnknownError');
+      }
+      return put.call(this, row, key);
+    },
+  );
   await assert.rejects(
     store.moveFiles(...place, [{ fileId: 'note', toPath: 'List.md' }]),
   );
+  assert.equal(isFirst, false);
 });
+
+/** A full download that does not have the note. */
+async function downloadWithout(store: LocalStore): Promise<void> {
+  const cursor = await store.readCursor(...place);
+  await store.stageSnapshot(...place, 'token', [], '9', cursor, 'tab', [], 2);
+  await store.activateSnapshot('token');
+}
 
 /** A draft with the text of one tab and the refused words of another one. */
 async function openTwoTabs(t: TestContext) {
@@ -560,7 +579,7 @@ async function openTwoTabs(t: TestContext) {
   const { store, served } = device;
   await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
   const other = edited(served, 'Map. Tent.');
-  await store.mergeNoteWork(...note, 1, other);
+  await store.mergeNoteWork(...note, 1, other, true);
   await store.saveDraft(written(other, 5));
   return device;
 }
@@ -589,13 +608,29 @@ await test('a permanent deletion keeps the refused words of each tab', async (t)
   assert.equal(kept?.text, 'Map. Tent. Stove.');
 });
 
-await test('a full download without the note keeps the refused words in it', async (t) => {
+await test('a full download without the note keeps the refused words of each tab', async (t) => {
   const { store } = await openTwoTabs(t);
-  const cursor = await store.readCursor(...place);
-  await store.stageSnapshot(...place, 'token', [], '9', cursor, 'tab', [], 2);
-  await store.activateSnapshot('token');
-  assert.equal(await storedText(store), 'Map. Tent. Stove.');
+  await downloadWithout(store);
+  const [kept] = await store.recover(...place);
+  assert.equal(kept?.text, 'Map. Tent. Stove.');
+  assert.equal(await storedText(store), 'Map. Tent.');
 });
+
+for (const [name, forget] of [
+  [
+    'a permanent deletion',
+    (store: LocalStore) => store.forgetPurgedFiles(...place, ['note']),
+  ],
+  ['a full download without the note', downloadWithout],
+] as const)
+  await test(`a browser that refuses the document takes ${name}`, async (t) => {
+    const { store, served } = await openDevice(t);
+    await store.saveDraft(refused(edited(served, 'Tent. Stove.'), 2));
+    refuseWrites(t, ['documents']);
+    await forget(store);
+    const [kept] = await store.recover(...place);
+    assert.equal(kept?.text, 'Tent. Stove.');
+  });
 
 for (const [name, text, isAsked] of [
   ['has', 'Tent. Old. Mine.', false],
