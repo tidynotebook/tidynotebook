@@ -33,3 +33,8 @@ export const frameSideClass =
 /** The side panel as a sheet over the lower half of a short screen. */
 export const frameSideSheetClass =
   'fixed inset-x-0 bottom-0 z-40 h-1/2 flex-col overflow-hidden rounded-t-xl border-t border-edge-subtle bg-card shadow-modal';
+
+/** The text of the name of the open note in the header, in view and in edit. */
+export const noteNameFieldText = `px-1 py-1 text-body`;
+
+export const noteNameReadOnlyClassName = `min-w-0 truncate border border-transparent ${noteNameFieldText}`;
