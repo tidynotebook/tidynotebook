@@ -16,9 +16,8 @@ import {
   type DragEvent as ReactDragEvent,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import { planMove, type DragItem, type MoveArea } from '../lib/folder-moves.ts';
-import { waitsForList } from '../lib/tree-actions.ts';
-import { applyMoves } from '../features/folders/apply-moves.ts';
+import type { DragItem, MoveArea } from '../lib/folder-moves.ts';
+import type { TreeDragMoves } from './tree-drag-moves.ts';
 
 /** The media type of one dragged row. It stays inside this application. */
 const dragMediaType = 'application/x-tidynotebook-tree';
@@ -33,7 +32,11 @@ export type TreeDrag = {
   /** The folder under the pointer, where the empty string is the root. */
   readonly over: string | null;
   /** Starts a drag and puts the rows on the data transfer. */
-  readonly begin: (event: ReactDragEvent, items: readonly DragItem[]) => void;
+  readonly begin: (
+    event: ReactDragEvent,
+    items: readonly DragItem[],
+    moves: TreeDragMoves,
+  ) => void;
   /** Ends a drag, whether it dropped or not. */
   readonly end: () => void;
   /** Marks the folder under the pointer, or clears the mark with `null`. */
@@ -75,11 +78,18 @@ export function useTreeDrag({
   const [problem, setProblem] = useState<string | null>(null);
   // The drop reads the row from a ref: `dataTransfer` is not readable while
   // the pointer only moves over a target, so the highlight needs its own copy.
-  const dragged = useRef<readonly DragItem[] | null>(null);
+  const dragged = useRef<{
+    readonly items: readonly DragItem[];
+    readonly moves: TreeDragMoves;
+  } | null>(null);
 
   const begin = useCallback(
-    (event: ReactDragEvent, next: readonly DragItem[]): void => {
-      dragged.current = next;
+    (
+      event: ReactDragEvent,
+      next: readonly DragItem[],
+      moves: TreeDragMoves,
+    ): void => {
+      dragged.current = { items: next, moves };
       setItems(next);
       setProblem(null);
       event.dataTransfer.effectAllowed = 'move';
@@ -97,9 +107,10 @@ export function useTreeDrag({
   const accepts = useCallback(
     (folder: string): boolean => {
       const current = dragged.current;
-      if (current === null || waitsForList('move', current, complete))
-        return false;
-      const outcome = planMove(current, folder, area, emptyFolders);
+      if (current === null) return false;
+      const { items, moves } = current;
+      if (moves.waitsForList('move', items, complete)) return false;
+      const outcome = moves.planMove(items, folder, area, emptyFolders);
       return outcome.plan !== null;
     },
     [area, complete, emptyFolders],
@@ -110,7 +121,8 @@ export function useTreeDrag({
       const current = dragged.current;
       end();
       if (current === null) return;
-      const outcome = planMove(current, folder, area, emptyFolders);
+      const { items, moves } = current;
+      const outcome = moves.planMove(items, folder, area, emptyFolders);
       if (outcome.problem !== null) {
         setProblem(outcome.problem);
         return;
@@ -132,7 +144,7 @@ export function useTreeDrag({
         return;
       }
       void (async (): Promise<void> => {
-        const failure = await applyMoves(
+        const failure = await moves.applyMoves(
           store,
           accountId,
           workspaceId,
