@@ -36,41 +36,7 @@ import {
 } from './control-classes.ts';
 import { DisclosureIcon, SearchIcon } from './icons.tsx';
 
-/**
- * A labeled push button.
- *
- * A button with no children is an icon only button, so it takes the square
- * shape of its size here rather than at every call site. It needs a `label`,
- * which names it for assistive software.
- */
-export function Button({
-  type,
-  variant = 'primary',
-  size = 'default',
-  tone,
-  disabled,
-  onClick,
-  children,
-  label,
-  icon,
-  className: extraClassName,
-  tooltip,
-  buttonRef,
-  ariaControls,
-  ariaExpanded,
-  ariaHasPopup,
-  ariaPressed,
-  tabIndex,
-  full = false,
-  compact = false,
-  optical = false,
-  hideTextOnPhone = false,
-  truncateLabel = false,
-  textEdge,
-  iconSize,
-  ref: nativeRef,
-  ...nativeProps
-}: Omit<
+type ButtonProps = Omit<
   ComponentProps<'button'>,
   | 'onClick'
   | 'children'
@@ -89,6 +55,18 @@ export function Button({
   readonly onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
   readonly children?: ReactNode | undefined;
   readonly label?: string | undefined;
+  /**
+   * What the button does now, such as Saving. The words on the button and its
+   * width do not change, because a button that grows moves its neighbours. The
+   * button is off then, and assistive software reads this name. A button with
+   * `aria-disabled` keeps the focus.
+   */
+  readonly busyText?: string | false | undefined;
+  /**
+   * What the button did, such as Copied. It stands in the place of the words
+   * and does not change the width, so it is about as long as they are.
+   */
+  readonly doneText?: string | false | undefined;
   readonly icon?: ReactNode | undefined;
   readonly className?: string | undefined;
   readonly tooltip?: string | undefined;
@@ -109,9 +87,96 @@ export function Button({
   readonly hideTextOnPhone?: boolean;
   readonly truncateLabel?: boolean;
   readonly textEdge?: 'start' | 'end' | undefined;
-}): ReactNode {
+};
+
+function ButtonContent({
+  size,
+  icon,
+  iconSize,
+  doneText,
+  hideTextOnPhone,
+  truncateLabel,
+  children,
+}: ButtonProps): ReactNode {
+  if (size === 'field') return <FieldValue icon={icon}>{children}</FieldValue>;
+  const labelClassName =
+    [
+      hideTextOnPhone && 'max-md:hidden',
+      doneText && 'relative',
+      (truncateLabel || size === 'property') && 'truncate',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  return (
+    <>
+      {icon !== undefined ? (
+        <span
+          className={buttonIconClassName(size, iconSize)}
+          aria-hidden="true"
+        >
+          {icon}
+        </span>
+      ) : null}
+      {children !== undefined && children !== null ? (
+        <span className={labelClassName}>
+          {doneText ? (
+            <>
+              <span className="invisible">{children}</span>
+              <span
+                className={`absolute inset-0 flex ${icon === undefined ? 'justify-center' : ''}`}
+              >
+                {doneText}
+              </span>
+            </>
+          ) : (
+            children
+          )}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A labeled push button.
+ *
+ * A button with no children is an icon only button, so it takes the square
+ * shape of its size here rather than at every call site. It needs a `label`,
+ * which names it for assistive software.
+ */
+export function Button({
+  type,
+  variant = 'primary',
+  size = 'default',
+  tone,
+  disabled,
+  onClick,
+  children,
+  label,
+  busyText,
+  doneText,
+  icon,
+  className: extraClassName,
+  tooltip,
+  buttonRef,
+  ariaControls,
+  ariaExpanded,
+  ariaHasPopup,
+  ariaPressed,
+  tabIndex,
+  full = false,
+  compact = false,
+  optical = false,
+  hideTextOnPhone = false,
+  truncateLabel = false,
+  textEdge,
+  iconSize,
+  ref: nativeRef,
+  ...nativeProps
+}: ButtonProps): ReactNode {
   const settingsRow = useSettingsRowActions();
   const hasChildren = children !== undefined && children !== null;
+  const isBusy = Boolean(busyText) && nativeProps['aria-disabled'] !== true;
   const classes = buttonClassName({
     variant,
     settingsRow,
@@ -124,31 +189,18 @@ export function Button({
     className: extraClassName,
   });
 
-  const labelClassName =
-    [
-      hideTextOnPhone && 'max-md:hidden',
-      (truncateLabel || size === 'property') && 'truncate',
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined;
-  const content =
-    size === 'field' ? (
-      <FieldValue icon={icon}>{children}</FieldValue>
-    ) : (
-      <>
-        {icon !== undefined ? (
-          <span
-            className={buttonIconClassName(size, iconSize)}
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-        ) : null}
-        {hasChildren ? (
-          <span className={labelClassName}>{children}</span>
-        ) : null}
-      </>
-    );
+  const content = (
+    <ButtonContent
+      size={size}
+      icon={icon}
+      iconSize={iconSize}
+      doneText={doneText}
+      hideTextOnPhone={hideTextOnPhone}
+      truncateLabel={truncateLabel}
+    >
+      {children}
+    </ButtonContent>
+  );
 
   const button = (
     <button
@@ -161,9 +213,10 @@ export function Button({
       }
       type={type ?? 'button'}
       className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
-      disabled={disabled ?? false}
+      disabled={disabled || isBusy}
       onClick={onClick}
-      aria-label={label}
+      aria-label={busyText || label}
+      data-busy={busyText ? '' : undefined}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}

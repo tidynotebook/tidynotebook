@@ -69,6 +69,7 @@ export function NotificationSettings() {
   const service = serviceForm && notificationService(serviceForm.kind);
   const addButton = useRef<HTMLButtonElement>(null);
   const currentId = account && deviceChannelId(account.accountId);
+  const canSubscribe = key && pushSupported() && !notificationsBlocked();
   const showName = account?.preferences.tasks?.showTaskName;
   // The browser permission can change in its settings while the tab is away.
   const [, readPermission] = useReducer((count: number) => count + 1, 0);
@@ -312,13 +313,8 @@ export function NotificationSettings() {
                 control={
                   <Button
                     variant="secondary"
-                    disabled={
-                      busy ||
-                      !key ||
-                      !pushSupported() ||
-                      notificationsBlocked() ||
-                      !!currentId
-                    }
+                    disabled={busy || !canSubscribe || !!currentId}
+                    doneText={!!currentId && 'Added'}
                     onClick={() =>
                       void act(async () => {
                         await subscribe();
@@ -326,7 +322,7 @@ export function NotificationSettings() {
                       })
                     }
                   >
-                    {currentId ? 'Added' : 'Add this browser'}
+                    Add this browser
                   </Button>
                 }
               />

@@ -48,8 +48,13 @@ export function SettingEditRow({
         >
           Cancel
         </Button>
-        <Button size="compact" type="submit" disabled={busy || disabled}>
-          {busy ? 'Saving' : 'Save'}
+        <Button
+          size="compact"
+          type="submit"
+          disabled={disabled}
+          busyText={busy && 'Saving'}
+        >
+          Save
         </Button>
       </Inline>
     </Form>

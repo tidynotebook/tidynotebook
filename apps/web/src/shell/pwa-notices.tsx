@@ -263,10 +263,10 @@ export function UpdateNoticeView({
         <Button
           variant="primary"
           size="compact"
-          disabled={busy}
           onClick={install}
+          busyText={busy && 'Updating'}
         >
-          {busy ? 'Updating' : 'Update now'}
+          Update now
         </Button>
       </Notice>
       {toast}

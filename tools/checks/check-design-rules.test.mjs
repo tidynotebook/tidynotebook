@@ -834,6 +834,43 @@ await test('a control hidden from assistive software fails', () => {
   );
 });
 
+await test('a button whose words change while it works or is done fails', () => {
+  const breaks = (/** @type {string} */ source) =>
+    rulesOf(source).includes('changing-button');
+  assert.ok(breaks("<Button>{busy ? 'Saving' : 'Save'}</Button>"));
+  assert.ok(breaks("<Button>{copied ? 'Copied' : 'Copy link'}</Button>"));
+  assert.ok(
+    breaks(
+      "<Button>{busy ? (first ? 'Creating' : 'Saving') : 'Save'}</Button>",
+    ),
+  );
+  for (const words of [
+    "'Saved' : 'Save'",
+    "'Added' : 'Add this browser'",
+    "'Sent' : 'Send'",
+    "'Adding' : 'Add'",
+    "'Opening Google' : 'Continue'",
+  ])
+    assert.ok(breaks(`<Button>{done ? ${words}}</Button>`), words);
+  for (const words of [
+    "'Bring back' : 'Restore'",
+    "'Meeting notes' : 'Notes'",
+    "'Nothing' : 'Everything'",
+    "'Bring back' : 'Bring here'",
+  ])
+    assert.ok(!breaks(`<Button>{open ? ${words}}</Button>`), words);
+  assert.ok(!breaks("<Button busyText={busy && 'Saving'}>Save</Button>"));
+  assert.ok(!breaks("<Button>{failed ? 'Try again' : 'Load more'}</Button>"));
+  assert.ok(!breaks("<p>{busy ? 'Saving' : 'Saved'}</p>"));
+});
+
+await test('the disabled colours of the interface also dim a busy button', () => {
+  assert.match(
+    readFileSync(join(root, 'packages/ui/src/theme.css'), 'utf8'),
+    /^@custom-variant disabled \(&:is\(:disabled, \[data-busy\]\)\);$/m,
+  );
+});
+
 /** @param {string} source @returns {string[]} */
 const documentRulesOf = (source) =>
   scanDocument('apps/web/src/frame.html', source, tokens).map(
