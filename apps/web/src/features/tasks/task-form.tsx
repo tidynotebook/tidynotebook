@@ -146,17 +146,6 @@ export function TaskForm({
       aria-label={task ? 'Edit task' : 'New task'}
       {...form}
       className={`${styles.card} ${task ? styles.edit : styles.add}`}
-      onFocus={({ currentTarget, target }) => {
-        if (
-          target instanceof HTMLTextAreaElement &&
-          currentTarget.contains(target)
-        )
-          currentTarget.setAttribute('data-text-focus', '');
-      }}
-      onBlur={({ currentTarget, target }) => {
-        if (target instanceof HTMLTextAreaElement)
-          currentTarget.removeAttribute('data-text-focus');
-      }}
     >
       <div className={`${styles.words} ${task ? styles.editWords : ''}`}>
         <span className={styles.check}>
@@ -174,7 +163,7 @@ export function TaskForm({
         <div className={styles.fields}>
           {name}
           {showsDescription && (
-            <div className={styles.description}>
+            <div className={task && styles.description}>
               <DescriptionField {...description} />
             </div>
           )}
@@ -185,19 +174,24 @@ export function TaskForm({
             <span className="size-5" />
           </span>
         )}
-        <span className={`${styles.rowEnd} ${taskRowActionsClassName()}`}>
-          <span className="size-compact-control coarse:size-touch-target" />
-        </span>
+        {task && (
+          <span className={`${styles.rowEnd} ${taskRowActionsClassName()}`}>
+            <span className="size-compact-control coarse:size-touch-target" />
+          </span>
+        )}
       </div>
       <div ref={messagesRef} className={styles.messages}>
         {messages}
       </div>
       <div className={styles.foot}>
-        <div inert={isStill} className={styles.facts}>
+        <div
+          inert={isStill}
+          className={`${styles.facts} ${task ? styles.factsOfRow : ''} ${isOfOther ? styles.factsOfOther : ''}`}
+        >
           <div
             role="group"
             aria-label="Task options"
-            className={`${styles.factList} ${isOfOther ? styles.factListOfOther : ''}`}
+            className={styles.factList}
           >
             <Details controls={controls} edited={edited} />
           </div>
@@ -208,7 +202,7 @@ export function TaskForm({
               <Button
                 variant="ghost"
                 size="property"
-                className={`${taskControlClassName} text-strong!`}
+                className={`${taskControlClassName} text-muted!`}
                 onClick={() => {
                   flushSync(() => showDescription(true));
                   description.field.current?.focus();
@@ -221,7 +215,7 @@ export function TaskForm({
               <Button
                 variant="ghost"
                 size="property"
-                className={`${taskControlClassName} text-strong!`}
+                className={`${taskControlClassName} text-muted!`}
                 icon={
                   <PanelLeftIcon
                     className={taskDetailIconClassName + ' rotate-180'}

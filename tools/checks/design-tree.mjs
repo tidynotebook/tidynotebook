@@ -71,6 +71,7 @@ export const repositoryTree = {
       '-me-touch-icon-button-edge',
       '-mx-hairline',
       '-me-hairline',
+      'ps-control-surface',
       '-my-touch-row',
     ],
     'packages/ui/src/static.ts': ['ps-note-indent'],

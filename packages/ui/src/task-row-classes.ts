@@ -7,7 +7,7 @@ import { menuSurfaceClassName } from './control-classes.ts';
  * hold the padding of the row, so the box takes it too.
  */
 export const taskFormClassNames = {
-  card: 'relative -mx-3 px-3 pb-3 data-text-focus:outline-edge-line',
+  card: 'relative -mx-3 px-3 pb-3 outline-edge-line!',
   /** The form in the place of a row, which holds the list spacing. */
   edit: '-my-1 pt-1',
   add: 'pt-3 coarse:pt-1',
@@ -28,18 +28,19 @@ export const taskFormClassNames = {
    * change the height of the form there.
    */
   foot: '-mt-0.5 flex flex-wrap items-end gap-x-1 md:ps-4 coarse:mt-0 max-md:contents',
-  // The room at the end is the one of the controls of a row, so the details
-  // wrap at the same place. On a line with the actions it takes no room.
-  facts: 'max-w-full -me-8 max-md:me-0 max-md:ps-4',
+  facts: 'max-w-full max-md:ps-4',
+  // The room of the controls of a row, so the details wrap at the same place.
+  // On a line with the actions it takes no room.
+  factsOfRow: '-me-8 pe-8 max-md:me-0 coarse:pe-10',
   factList:
-    'flex flex-wrap gap-x-4 gap-y-2 pt-2 pb-1 ps-3 pe-8 text-secondary text-muted max-md:pb-3 coarse:pt-1 coarse:pe-10',
+    'flex flex-wrap gap-x-4 gap-y-2 pt-2 pb-1 ps-3 text-secondary text-muted max-md:pb-3 coarse:pt-1',
   /** The row also has the picture of another person at its end. */
-  factListOfOther: 'pe-16! coarse:pe-20!',
+  factsOfOther: 'pe-16! coarse:pe-20!',
   // The row does not show the last detail, so it can use the room at the end.
   lastFact: 'flex min-w-0 max-md:-me-8',
   // On a phone the actions stay in view below a long description.
   rest: 'flex grow flex-wrap items-center gap-x-1 text-secondary md:ps-3 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-card-raised max-md:pt-1',
-  more: 'flex gap-x-4 empty:hidden',
+  more: 'flex gap-x-4 empty:hidden max-md:ps-control-surface',
   buttons: 'ms-auto shrink-0',
   button:
     'relative h-compact-control! coarse:h-9! coarse:px-3! coarse:before:absolute coarse:before:inset-x-0 coarse:before:-inset-y-1',
@@ -53,7 +54,7 @@ export const taskFormClassNames = {
  * pseudo-elements, so a detail keeps its place when its row becomes a form.
  */
 export const taskControlSurface =
-  'isolate after:absolute after:-inset-x-1.5 after:-inset-y-0.5 after:-z-10 after:rounded-md after:bg-hover/60 row-hover-text hover:after:bg-hover active:after:bg-active aria-expanded:after:bg-active aria-expanded:row-active-text focus-visible:outline-none! focus-visible:after:focus-outline forced-colors:after:outline-1';
+  'isolate after:absolute after:-inset-x-control-surface after:-inset-y-0.5 after:-z-10 after:rounded-md after:bg-hover/60 row-hover-text hover:after:bg-hover active:after:bg-active aria-expanded:after:bg-active aria-expanded:row-active-text focus-visible:outline-none! focus-visible:after:focus-outline forced-colors:after:outline-1';
 
 /** The same detail on the `property` size of a button. */
 export const taskControlClassName = `relative h-auto! max-w-full px-0! bg-transparent! ${taskControlSurface} coarse:before:start-0 coarse:before:-inset-y-3!`;

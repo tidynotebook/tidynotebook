@@ -34,7 +34,7 @@ export function stillControls({
   const person = { assignee, members, accountId };
   const { value } = assigneeWords(person);
   const deadline = due && openDeadline(due, place);
-  const still = (tone = 'text-strong!') =>
+  const still = (tone = 'text-muted!') =>
     ({
       variant: 'ghost',
       size: 'property',

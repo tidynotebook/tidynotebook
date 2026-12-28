@@ -8,7 +8,7 @@ const colors = {
   1: 'text-danger',
   2: 'text-priority-two',
   3: 'text-muted',
-  4: 'text-strong',
+  4: 'text-muted',
 } as const;
 
 /**

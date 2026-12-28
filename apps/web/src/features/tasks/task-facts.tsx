@@ -109,7 +109,10 @@ function PanelMark({
     <button
       type="button"
       aria-label={label + '. Show in the side panel'}
-      className={taskMarkClassName() + (inForm ? ' ' + taskControlSurface : '')}
+      className={
+        taskMarkClassName() +
+        (inForm ? ` ${taskControlSurface} text-muted!` : '')
+      }
       onClick={(event: MouseEvent<HTMLButtonElement>) =>
         open(field, event.currentTarget)
       }

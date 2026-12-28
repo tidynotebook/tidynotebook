@@ -300,6 +300,8 @@
     var(--spacing-touch-target) + 3 * var(--spacing)
   );
   --spacing-menu-row: var(--spacing);
+  /* How far the surface of a detail in the task form goes past its words. */
+  --spacing-control-surface: calc(1.5 * var(--spacing));
   /* Centers the 1 px sheet rule in the 12 px footer inset, an optical position. */
   --spacing-footer-rule: calc(1.5 * var(--spacing));
   /*

@@ -580,7 +580,7 @@ function TaskEditor({
         workspace: !existing && workspaces.length > 0 && (
           <Menu
             trigger="property"
-            triggerClassName={`${taskControlClassName} text-strong!`}
+            triggerClassName={`${taskControlClassName} text-muted!`}
             label={'Workspace, ' + workspaceName}
             icon={<WorkspaceIcon className={taskDetailIconClassName} />}
             items={workspaces.map(({ id, name }) => ({

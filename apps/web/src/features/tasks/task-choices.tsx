@@ -124,7 +124,7 @@ export function AssigneePicker({
         ref={anchor}
         size="property"
         variant="ghost"
-        className={taskControlClassName + ' text-strong!'}
+        className={taskControlClassName + ' text-muted!'}
         label={'Assignee, ' + value}
         icon={<AssigneePicture {...person} />}
         hideTextOnPhone

@@ -61,7 +61,7 @@ export function TaskDeadline(props: Props) {
         className={
           props.row
             ? undefined
-            : `${taskControlClassName} ${deadline?.tone ?? 'text-strong!'}`
+            : `${taskControlClassName} ${deadline?.tone ?? 'text-muted!'}`
         }
         variant="ghost"
         size={props.row ? 'field' : 'property'}
