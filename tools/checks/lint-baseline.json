@@ -396,13 +396,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `LegalDocumentEditor`",
-      "size": 233
+      "size": 232
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
-      "size": 243
+      "size": 241
     },
     {
       "rule": "max-lines-per-function",

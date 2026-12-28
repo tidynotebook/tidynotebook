@@ -1,4 +1,5 @@
 import {
+  FormProblem,
   Form,
   Card,
   Inline,
@@ -16,7 +17,7 @@ import {
   useValidationFocus,
 } from '@tidynotebook/ui';
 
-import { FormResult, ListResult } from './result-notice.tsx';
+import { ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingChoiceRow, SettingActionRow } from './settings-section.tsx';
 /** Administration settings use rows and draft forms in the Settings frame.
@@ -139,14 +140,16 @@ function formOf(mail: MailSettings): MailForm {
 function MailFooter({
   canSave,
   saving,
+  result,
   onCancel,
 }: {
   readonly canSave: boolean;
   readonly saving: boolean;
+  readonly result: Outcome;
   readonly onCancel: () => void;
 }): ReactNode {
   return (
-    <DialogFooter>
+    <DialogFooter problem={<FormProblem {...result} />}>
       <Button variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
@@ -392,10 +395,8 @@ function MailSettingsForm({
           </Card>
         ) : null}
       </DialogBody>
-      <FormResult
-        {...(outcome.message === '' && lostPassword ? passwordLost : outcome)}
-      />
       <MailFooter
+        result={outcome.message === '' && lostPassword ? passwordLost : outcome}
         canSave={!busy && changed}
         saving={working === 'save'}
         onCancel={() => {
@@ -784,8 +785,7 @@ function LegalDocumentEditor({
           ) : null}
         </Card>
       </DialogBody>
-      <FormResult tone="problem" message={failure} />
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={failure} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>

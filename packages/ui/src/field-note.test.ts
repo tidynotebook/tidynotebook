@@ -23,7 +23,7 @@ await test('a field that can fail holds a line for its error', () => {
   for (const props of [{ required: true }, { error: '' }]) {
     const html = field(props);
     assert.match(html, /class="grid [^"]*" data-can-fail=""/);
-    assert.match(html, /<span class="invisible">\u00a0<\/span>/);
+    assert.match(html, /<span class="invisible">The server had a problem\./);
     assert.doesNotMatch(html, /role="alert"/);
   }
 });

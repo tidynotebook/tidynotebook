@@ -28,7 +28,8 @@ export function problemMessage(error: unknown): string {
  * below a field on a phone.
  */
 export function formFailure(error: unknown): string {
-  return problemCode(error) === null && !problemStatus(error)
+  const code = problemCode(error);
+  return code === null || code === 'transport_failed'
     ? 'The server could not be reached. Try again.'
     : problemMessage(error);
 }
