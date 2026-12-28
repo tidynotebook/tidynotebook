@@ -9,7 +9,7 @@ import {
   installationFooterColumns,
   Card,
 } from '@tidynotebook/ui';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import type { LegalDocuments } from '@tidynotebook/api-client';
 
@@ -50,7 +50,7 @@ export function AuthFrame({
     if (followsForm) heading.current?.focus();
   }, [followsForm]);
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (frame.current) return holdFrameTop(frame.current);
   }, []);
   const signIn = footerSignInAddress(useLocation().search);

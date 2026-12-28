@@ -37,16 +37,26 @@ export function AccountFeature({
     GetSetupStatusResponse | 'failed' | null
   >(knownSetupStatus);
   const [attempt, setAttempt] = useState(0);
+  const [reading, setReading] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    // A form that shows from an earlier answer stays, because a person can use
+    // it already and its submit has an error of its own.
     const failed = () => {
-      if (!controller.signal.aborted) setStatus('failed');
+      if (controller.signal.aborted) return;
+      setReading(false);
+      setStatus((shown) => shown ?? 'failed');
     };
     void getSetupStatus({ signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
-        if (data) keepSetupStatus(data);
-        setStatus(data ?? 'failed');
+        if (data === undefined) {
+          failed();
+          return;
+        }
+        keepSetupStatus(data);
+        setReading(false);
+        setStatus(data);
       })
       .catch(failed);
     return () => controller.abort();
@@ -69,8 +79,9 @@ export function AccountFeature({
           />
           <Button
             variant="secondary"
+            disabled={reading}
             onClick={() => {
-              setStatus(null);
+              setReading(true);
               setAttempt((value) => value + 1);
             }}
           >

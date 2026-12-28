@@ -44,3 +44,10 @@ await test('a new size of the window puts the frame in the centre again', () => 
   assert.equal(frame.style.paddingTop, '');
   assert.equal(frame.style.justifyContent, '');
 });
+
+await test('the page keeps the space of a scrollbar while the frame shows', () => {
+  const { stop } = openFrame();
+  assert.equal(document.documentElement.style.scrollbarGutter, 'stable');
+  stop();
+  assert.equal(document.documentElement.style.scrollbarGutter, '');
+});

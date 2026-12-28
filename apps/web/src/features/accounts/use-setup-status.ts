@@ -11,7 +11,12 @@ import {
 /** How far the setup status call got. */
 type SetupStatus =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'unreachable'; readonly message: string }
+  | {
+      readonly kind: 'unreachable';
+      readonly message: string;
+      /** Whether the page asks again now. */
+      readonly reading: boolean;
+    }
   /** True when the owner account of this installation already exists. */
   | {
       readonly kind: 'ready';
@@ -30,13 +35,19 @@ type SetupStatus =
       readonly googleAccountButton: string | null;
     };
 
-/** What the sign-in page offers. It reads again when the connection is back. */
+/**
+ * What the sign-in page offers. It reads again when the connection is back.
+ *
+ * A form that shows from the answer of an earlier page stays when the new read
+ * fails, because a person can use it already and its submit has an error of
+ * its own. While a session still ends, nobody can sign in, so no form shows.
+ */
 export function useSetupStatus(): {
   readonly status: SetupStatus;
   readonly readAgain: () => void;
 } {
   const [status, setStatus] = useState<SetupStatus>(() => {
-    const known = knownSetupStatus();
+    const known = endsAccount() ? null : knownSetupStatus();
     return known === null ? { kind: 'loading' } : { kind: 'ready', ...known };
   });
   const [attempt, setAttempt] = useState(0);
@@ -44,18 +55,25 @@ export function useSetupStatus(): {
 
   useEffect(() => {
     let cancelled = false;
-    if (attempt > 0) setStatus({ kind: 'loading' });
+    if (attempt > 0)
+      setStatus((shown) =>
+        shown.kind === 'unreachable'
+          ? { ...shown, reading: true }
+          : { kind: 'loading' },
+      );
     void readSetupStatus().then((result) => {
       if (cancelled) return;
       if (result.error !== undefined || result.data === undefined) {
-        setStatus({
-          kind: 'unreachable',
-          message: endsAccount()
-            ? 'The server did not end the last session yet, so nobody can sign in here. Check your connection, then try again.'
-            : result.response === undefined
-              ? 'The server could not be reached. Check your connection.'
-              : problemMessage(result.error),
-        });
+        const message = endsAccount()
+          ? 'The server did not end the last session yet, so nobody can sign in here. Check your connection, then try again.'
+          : result.response === undefined
+            ? 'The server could not be reached. Check your connection.'
+            : problemMessage(result.error);
+        setStatus((shown) =>
+          shown.kind === 'ready'
+            ? shown
+            : { kind: 'unreachable', message, reading: false },
+        );
         return;
       }
       keepSetupStatus(result.data);

@@ -25,6 +25,14 @@ export const syncStatusClassNames = {
   line: 'min-w-0 flex-1 text-muted',
 } as const;
 
+/**
+ * The space of a control that the script of another company draws later, so its
+ * arrival moves nothing.
+ */
+export const googleButtonSpaceClassName =
+  'flex min-h-google-button w-full flex-col justify-center';
+export const botCheckSpaceClassName = 'min-h-bot-check w-full';
+
 export const frameSidebarClass = 'w-frame-sidebar';
 
 export const frameSideClass =

@@ -54,6 +54,7 @@ import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { StartupScreen } from '../../shell/startup-screen.ts';
+import { NoAnswer } from './no-answer.tsx';
 import { useSetupStatus } from './use-setup-status.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
@@ -468,10 +469,7 @@ export function LoginPage({
     >
       {oauthQuery === undefined ? <PlainLogin screen={title} /> : null}
       {status.kind === 'unreachable' ? (
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={status.message} />
-          <Button onClick={readAgain}>Try again</Button>
-        </Stack>
+        <NoAnswer failure={status} onTryAgain={readAgain} />
       ) : (
         <>
           <SignInNotices providerFailure={providerFailure} />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signInWithProvider } from '@tidynotebook/api-client';
-import { Notice, Stack } from '@tidynotebook/ui';
+import { googleButtonSpaceClassName, Notice, Stack } from '@tidynotebook/ui';
 import { useSession } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
 import {
@@ -131,7 +131,10 @@ export function GoogleAccountSignIn({
 
   return (
     <Stack gap={3}>
-      <div ref={frame} className="w-full">
+      <div
+        ref={frame}
+        className={usable ? googleButtonSpaceClassName : 'w-full'}
+      >
         {usable ? (
           <div
             ref={container}

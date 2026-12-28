@@ -10,7 +10,6 @@ import {
   Button,
   buttonClassName,
   Checkbox,
-  LoadingState,
   Notice,
   ReadOnlyField,
   TextField,
@@ -57,7 +56,9 @@ import { oauthRequest } from '../../lib/oauth-consent.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { consentTo } from '../../lib/legal.ts';
+import { NoAnswer } from './no-answer.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import { trialOffer } from '../../lib/trial.ts';
 import { AuthFrame } from './accounts.tsx';
 import {
@@ -357,7 +358,12 @@ type VerifyState =
       readonly message: string;
       readonly reason: 'registration_closed' | 'verification_invalid';
     }
-  | { readonly kind: 'unreachable'; readonly message: string }
+  | {
+      readonly kind: 'unreachable';
+      readonly message: string;
+      /** Whether the page asks again now. */
+      readonly reading?: boolean;
+    }
   | {
       readonly kind: 'password';
       readonly token: string;
@@ -399,7 +405,11 @@ export function VerifyPage(): ReactNode {
       return;
     }
     let cancelled = false;
-    setState({ kind: 'loading' });
+    setState((shown) =>
+      shown.kind === 'unreachable'
+        ? { ...shown, reading: true }
+        : { kind: 'loading' },
+    );
     // The terms and the privacy notice come with the setup status, so the
     // form links both and asks for consent when the installation names them.
     void Promise.all([
@@ -435,6 +445,7 @@ export function VerifyPage(): ReactNode {
     };
   }, [location.hash, attempt]);
 
+  if (state.kind === 'loading') return <StartupScreen />;
   const recovery =
     state.kind === 'invalid'
       ? verificationRecoveryOf(state.reason)
@@ -456,9 +467,7 @@ export function VerifyPage(): ReactNode {
               : undefined
       }
     >
-      {state.kind === 'loading' ? (
-        <LoadingState label="Loading link" />
-      ) : state.kind === 'password' ? (
+      {state.kind === 'password' ? (
         <PasswordForm
           token={state.token}
           email={state.email}
@@ -468,16 +477,12 @@ export function VerifyPage(): ReactNode {
           }}
         />
       ) : state.kind === 'unreachable' ? (
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={state.message} />
-          <Button
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Try again
-          </Button>
-        </Stack>
+        <NoAnswer
+          failure={state}
+          onTryAgain={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
       ) : (
         <Stack gap={3} as="div">
           <Link

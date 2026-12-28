@@ -355,7 +355,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 261
+      "size": 258
     },
     {
       "rule": "complexity",
@@ -414,7 +414,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/join-workspace.tsx",
       "match": "function `JoinWorkspacePage`",
-      "size": 198
+      "size": 194
     },
     {
       "rule": "complexity",
