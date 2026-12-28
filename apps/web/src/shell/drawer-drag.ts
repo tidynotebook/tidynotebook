@@ -22,14 +22,13 @@ export function followDrawerDrag(
   let drag: Drag | null = null;
   let x = 0;
   let closing = false;
-  let dismissed = false;
   let suppressClick = false;
   let animations: Animation[] = [];
   const panelTransition = panel.style.transition;
   const scrimTransition = scrim.style.transition;
   const paint = (next: number) => {
     x = next;
-    panel.style.transform = `translateX(${next}px)`;
+    panel.style.translate = `${next}px`;
     scrim.style.opacity = String(
       Math.max(0, 1 + Math.min(0, next) / panel.offsetWidth),
     );
@@ -40,7 +39,7 @@ export function followDrawerDrag(
     for (const a of animations) a.cancel();
     panel.style.transition = 'none';
     scrim.style.transition = 'none';
-    panel.style.transform = '';
+    panel.style.translate = '';
     return shown - panel.getBoundingClientRect().left;
   };
   const settle = (dismiss: boolean) => {
@@ -49,11 +48,9 @@ export function followDrawerDrag(
       opacity = Math.max(0, 1 + Math.min(0, x) / panel.offsetWidth);
     paint(dismiss ? -panel.offsetWidth : 0);
     const finish = () => {
-      if (dismiss) {
-        dismissed = true;
-        close();
-      } else {
-        panel.style.transform = '';
+      if (dismiss) close();
+      else {
+        panel.style.translate = '';
         panel.style.transition = panelTransition;
         scrim.style.opacity = '';
         scrim.style.transition = scrimTransition;
@@ -66,10 +63,7 @@ export function followDrawerDrag(
     const timing = panelMotion(panel);
     animations = [
       panel.animate(
-        [
-          { transform: `translateX(${from}px)` },
-          { transform: panel.style.transform },
-        ],
+        [{ translate: `${from}px` }, { translate: panel.style.translate }],
         timing,
       ),
       scrim.animate([{ opacity }, { opacity: dismiss ? 0 : 1 }], timing),
@@ -134,6 +128,10 @@ export function followDrawerDrag(
           (x < 0 && e.timeStamp - d.time < 100 && d.speed > 0.5)),
     );
   };
+  /** After a long press the finger belongs to the menu that it opened. */
+  const menu = () => {
+    if (!drag?.active) drag = null;
+  };
   const click = (e: MouseEvent) => {
     if (suppressClick && e.detail) {
       e.preventDefault();
@@ -142,25 +140,27 @@ export function followDrawerDrag(
     }
   };
   panel.dataset.drawerReady = '';
-  panel.addEventListener('pointerdown', down);
-  panel.addEventListener('pointermove', move, { passive: false });
-  panel.addEventListener('pointerup', finish);
-  panel.addEventListener('pointercancel', finish);
-  panel.addEventListener('click', click, true);
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  panel.addEventListener('pointerdown', down, { signal });
+  panel.addEventListener('pointermove', move, { passive: false, signal });
+  panel.addEventListener('pointerup', finish, { signal });
+  panel.addEventListener('pointercancel', finish, { signal });
+  panel.addEventListener('contextmenu', menu, { signal });
+  panel.addEventListener('click', click, { capture: true, signal });
   return () => {
-    for (const a of animations) a.cancel();
-    panel.removeEventListener('pointerdown', down);
-    panel.removeEventListener('pointermove', move);
-    panel.removeEventListener('pointerup', finish);
-    panel.removeEventListener('pointercancel', finish);
-    panel.removeEventListener('click', click, true);
-    delete panel.dataset.drawerReady;
-    panel.style.transform = '';
-    if (dismissed) {
-      // The swipe already moved the drawer off screen. Apply the closed
-      // styles before restoring the transition so it does not slide twice.
+    if (panel.style.translate) {
+      // The drawer can close, as on Escape, while a finger or an animation has
+      // it. Its own transition then starts from the place where it is.
+      panel.style.visibility = 'visible';
+      paint(panel.getBoundingClientRect().left);
+      for (const a of animations) a.cancel();
       panel.getBoundingClientRect();
+      panel.style.visibility = '';
     }
+    listeners.abort();
+    delete panel.dataset.drawerReady;
+    panel.style.translate = '';
     panel.style.transition = panelTransition;
     scrim.style.opacity = '';
     scrim.style.transition = scrimTransition;
