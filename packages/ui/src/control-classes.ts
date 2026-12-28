@@ -797,6 +797,10 @@ export function requiredFieldMessage(label: string): string {
   return `Enter the ${label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase())}.`;
 }
 
+/** The label, the box and the text of one field. */
+export const fieldGroupClassName =
+  'ui-field-group flex flex-col gap-2 after-field-line:-mt-1';
+
 /** The label above a field, and the label beside a checkbox. */
 export const fieldLabelClassName = 'block text-label text-strong';
 

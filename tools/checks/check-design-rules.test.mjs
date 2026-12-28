@@ -864,6 +864,20 @@ await test('a button whose words change while it works or is done fails', () => 
   assert.ok(!breaks("<p>{busy ? 'Saving' : 'Saved'}</p>"));
 });
 
+await test('a problem that moves the buttons of a dialog fails', () => {
+  const breaks = (/** @type {string} */ body, footer = '<DialogFooter />') =>
+    rulesOf(
+      `<><DialogBody><p>x</p>${body}\n</DialogBody>${footer}</>`,
+    ).includes('dialog-problem');
+  const notice = '<Notice tone="problem" message={text} />';
+  assert.ok(breaks(`{text === '' ? null : ${notice}}`));
+  assert.ok(breaks(`{text && (${notice})}`));
+  assert.ok(!breaks(notice));
+  assert.ok(!breaks(`{text && ${notice}}`, ''));
+  assert.ok(!breaks(`{text && ${notice}}<p>y</p>`));
+  assert.ok(!breaks('{text && <Notice message={text} />}'));
+});
+
 await test('the disabled colours of the interface also dim a busy button', () => {
   assert.match(
     readFileSync(join(root, 'packages/ui/src/theme.css'), 'utf8'),

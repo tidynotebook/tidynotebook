@@ -511,7 +511,7 @@ export function DialogBody({
         data-form-column=""
         className={
           sectionForm
-            ? 'flex w-full flex-col gap-6 fine:max-w-lg'
+            ? 'flex w-full flex-col gap-12 fine:max-w-lg'
             : 'flex w-full flex-col gap-3 fine:max-w-lg'
         }
       >
@@ -541,8 +541,15 @@ export function DialogFooter({
   column,
   preserveSecondary = false,
   fullSecondary = false,
+  problem,
 }: {
   readonly children: ReactNode;
+  /**
+   * The `FormProblem` of the dialog. It stands below the buttons of a panel,
+   * which grows down, and above the button of a phone sheet, which grows up,
+   * so the buttons keep their place.
+   */
+  readonly problem?: ReactNode;
   readonly preserveSecondary?: boolean;
   /** On a phone, each other action is as wide as the main one. */
   readonly fullSecondary?: boolean;
@@ -601,6 +608,7 @@ export function DialogFooter({
           data-phone-sheet-footer=""
           className="ui-dialog-footer bg-card before:top-footer-rule"
         >
+          {problem}
           {extra.length === 0 ? null : (
             <Inline gap={2} justify="end" wrap>
               {fullSecondary
@@ -623,6 +631,7 @@ export function DialogFooter({
       scroll="none"
       edge="top"
       pad={!ownsInset && settings ? 6 : 0}
+      gap={3}
       data-dialog-footer=""
       className="ui-dialog-footer"
     >
@@ -640,6 +649,7 @@ export function DialogFooter({
       >
         {children}
       </Inline>
+      {problem}
     </Region>
   );
 }

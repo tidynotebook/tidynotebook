@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   createNotificationChannel,
   updateNotificationChannel,
@@ -15,14 +15,12 @@ import {
   DialogBody,
   DialogFooter,
   Form,
-  Stack,
   Switch,
   TextField,
-  Notice,
   useValidationFocus,
 } from '@tidynotebook/ui';
 import { problemCode } from '../../lib/problem-text.ts';
-import { HostedPlanUpgrade } from './hosted-plan-action.tsx';
+import { PlanProblem } from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { serviceTestSent } from './service-test-sent.ts';
@@ -232,7 +230,7 @@ export function ServiceChannelSettings({
             id="service-channel-name"
             label="Name"
             value={name}
-            error={invalid?.field === 'name' ? invalid.message : undefined}
+            error={invalid?.field === 'name' ? invalid.message : ''}
             onChange={(value) => {
               if (invalid?.field === 'name') setInvalid(null);
               setName(value);
@@ -247,7 +245,7 @@ export function ServiceChannelSettings({
               channel &&
               (field.destination || !destinationChanged);
             return (
-              <Stack gap={2} key={field.key}>
+              <Fragment key={field.key}>
                 <TextField
                   id={service.kind + '-' + field.key}
                   label={field.label}
@@ -258,9 +256,7 @@ export function ServiceChannelSettings({
                       ? 'Leave this empty to keep the saved value.'
                       : field.help
                   }
-                  error={
-                    invalid?.field === field.key ? invalid.message : undefined
-                  }
+                  error={invalid?.field === field.key ? invalid.message : ''}
                   inputType={field.secret ? 'password' : 'text'}
                   autoComplete={field.secret ? 'new-password' : undefined}
                   placeholder={field.optional ? 'Optional' : undefined}
@@ -276,7 +272,7 @@ export function ServiceChannelSettings({
                     }
                   />
                 )}
-              </Stack>
+              </Fragment>
             );
           })}
           <Switch
@@ -294,14 +290,15 @@ export function ServiceChannelSettings({
             <p className="text-secondary text-muted">{service.notice}</p>
           )}
           {phone && testButton}
-          {problem && (
-            <Notice tone="problem" message={problem}>
-              {planLimit ? <HostedPlanUpgrade /> : null}
-            </Notice>
-          )}
-          {result && <p role="status">{result}</p>}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter
+          problem={
+            <>
+              <PlanProblem message={problem} upgrade={planLimit} />
+              {result && <p role="status">{result}</p>}
+            </>
+          }
+        >
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>

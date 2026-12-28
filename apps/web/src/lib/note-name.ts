@@ -93,11 +93,10 @@ export function noteNameProblem(name: string): string | null {
   const cleaned = cleanNoteName(name);
   if (cleaned === '') return 'Type a note name.';
   if (!cleaned.isWellFormed())
-    return 'This note name has a character that cannot be stored. Remove it.';
+    return 'Remove the character that cannot be stored.';
   if (cleaned.includes('\\'))
     return 'A note name cannot contain a backslash. Use a slash for a folder.';
-  if (forbiddenCharacter.test(cleaned))
-    return 'A note name cannot contain a hidden or a control character.';
+  if (forbiddenCharacter.test(cleaned)) return 'Remove the hidden character.';
   if (cleaned.startsWith('/')) return 'A note name cannot start with a slash.';
   const segments = cleaned.split('/');
   if (segments.includes(''))
@@ -123,10 +122,9 @@ export function noteBaseNameProblem(name: string): string | null {
   const cleaned = cleanNoteBaseName(name);
   if (cleaned === '') return 'Type a note name.';
   if (!cleaned.isWellFormed())
-    return 'This note name has a character that cannot be stored. Remove it.';
+    return 'Remove the character that cannot be stored.';
   if (cleaned.includes('\\')) return 'A note name cannot contain a backslash.';
-  if (forbiddenCharacter.test(cleaned))
-    return 'A note name cannot contain a hidden or a control character.';
+  if (forbiddenCharacter.test(cleaned)) return 'Remove the hidden character.';
   if (cleaned.includes('/'))
     return 'A note name cannot contain a slash. Use Move to folder.';
   if (cleaned === '.' || cleaned === '..')

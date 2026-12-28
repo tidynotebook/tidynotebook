@@ -279,10 +279,11 @@ function MailSettingsForm({
         ) : null}
         <Stack as="section" aria-labelledby="mail-connection" gap={3}>
           <SectionHeading id="mail-connection" label="Connection" />
-          <Inline gap={3} align="start" className="w-full" data-field-pair="">
+          <Inline gap={3} align="start" className="w-full" data-field-set="">
             <div className="min-w-0 flex-1">
               <TextField
                 id="mail-host"
+                longestError="Enter only the server name."
                 label="Server"
                 error={fieldErrors.host}
                 value={form.host}
@@ -297,6 +298,7 @@ function MailSettingsForm({
             <div className="w-28 shrink-0" data-short-field="">
               <TextField
                 id="mail-port"
+                longestError="Use 1 to 65535."
                 label="Port"
                 value={form.port}
                 required
@@ -330,7 +332,7 @@ function MailSettingsForm({
               <TextField
                 id="mail-username"
                 label="User name"
-                describedBy="mail-signin-hint"
+                describedBy="mail-password-hint"
                 value={form.username}
                 autoComplete="off"
                 onChange={(username) => {
@@ -340,30 +342,27 @@ function MailSettingsForm({
               <TextField
                 id="mail-password"
                 label="Password"
-                describedBy="mail-signin-hint"
+                hint={
+                  keepsPassword
+                    ? 'Leave the password empty to keep the saved one. Leave both fields empty if the server does not need an account.'
+                    : 'Leave both fields empty if the server does not need an account.'
+                }
                 value={form.password}
                 inputType="password"
                 autoComplete="new-password"
-                error={fieldErrors.password}
+                error={fieldErrors.password ?? ''}
                 onChange={(password) => {
                   update({ password });
                 }}
               />
             </Stack>
-            <p
-              id="mail-signin-hint"
-              className="ui-field-help text-secondary text-muted"
-            >
-              {keepsPassword
-                ? 'Leave the password empty to keep the saved one. Leave both fields empty if the server does not need an account.'
-                : 'Leave both fields empty if the server does not need an account.'}
-            </p>
           </Stack>
         </Stack>
         <Stack as="section" aria-labelledby="mail-sending" gap={3}>
           <SectionHeading id="mail-sending" label="Sending" />
           <TextField
             id="mail-sender"
+            longestError="Enter an address the server can send from."
             label="Sender"
             error={fieldErrors.sender}
             value={form.sender}
@@ -729,7 +728,7 @@ function LegalDocumentEditor({
             }}
           />
         ) : (
-          <>
+          <Stack gap={12} data-field-set="">
             <BlankFields
               fields={fields}
               values={values}
@@ -752,7 +751,7 @@ function LegalDocumentEditor({
                 setValues({});
               }}
             />
-          </>
+          </Stack>
         )}
         <TextField
           id="legal-version"

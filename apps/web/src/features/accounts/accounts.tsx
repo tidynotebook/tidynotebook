@@ -13,6 +13,7 @@ import {
   Checkbox,
   DownloadIcon,
   ExternalLinkIcon,
+  FormProblem,
   Notice,
   TextField,
   focusOutline,
@@ -310,6 +311,8 @@ function SignInNotices({
   );
 }
 
+const mismatch = 'This address and password do not match.';
+
 /**
  * First-run setup and email and password sign in.
  *
@@ -410,11 +413,11 @@ export function LoginPage({
         code === 'unauthenticated' ||
         code === 'invalid_request'
       ) {
-        setError(
-          setup
-            ? 'The account could not be created. Check the address and the password.'
-            : 'That address and password do not match an account.',
-        );
+        if (setup)
+          setError(
+            'The account could not be created. Check the address and the password.',
+          );
+        else setFieldError(mismatch);
         return;
       }
       setError(problemMessage(result.error));
@@ -512,6 +515,7 @@ export function LoginPage({
               />
               <TextField
                 id="login-password"
+                longestError={mismatch}
                 label="Password"
                 value={password}
                 inputType={reveal ? 'text' : 'password'}
@@ -551,11 +555,6 @@ export function LoginPage({
                   onChange={setReveal}
                 />
               </Inset>
-              {error === '' ? null : (
-                <div id="login-form-error">
-                  <Notice tone="problem" message={error} />
-                </div>
-              )}
             </Stack>
             <ActionGroup>
               <Button
@@ -567,6 +566,7 @@ export function LoginPage({
                 {setup ? 'Create account' : 'Sign in'}
               </Button>
             </ActionGroup>
+            <FormProblem id="login-form-error" message={error} />
           </Form>
           {!setup && status.googleSignIn ? (
             <GoogleAccountSignIn

@@ -5,8 +5,8 @@ import {
   DialogBody,
   WrapText,
   DialogFooter,
-  Notice,
   TextField,
+  FormProblem,
 } from '@tidynotebook/ui';
 /**
  * The folder dialogs: new folder and move to folder.
@@ -126,7 +126,7 @@ export function NewFolderDialog({
       return;
     }
     if (folders.some((one) => one.toLowerCase() === folder.toLowerCase())) {
-      reject(`A folder named ${folder} already exists.`);
+      reject('This folder exists already.');
       return;
     }
     onClose();
@@ -151,9 +151,10 @@ export function NewFolderDialog({
         <DialogBody>
           <TextField
             id="new-folder-name"
+            longestError="Remove the character that cannot be stored."
             label="Name"
             value={name}
-            error={error ?? undefined}
+            error={error ?? ''}
             autoFocus
             onChange={(value) => {
               nameRef.current = value;
@@ -365,11 +366,8 @@ export function MoveItemsDialog({
             autoFocus
             onSelect={choose}
           />
-          {message === null ? null : (
-            <Notice tone="problem" message={message} />
-          )}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={message ?? ''} />}>
           <Button variant="ghost" type="button" onClick={onClose}>
             Cancel
           </Button>

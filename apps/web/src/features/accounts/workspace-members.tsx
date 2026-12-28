@@ -47,6 +47,7 @@ import {
   type MenuItem,
   SectionAddAction,
   useValidationFocus,
+  FormProblem,
 } from '@tidynotebook/ui';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
@@ -923,9 +924,8 @@ function InvitePeople({
               />
             ))
           )}
-          {problem === '' ? null : <Notice tone="problem" message={problem} />}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={problem} />}>
           {results === null ? (
             <Button variant="secondary" onClick={close}>
               Cancel

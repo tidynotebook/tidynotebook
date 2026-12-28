@@ -47,6 +47,7 @@ import {
   LoadingState,
   Meter,
   MetaFacts,
+  FormProblem,
   Notice,
   rowClassName,
   SignOutIcon,
@@ -437,9 +438,8 @@ function ProfileSettings({
             setProblem('');
           }}
         />
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={problem} />}>
         <Button
           className={phone ? 'w-full' : undefined}
           type="submit"

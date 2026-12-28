@@ -128,22 +128,19 @@ export function mailFormErrors(
     ...(form.host.trim() === ''
       ? { host: 'Enter the mail server name.' }
       : mailHost(form.host) === null
-        ? { host: 'Enter only the server name, such as smtp.example.com.' }
+        ? { host: 'Enter only the server name.' }
         : {}),
-    ...(mailPortOf(form.port) === null
-      ? { port: 'Enter a port from 1 to 65535.' }
-      : {}),
+    ...(mailPortOf(form.port) === null ? { port: 'Use 1 to 65535.' } : {}),
     // A new user name needs its password. A saved one is kept when the field
     // stays empty.
     ...(form.username.trim() !== '' && form.password === '' && !keepsPassword
-      ? { password: 'Enter the password of the user name.' }
+      ? { password: 'Enter the password, or leave both fields empty.' }
       : {}),
     ...(form.sender.trim() === ''
       ? { sender: 'Enter the sender address.' }
       : mailSender(form.sender) === null
         ? {
-            sender:
-              'Enter an email address, or a name and an address, such as Notes <no-reply@example.com>.',
+            sender: 'Enter an address the server can send from.',
           }
         : {}),
   };

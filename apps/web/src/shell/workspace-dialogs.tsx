@@ -8,9 +8,9 @@ import {
   DialogFooter,
   fieldLabelClassName,
   Inline,
-  Notice,
   Stack,
   TextField,
+  FormProblem,
 } from '@tidynotebook/ui';
 import {
   createWorkspace,
@@ -41,7 +41,7 @@ function nameProblem(name: string, taken: readonly string[]): string | null {
   if (name.length > nameLimit)
     return `A workspace name can have up to ${String(nameLimit)} characters.`;
   if (taken.some((one) => one.toLowerCase() === name.toLowerCase()))
-    return `A workspace named ${name} already exists.`;
+    return 'This workspace exists already.';
   return null;
 }
 
@@ -122,7 +122,7 @@ export function NewWorkspaceDialog({
             label="Workspace name"
             hint="The workspace starts empty and keeps its notes apart from every other workspace."
             value={name}
-            error={error ?? undefined}
+            error={error ?? ''}
             autoComplete="off"
             onChange={(value) => {
               setName(value);
@@ -315,13 +315,13 @@ export function EditWorkspaceDialog({
         }}
       >
         <DialogBody>
-          <Stack gap={4}>
+          <Stack gap={3}>
             <TextField
               id="edit-workspace-name"
               label="Workspace name"
               hint="The notes of the workspace do not change."
               value={name}
-              error={error ?? undefined}
+              error={error ?? ''}
               autoComplete="off"
               onChange={(value) => {
                 setName(value);
@@ -334,7 +334,7 @@ export function EditWorkspaceDialog({
               hint={`One or two letters or digits, or one emoji. Leave it empty to use ${monogram}.`}
               placeholder={monogram}
               value={letters}
-              error={lettersError ?? undefined}
+              error={lettersError ?? ''}
               autoComplete="off"
               onChange={(value) => {
                 setLetters(value);
@@ -484,7 +484,7 @@ export function DeleteWorkspaceDialog({
             id="delete-workspace-name"
             label={`Type ${workspace.name} to confirm`}
             value={confirmation}
-            error={error ?? undefined}
+            error={error ?? ''}
             autoComplete="off"
             onChange={(value) => {
               setConfirmation(value);
@@ -534,9 +534,8 @@ export function LeaveWorkspaceDialog({
         <p className="text-body text-strong">
           You will lose access to {workspace.name}.
         </p>
-        {failure === null ? null : <Notice tone="problem" message={failure} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={failure ?? ''} />}>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>

@@ -331,7 +331,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `ProfileSettings`",
-      "size": 195
+      "size": 194
     },
     {
       "rule": "max-lines-per-function",
@@ -349,13 +349,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 37
+      "size": 36
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 257
+      "size": 254
     },
     {
       "rule": "complexity",
@@ -402,7 +402,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
-      "size": 249
+      "size": 248
     },
     {
       "rule": "max-lines-per-function",
@@ -438,7 +438,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/service-channel-settings.tsx",
       "match": "function `ServiceChannelSettings`",
-      "size": 283
+      "size": 282
     },
     {
       "rule": "exhaustive-deps",
@@ -455,7 +455,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 30
+      "size": 29
     },
     {
       "rule": "complexity",
@@ -473,7 +473,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 220
+      "size": 219
     },
     {
       "rule": "max-lines-per-function",
@@ -1055,12 +1055,6 @@
     },
     {
       "rule": "complexity",
-      "file": "packages/ui/src/controls.tsx",
-      "match": "function `TextField`",
-      "size": 28
-    },
-    {
-      "rule": "complexity",
       "file": "packages/ui/src/dialog.tsx",
       "match": "function",
       "size": 39
@@ -1134,7 +1128,7 @@
       "rule": "complexity",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function",
-      "size": 55
+      "size": 54
     },
     {
       "rule": "max-lines-per-function",

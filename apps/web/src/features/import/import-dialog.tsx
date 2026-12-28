@@ -159,7 +159,7 @@ function FolderChoice({
           onChange={(name) => onChoose({ ...choices, name })}
           error={
             isNamed
-              ? undefined
+              ? ''
               : choices.name.trim() === ''
                 ? 'Write a name for the new folder.'
                 : 'Use a different name.'

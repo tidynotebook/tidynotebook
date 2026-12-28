@@ -83,7 +83,7 @@ import {
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { AccountQuestion, RoleDialog } from './account-dialogs.tsx';
-import { ListResult } from './result-notice.tsx';
+import { FormResult, ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { relativeTime } from '../../lib/relative-time.ts';
 import {
@@ -1001,7 +1001,6 @@ function ControlsDialog({
             The limits count every workspace that {accountName(account)} owns.
             An empty limit is no limit.
           </Inset>
-          {failure === '' ? null : <Notice tone="problem" message={failure} />}
           <SelectField
             id="controls-standing"
             label="Access"
@@ -1098,6 +1097,7 @@ function ControlsDialog({
             </AdminGroup>
           </Stack>
         </DialogBody>
+        <FormResult tone="problem" message={failure} />
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
             Cancel

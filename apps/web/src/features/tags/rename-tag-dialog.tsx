@@ -199,7 +199,7 @@ export function RenameTagDialog({
               label="New name"
               hint={`The tag changes in all notes of this workspace. Tags below #${from} move along.`}
               value={text}
-              error={showsProblem ? (problem ?? undefined) : undefined}
+              error={showsProblem ? (problem ?? '') : ''}
               autoComplete="off"
               autoFocus
               onChange={(value) => {

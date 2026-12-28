@@ -10,7 +10,7 @@ import { Stack, Inline, Inset, FieldValue } from './primitives.tsx';
 import { ListRow } from './layout.tsx';
 import { Pill } from './section-heading.tsx';
 import { useSettingsRowActions } from './settings-surface.ts';
-import { WrapText } from './inline-text.tsx';
+import { FieldNote } from './field-note.tsx';
 /**
  * Accessible application controls.
  *
@@ -32,6 +32,7 @@ import {
   type IconSize,
   type ButtonTone,
   type ButtonVariant,
+  fieldGroupClassName,
   fieldLabelClassName,
 } from './control-classes.ts';
 import { DisclosureIcon, SearchIcon } from './icons.tsx';
@@ -295,6 +296,7 @@ export function TextField({
   value,
   onChange,
   error: suppliedError,
+  longestError,
   hint,
   inputType,
   autoComplete,
@@ -311,7 +313,9 @@ export function TextField({
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
+  /** An empty text says that the field can show an error, so it holds a line. */
   readonly error?: string | undefined;
+  readonly longestError?: string | undefined;
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
   readonly inputType?:
@@ -365,7 +369,7 @@ export function TextField({
     />
   );
   return (
-    <div className="ui-field-group flex flex-col gap-2">
+    <div className={fieldGroupClassName}>
       <label
         className={hideLabel ? 'sr-only' : fieldLabelClassName}
         htmlFor={id}
@@ -386,21 +390,13 @@ export function TextField({
         ) : (
           input
         )}
-        {hasHint ? (
-          <p className="m-0 text-secondary text-muted" id={hintId}>
-            <WrapText>{hint}</WrapText>
-          </p>
-        ) : null}
-        {hasError ? (
-          <p
-            className="m-0 text-secondary text-danger"
-            id={errorId}
-            role={hasError ? 'alert' : undefined}
-            aria-hidden={hasError ? undefined : true}
-          >
-            {hasError ? error : null}
-          </p>
-        ) : null}
+        <FieldNote
+          id={id}
+          hint={hint}
+          error={error}
+          canFail={suppliedError !== undefined || required === true}
+          longestError={longestError}
+        />
       </div>
     </div>
   );

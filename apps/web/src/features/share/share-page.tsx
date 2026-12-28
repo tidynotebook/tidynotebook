@@ -132,7 +132,7 @@ function SaveForm({
         label="Name"
         value={name}
         onChange={form.setName}
-        error={form.noteName === null ? 'Type a name.' : undefined}
+        error={form.noteName === null ? 'Type a name.' : ''}
       />
       {images.length > 0 && <ImageStrip files={images} />}
       {draft.first.text === '' && images.length > 0 ? null : (

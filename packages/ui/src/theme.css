@@ -15,6 +15,10 @@
     }
   }
 }
+/* A field of a column where one field can show an error, and the field after it.
+   A fieldset in which no field can show one keeps its own space. */
+@custom-variant field-line (:is(:is(.ui-field-group, [data-field-set]):has([data-can-fail]), :is(.ui-field-group, [data-field-set]):has(~ :is(.ui-field-group, [data-field-set]) [data-can-fail]), :is(.ui-field-group, [data-field-set]):has([data-can-fail]) ~ :is(.ui-field-group, [data-field-set])) &:not(fieldset:not(:has([data-can-fail])) *));
+@custom-variant after-field-line (:is(:is(.ui-field-group, [data-field-set]):has([data-can-fail]), :is(.ui-field-group, [data-field-set]):has(~ :is(.ui-field-group, [data-field-set]) [data-can-fail]), :is(.ui-field-group, [data-field-set]):has([data-can-fail]) ~ :is(.ui-field-group, [data-field-set])) + &);
 /* A busy button that keeps the focus through aria-disabled has the colours of
    a disabled one. */
 @custom-variant disabled (&:is(:disabled, [data-busy]));

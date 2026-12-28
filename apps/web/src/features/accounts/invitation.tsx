@@ -8,6 +8,7 @@ import {
   Button,
   buttonClassName,
   Checkbox,
+  FormProblem,
   Notice,
   ReadOnlyField,
   TextField,
@@ -339,7 +340,6 @@ export function AcceptForm({
               </Inset>
             )}
           </CheckboxStack>
-          {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
           <Button
@@ -350,6 +350,7 @@ export function AcceptForm({
             {workspace ? 'Create account and join' : 'Make account'}
           </Button>
         </ActionGroup>
+        <FormProblem message={error} />
       </Form>
     </>
   );

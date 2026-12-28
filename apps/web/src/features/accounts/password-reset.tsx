@@ -6,6 +6,7 @@ import {
   Button,
   buttonClassName,
   Checkbox,
+  FormProblem,
   Notice,
   TextField,
 } from '@tidynotebook/ui';
@@ -141,7 +142,6 @@ function ForgotPasswordForm({
             autoFocus
             onChange={setEmail}
           />
-          {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
           <Button
@@ -158,6 +158,7 @@ function ForgotPasswordForm({
             Back to sign in
           </Link>
         </ActionGroup>
+        <FormProblem message={error} />
       </Form>
     </AuthFrame>
   );
@@ -319,7 +320,6 @@ export function ResetPasswordPage(): ReactNode {
               onChange={setReveal}
             />
           </Inset>
-          {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
           <Button
@@ -330,6 +330,7 @@ export function ResetPasswordPage(): ReactNode {
             Save password
           </Button>
         </ActionGroup>
+        <FormProblem message={error} />
       </Form>
     </AuthFrame>
   );

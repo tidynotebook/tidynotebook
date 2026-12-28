@@ -10,6 +10,7 @@ import {
   Button,
   buttonClassName,
   Checkbox,
+  FormProblem,
   Notice,
   ReadOnlyField,
   TextField,
@@ -300,9 +301,9 @@ function SignUpForm({
               onToken={setTurnstileToken}
             />
           )}
-          {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <SignUpActions status={status} busy={busy} mailPaused={mailPaused} />
+        <FormProblem message={error} />
       </Form>
     </AuthFrame>
   );
@@ -644,7 +645,6 @@ function PasswordForm({
             </Inset>
           )}
         </CheckboxStack>
-        {error === '' ? null : <Notice tone="problem" message={error} />}
       </Stack>
       <ActionGroup>
         <Button
@@ -655,6 +655,7 @@ function PasswordForm({
           Create account
         </Button>
       </ActionGroup>
+      <FormProblem message={error} />
     </Form>
   );
 }

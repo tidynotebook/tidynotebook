@@ -220,7 +220,7 @@ export default function FolderTreeView({
       return;
     }
     if (all.some((one) => one.toLowerCase() === folder.toLowerCase())) {
-      reject(`A folder named ${folder} already exists.`);
+      reject('This folder exists already.');
       return;
     }
     setNamed((now) => [...now, folder]);
