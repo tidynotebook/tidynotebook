@@ -23,6 +23,17 @@ await test('a busy button with aria-disabled keeps the focus', () => {
   assert.match(html, / data-busy=""/);
 });
 
+await test('a busy button has the dim colours, also while it keeps the focus', () => {
+  const classes = /class="([^"]*)"/.exec(markup({ busyText: 'Saving' }))?.[1];
+  for (const name of [
+    'disabled:text-muted',
+    'disabled:row-hover-text',
+    'forced-colors:data-busy:text-system-gray',
+    'data-busy:cursor-progress',
+  ])
+    assert.ok(classes?.split(' ').includes(name), name);
+});
+
 await test('a button at rest has no trace of the work', () => {
   assert.equal(markup({ busyText: false, doneText: false }), markup({}));
   assert.match(

@@ -426,7 +426,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/notification-settings.tsx",
       "match": "function `NotificationSettings`",
-      "size": 341
+      "size": 337
     },
     {
       "rule": "complexity",

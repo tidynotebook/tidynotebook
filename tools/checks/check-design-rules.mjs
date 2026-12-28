@@ -627,8 +627,12 @@ function lineReader(text) {
   };
 }
 
-/** Words that say what a button does now or did, such as Saving or Copied. */
-const changingWords = /^(?:[A-Z][a-z]+ing\b|Copied\b)/;
+/**
+ * Words that say what a button does now or did, such as Saving or Copied. The
+ * form with -ing leaves out Bring, Nothing and the nouns of a notebook.
+ */
+const changingWords =
+  /^(?!(?:meeting|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^(?:copied|saved|added|sent)$/i;
 
 /**
  * If a condition in the content of a button gives such words.

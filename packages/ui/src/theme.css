@@ -627,6 +627,7 @@
   --color-priority-two: #aa541b;
   --color-system-highlight: Highlight;
   --color-system-highlight-text: HighlightText;
+  --color-system-gray: GrayText;
 }
 
 @theme static {
