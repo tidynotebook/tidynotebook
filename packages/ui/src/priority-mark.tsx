@@ -11,33 +11,41 @@ const colors = {
   4: 'text-muted',
 } as const;
 
-/**
- * The foot of the lowest arrow. The arrows stand on the centre of a capital
- * letter, to a quarter of a pixel, and each one has the same part of a pixel,
- * so a person can count them on a screen with one device pixel for a CSS pixel.
- */
-const lowest = { 1: 11.625, 2: 9.625, 3: 8.625, 4: 0 } as const;
+/** The distance between two arrows. Three of them are as high as a letter. */
+const distance = 3;
 
-/** Three arrows for P1, two for P2 and one for P3. P4 is an empty place. */
+/** One flat line for P4, which has no direction. Else one to three arrows. */
+function linesOf(priority: Priority) {
+  if (priority === 4) return ['M.6 7.5h5.8'];
+  const above = 3 - priority;
+  // The arrows stand on the centre of the capital letters. This part of a
+  // pixel keeps them apart on a screen with one device pixel for a CSS pixel.
+  const foot = 9.125 + (distance * above) / 2;
+  return Array.from(
+    { length: above + 1 },
+    (_, step) => `M1 ${String(foot - distance * step)}l2.5-2.5 2.5 2.5`,
+  );
+}
+
+/** Three arrows for P1, two for P2, one for P3 and a flat line for P4. */
 export function PriorityMark({
   priority,
   builds = false,
 }: {
   readonly priority: Priority;
-  /** Whether the arrows arrive one after the other, for a new priority. */
+  /** Whether the lines arrive one after the other, for a new priority. */
   readonly builds?: boolean;
 }): ReactNode {
-  const count = 4 - priority;
   return (
     <svg
       className={`h-priority-mark w-priority-mark shrink-0 ${colors[priority]}`}
       {...priorityMarkAttributes}
     >
-      {Array.from({ length: count }, (_, step) => (
+      {linesOf(priority).map((line, step) => (
         <path
-          key={step}
+          key={line}
           className={builds ? transitionBuild[step] : undefined}
-          d={`M.75 ${String(lowest[priority] - 3 * step)}l3.75-2 3.75 2`}
+          d={line}
         />
       ))}
     </svg>
@@ -45,7 +53,7 @@ export function PriorityMark({
 }
 
 /**
- * The arrows and the name of a priority. It has the same width for each one,
+ * The mark and the name of a priority. It has the same width for each one,
  * so a change moves nothing beside it.
  */
 export function PriorityLabel({
@@ -57,12 +65,10 @@ export function PriorityLabel({
 }): ReactNode {
   return (
     <span
-      className={`flex w-priority-label shrink-0 items-center gap-1 text-secondary tabular-nums ${colors[priority]} ${priority === 4 ? 'justify-center' : ''}`}
+      className={`flex w-priority-label shrink-0 items-center gap-1 text-secondary tabular-nums ${colors[priority]}`}
     >
-      {priority !== 4 && (
-        <PriorityMark key={priority} priority={priority} builds={builds} />
-      )}
-      P{priority}
+      <PriorityMark key={priority} priority={priority} builds={builds} />P
+      {priority}
     </span>
   );
 }

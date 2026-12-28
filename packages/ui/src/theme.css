@@ -431,9 +431,9 @@
   --height-checkout-frame: 36.25rem;
   /* The mark is beside a word, so it grows with the text. */
   --height-priority-mark: 1rem;
-  --width-priority-mark: 0.5625rem;
-  /* The arrows, 4 px and the name, for each priority. */
-  --width-priority-label: 1.875rem;
+  --width-priority-mark: 0.4375rem;
+  /* The mark, 4 px and the name, for each priority. */
+  --width-priority-label: 1.75rem;
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;
@@ -821,6 +821,8 @@
   --live-extra-lightness: 0.38;
   --live-extra-chroma: 0.1;
   --color-live-ink: #ffffff;
+  /* The letter on a tint of a live colour, in each theme. */
+  --color-live-tint-ink: #000000;
   --color-live-1: #185d9a;
   --color-live-2: #90601b;
   --color-live-3: #7d2946;
@@ -850,6 +852,7 @@
   --live-extra-lightness: 0.82;
   --live-extra-chroma: 0.11;
   --color-live-ink: #141414;
+  --color-live-tint-ink: #ffffff;
   --color-live-1: #7abbfa;
   --color-live-2: #e2a358;
   --color-live-3: #e695ae;

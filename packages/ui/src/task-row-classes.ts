@@ -54,7 +54,7 @@ export const taskFormClassNames = {
  * pseudo-elements, so a detail keeps its place when its row becomes a form.
  */
 export const taskControlSurface =
-  'isolate after:absolute after:-inset-x-control-surface after:-inset-y-0.5 after:-z-10 after:rounded-md after:bg-hover/60 row-hover-text hover:after:bg-hover active:after:bg-active aria-expanded:after:bg-active aria-expanded:row-active-text focus-visible:outline-none! focus-visible:after:focus-outline forced-colors:after:outline-1';
+  'isolate after:absolute after:-inset-x-control-surface after:-inset-y-0.5 after:-z-10 after:rounded-md after:bg-hover/60 row-hover-text hover:after:bg-hover active:after:bg-active aria-expanded:after:bg-active aria-expanded:row-active-text focus-visible:outline-none! focus-visible:after:focus-outline forced-colors:after:outline-1 forced-colors:focus-visible:after:outline-2';
 
 /** The same detail on the `property` size of a button. */
 export const taskControlClassName = `relative h-auto! max-w-full px-0! bg-transparent! ${taskControlSurface} coarse:before:start-0 coarse:before:-inset-y-3!`;
