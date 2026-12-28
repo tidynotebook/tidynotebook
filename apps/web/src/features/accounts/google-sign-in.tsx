@@ -56,8 +56,9 @@ export function GoogleSignIn(start: ProviderSignInStart): ReactNode {
         onClick={() => {
           void open();
         }}
+        busyText={busy && 'Opening Google'}
       >
-        {busy ? 'Opening Google' : 'Continue with Google'}
+        Continue with Google
       </Button>
       {error === '' ? null : <Notice tone="problem" message={error} />}
     </Stack>

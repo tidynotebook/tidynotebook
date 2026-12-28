@@ -103,8 +103,8 @@ const buttonColours: Readonly<
   Record<'button' | 'group', Readonly<Record<ButtonColour, string>>>
 > = {
   button: {
-    primary: `bg-accent-fill text-on-accent hover:bg-accent-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted ${forcedFill}`,
-    danger: `bg-danger-fill text-on-danger hover:bg-danger-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted ${forcedFill}`,
+    primary: `bg-accent-fill text-on-accent hover:bg-accent-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted disabled:row-hover-text ${forcedFill}`,
+    danger: `bg-danger-fill text-on-danger hover:bg-danger-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted disabled:row-hover-text ${forcedFill}`,
     secondary:
       'border border-edge-line bg-card text-strong shadow-raised hover:bg-hover disabled:bg-card disabled:hover:bg-card disabled:text-muted',
     'secondary-danger':
@@ -116,8 +116,8 @@ const buttonColours: Readonly<
       'bg-transparent text-danger hover:bg-danger-surface disabled:bg-transparent disabled:hover:bg-transparent disabled:text-muted',
   },
   group: {
-    primary: `bg-accent-fill text-on-accent group-hover:bg-accent-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted ${forcedFill}`,
-    danger: `bg-danger-fill text-on-danger group-hover:bg-danger-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted ${forcedFill}`,
+    primary: `bg-accent-fill text-on-accent group-hover:bg-accent-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted group-disabled:row-hover-text ${forcedFill}`,
+    danger: `bg-danger-fill text-on-danger group-hover:bg-danger-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted group-disabled:row-hover-text ${forcedFill}`,
     secondary:
       'border border-edge-line bg-card text-strong shadow-raised group-hover:bg-hover group-disabled:bg-card group-disabled:group-hover:bg-card group-disabled:text-muted',
     'secondary-danger':
@@ -245,7 +245,7 @@ export function buttonClassName(
         ? `${textPadding} py-1 coarse:py-touch-row`
         : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target ${property ? propertyTarget : 'coarse:min-w-touch-target'}`;
   return [
-    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start text-left' : 'justify-center'} ${property ? 'min-w-0 max-w-full gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} ${field ? '' : 'whitespace-nowrap'} rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
+    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start text-left' : 'justify-center'} ${property ? 'min-w-0 max-w-full gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} ${field ? '' : 'whitespace-nowrap'} rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed data-busy:cursor-progress forced-colors:data-busy:text-system-gray`,
     variantClass,
     sizeClass,
     'forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:-outline-offset-1 forced-colors:aria-pressed:focus-visible:outline-2 forced-colors:aria-pressed:focus-visible:-outline-offset-2',

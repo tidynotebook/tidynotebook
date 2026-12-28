@@ -355,7 +355,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 258
+      "size": 257
     },
     {
       "rule": "complexity",
@@ -402,7 +402,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
-      "size": 255
+      "size": 249
     },
     {
       "rule": "max-lines-per-function",
@@ -426,7 +426,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/notification-settings.tsx",
       "match": "function `NotificationSettings`",
-      "size": 341
+      "size": 337
     },
     {
       "rule": "complexity",
@@ -578,13 +578,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 876
+      "size": 874
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 515
+      "size": 513
     },
     {
       "rule": "max-lines-per-function",
@@ -596,7 +596,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 190
+      "size": 188
     },
     {
       "rule": "complexity",
@@ -1045,19 +1045,13 @@
       "rule": "complexity",
       "file": "packages/ui/src/controls.tsx",
       "match": "function `Button`",
-      "size": 33
+      "size": 29
     },
     {
       "rule": "complexity",
       "file": "packages/ui/src/controls.tsx",
       "match": "function `TextField`",
       "size": 28
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/ui/src/controls.tsx",
-      "match": "function `Button`",
-      "size": 154
     },
     {
       "rule": "complexity",
@@ -1134,13 +1128,13 @@
       "rule": "complexity",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function",
-      "size": 60
+      "size": 55
     },
     {
       "rule": "max-lines-per-function",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function `scanFile`",
-      "size": 180
+      "size": 158
     },
     {
       "rule": "complexity",

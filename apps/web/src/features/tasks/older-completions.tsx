@@ -66,12 +66,9 @@ export function OlderCompletions({
                 ids: history.more(),
               });
             }}
+            busyText={busy && 'Loading older completions'}
           >
-            {busy
-              ? 'Loading older completions'
-              : failed
-                ? 'Try again'
-                : 'Load older completions'}
+            {failed ? 'Try again' : 'Load older completions'}
           </Button>
         </Stack>
       )}
