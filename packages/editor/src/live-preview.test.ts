@@ -1773,6 +1773,20 @@ await test('an undo, a redo and a remote edit of the typed line make no heading 
     ['undo of a rule', 'Para\n---', { from: 7, to: 8 }, 7, 'undo'],
     ['redo of a list', 'Para\n-', { from: 6, insert: ' ' }, 7, 'redo'],
     ['a remote edit', 'Para\n-', { from: 6, insert: '-' }, 6, undefined],
+    [
+      'remote words at the start',
+      'Para\n-',
+      { from: 5, insert: '-' },
+      7,
+      undefined,
+    ],
+    [
+      'a remote line above',
+      'Para\n-',
+      { from: 5, insert: 'x\n' },
+      8,
+      undefined,
+    ],
   ] as const) {
     const next = typeInto(text, () => undefined).update({
       changes,
@@ -1780,6 +1794,33 @@ await test('an undo, a redo and a remote edit of the typed line make no heading 
       ...(userEvent === undefined ? {} : { userEvent }),
     }).state;
     assert.deepEqual(headingLines(parsedWhole(next)), [], name);
+  }
+});
+
+await test('an undo that removes the typed line keeps the heading above it', () => {
+  for (const userEvent of ['undo', undefined]) {
+    const opened = parsedWhole(
+      EditorState.create({
+        doc: 'Title\n===',
+        selection: { anchor: 9 },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    const typed = opened.update({
+      changes: { from: 9, insert: '\nMore' },
+      selection: { anchor: 14 },
+      userEvent: 'input.type',
+    }).state;
+    const next = typed.update({
+      changes: { from: 9, to: 14 },
+      selection: { anchor: 9 },
+      ...(userEvent === undefined ? {} : { userEvent }),
+    }).state;
+    assert.deepEqual(
+      headingLines(parsedWhole(next)),
+      ['0:cm-np-heading cm-np-h1'],
+      userEvent ?? 'a remote edit',
+    );
   }
 });
 

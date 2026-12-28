@@ -71,8 +71,10 @@ export const typedLine = StateField.define<number | null>({
     const { from } = state.doc.lineAt(state.selection.main.head);
     if (!isTyping(transaction)) {
       if (typed === null || transaction.isUserEvent('input')) return null;
-      const line = state.doc.lineAt(changes.mapPos(typed));
-      return line.from === from ? from : null;
+      // A remote edit can insert words or a whole line at the start of the line.
+      return [-1, 1].some((side) => changes.mapPos(typed, side) === from)
+        ? from
+        : null;
     }
     const before = startState.doc.lineAt(changes.invertedDesc.mapPos(from, 1));
     return typed !== before.from && isUnderline(startState, before)
