@@ -89,9 +89,12 @@ function NameField({
       autoComplete="off"
       spellCheck={false}
       // The field takes the focus as it opens, as the rename asked for it,
-      // with the name selected so typing replaces it.
+      // with the name selected so typing replaces it. The selection goes
+      // backward, so a long name shows its start, as the row does.
       autoFocus
-      onFocus={(event) => event.currentTarget.select()}
+      onFocus={({ currentTarget: field }) =>
+        field.setSelectionRange(0, field.value.length, 'backward')
+      }
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => send({ kind: 'type', value: event.target.value })}
       onBlur={() => send({ kind: 'blur' })}
@@ -233,13 +236,21 @@ function RowName({
         {row.name}
       </span>
     ) : (
-      <NameField
-        renaming={renaming}
-        label={
-          row.kind === 'folder' ? 'Name of the folder' : 'Name of the note'
-        }
-        send={send}
-      />
+      <span className="relative min-w-0 max-w-full flex-1">
+        <span
+          aria-hidden="true"
+          className={`invisible block ${treeNameTextClassName}`}
+        >
+          {row.name}
+        </span>
+        <NameField
+          renaming={renaming}
+          label={
+            row.kind === 'folder' ? 'Name of the folder' : 'Name of the note'
+          }
+          send={send}
+        />
+      </span>
     );
   return (
     <Inline gap={2} className="ui-sidebar-name min-w-0 flex-1">
