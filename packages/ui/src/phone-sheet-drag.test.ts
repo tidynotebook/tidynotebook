@@ -23,7 +23,8 @@ Object.assign(globalThis, {
     getPropertyValue: () => '',
   }),
 });
-Object.assign(page, { matchMedia });
+const visualViewport = Object.assign(document.createElement('i'), { scale: 1 });
+Object.assign(page, { matchMedia, visualViewport });
 
 /** An open sheet of 400 px, with movements that end only when the test says. */
 function openSheet({ leaves = false } = {}) {
@@ -37,12 +38,13 @@ function openSheet({ leaves = false } = {}) {
   let cancelled = 0;
   const ends: (() => void)[] = [];
   const animate = () => {
-    const { promise, resolve } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
     ends.push(resolve);
     return {
       finished: promise,
       cancel: () => {
         cancelled += 1;
+        reject(new DOMException('The animation was cancelled.', 'AbortError'));
       },
     };
   };
@@ -164,4 +166,20 @@ await test('a sheet that leaves the page when it closes does not move again', as
   t.mock.timers.tick(300);
   assert.equal(sheet.closed(), 1);
   assert.equal(sheet.panel.style.transform, '');
+});
+
+await test('a sheet leaves one finger to the browser on a zoomed page', () => {
+  const sheet = openSheet();
+  const handle = sheet.panel.querySelector('p');
+  shown = 0;
+  visualViewport.scale = 2;
+  visualViewport.dispatchEvent(new Event('resize'));
+  assert.equal(handle?.style.touchAction, 'auto');
+  sheet.drag(10, 200).end();
+  assert.equal(sheet.panel.style.transform, 'translateY(0px)');
+  visualViewport.scale = 1;
+  visualViewport.dispatchEvent(new Event('resize'));
+  assert.equal(handle?.style.touchAction, '');
+  sheet.drag(10, 40);
+  assert.equal(sheet.panel.style.transform, 'translateY(40px)');
 });

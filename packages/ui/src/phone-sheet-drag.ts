@@ -1,4 +1,5 @@
 import { panelMotion, shiftOf } from './motion.ts';
+import { isZoomed } from './visible-area.ts';
 
 /**
  * A sheet that is still open this long after it asked to close stays open, such
@@ -35,6 +36,35 @@ function wayTo(panel: HTMLElement): number {
   return m42 < 0 ? m42 * upwardResistance : m42;
 }
 
+/** Shares the gestures of one finger between the browser and the sheet. */
+function touchOf(panel: HTMLElement) {
+  const prior = new Map<HTMLElement, string>();
+  const scrollers = () =>
+    [...panel.querySelectorAll<HTMLElement>('*')].filter(
+      (e) =>
+        e.clientHeight > 0 &&
+        e.clientWidth > 0 &&
+        /auto|scroll/.test(getComputedStyle(e).overflowY),
+    );
+  const atTop = () => scrollers().every((e) => e.scrollTop <= 0);
+  const act = (e: HTMLElement, action: string) => {
+    if (!prior.has(e)) prior.set(e, e.style.touchAction);
+    e.style.touchAction = action;
+  };
+  const share = () => {
+    const zoomed = isZoomed();
+    const free = !typesIn(panel) && atTop();
+    const action = free ? 'pan-x pan-down pinch-zoom' : 'pan-y pinch-zoom';
+    for (const e of scrollers()) act(e, zoomed ? 'auto' : action);
+    for (const e of panel.querySelectorAll<HTMLElement>('[data-sheet-drag]'))
+      act(e, zoomed ? 'auto' : '');
+  };
+  const restore = () => {
+    for (const [e, action] of prior) e.style.touchAction = action;
+  };
+  return { atTop, share, restore };
+}
+
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
 export function followPhoneSheetDrag(
   root: HTMLElement,
@@ -52,24 +82,7 @@ export function followPhoneSheetDrag(
   let y = 0;
   let drag: Drag | null = null;
   const focused = () => typesIn(panel);
-  const scrollers = () =>
-    [...panel.querySelectorAll<HTMLElement>('*')].filter(
-      (e) =>
-        e.clientHeight > 0 &&
-        e.clientWidth > 0 &&
-        /auto|scroll/.test(getComputedStyle(e).overflowY),
-    );
-  const atTop = () => scrollers().every((e) => e.scrollTop <= 0);
-  const prior = new Map<HTMLElement, string>();
-  const scrolling = () => {
-    if (stopped) return;
-    const action =
-      !focused() && atTop() ? 'pan-x pan-down pinch-zoom' : 'pan-y pinch-zoom';
-    for (const e of scrollers()) {
-      if (!prior.has(e)) prior.set(e, e.style.touchAction);
-      e.style.touchAction = action;
-    }
-  };
+  const touch = touchOf(panel);
   const paint = (next: number) => {
     y = next;
     panel.style.transform = `translateY(${next}px)`;
@@ -124,12 +137,16 @@ export function followPhoneSheetDrag(
       !event.isPrimary ||
       event.pointerType === 'mouse' ||
       closing ||
+      isZoomed() ||
       !(event.target instanceof Element)
     )
       return;
     if (event.target.closest('[data-notes-dialog-root]') !== root) return;
     const header = event.target.closest('[data-sheet-drag]') !== null;
-    if (!header && (focused() || !atTop() || event.target.closest(fields)))
+    if (
+      !header &&
+      (focused() || !touch.atTop() || event.target.closest(fields))
+    )
       return;
     drag = {
       id: event.pointerId,
@@ -188,6 +205,9 @@ export function followPhoneSheetDrag(
       suppressClick = false;
     }
   };
+  const scrolling = () => {
+    if (!stopped) touch.share();
+  };
   const focusChanged = () => queueMicrotask(scrolling);
   panel.dataset.sheetReady = '';
   panel.style.transition = 'none';
@@ -201,12 +221,14 @@ export function followPhoneSheetDrag(
   panel.addEventListener('scroll', scrolling, true);
   panel.addEventListener('focusin', focusChanged);
   panel.addEventListener('focusout', focusChanged);
+  window.visualViewport?.addEventListener('resize', scrolling);
   const observer = new MutationObserver(scrolling);
   observer.observe(panel, { childList: true, subtree: true });
   return () => {
     stopped = true;
     cancelAnimations();
     observer.disconnect();
+    window.visualViewport?.removeEventListener('resize', scrolling);
     panel.removeEventListener('pointerdown', down);
     panel.removeEventListener('pointermove', move);
     panel.removeEventListener('pointerup', finish);
@@ -215,7 +237,7 @@ export function followPhoneSheetDrag(
     panel.removeEventListener('scroll', scrolling, true);
     panel.removeEventListener('focusin', focusChanged);
     panel.removeEventListener('focusout', focusChanged);
-    for (const [e, action] of prior) e.style.touchAction = action;
+    touch.restore();
     delete panel.dataset.sheetReady;
     panel.style.transform = '';
     panel.style.transition = '';

@@ -93,3 +93,11 @@ export function followVisibleArea(follow: () => void): () => void {
     visual.removeEventListener('scroll', follow);
   };
 }
+
+/**
+ * Whether a person zoomed in on the page. One finger then moves the view, so no
+ * panel follows it.
+ */
+export function isZoomed(): boolean {
+  return (window.visualViewport?.scale ?? 1) > 1.01;
+}
