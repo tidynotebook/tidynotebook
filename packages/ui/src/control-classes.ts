@@ -581,7 +581,7 @@ export function taskMarkClassName(): string {
  * keep their place.
  */
 export function inlineFieldClassName(): string {
-  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-2 coarse:py-2 rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
+  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-3 coarse:py-3 rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
 }
 
 /**

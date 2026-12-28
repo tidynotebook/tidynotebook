@@ -878,7 +878,7 @@ await test('a field inside a row keeps the letters and the row in place', () => 
   for (const [offset, padding] of [
     ['-left-1', 'px-1'],
     ['-top-0.5', 'py-0.5'],
-    ['coarse:-top-2', 'coarse:py-2'],
+    ['coarse:-top-3', 'coarse:py-3'],
   ] as const) {
     assert.ok(field.includes(offset), offset);
     assert.ok(field.includes(padding), padding);

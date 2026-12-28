@@ -237,7 +237,7 @@ function RowName({
         {row.name}
       </span>
     ) : (
-      <span className="relative min-w-0 max-w-full flex-1">
+      <span className="relative w-full min-w-0 flex-1">
         <span
           aria-hidden="true"
           className={`invisible block ${treeNameTextClassName}`}
