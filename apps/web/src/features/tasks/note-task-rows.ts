@@ -1,6 +1,28 @@
 import type { Task } from '@tidynotebook/core';
 import { sourceNote } from './note-source.ts';
 
+/** How far the read of the tasks of a note got. */
+export function noteTaskAnswer({
+  failed,
+  loading,
+  unreached,
+  canWait,
+}: {
+  readonly failed: boolean;
+  readonly loading: boolean;
+  readonly unreached: boolean;
+  /** Whether the day of the note is not known, and there is time to wait. */
+  readonly canWait: boolean;
+}): {
+  /** Whether nothing more comes soon, so the sections below can show. */
+  readonly isRead: boolean;
+  /** Whether the list can say that the note has no tasks. */
+  readonly isKnown: boolean;
+} {
+  const isRead = failed || (!canWait && (!loading || unreached));
+  return { isRead, isKnown: isRead && !loading };
+}
+
 /** What the side panel of a note lists. */
 export function noteTaskRows(
   tasks: readonly Task[],

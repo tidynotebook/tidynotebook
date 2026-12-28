@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import {
   CollapsibleSection,
   FrameSide,
@@ -24,6 +25,8 @@ import {
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
+import { useHeldSections } from './use-held-sections.ts';
+import { NoteTasksLoading } from '../tasks/note-tasks-loading.tsx';
 import {
   noteOutlineScrollClassName,
   noteSideRegionClassName,
@@ -80,6 +83,9 @@ export function NoteSide({
   const [tasksOpen, setTasksOpen] = useState(true);
   const [backlinksOpen, setBacklinksOpen] = useState(true);
   const { visible = false } = useContext(FrameSideTarget);
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  const { isLate, linksHeld, relatedHeld, showTasks, showLinks } =
+    useHeldSections();
   return (
     <FrameSide>
       <Panel
@@ -102,16 +108,21 @@ export function NoteSide({
             open={tasksOpen}
             onToggle={setTasksOpen}
           >
-            <Suspense fallback={null}>
+            <Suspense fallback={<NoteTasksLoading readOnly={readOnly} />}>
               <NoteTasks
                 store={store}
                 workspaceId={workspaceId}
                 fileId={fileId}
+                isLate={isLate}
+                onRead={showTasks}
               />
             </Suspense>
           </CollapsibleSection>
         </Inset>
-        <Inset as="div" className="max-h-1/3 shrink-0 overflow-y-auto">
+        <Inset
+          as="div"
+          className={`max-h-1/3 shrink-0 overflow-y-auto ${tasksOpen && linksHeld ? 'invisible' : ''}`}
+        >
           <CollapsibleSection
             id="notes-backlinks"
             title="Links to this note"
@@ -127,15 +138,18 @@ export function NoteSide({
                 workspaceId={workspaceId}
                 fileId={fileId}
                 restoring={restoring}
+                onRead={showLinks}
               />
             ) : null}
           </CollapsibleSection>
-          <RelatedPlace
-            store={store}
-            accountId={accountId}
-            workspaceId={workspaceId}
-            fileId={fileId}
-          />
+          <div className={backlinksOpen && relatedHeld ? 'invisible' : ''}>
+            <RelatedPlace
+              store={store}
+              accountId={accountId}
+              workspaceId={workspaceId}
+              fileId={fileId}
+            />
+          </div>
         </Inset>
       </Panel>
     </FrameSide>
