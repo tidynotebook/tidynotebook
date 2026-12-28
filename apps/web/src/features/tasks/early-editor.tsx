@@ -17,7 +17,7 @@ import { isTooLong } from '../../lib/task-limits.ts';
 import { isTaskComing, strandText, takeComingTask } from './coming-task.ts';
 import type { KeptRowDraft } from './row-draft.ts';
 import type { TaskPlace } from './unsaved-tasks.ts';
-import { StillChips, type StillOptions } from './task-chips.tsx';
+import { stillControls, type StillOptions } from './still-controls.tsx';
 import { TaskForm } from './task-form.tsx';
 import { mayTakeFocus } from './task-focus.ts';
 
@@ -162,7 +162,7 @@ type Props = {
   /** What the form of a saved task shows of its row and its side panel. */
   row?: Pick<
     NonNullable<ComponentProps<typeof TaskForm>['edited']>,
-    'moreDetails' | 'showsWorkspace'
+    'moreDetails' | 'workspace'
   >;
   place: TaskPlace;
   /** The first words of the fields. */
@@ -297,7 +297,7 @@ export function EarlyEditor({
         value: description,
         change: setDescription,
       }}
-      chips={<StillChips {...options} />}
+      controls={stillControls(options)}
       isStill
       canSave={!!text.trim()}
       close={() => close(true)}

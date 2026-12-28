@@ -1,17 +1,16 @@
-import { horizontalScrollFadeClassName } from './scroll-fade-classes.ts';
 import { menuSurfaceClassName } from './control-classes.ts';
 
 /**
  * The form of a task, as classes. It has the columns of a task row, and it
- * grows into the gutter of the page by its own padding. So the box, the name
- * and the description keep their place when a form replaces a row. Under touch
- * the text fields hold the padding of the row, so the box takes it too.
+ * grows into the gutter of the page by its own padding. So each word of a row
+ * keeps its place when a form replaces the row. Under touch the text fields
+ * hold the padding of the row, so the box takes it too.
  */
 export const taskFormClassNames = {
-  card: 'relative -mx-3 px-3 pb-2 data-text-focus:outline-edge-line coarse:pt-1',
+  card: 'relative -mx-3 px-3 pb-3 data-text-focus:outline-edge-line',
   /** The form in the place of a row, which holds the list spacing. */
-  edit: '-mt-1 pt-1 coarse:-mb-1',
-  add: 'pt-3',
+  edit: '-my-1 pt-1',
+  add: 'pt-3 coarse:pt-1',
   words: 'flex items-start gap-3',
   editWords: 'pt-list-row coarse:pt-0',
   check:
@@ -19,26 +18,58 @@ export const taskFormClassNames = {
   // Fainter than the box of a task, because a person cannot press it.
   newBox: 'size-4 rounded-sm border border-edge-line',
   fields: 'flex min-w-0 flex-1 flex-col gap-0.5 coarse:gap-0',
-  // On a phone the line stays in view below a long description. Its empty
-  // part lets a press through, so the check keeps its touch area. With a large
-  // text size the buttons go below the options.
-  line: 'pointer-events-none *:pointer-events-auto flex items-center max-stacked:flex-wrap gap-2 ps-4 pt-1 coarse:pt-0 max-md:sticky max-md:bottom-0 max-md:z-10 bg-card-raised',
-  // The touch target goes over the lower padding of the description.
-  lineBelowDescription: 'coarse:-mt-2',
-  strip: `min-w-0 flex-1 max-stacked:basis-full ps-1 ${horizontalScrollFadeClassName('raised-card')}`,
-  chips:
-    'flex h-8 items-center gap-2 overflow-x-auto overscroll-x-contain scroll-px-3 [scrollbar-width:none] *:max-w-none *:shrink-0 coarse:h-touch-target coarse:gap-1',
-  marks: 'flex items-center gap-2 text-secondary text-muted coarse:gap-1',
-  buttons: 'ms-auto flex shrink-0 items-center gap-1',
-  submit:
+  // The description has no button beside it, so it takes that room too.
+  description: '-me-10 coarse:-me-12',
+  // An empty place, so a press goes to the description.
+  rowEnd: 'invisible',
+  /**
+   * The details and the actions share one line. The actions go below when the
+   * details need the room, and always on a phone, so a longer date does not
+   * change the height of the form there.
+   */
+  foot: '-mt-0.5 flex flex-wrap items-end gap-x-1 md:ps-4 coarse:mt-0 max-md:contents',
+  // The room at the end is the one of the controls of a row, so the details
+  // wrap at the same place. On a line with the actions it takes no room.
+  facts: 'max-w-full -me-8 max-md:me-0 max-md:ps-4',
+  factList:
+    'flex flex-wrap gap-x-4 gap-y-2 pt-2 pb-1 ps-3 pe-8 text-secondary text-muted max-md:pb-3 coarse:pt-1 coarse:pe-10',
+  /** The row also has the picture of another person at its end. */
+  factListOfOther: 'pe-16! coarse:pe-20!',
+  // The row does not show the last detail, so it can use the room at the end.
+  lastFact: 'flex min-w-0 max-md:-me-8',
+  // On a phone the actions stay in view below a long description.
+  rest: 'flex grow flex-wrap items-center gap-x-1 text-secondary md:ps-3 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-card-raised max-md:pt-1',
+  more: 'flex gap-x-4 empty:hidden',
+  buttons: 'ms-auto shrink-0',
+  button:
     'relative h-compact-control! coarse:h-9! coarse:px-3! coarse:before:absolute coarse:before:inset-x-0 coarse:before:-inset-y-1',
   // Below the form, so a message moves no row.
   messages: `absolute inset-x-0 top-full z-20 empty:hidden ${menuSurfaceClassName(true)}`,
 } as const;
 
-/** A property of the form of a task, on the `property` size of a button. */
-export const taskChipClassName =
-  'h-6! px-2! hover:row-hover-text outline-1 -outline-offset-1 outline-edge-line focus-visible:focus-outline-inset! coarse:h-8! coarse:before:start-0 coarse:before:-inset-y-2! coarse:before:min-w-0!';
+/**
+ * A detail of a task that a person can change in the form, as classes. It has
+ * the size of the detail in a row, and its surface and its touch target are
+ * pseudo-elements, so a detail keeps its place when its row becomes a form.
+ */
+export const taskControlSurface =
+  'isolate after:absolute after:-inset-x-1.5 after:-inset-y-0.5 after:-z-10 after:rounded-md after:bg-hover/60 row-hover-text hover:after:bg-hover active:after:bg-active aria-expanded:after:bg-active aria-expanded:row-active-text focus-visible:outline-none! focus-visible:after:focus-outline forced-colors:after:outline-1';
+
+/** The same detail on the `property` size of a button. */
+export const taskControlClassName = `relative h-auto! max-w-full px-0! bg-transparent! ${taskControlSurface} coarse:before:start-0 coarse:before:-inset-y-3!`;
+
+/**
+ * The icon of a detail. Its line is 1 px at this size, as the line of a larger
+ * icon, and it stands on the centre of the capital letters.
+ */
+export const taskDetailIconClassName =
+  'size-icon-property shrink-0 -translate-y-px stroke-2';
+
+/** The bell is narrower than the other icons, so its number stands closer. */
+export const taskBellIconClassName = `${taskDetailIconClassName} -me-hairline`;
+
+/** The line of details in a row, at the distance that it has in the form. */
+export const taskFactsClassName = 'pt-1 text-secondary text-muted empty:hidden';
 
 export const taskTitleMatchClasses = {
   mirror:

@@ -26,7 +26,7 @@ export function inlineTextAreaClassName(
     part === 'title'
       ? 'coarse:pt-touch-row coarse:pb-0.5 max-md:scroll-mb-16'
       : part === 'description'
-        ? 'coarse:pb-touch-row max-md:scroll-mb-16'
+        ? 'coarse:pb-0.5 max-md:scroll-mb-16'
         : 'coarse:min-h-touch-target coarse:py-touch-row';
   return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} ${target} placeholder:text-muted ${text}`;
 }

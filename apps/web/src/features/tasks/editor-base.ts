@@ -1,3 +1,4 @@
+import type { Task } from '@tidynotebook/core';
 import type { TaskListModel } from './use-task-list.ts';
 
 /** The person, the device and the zone, or `null` while no store is open. */
@@ -30,3 +31,9 @@ export const selfOf = ({
   name: view.account?.name || view.account?.email || 'Me',
   timeZone: view.zone,
 });
+
+/** The name of the workspace of a task, in the list of all workspaces. */
+export const rowWorkspace = (
+  { scope }: Pick<TaskListModel, 'scope'>,
+  { workspaceId }: Pick<Task, 'workspaceId'>,
+) => (scope.all ? scope.names.get(workspaceId) : undefined);

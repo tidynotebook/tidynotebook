@@ -4,6 +4,7 @@ import { FrameSide, LoadingState, Notice, Page } from '@tidynotebook/ui';
 import { isApplicationLaunch } from '../../lib/daily-note.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { taskKey } from './completion-feedback.ts';
+import { rowWorkspace } from './editor-base.ts';
 import type { TaskRow } from './lists.ts';
 import type { OlderCompletions } from './older-completions.tsx';
 import { TaskGroups } from './task-groups.tsx';
@@ -89,7 +90,7 @@ function ListItem({
       zone={view.zoneOf(task)}
       displayZone={view.zone}
       overdueGroup={overdue}
-      workspace={scope.all ? scope.names.get(task.workspaceId) : undefined}
+      workspace={rowWorkspace(page, task)}
       reportLink={page.reportLink}
     />
   );
@@ -136,15 +137,22 @@ export function TaskListContent({
               : (items) =>
                   void page.changes.moveToToday(items.map(({ task }) => task))
           }
-          editorOf={(row) =>
+          editorOf={(row, group) =>
             !row.completion &&
             editor.edit?.key === taskKey(row.task) &&
             view.store &&
             !commands.readOnly(row.task) ? (
               editor.editors ? (
-                <editor.editors.TaskRowEditor page={page} row={row} />
+                <editor.editors.TaskRowEditor
+                  page={page}
+                  row={row}
+                  overdueGroup={group === 'Overdue'}
+                />
               ) : (
-                <EarlyRowEditor page={page} />
+                <EarlyRowEditor
+                  page={page}
+                  overdueGroup={group === 'Overdue'}
+                />
               )
             ) : null
           }

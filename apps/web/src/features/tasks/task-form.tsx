@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useState,
   type ComponentPropsWithRef,
   type ReactNode,
@@ -9,19 +10,15 @@ import type { Task } from '@tidynotebook/core';
 import {
   Button,
   Card,
-  CloseIcon,
-  IconButton,
-  observeHorizontalScrollEdges,
+  Inline,
   PanelLeftIcon,
-  RowPriority,
-  taskChipClassName,
+  taskControlClassName,
+  taskDetailIconClassName,
   taskFormClassNames,
   taskRowActionsClassName,
   taskRowEndClassName,
 } from '@tidynotebook/ui';
-import { descriptionWords } from '../../lib/task-step-count.ts';
 import { DescriptionField } from './description-field.tsx';
-import { hasTaskFacts } from './has-task-facts.ts';
 import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
 import type { TaskPanelField } from './task-panel-field.ts';
 
@@ -35,30 +32,65 @@ type Edited = {
     | undefined;
   /** Whether the form offers More details: the panel is hidden or a sheet. */
   readonly moreDetails?: boolean | undefined;
-  /** Whether the row shows the workspace of the task. */
-  readonly showsWorkspace?: boolean | undefined;
+  /** The name of the workspace, when the row shows it. */
+  readonly workspace?: string | undefined;
 };
 
-/** The place of the controls at the end of a row, so a name wraps the same. */
-function RowEndSpace({
-  hasPicture,
-  hasLines,
+/** The details of a task that the form can change. */
+export type TaskControls = {
+  readonly date: ReactNode;
+  readonly priority: ReactNode;
+  readonly person: ReactNode;
+  readonly workspace?: ReactNode;
+};
+
+/**
+ * The details of the row in their order, and after them the ones that the row
+ * does not show. The order stays while the form is open, so a choice moves no
+ * other detail.
+ */
+function Details({
+  controls: { date, priority, person, workspace },
+  edited,
 }: {
-  hasPicture: boolean;
-  /** Whether the row has more lines than the name. */
-  hasLines: boolean;
+  controls: TaskControls;
+  edited: Edited | undefined;
 }) {
+  const [start] = useState(edited?.task);
+  if (!edited)
+    return (
+      <>
+        {date}
+        {priority}
+        {person}
+        {workspace}
+      </>
+    );
+  const shown = [
+    start?.priority === 4 ? null : priority,
+    start?.due ? date : null,
+  ];
+  const added = [
+    start?.due ? null : date,
+    start?.priority === 4 ? priority : null,
+    <div key="person" className={taskFormClassNames.lastFact}>
+      {person}
+    </div>,
+  ];
   return (
     <>
-      {hasPicture && (
-        <span className={taskRowEndClassName()}>
-          <span className="size-5" />
-        </span>
+      {shown.map((control, index) => (
+        <Fragment key={index}>{control}</Fragment>
+      ))}
+      {edited.openPanel && (
+        <TaskPanelMarks task={edited.task} open={edited.openPanel} inForm />
       )}
-      <span className={taskRowActionsClassName()}>
-        <span className="size-compact-control coarse:size-touch-target" />
-      </span>
-      <RowPriority isBelow={hasLines} />
+      {edited.workspace && (
+        <span className="min-w-0 truncate">{edited.workspace}</span>
+      )}
+      {added.map((control, index) => (
+        <Fragment key={index}>{control}</Fragment>
+      ))}
     </>
   );
 }
@@ -75,7 +107,7 @@ export function TaskForm({
   description,
   messages,
   messagesRef,
-  chips,
+  controls,
   isStill = false,
   canSave,
   close,
@@ -92,7 +124,7 @@ export function TaskForm({
   };
   messages?: ReactNode;
   messagesRef?: RefObject<HTMLDivElement | null>;
-  chips: ReactNode;
+  controls: TaskControls;
   /** Whether the options take no input now. */
   isStill?: boolean;
   canSave: boolean;
@@ -106,6 +138,7 @@ export function TaskForm({
   if (!showsDescription && description.value !== '') showDescription(true);
   const styles = taskFormClassNames;
   const openPanel = edited?.openPanel;
+  const isOfOther = !!task?.assigneeId && task.assigneeId !== accountId;
   return (
     <Card
       as="form"
@@ -140,79 +173,74 @@ export function TaskForm({
         </span>
         <div className={styles.fields}>
           {name}
-          {showsDescription && <DescriptionField {...description} />}
+          {showsDescription && (
+            <div className={styles.description}>
+              <DescriptionField {...description} />
+            </div>
+          )}
         </div>
-        <RowEndSpace
-          hasPicture={!!task?.assigneeId && task.assigneeId !== accountId}
-          hasLines={
-            !task ||
-            edited.showsWorkspace === true ||
-            descriptionWords(task.description) !== '' ||
-            hasTaskFacts(task)
-          }
-        />
+        {/* The controls at the end of a row, so a name wraps the same. */}
+        {isOfOther && (
+          <span className={`${styles.rowEnd} ${taskRowEndClassName()}`}>
+            <span className="size-5" />
+          </span>
+        )}
+        <span className={`${styles.rowEnd} ${taskRowActionsClassName()}`}>
+          <span className="size-compact-control coarse:size-touch-target" />
+        </span>
       </div>
       <div ref={messagesRef} className={styles.messages}>
         {messages}
       </div>
-      <div
-        className={`${styles.line} ${showsDescription ? styles.lineBelowDescription : ''}`}
-      >
-        <div inert={isStill} className={styles.strip}>
+      <div className={styles.foot}>
+        <div inert={isStill} className={styles.facts}>
           <div
-            ref={observeHorizontalScrollEdges}
             role="group"
             aria-label="Task options"
-            className={styles.chips}
-            onFocus={({ target }) => {
-              // A browser leaves a control that is partly in view where it is.
-              if (target.matches(':focus-visible'))
-                target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            }}
+            className={`${styles.factList} ${isOfOther ? styles.factListOfOther : ''}`}
           >
-            {chips}
-            {task && (
-              <div className={styles.marks}>
-                {!showsDescription && (
-                  <Button
-                    variant="ghost"
-                    size="property"
-                    className={taskChipClassName}
-                    onClick={() => {
-                      flushSync(() => showDescription(true));
-                      description.field.current?.focus();
-                    }}
-                  >
-                    Description
-                  </Button>
-                )}
-                {openPanel && <TaskPanelMarks task={task} open={openPanel} />}
-                {openPanel && edited.moreDetails && (
-                  <Button
-                    variant="ghost"
-                    size="property"
-                    icon={<PanelLeftIcon className="rotate-180" />}
-                    onClick={(event) =>
-                      openPanel(undefined, event.currentTarget)
-                    }
-                  >
-                    More details
-                  </Button>
-                )}
-              </div>
-            )}
+            <Details controls={controls} edited={edited} />
           </div>
         </div>
-        <div className={styles.buttons}>
-          <IconButton
-            glyph={<CloseIcon />}
-            label="Cancel"
-            tooltip="Cancel (Esc)"
-            onClick={close}
-          />
-          <Button type="submit" className={styles.submit} disabled={!canSave}>
-            {task ? 'Save' : 'Add task'}
-          </Button>
+        <div className={styles.rest}>
+          <div className={styles.more}>
+            {!showsDescription && (
+              <Button
+                variant="ghost"
+                size="property"
+                className={`${taskControlClassName} text-strong!`}
+                onClick={() => {
+                  flushSync(() => showDescription(true));
+                  description.field.current?.focus();
+                }}
+              >
+                Description
+              </Button>
+            )}
+            {openPanel && edited.moreDetails && (
+              <Button
+                variant="ghost"
+                size="property"
+                className={`${taskControlClassName} text-strong!`}
+                icon={
+                  <PanelLeftIcon
+                    className={taskDetailIconClassName + ' rotate-180'}
+                  />
+                }
+                onClick={(event) => openPanel(undefined, event.currentTarget)}
+              >
+                More details
+              </Button>
+            )}
+          </div>
+          <Inline gap={2} justify="end" className={styles.buttons}>
+            <Button variant="ghost" className={styles.button} onClick={close}>
+              Cancel
+            </Button>
+            <Button type="submit" className={styles.button} disabled={!canSave}>
+              {task ? 'Save' : 'Add task'}
+            </Button>
+          </Inline>
         </div>
       </div>
     </Card>

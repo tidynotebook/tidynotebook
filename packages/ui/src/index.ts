@@ -111,7 +111,11 @@ export {
   rowClassName,
 } from './control-classes.ts';
 export {
-  taskChipClassName,
+  taskControlClassName,
+  taskControlSurface,
+  taskBellIconClassName,
+  taskDetailIconClassName,
+  taskFactsClassName,
   taskFormClassNames,
   taskTitleMatchClasses,
 } from './task-row-classes.ts';
@@ -420,7 +424,7 @@ export {
   type DensityValue,
 } from './space-classes.ts';
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
-export { PriorityLabel, PriorityMark, RowPriority } from './priority-mark.tsx';
+export { PriorityLabel, PriorityMark } from './priority-mark.tsx';
 export { FieldValue, IconSlot, Rail } from './primitives.tsx';
 export { usePhonePicker } from './use-phone-picker.ts';
 export { listRowClasses, type RowDensity } from './list-row-classes.ts';

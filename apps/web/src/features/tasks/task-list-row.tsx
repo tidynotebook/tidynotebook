@@ -10,7 +10,6 @@ import type { Task, TaskCompletion } from '@tidynotebook/core';
 import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import {
   Inline,
-  RowPriority,
   Stack,
   rowClassName,
   taskRowActionsClassName,
@@ -26,7 +25,6 @@ import {
 import { descriptionWords } from '../../lib/task-step-count.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
-import { hasTaskFacts } from './has-task-facts.ts';
 import { TaskCheck, TaskFacts } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
 import {
@@ -257,7 +255,6 @@ export const TaskListRow = memo(function TaskListRow({
   const editable = !readOnly && !completion && task.state === 'open';
   const key = task.workspaceId + task.id;
   const words = descriptionWords(task.description);
-  const hasFacts = workspace !== undefined || hasTaskFacts(task, completion);
   const presses = useRowPresses(task, actions, { editable, picking, list });
   return (
     <Inline
@@ -314,22 +311,20 @@ export const TaskListRow = memo(function TaskListRow({
         {words && (
           <span className="truncate text-secondary text-muted">{words}</span>
         )}
-        {hasFacts && (
-          <TaskFacts
-            task={task}
-            completion={completion}
-            now={now}
-            zone={zone}
-            displayZone={displayZone}
-            overdueGroup={overdueGroup}
-            workspace={workspace}
-            openPanel={
-              completion
-                ? undefined
-                : (field, opener) => actions.current.panel(task, field, opener)
-            }
-          />
-        )}
+        <TaskFacts
+          task={task}
+          completion={completion}
+          now={now}
+          zone={zone}
+          displayZone={displayZone}
+          overdueGroup={overdueGroup}
+          workspace={workspace}
+          openPanel={
+            completion
+              ? undefined
+              : (field, opener) => actions.current.panel(task, field, opener)
+          }
+        />
       </Stack>
       {task.assigneeId && task.assigneeId !== accountId && (
         <RowAssignee assignee={assignee} />
@@ -356,10 +351,6 @@ export const TaskListRow = memo(function TaskListRow({
           reportLink={reportLink}
         />
       </span>
-      <RowPriority
-        priority={task.priority}
-        isBelow={hasFacts || words !== ''}
-      />
     </Inline>
   );
 });

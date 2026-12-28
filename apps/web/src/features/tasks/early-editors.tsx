@@ -7,9 +7,9 @@ import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
 import { editorsKey } from './editors-load.ts';
 import { EarlyEditor } from './early-editor.tsx';
-import { selfOf } from './editor-base.ts';
+import { rowWorkspace, selfOf } from './editor-base.ts';
 import type { KeptRowDraft } from './row-draft.ts';
-import type { StillOptions } from './task-chips.tsx';
+import type { StillOptions } from './still-controls.tsx';
 import { dayOfList, useEarlyLines } from './use-early-lines.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
@@ -142,7 +142,14 @@ export function AddLine({ page }: { page: TaskListModel }) {
   ) : null;
 }
 
-export function EarlyRowEditor({ page }: { page: TaskListModel }) {
+/** The editor in the place of its row, while the code of the full one loads. */
+export function EarlyRowEditor({
+  page,
+  overdueGroup,
+}: {
+  page: TaskListModel;
+  overdueGroup: boolean;
+}) {
   const { code, editor } = page;
   const side = useContext(FrameSideTarget);
   if (!editor.edit) return null;
@@ -151,10 +158,10 @@ export function EarlyRowEditor({ page }: { page: TaskListModel }) {
     <EarlyEditor
       key={taskKey(task)}
       task={task}
-      options={stillOptions(page, draft, task)}
+      options={{ ...stillOptions(page, draft, task), overdueGroup }}
       row={{
         moreDetails: !side.visible || side.overlay,
-        showsWorkspace: page.scope.all,
+        workspace: rowWorkspace(page, task),
       }}
       place={{ accountId: page.accountId, workspaceId: task.workspaceId }}
       words={lost ? { title: lost.line, description: lost.description } : task}

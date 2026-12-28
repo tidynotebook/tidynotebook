@@ -12,12 +12,12 @@ import {
   TextField,
   ChoiceRow,
   Picker,
-  taskChipClassName,
+  taskControlClassName,
 } from '@tidynotebook/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { TaskAvatar } from './task-avatar.tsx';
 import { assigneeWords, type Assignee } from './assignee-words.ts';
-import { AssigneePicture } from './task-chips.tsx';
+import { AssigneePicture } from './assignee-picture.tsx';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 
@@ -72,12 +72,16 @@ export function PriorityPicker({
   priority: Priority;
   choose: (value: Priority) => void;
 }) {
+  const [first] = useState(priority);
+  const [isChanged, setChanged] = useState(false);
+  if (!isChanged && priority !== first) setChanged(true);
   return (
     <Menu
       label={'Priority, P' + priority}
       tooltip="Priority"
       trigger="property"
-      triggerClassName={taskChipClassName}
+      // The short name is narrower than a finger, so its target is on top.
+      triggerClassName={taskControlClassName + ' z-10'}
       sheetTitle="Priority"
       items={([1, 2, 3, 4] as const).map((p) => ({
         id: String(p),
@@ -87,7 +91,7 @@ export function PriorityPicker({
         onSelect: () => choose(p),
       }))}
     >
-      <PriorityLabel priority={priority} />
+      <PriorityLabel priority={priority} builds={isChanged} />
     </Menu>
   );
 }
@@ -108,7 +112,7 @@ export function AssigneePicker({
   );
   function close() {
     setOpen(false);
-    anchor.current?.focus({ preventScroll: true });
+    anchor.current?.focus();
   }
   function choose(id: string) {
     setAssignee(id);
@@ -120,7 +124,7 @@ export function AssigneePicker({
         ref={anchor}
         size="property"
         variant="ghost"
-        className={taskChipClassName}
+        className={taskControlClassName + ' text-strong!'}
         label={'Assignee, ' + value}
         icon={<AssigneePicture {...person} />}
         hideTextOnPhone
@@ -132,7 +136,7 @@ export function AssigneePicker({
           setOpen(true);
         }}
       >
-        <span className={assignee ? undefined : 'text-muted'}>{value}</span>
+        {value}
       </Button>
       {open && (
         <Picker anchor={anchor} id={id} label="Assignee" onClose={close}>

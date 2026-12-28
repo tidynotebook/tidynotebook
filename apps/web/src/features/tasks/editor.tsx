@@ -29,7 +29,8 @@ import {
   Menu,
   Notice,
   Stack,
-  taskChipClassName,
+  taskControlClassName,
+  taskDetailIconClassName,
   WorkspaceIcon,
 } from '@tidynotebook/ui';
 import { useRowDraft, type KeptRowDraft } from './row-draft.ts';
@@ -88,8 +89,10 @@ type ExistingTask = {
     | undefined;
   /** Whether the editor offers More details: the panel is hidden or a sheet. */
   moreDetails?: boolean;
-  /** Whether the row shows the workspace of the task. */
-  showsWorkspace?: boolean;
+  /** The name of the workspace, when the row shows it. */
+  workspace?: string | undefined;
+  /** Whether the row is below the heading of the overdue tasks. */
+  overdueGroup?: boolean;
   /** Whether the title takes the focus, so a touch opens no keyboard. */
   focusTitle?: boolean;
   /** False once another task, or no task, is selected. */
@@ -474,13 +477,12 @@ function TaskEditor({
   const deadline = (
     <TaskDeadline
       due={due}
-      needsTime={(existing?.task.reminders ?? []).some(
-        (r) => r.kind !== 'absolute',
-      )}
+      reminders={existing?.task.reminders}
       repeat={repeatRule}
       zone={dueZone}
       displayZone={zone}
       now={words.now}
+      overdueGroup={existing?.overdueGroup}
       change={({ due, repeat }) => {
         setFailure('');
         setDate(due?.date ?? '');
@@ -564,39 +566,39 @@ function TaskEditor({
         </>
       }
       isStill={saving}
-      chips={
-        <>
-          {deadline}
-          <PriorityPicker priority={level} choose={choosePriority} />
+      controls={{
+        date: deadline,
+        priority: <PriorityPicker priority={level} choose={choosePriority} />,
+        person: (
           <AssigneePicker
             assignee={person}
             members={people}
             accountId={accountId}
             setAssignee={setAssignee}
           />
-          {!existing && workspaces.length > 0 && (
-            <Menu
-              trigger="property"
-              triggerClassName={taskChipClassName}
-              label={'Workspace, ' + workspaceName}
-              icon={<WorkspaceIcon />}
-              items={workspaces.map(({ id, name }) => ({
-                id,
-                label: name,
-                selected: workspace === id,
-                onSelect: () => {
-                  setWorkspace(id);
-                  setAssignee(null);
-                  lineRanges.clearChoices();
-                  setHideChoices(false);
-                },
-              }))}
-            >
-              {workspaceName}
-            </Menu>
-          )}
-        </>
-      }
+        ),
+        workspace: !existing && workspaces.length > 0 && (
+          <Menu
+            trigger="property"
+            triggerClassName={`${taskControlClassName} text-strong!`}
+            label={'Workspace, ' + workspaceName}
+            icon={<WorkspaceIcon className={taskDetailIconClassName} />}
+            items={workspaces.map(({ id, name }) => ({
+              id,
+              label: name,
+              selected: workspace === id,
+              onSelect: () => {
+                setWorkspace(id);
+                setAssignee(null);
+                lineRanges.clearChoices();
+                setHideChoices(false);
+              },
+            }))}
+          >
+            {workspaceName}
+          </Menu>
+        ),
+      }}
       canSave={canAdd}
       close={() => close(true)}
       onSubmit={(event) => {
@@ -701,7 +703,8 @@ export function TaskInlineEditor({
   addButton,
   openPanel,
   moreDetails,
-  showsWorkspace = false,
+  workspace,
+  overdueGroup,
   focusTitle,
   selected,
   isDone,
@@ -723,7 +726,8 @@ export function TaskInlineEditor({
   moved: (seen: Task, fields: SavedEdit['fields'], label: string) => void;
   openPanel: ExistingTask['openPanel'];
   moreDetails: boolean;
-  showsWorkspace?: boolean;
+  workspace: string | undefined;
+  overdueGroup: boolean;
   focusTitle: boolean;
   selected: boolean;
   isDone: boolean | undefined;
@@ -754,7 +758,8 @@ export function TaskInlineEditor({
         complete: () => complete(closeEditor(true)),
         openPanel,
         moreDetails,
-        showsWorkspace,
+        workspace,
+        overdueGroup,
         focusTitle,
         selected,
         isDone,
