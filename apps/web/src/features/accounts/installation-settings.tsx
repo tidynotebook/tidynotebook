@@ -385,8 +385,12 @@ function MailSettingsForm({
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={busy || !changed}>
-          {working === 'save' ? 'Saving' : 'Save'}
+        <Button
+          type="submit"
+          disabled={busy || !changed}
+          busyText={working === 'save' ? 'Saving' : undefined}
+        >
+          Save
         </Button>
       </DialogFooter>
       {confirming ? (
@@ -781,8 +785,9 @@ function LegalDocumentEditor({
             version === '' ||
             (form.kind === 'text' ? text.trim() === '' : form.url.trim() === '')
           }
+          busyText={busy ? 'Saving' : undefined}
         >
-          {busy ? 'Saving' : 'Done'}
+          Done
         </Button>
       </DialogFooter>
       {confirming ? (

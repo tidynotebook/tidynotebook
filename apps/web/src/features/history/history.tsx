@@ -759,10 +759,9 @@ function HistoryDetail({
                   onClick={() => {
                     void loadMore();
                   }}
+                  busyText={loadingMore ? 'Loading older versions' : undefined}
                 >
-                  {loadingMore
-                    ? 'Loading older versions'
-                    : 'Show older versions'}
+                  Show older versions
                 </Button>
               </div>
             )}

@@ -217,8 +217,9 @@ export function ParkedSaveRow({
               setCopied(ok);
             });
           }}
+          doneText={copied ? 'Copied' : undefined}
         >
-          {copied ? 'Copied' : 'Copy text'}
+          Copy text
         </Button>
         {localDownload ? (
           <Button

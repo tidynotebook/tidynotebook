@@ -337,12 +337,15 @@ export function AcceptForm({
           {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy
-              ? 'Making your account'
-              : workspace === undefined
-                ? 'Make account'
-                : 'Create account and join'}
+          <Button
+            type="submit"
+            disabled={busy}
+            className="w-full"
+            busyText={busy ? 'Making your account' : undefined}
+          >
+            {workspace === undefined
+              ? 'Make account'
+              : 'Create account and join'}
           </Button>
         </ActionGroup>
       </Form>

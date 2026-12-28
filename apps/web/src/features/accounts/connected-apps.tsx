@@ -234,8 +234,9 @@ function RevokeAppDialog({
           onClick={() => {
             void submit();
           }}
+          busyText={busy ? 'Revoking access' : undefined}
         >
-          {busy ? 'Revoking access' : 'Revoke access'}
+          Revoke access
         </Button>
       </DialogFooter>
     </SettingsDialog>

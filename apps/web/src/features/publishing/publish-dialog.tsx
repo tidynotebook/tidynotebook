@@ -179,8 +179,9 @@ function PublishFooter({
         size="compact"
         disabled={busy || !online}
         type="submit"
+        busyText={busy ? 'Publishing' : undefined}
       >
-        {busy ? 'Publishing' : 'Publish'}
+        Publish
       </Button>
     </DialogFooter>
   );
@@ -380,8 +381,9 @@ export function PublishDialog({
               size="compact"
               icon={<CopyIcon />}
               onClick={copy}
+              doneText={copied ? 'Copied' : undefined}
             >
-              {copied ? 'Copied' : 'Copy link'}
+              Copy link
             </Button>
             <Button variant="primary" size="compact" onClick={requestClose}>
               {asking ? 'Close anyway' : 'Done'}

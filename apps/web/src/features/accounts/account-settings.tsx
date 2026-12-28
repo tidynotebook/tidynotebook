@@ -449,8 +449,9 @@ function ProfileSettings({
             profileNameProblem(draft) !== null ||
             draft.trim() === (name ?? '').trim()
           }
+          busyText={busy ? 'Saving' : undefined}
         >
-          {busy ? 'Saving' : phone ? 'Save' : 'Save name'}
+          {phone ? 'Save' : 'Save name'}
         </Button>
         {phone ? null : (
           <Button

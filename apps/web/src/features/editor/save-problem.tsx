@@ -94,8 +94,9 @@ export function SaveProblemControl({
                     )
                     .finally(() => setBusy(false));
                 }}
+                busyText={busy ? 'Saving' : undefined}
               >
-                {busy ? 'Saving' : 'Try again'}
+                Try again
               </Button>
             </>
           ) : null}

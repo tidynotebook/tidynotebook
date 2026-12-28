@@ -200,8 +200,12 @@ export function StaleDraftRecovery({
         </p>
       )}
       <Inline gap={2} wrap as="div" aria-busy={pending}>
-        <Button disabled={pending} onClick={() => void resolve(true)}>
-          {pending ? 'Keeping...' : "Keep this device's text"}
+        <Button
+          disabled={pending}
+          onClick={() => void resolve(true)}
+          busyText={pending ? 'Keeping' : undefined}
+        >
+          Keep this device's text
         </Button>
         <Button
           variant="secondary"

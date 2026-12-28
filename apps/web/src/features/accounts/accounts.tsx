@@ -551,14 +551,19 @@ export function LoginPage({
               )}
             </Stack>
             <ActionGroup>
-              <Button type="submit" aria-disabled={busy} className="w-full">
-                {busy
-                  ? setup
-                    ? 'Creating your account'
-                    : 'Signing in'
-                  : setup
-                    ? 'Create account'
-                    : 'Sign in'}
+              <Button
+                type="submit"
+                aria-disabled={busy}
+                busyText={
+                  busy
+                    ? setup
+                      ? 'Creating your account'
+                      : 'Signing in'
+                    : undefined
+                }
+                className="w-full"
+              >
+                {setup ? 'Create account' : 'Sign in'}
               </Button>
             </ActionGroup>
           </Form>

@@ -132,8 +132,9 @@ export function DeletedNotePage({
                   }
                 });
             }}
+            busyText={busy ? 'Restoring' : undefined}
           >
-            {busy ? 'Restoring' : 'Restore note'}
+            Restore note
           </Button>
         ) : null}
         <AllNotesAction workspaceId={workspaceId} />

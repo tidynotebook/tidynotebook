@@ -56,6 +56,8 @@
  * - `hidden-control`: `aria-hidden` on a button, a link or a
  *   select. A control that a screen reader cannot reach is out of reach on a
  *   touch screen, so a control that leaves the tab order keeps its name.
+ * - `changing-button`: a Button whose words change while it works or when it
+ *   is done. The button changes its width then and moves its neighbours.
  * - `trash-label`: a Delete label, title or button text in the web
  *   application, and the glyph of a bin outside the module that owns its
  *   words. The move to Trash is named Move to Trash from
@@ -405,6 +407,25 @@ export function jsxTextRule(text) {
  * software is out of reach of a screen reader on a touch screen, which has no
  * keys to reach the same action another way.
  */
+/** Words that say what a button does now or did, such as Saving or Copied. */
+const changingWords = /^(?:[A-Z][a-z]+ing\b|Copied\b)/;
+
+/**
+ * If a condition in the content of a button gives such words.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function hasChangingWords(value) {
+  const node = record(value);
+  if (node.type === 'Literal')
+    return typeof node.value === 'string' && changingWords.test(node.value);
+  return (
+    node.type === 'ConditionalExpression' &&
+    (hasChangingWords(node.consequent) || hasChangingWords(node.alternate))
+  );
+}
+
 const hiddenControlElements = new Set(['button', 'a', 'select']);
 
 /** The one module that names the move to Trash and draws its glyph. */
@@ -690,6 +711,17 @@ export function scanFile(path, text, context) {
           );
       }
     }
+    if (
+      type === 'JSXElement' &&
+      attributeName(record(node.openingElement)) === 'Button' &&
+      Array.isArray(node.children) &&
+      node.children.some((child) => hasChangingWords(record(child).expression))
+    )
+      report(
+        'changing-button',
+        'The words of a Button do not change. Name the work in busyText and the result in doneText, which keep its width.',
+        node.start,
+      );
     if (
       type === 'JSXElement' &&
       inDialog &&

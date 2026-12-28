@@ -25,6 +25,7 @@ import { inputSettings, isTouchInput } from './input-focus.ts';
 import {
   buttonClassName,
   buttonIconClassName,
+  busyButtonClassName,
   compactButtonVisualClassName,
   fieldClassName,
   requiredFieldMessage,
@@ -52,6 +53,8 @@ export function Button({
   onClick,
   children,
   label,
+  busyText,
+  doneText,
   icon,
   className: extraClassName,
   tooltip,
@@ -89,6 +92,17 @@ export function Button({
   readonly onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
   readonly children?: ReactNode | undefined;
   readonly label?: string | undefined;
+  /**
+   * What the button does now, such as Saving. The words on the button and its
+   * width do not change, because a button that grows moves its neighbours. The
+   * button takes its disabled colours, and assistive software reads this name.
+   */
+  readonly busyText?: string | undefined;
+  /**
+   * What the button did, such as Copied. It stands in the place of the words
+   * of the button, in their width, so it is no longer than they are.
+   */
+  readonly doneText?: string | undefined;
   readonly icon?: ReactNode | undefined;
   readonly className?: string | undefined;
   readonly tooltip?: string | undefined;
@@ -121,7 +135,10 @@ export function Button({
     iconSize,
     compact,
     textEdge,
-    className: extraClassName,
+    className:
+      busyText === undefined
+        ? extraClassName
+        : `${busyButtonClassName(variant)} ${extraClassName ?? ''}`,
   });
 
   const labelClassName =
@@ -145,7 +162,16 @@ export function Button({
           </span>
         ) : null}
         {hasChildren ? (
-          <span className={labelClassName}>{children}</span>
+          <span className={labelClassName}>
+            {doneText === undefined ? (
+              children
+            ) : (
+              <span className="relative">
+                <span className="invisible">{children}</span>
+                <span className="absolute inset-0 text-center">{doneText}</span>
+              </span>
+            )}
+          </span>
         ) : null}
       </>
     );
@@ -163,7 +189,7 @@ export function Button({
       className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
       disabled={disabled ?? false}
       onClick={onClick}
-      aria-label={label}
+      aria-label={busyText ?? label}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}

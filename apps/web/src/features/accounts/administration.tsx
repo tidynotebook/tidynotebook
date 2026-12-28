@@ -890,8 +890,12 @@ function InviteDialog({
             <Button variant="ghost" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy || email.trim() === ''}>
-              {busy ? 'Inviting' : 'Invite'}
+            <Button
+              type="submit"
+              disabled={busy || email.trim() === ''}
+              busyText={busy ? 'Inviting' : undefined}
+            >
+              Invite
             </Button>
           </DialogFooter>
         </Form>
@@ -928,8 +932,9 @@ function InviteDialog({
                     () => setCopied(false),
                   );
                 }}
+                doneText={copied ? 'Copied' : undefined}
               >
-                {copied ? 'Copied' : 'Copy link'}
+                Copy link
               </Button>
             )}
             <Button onClick={onClose}>Done</Button>
@@ -1102,8 +1107,12 @@ function ControlsDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving' : 'Save'}
+          <Button
+            type="submit"
+            disabled={busy}
+            busyText={busy ? 'Saving' : undefined}
+          >
+            Save
           </Button>
         </DialogFooter>
       </Form>

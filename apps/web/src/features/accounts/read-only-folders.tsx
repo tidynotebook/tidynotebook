@@ -115,8 +115,9 @@ export function ReadOnlyFolderSettings(): ReactNode {
               onClick={() => {
                 void remove(removing).then(() => setRemoving(null));
               }}
+              busyText={busy ? 'Removing' : undefined}
             >
-              {busy ? 'Removing' : 'Remove'}
+              Remove
             </Button>
           </DialogFooter>
         </SettingsDialog>
