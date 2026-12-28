@@ -119,6 +119,7 @@ import {
   reportNotice,
   reportReasonWord,
 } from '../../lib/reports.ts';
+import { copyText } from '../../platform.ts';
 
 export type AdministrationPage = 'accounts' | 'mail' | 'legal' | 'reports';
 
@@ -892,8 +893,8 @@ function InviteDialog({
             </Button>
             <Button
               type="submit"
-              disabled={busy || email.trim() === ''}
-              busyText={busy ? 'Inviting' : undefined}
+              disabled={email.trim() === ''}
+              busyText={busy && 'Inviting'}
             >
               Invite
             </Button>
@@ -925,14 +926,8 @@ function InviteDialog({
               <Button
                 variant="secondary"
                 icon={<CopyIcon />}
-                onClick={() => {
-                  if (made.link === null) return;
-                  void navigator.clipboard.writeText(made.link).then(
-                    () => setCopied(true),
-                    () => setCopied(false),
-                  );
-                }}
-                doneText={copied ? 'Copied' : undefined}
+                onClick={() => void copyText(made.link ?? '').then(setCopied)}
+                doneText={copied && 'Copied'}
               >
                 Copy link
               </Button>
@@ -1107,11 +1102,7 @@ function ControlsDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            disabled={busy}
-            busyText={busy ? 'Saving' : undefined}
-          >
+          <Button type="submit" busyText={busy && 'Saving'}>
             Save
           </Button>
         </DialogFooter>

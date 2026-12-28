@@ -153,7 +153,7 @@ export function ShareNoteDialog({
         <Button
           onClick={share}
           disabled={isEmpty || isPreparing || isSharing}
-          busyText={isPreparing ? 'Preparing' : undefined}
+          busyText={isPreparing && 'Preparing'}
         >
           Share
         </Button>

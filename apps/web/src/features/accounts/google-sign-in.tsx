@@ -56,7 +56,7 @@ export function GoogleSignIn(start: ProviderSignInStart): ReactNode {
         onClick={() => {
           void open();
         }}
-        busyText={busy ? 'Opening Google' : undefined}
+        busyText={busy && 'Opening Google'}
       >
         Continue with Google
       </Button>

@@ -407,25 +407,6 @@ export function jsxTextRule(text) {
  * software is out of reach of a screen reader on a touch screen, which has no
  * keys to reach the same action another way.
  */
-/** Words that say what a button does now or did, such as Saving or Copied. */
-const changingWords = /^(?:[A-Z][a-z]+ing\b|Copied\b)/;
-
-/**
- * If a condition in the content of a button gives such words.
- *
- * @param {unknown} value
- * @returns {boolean}
- */
-function hasChangingWords(value) {
-  const node = record(value);
-  if (node.type === 'Literal')
-    return typeof node.value === 'string' && changingWords.test(node.value);
-  return (
-    node.type === 'ConditionalExpression' &&
-    (hasChangingWords(node.consequent) || hasChangingWords(node.alternate))
-  );
-}
-
 const hiddenControlElements = new Set(['button', 'a', 'select']);
 
 /** The one module that names the move to Trash and draws its glyph. */
@@ -646,6 +627,61 @@ function lineReader(text) {
   };
 }
 
+/** Words that say what a button does now or did, such as Saving or Copied. */
+const changingWords = /^(?:[A-Z][a-z]+ing\b|Copied\b)/;
+
+/**
+ * If a condition in the content of a button gives such words.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function hasChangingWords(value) {
+  const node = record(value);
+  if (node.type === 'Literal')
+    return typeof node.value === 'string' && changingWords.test(node.value);
+  if (node.type === 'ParenthesizedExpression')
+    return hasChangingWords(node.expression);
+  return (
+    node.type === 'ConditionalExpression' &&
+    (hasChangingWords(node.consequent) || hasChangingWords(node.alternate))
+  );
+}
+
+/**
+ * The rules that read one element with its content.
+ *
+ * @param {string} path
+ * @param {Record<string, unknown>} node
+ * @param {boolean} inDialog
+ * @param {(rule: string, message: string, offset: unknown) => void} report
+ */
+function readElement(path, node, inDialog, report) {
+  const opening = record(node.openingElement);
+  if (
+    attributeName(opening) === 'Button' &&
+    Array.isArray(node.children) &&
+    node.children.some((child) => hasChangingWords(record(child).expression))
+  )
+    report(
+      'changing-button',
+      'The words of a Button do not change. Name the work in busyText and the result in doneText, which keep its width.',
+      node.start,
+    );
+  if (!inDialog || path === 'packages/ui/src/dialog.tsx') return;
+  const attributes = Array.isArray(opening.attributes)
+    ? opening.attributes.map(record)
+    : [];
+  const footer =
+    attributeName(opening) === 'footer' ||
+    attributes.some(
+      (attr) =>
+        attributeName(attr) === 'as' && record(attr.value).value === 'footer',
+    );
+  if (footer)
+    report('dialog-footer', 'Use DialogFooter for dialog actions.', node.start);
+}
+
 /** @param {string} path @param {string} text @param {RuleContext} [context] */
 export function scanFile(path, text, context) {
   /** @type {import('./design-tree.mjs').DesignProblem[]} */
@@ -711,40 +747,7 @@ export function scanFile(path, text, context) {
           );
       }
     }
-    if (
-      type === 'JSXElement' &&
-      attributeName(record(node.openingElement)) === 'Button' &&
-      Array.isArray(node.children) &&
-      node.children.some((child) => hasChangingWords(record(child).expression))
-    )
-      report(
-        'changing-button',
-        'The words of a Button do not change. Name the work in busyText and the result in doneText, which keep its width.',
-        node.start,
-      );
-    if (
-      type === 'JSXElement' &&
-      inDialog &&
-      path !== 'packages/ui/src/dialog.tsx'
-    ) {
-      const opening = record(node.openingElement);
-      const attributes = Array.isArray(opening.attributes)
-        ? opening.attributes.map(record)
-        : [];
-      const footer =
-        attributeName(opening) === 'footer' ||
-        attributes.some(
-          (attr) =>
-            attributeName(attr) === 'as' &&
-            record(attr.value).value === 'footer',
-        );
-      if (footer)
-        report(
-          'dialog-footer',
-          'Use DialogFooter for dialog actions.',
-          node.start,
-        );
-    }
+    if (type === 'JSXElement') readElement(path, node, inDialog, report);
     if (type === 'JSXAttribute') {
       const name = attributeName(node);
       const element = parent === null ? '' : attributeName(parent);

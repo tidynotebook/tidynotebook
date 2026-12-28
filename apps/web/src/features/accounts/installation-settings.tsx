@@ -136,6 +136,27 @@ function formOf(mail: MailSettings): MailForm {
   };
 }
 
+function MailFooter({
+  canSave,
+  saving,
+  onCancel,
+}: {
+  readonly canSave: boolean;
+  readonly saving: boolean;
+  readonly onCancel: () => void;
+}): ReactNode {
+  return (
+    <DialogFooter>
+      <Button variant="ghost" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button type="submit" disabled={!canSave} busyText={saving && 'Saving'}>
+        Save
+      </Button>
+    </DialogFooter>
+  );
+}
+
 /** Fill the fixed Mail section so only its body scrolls above the actions. */
 function MailSettingsForm({
   mail,
@@ -374,25 +395,15 @@ function MailSettingsForm({
         ) : null}
       </DialogBody>
       <FormResult {...outcome} />
-      <DialogFooter>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setForm(formOf(mail));
-            setFieldErrors({});
-            setOutcome(noOutcome);
-          }}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={busy || !changed}
-          busyText={working === 'save' ? 'Saving' : undefined}
-        >
-          Save
-        </Button>
-      </DialogFooter>
+      <MailFooter
+        canSave={!busy && changed}
+        saving={working === 'save'}
+        onCancel={() => {
+          setForm(formOf(mail));
+          setFieldErrors({});
+          setOutcome(noOutcome);
+        }}
+      />
       {confirming ? (
         <ConfirmRemoval
           title="Remove the mail server?"
@@ -781,11 +792,10 @@ function LegalDocumentEditor({
         <Button
           type="submit"
           disabled={
-            busy ||
             version === '' ||
             (form.kind === 'text' ? text.trim() === '' : form.url.trim() === '')
           }
-          busyText={busy ? 'Saving' : undefined}
+          busyText={busy && 'Saving'}
         >
           Done
         </Button>

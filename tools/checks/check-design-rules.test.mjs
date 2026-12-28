@@ -834,6 +834,21 @@ await test('a control hidden from assistive software fails', () => {
   );
 });
 
+await test('a button whose words change while it works or is done fails', () => {
+  const breaks = (/** @type {string} */ source) =>
+    rulesOf(source).includes('changing-button');
+  assert.ok(breaks("<Button>{busy ? 'Saving' : 'Save'}</Button>"));
+  assert.ok(breaks("<Button>{copied ? 'Copied' : 'Copy link'}</Button>"));
+  assert.ok(
+    breaks(
+      "<Button>{busy ? (first ? 'Creating' : 'Saving') : 'Save'}</Button>",
+    ),
+  );
+  assert.ok(!breaks("<Button busyText={busy && 'Saving'}>Save</Button>"));
+  assert.ok(!breaks("<Button>{failed ? 'Try again' : 'Load more'}</Button>"));
+  assert.ok(!breaks("<p>{busy ? 'Saving' : 'Saved'}</p>"));
+});
+
 /** @param {string} source @returns {string[]} */
 const documentRulesOf = (source) =>
   scanDocument('apps/web/src/frame.html', source, tokens).map(

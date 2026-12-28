@@ -168,22 +168,6 @@ export const disabledButtonSurface: Readonly<
   link: 'bg-transparent',
 };
 
-const busyButtonColours: Readonly<
-  Record<'bg-hover' | 'bg-card' | 'bg-transparent', string>
-> = {
-  'bg-hover': 'aria-disabled:bg-hover aria-disabled:hover:bg-hover',
-  'bg-card': 'aria-disabled:bg-card aria-disabled:hover:bg-card',
-  'bg-transparent':
-    'aria-disabled:bg-transparent aria-disabled:hover:bg-transparent',
-};
-
-/**
- * The colours of a disabled button for a busy button that stays in the tab
- * order through `aria-disabled`, so that the person keeps the focus.
- */
-export const busyButtonClassName = (variant: ButtonVariant): string =>
-  `aria-disabled:cursor-not-allowed aria-disabled:text-muted ${busyButtonColours[disabledButtonSurface[variant]]}`;
-
 /**
  * The appearance of a button, as classes.
  *

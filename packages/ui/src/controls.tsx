@@ -25,7 +25,6 @@ import { inputSettings, isTouchInput } from './input-focus.ts';
 import {
   buttonClassName,
   buttonIconClassName,
-  busyButtonClassName,
   compactButtonVisualClassName,
   fieldClassName,
   requiredFieldMessage,
@@ -36,6 +35,104 @@ import {
   fieldLabelClassName,
 } from './control-classes.ts';
 import { DisclosureIcon, SearchIcon } from './icons.tsx';
+
+type ButtonProps = Omit<
+  ComponentProps<'button'>,
+  | 'onClick'
+  | 'children'
+  | 'className'
+  | 'title'
+  | 'type'
+  | 'disabled'
+  | 'tabIndex'
+> & {
+  readonly iconSize?: IconSize | undefined;
+  readonly type?: 'button' | 'submit' | undefined;
+  readonly variant?: ButtonVariant | undefined;
+  readonly size?: ButtonSize | undefined;
+  readonly tone?: ButtonTone | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
+  readonly children?: ReactNode | undefined;
+  readonly label?: string | undefined;
+  /**
+   * What the button does now, such as Saving. The words on the button and its
+   * width do not change, because a button that grows moves its neighbours. The
+   * button is off then, and assistive software reads this name. A button with
+   * `aria-disabled` keeps the focus.
+   */
+  readonly busyText?: string | false | undefined;
+  /**
+   * What the button did, such as Copied. It stands in the middle of the button
+   * and does not change its width, so it is about as long as the words.
+   */
+  readonly doneText?: string | false | undefined;
+  readonly icon?: ReactNode | undefined;
+  readonly className?: string | undefined;
+  readonly tooltip?: string | undefined;
+  readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
+  readonly ariaControls?: string | undefined;
+  readonly ariaExpanded?: boolean | undefined;
+  readonly ariaHasPopup?: 'dialog' | 'menu' | undefined;
+  readonly ariaPressed?: boolean | undefined;
+  /**
+   * The place of the button in the tab order. A group with one tab stop,
+   * such as a toolbar, passes -1 to every button but the one in reach.
+   */
+  readonly tabIndex?: number | undefined;
+  /** Keeps the touch target and draws a smaller surface inside it. */
+  readonly full?: boolean;
+  readonly compact?: boolean | undefined;
+  readonly optical?: boolean;
+  readonly hideTextOnPhone?: boolean;
+  readonly truncateLabel?: boolean;
+  readonly textEdge?: 'start' | 'end' | undefined;
+};
+
+function ButtonContent({
+  size,
+  icon,
+  iconSize,
+  doneText,
+  hideTextOnPhone,
+  truncateLabel,
+  children,
+}: ButtonProps): ReactNode {
+  if (size === 'field') return <FieldValue icon={icon}>{children}</FieldValue>;
+  const labelClassName =
+    [
+      hideTextOnPhone && 'max-md:hidden',
+      (truncateLabel || size === 'property') && 'truncate',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  return (
+    <>
+      {icon !== undefined ? (
+        <span
+          className={buttonIconClassName(size, iconSize)}
+          aria-hidden="true"
+        >
+          {icon}
+        </span>
+      ) : null}
+      {children !== undefined && children !== null ? (
+        <span className={labelClassName}>
+          {doneText ? (
+            <span className="relative">
+              <span className="invisible">{children}</span>
+              <span className="absolute inset-0 flex justify-center">
+                {doneText}
+              </span>
+            </span>
+          ) : (
+            children
+          )}
+        </span>
+      ) : null}
+    </>
+  );
+}
 
 /**
  * A labeled push button.
@@ -73,59 +170,10 @@ export function Button({
   iconSize,
   ref: nativeRef,
   ...nativeProps
-}: Omit<
-  ComponentProps<'button'>,
-  | 'onClick'
-  | 'children'
-  | 'className'
-  | 'title'
-  | 'type'
-  | 'disabled'
-  | 'tabIndex'
-> & {
-  readonly iconSize?: IconSize | undefined;
-  readonly type?: 'button' | 'submit' | undefined;
-  readonly variant?: ButtonVariant | undefined;
-  readonly size?: ButtonSize | undefined;
-  readonly tone?: ButtonTone | undefined;
-  readonly disabled?: boolean | undefined;
-  readonly onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
-  readonly children?: ReactNode | undefined;
-  readonly label?: string | undefined;
-  /**
-   * What the button does now, such as Saving. The words on the button and its
-   * width do not change, because a button that grows moves its neighbours. The
-   * button takes its disabled colours, and assistive software reads this name.
-   */
-  readonly busyText?: string | undefined;
-  /**
-   * What the button did, such as Copied. It stands in the place of the words
-   * of the button, in their width, so it is no longer than they are.
-   */
-  readonly doneText?: string | undefined;
-  readonly icon?: ReactNode | undefined;
-  readonly className?: string | undefined;
-  readonly tooltip?: string | undefined;
-  readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
-  readonly ariaControls?: string | undefined;
-  readonly ariaExpanded?: boolean | undefined;
-  readonly ariaHasPopup?: 'dialog' | 'menu' | undefined;
-  readonly ariaPressed?: boolean | undefined;
-  /**
-   * The place of the button in the tab order. A group with one tab stop,
-   * such as a toolbar, passes -1 to every button but the one in reach.
-   */
-  readonly tabIndex?: number | undefined;
-  /** Keeps the touch target and draws a smaller surface inside it. */
-  readonly full?: boolean;
-  readonly compact?: boolean | undefined;
-  readonly optical?: boolean;
-  readonly hideTextOnPhone?: boolean;
-  readonly truncateLabel?: boolean;
-  readonly textEdge?: 'start' | 'end' | undefined;
-}): ReactNode {
+}: ButtonProps): ReactNode {
   const settingsRow = useSettingsRowActions();
   const hasChildren = children !== undefined && children !== null;
+  const isBusy = Boolean(busyText) && nativeProps['aria-disabled'] !== true;
   const classes = buttonClassName({
     variant,
     settingsRow,
@@ -135,46 +183,21 @@ export function Button({
     iconSize,
     compact,
     textEdge,
-    className:
-      busyText === undefined
-        ? extraClassName
-        : `${busyButtonClassName(variant)} ${extraClassName ?? ''}`,
+    className: extraClassName,
   });
 
-  const labelClassName =
-    [
-      hideTextOnPhone && 'max-md:hidden',
-      (truncateLabel || size === 'property') && 'truncate',
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined;
-  const content =
-    size === 'field' ? (
-      <FieldValue icon={icon}>{children}</FieldValue>
-    ) : (
-      <>
-        {icon !== undefined ? (
-          <span
-            className={buttonIconClassName(size, iconSize)}
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-        ) : null}
-        {hasChildren ? (
-          <span className={labelClassName}>
-            {doneText === undefined ? (
-              children
-            ) : (
-              <span className="relative">
-                <span className="invisible">{children}</span>
-                <span className="absolute inset-0 text-center">{doneText}</span>
-              </span>
-            )}
-          </span>
-        ) : null}
-      </>
-    );
+  const content = (
+    <ButtonContent
+      size={size}
+      icon={icon}
+      iconSize={iconSize}
+      doneText={doneText}
+      hideTextOnPhone={hideTextOnPhone}
+      truncateLabel={truncateLabel}
+    >
+      {children}
+    </ButtonContent>
+  );
 
   const button = (
     <button
@@ -187,9 +210,10 @@ export function Button({
       }
       type={type ?? 'button'}
       className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
-      disabled={disabled ?? false}
+      disabled={disabled || isBusy}
       onClick={onClick}
-      aria-label={busyText ?? label}
+      aria-label={busyText || label}
+      data-busy={busyText ? '' : undefined}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}

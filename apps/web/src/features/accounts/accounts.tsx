@@ -561,13 +561,7 @@ export function LoginPage({
               <Button
                 type="submit"
                 aria-disabled={busy}
-                busyText={
-                  busy
-                    ? setup
-                      ? 'Creating your account'
-                      : 'Signing in'
-                    : undefined
-                }
+                busyText={busy && (setup ? 'Creating account' : 'Signing in')}
                 className="w-full"
               >
                 {setup ? 'Create account' : 'Sign in'}

@@ -344,13 +344,10 @@ export function AcceptForm({
         <ActionGroup>
           <Button
             type="submit"
-            disabled={busy}
             className="w-full"
-            busyText={busy ? 'Making your account' : undefined}
+            busyText={busy && 'Making your account'}
           >
-            {workspace === undefined
-              ? 'Make account'
-              : 'Create account and join'}
+            {workspace ? 'Create account and join' : 'Make account'}
           </Button>
         </ActionGroup>
       </Form>

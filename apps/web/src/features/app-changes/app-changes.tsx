@@ -213,9 +213,9 @@ function AppChangeList({
             <Button
               variant="secondary"
               size="compact"
-              disabled={reading || busy}
+              disabled={busy}
               onClick={readMore}
-              busyText={reading ? 'Loading older changes' : undefined}
+              busyText={reading && 'Loading older changes'}
             >
               Show older changes
             </Button>

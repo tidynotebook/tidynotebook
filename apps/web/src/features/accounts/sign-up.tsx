@@ -325,14 +325,10 @@ function SignUpActions({
       key="email"
       type="submit"
       variant={googleFirst ? 'secondary' : 'primary'}
-      disabled={busy !== null}
       className="w-full"
       busyText={
-        busy === null
-          ? undefined
-          : busy === 'checking'
-            ? 'Checking this browser'
-            : 'Sending the link'
+        busy !== null &&
+        (busy === 'checking' ? 'Checking this browser' : 'Sending the link')
       }
     >
       {googleFirst ? 'Try email again' : 'Continue'}
@@ -653,9 +649,8 @@ function PasswordForm({
       <ActionGroup>
         <Button
           type="submit"
-          disabled={busy}
           className="w-full"
-          busyText={busy ? 'Making your account' : undefined}
+          busyText={busy && 'Making your account'}
         >
           Create account
         </Button>

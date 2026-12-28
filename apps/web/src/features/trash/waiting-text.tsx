@@ -66,7 +66,7 @@ export function WaitingText({
           onClick={() => {
             void copyText(text).then((done) => setCopy({ text, done }));
           }}
-          doneText={copied === true ? 'Copied' : undefined}
+          doneText={copied === true && 'Copied'}
         >
           Copy text
         </Button>

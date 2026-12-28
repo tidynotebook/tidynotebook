@@ -1,0 +1,39 @@
+/** A button keeps its words and its width while it works and when it is done. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createElement, type ComponentProps } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Button } from './controls.tsx';
+
+const markup = (props: ComponentProps<typeof Button>): string =>
+  renderToStaticMarkup(createElement(Button, props, 'Save'));
+
+await test('a busy button is off, keeps its words and names its work', () => {
+  const html = markup({ busyText: 'Saving' });
+  assert.match(html, / disabled=""/);
+  assert.match(html, / data-busy=""/);
+  assert.match(html, / aria-label="Saving"/);
+  assert.match(html, />Save</);
+  assert.doesNotMatch(html, />Saving</);
+});
+
+await test('a busy button with aria-disabled keeps the focus', () => {
+  const html = markup({ busyText: 'Saving', 'aria-disabled': true });
+  assert.doesNotMatch(html, / disabled=""/);
+  assert.match(html, / data-busy=""/);
+});
+
+await test('a button at rest has no trace of the work', () => {
+  assert.equal(markup({ busyText: false, doneText: false }), markup({}));
+  assert.match(
+    markup({ busyText: false, disabled: true, label: 'Save the name' }),
+    / disabled="" aria-label="Save the name"/,
+  );
+});
+
+await test('the result of a button stands in the width of its words', () => {
+  const html = markup({ doneText: 'Saved' });
+  assert.match(html, /class="invisible">Save</);
+  assert.match(html, /class="absolute[^"]*">Saved</);
+  assert.doesNotMatch(html, / disabled=""/);
+});

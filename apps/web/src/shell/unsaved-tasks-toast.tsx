@@ -31,8 +31,9 @@ function RefusedTasks({
         onClick={() =>
           void copyText(words).then((done) => setCopied(done ? words : ''))
         }
+        doneText={copied === words && 'Copied'}
       >
-        {copied === words ? 'Copied' : 'Copy'}
+        Copy
       </Button>
     </Toast>
   );

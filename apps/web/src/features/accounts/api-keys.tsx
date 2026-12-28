@@ -300,11 +300,7 @@ function CreateKeyDialog({
           <Button variant="ghost" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            disabled={busy}
-            busyText={busy ? 'Creating key' : undefined}
-          >
+          <Button type="submit" busyText={busy && 'Creating key'}>
             Create key
           </Button>
         </DialogFooter>
@@ -362,7 +358,7 @@ function CreatedKey({
           onClick={() => {
             void copy();
           }}
-          doneText={copied ? 'Copied' : undefined}
+          doneText={copied && 'Copied'}
         >
           Copy key
         </Button>
@@ -427,11 +423,10 @@ function RevokeKeyDialog({
         </Button>
         <Button
           variant="danger"
-          disabled={busy}
           onClick={() => {
             void submit();
           }}
-          busyText={busy ? 'Revoking key' : undefined}
+          busyText={busy && 'Revoking key'}
         >
           Revoke key
         </Button>

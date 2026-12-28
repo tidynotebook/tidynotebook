@@ -146,9 +146,8 @@ function ForgotPasswordForm({
         <ActionGroup>
           <Button
             type="submit"
-            disabled={busy}
             className="w-full"
-            busyText={busy ? 'Sending the link' : undefined}
+            busyText={busy && 'Sending the link'}
           >
             Send link
           </Button>
@@ -325,9 +324,8 @@ export function ResetPasswordPage(): ReactNode {
         <ActionGroup>
           <Button
             type="submit"
-            disabled={busy}
             className="w-full"
-            busyText={busy ? 'Saving your password' : undefined}
+            busyText={busy && 'Saving your password'}
           >
             Save password
           </Button>

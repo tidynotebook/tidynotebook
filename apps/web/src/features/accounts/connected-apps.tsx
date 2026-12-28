@@ -230,11 +230,10 @@ function RevokeAppDialog({
         </Button>
         <Button
           variant="danger"
-          disabled={busy}
           onClick={() => {
             void submit();
           }}
-          busyText={busy ? 'Revoking access' : undefined}
+          busyText={busy && 'Revoking access'}
         >
           Revoke access
         </Button>

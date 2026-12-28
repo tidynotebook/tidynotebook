@@ -755,11 +755,10 @@ function HistoryDetail({
                 <Button
                   variant="secondary"
                   size="compact"
-                  disabled={loadingMore}
                   onClick={() => {
                     void loadMore();
                   }}
-                  busyText={loadingMore ? 'Loading older versions' : undefined}
+                  busyText={loadingMore && 'Loading older versions'}
                 >
                   Show older versions
                 </Button>

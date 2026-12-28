@@ -445,11 +445,10 @@ function ProfileSettings({
           type="submit"
           variant={phone ? 'primary' : 'secondary'}
           disabled={
-            busy ||
             profileNameProblem(draft) !== null ||
             draft.trim() === (name ?? '').trim()
           }
-          busyText={busy ? 'Saving' : undefined}
+          busyText={busy && 'Saving'}
         >
           {phone ? 'Save' : 'Save name'}
         </Button>

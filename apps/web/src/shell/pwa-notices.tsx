@@ -263,9 +263,8 @@ export function UpdateNoticeView({
         <Button
           variant="primary"
           size="compact"
-          disabled={busy}
           onClick={install}
-          busyText={busy ? 'Updating' : undefined}
+          busyText={busy && 'Updating'}
         >
           Update now
         </Button>
