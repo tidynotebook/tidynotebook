@@ -1806,11 +1806,12 @@ await test('an undo that removes the typed line keeps the heading above it', () 
         extensions: [noteMarkdown({ headless: true }), livePreview()],
       }),
     );
-    const typed = opened.update({
-      changes: { from: 9, insert: '\nMore' },
-      selection: { anchor: 14 },
-      userEvent: 'input.type',
-    }).state;
+    let typed = opened;
+    for (const character of '\nMore')
+      typed = typed.update({
+        ...typed.replaceSelection(character),
+        userEvent: 'input.type',
+      }).state;
     const next = typed.update({
       changes: { from: 9, to: 14 },
       selection: { anchor: 9 },
