@@ -575,12 +575,13 @@ export function taskMarkClassName(): string {
  *
  * A row of the tree turns its name into this field while a person renames
  * it. The field lies over the name, which stays in the row and holds its
- * place, so the row keeps its height and the rows below it do not move. Its
- * padding and its edge go out from the text by the same distance as the field
- * does, and it takes the font of the row, so the letters keep their place.
+ * place, so the row keeps its height and the rows below it do not move. The
+ * field starts as far outside the name as its padding is wide, its edge is an
+ * outline that takes no room, and it takes the font of the row, so the letters
+ * keep their place.
  */
 export function inlineFieldClassName(): string {
-  return `ui-field absolute -top-0.5 -left-1 -m-px box-content w-full px-1 py-0.5 coarse:-top-2.5 coarse:py-2.5 rounded-md border bg-app text-strong border-edge-line ${focusOutlineInset}`;
+  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-2 coarse:py-2 rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
 }
 
 /**

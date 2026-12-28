@@ -89,12 +89,13 @@ function NameField({
       autoComplete="off"
       spellCheck={false}
       // The field takes the focus as it opens, as the rename asked for it,
-      // with the name selected so typing replaces it. The selection goes
-      // backward, so a long name shows its start, as the row does.
+      // with the name selected so typing replaces it. The browser then shows
+      // the end of a long name, and the row showed its start.
       autoFocus
-      onFocus={({ currentTarget: field }) =>
-        field.setSelectionRange(0, field.value.length, 'backward')
-      }
+      onFocus={({ currentTarget: field }) => {
+        field.select();
+        field.scrollLeft = 0;
+      }}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => send({ kind: 'type', value: event.target.value })}
       onBlur={() => send({ kind: 'blur' })}
