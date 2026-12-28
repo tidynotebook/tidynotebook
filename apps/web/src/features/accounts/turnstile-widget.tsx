@@ -7,7 +7,7 @@
  * for a new one after each sign-up that it sends.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Notice } from '@tidynotebook/ui';
+import { botCheckSpaceClassName, Notice } from '@tidynotebook/ui';
 import { useTheme } from '../../app/theme.ts';
 
 const scriptAddress =
@@ -141,7 +141,10 @@ export function TurnstileWidget({
 
   return (
     <>
-      <div ref={container} className="w-full" />
+      <div
+        ref={container}
+        className={failed ? 'hidden' : botCheckSpaceClassName}
+      />
       {failed ? (
         <Notice
           tone="problem"

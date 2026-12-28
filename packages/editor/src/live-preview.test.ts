@@ -16,6 +16,7 @@ import {
   RangeSet,
   type Extension,
   type Range,
+  type TransactionSpec,
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { noteMarkdown, parsedWhole } from './language.ts';
@@ -1291,16 +1292,20 @@ await test('the fence lines of a block are quiet until the caret is on them', ()
   assert.ok(has(away, 'line', 'cm-np-code-fence', open, open));
   assert.ok(has(away, 'line', 'cm-np-code-fence', close, close));
   assert.ok(!has(away, 'line', 'cm-np-code-fence', code, code));
+  assert.ok(has(away, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(away, 'line', 'cm-np-code-fence-quiet', close, close));
   // The language stays a small label on the opening fence.
   assert.ok(has(away, 'mark', 'cm-np-code-info', open + 3, open + 5));
   // The caret in the code keeps both fences quiet.
   const inCode = describe(doc, { from: code, to: code });
-  assert.ok(has(inCode, 'line', 'cm-np-code-fence', open, open));
-  assert.ok(has(inCode, 'line', 'cm-np-code-fence', close, close));
-  // The caret on a fence line shows that line fully.
+  assert.ok(has(inCode, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(inCode, 'line', 'cm-np-code-fence-quiet', close, close));
+  // The caret on a fence line shows that line fully, and keeps its size, so
+  // the text below the block does not move.
   const onOpen = describe(doc, { from: open + 5, to: open + 5 });
-  assert.ok(!has(onOpen, 'line', 'cm-np-code-fence', open, open));
-  assert.ok(has(onOpen, 'line', 'cm-np-code-fence', close, close));
+  assert.ok(!has(onOpen, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(onOpen, 'line', 'cm-np-code-fence', open, open));
+  assert.ok(has(onOpen, 'line', 'cm-np-code-fence-quiet', close, close));
   // No range of the block is hidden, so editing and a copy read the source.
   assert.equal(visibleText(doc), doc);
   assert.equal(visibleText(doc, { from: code, to: code }), doc);
@@ -1555,10 +1560,13 @@ await test('a reference link keeps its brackets and is styled', () => {
  * every intermediate state, so a decoration that appears for one keystroke
  * and disappears again cannot hide from the assertion.
  */
-function typeInto(text: string, onStep: (state: EditorState) => void): void {
+function typeInto(
+  text: string,
+  onStep: (state: EditorState) => void,
+): EditorState {
   let state = EditorState.create({
     doc: '',
-    extensions: [noteMarkdown({ headless: true })],
+    extensions: [noteMarkdown({ headless: true }), livePreview()],
   });
   for (const character of text) {
     const at = state.doc.length;
@@ -1566,10 +1574,12 @@ function typeInto(text: string, onStep: (state: EditorState) => void): void {
       state.update({
         changes: { from: at, insert: character },
         selection: { anchor: at + 1 },
+        userEvent: 'input.type',
       }).state,
     );
     onStep(state);
   }
+  return state;
 }
 
 /** The heading line classes of one state, as `from:class` entries. */
@@ -1611,12 +1621,208 @@ await test('typing a second paragraph never resizes the first one', () => {
 });
 
 await test('a setext heading keeps its size while the text line is edited', () => {
-  // The underline is the marker line of the construct, so only a cursor on
-  // the underline shows the construct as source.
   const doc = 'Title\n=====\n';
   assert.ok(has(describe(doc, { from: 2, to: 2 }), 'line', 'cm-np-h1'));
-  assert.ok(!has(describe(doc, { from: 8, to: 8 }), 'line', 'cm-np-h1'));
   assert.ok(has(describe(doc), 'line', 'cm-np-h1'));
+});
+
+await test('a setext heading keeps its size while the caret visits its underline', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  const change = (state: EditorState, spec: TransactionSpec) =>
+    parsedWhole(state.update(spec).state);
+  let state = parsedWhole(
+    EditorState.create({
+      doc: 'Title\n=====\n',
+      extensions: [noteMarkdown({ headless: true }), livePreview()],
+    }),
+  );
+  state = change(state, { selection: { anchor: 11 } });
+  assert.deepEqual(headingLines(state), title, 'a visit');
+  state = change(state, {
+    changes: { from: 10, to: 11 },
+    selection: { anchor: 10 },
+    userEvent: 'delete.backward',
+  });
+  assert.deepEqual(headingLines(state), title, 'a shorter underline');
+});
+
+await test('a setext heading keeps its size when an edit brings the caret to its underline', () => {
+  for (const [name, doc, head, spec] of [
+    [
+      'Backspace on the line below',
+      'Title\n===\n',
+      10,
+      { changes: { from: 9, to: 10 }, selection: { anchor: 9 } },
+    ],
+    [
+      'Backspace below an underline that ends with a space',
+      'Title\n=== \n',
+      11,
+      { changes: { from: 10, to: 11 }, selection: { anchor: 10 } },
+    ],
+    [
+      'Backspace after the space of an underline',
+      'Title\n=== ',
+      10,
+      { changes: { from: 9, to: 10 }, selection: { anchor: 9 } },
+    ],
+    [
+      'a delete from the underline to a later line',
+      'Title\n===\nMore\n',
+      14,
+      { changes: { from: 8, to: 14 }, selection: { anchor: 8 } },
+    ],
+  ] as const) {
+    let state = parsedWhole(
+      EditorState.create({
+        doc,
+        selection: { anchor: head },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    state = parsedWhole(
+      state.update({ ...spec, userEvent: 'delete.backward' }).state,
+    );
+    assert.deepEqual(headingLines(state), ['0:cm-np-heading cm-np-h1'], name);
+  }
+});
+
+await test('Enter and Backspace at the end of an underline keep the heading', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  const typed = typeInto('Title\n===\n', () => undefined);
+  assert.deepEqual(headingLines(typed), title, 'Enter');
+  const back = parsedWhole(
+    typed.update({
+      changes: { from: 9, to: 10 },
+      selection: { anchor: 9 },
+      userEvent: 'delete.backward',
+    }).state,
+  );
+  assert.deepEqual(headingLines(back), title, 'Backspace');
+});
+
+await test('a rule typed directly below a paragraph makes no heading while it is typed', () => {
+  const typed = typeInto('Title\n---', (state) => {
+    assert.deepEqual(headingLines(state), []);
+  });
+  const left = typed.update({ selection: { anchor: 0 } }).state;
+  assert.deepEqual(headingLines(left), ['0:cm-np-heading cm-np-h2']);
+});
+
+await test('a pasted heading and an undone edit have the size of a heading at once', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  for (const [name, doc, insert, userEvent] of [
+    ['a paste', '', 'Title\n===', 'input.paste'],
+    ['an undo', 'Title\n==', '=', 'undo'],
+    ['a remote edit', 'Title\n', '===', undefined],
+  ] as const) {
+    const state = parsedWhole(
+      EditorState.create({
+        doc,
+        selection: { anchor: doc.length },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    const end = doc.length + insert.length;
+    const next = parsedWhole(
+      state.update({
+        changes: { from: doc.length, insert },
+        selection: { anchor: end },
+        ...(userEvent === undefined ? {} : { userEvent }),
+      }).state,
+    );
+    assert.deepEqual(headingLines(next), title, name);
+  }
+});
+
+await test('a typed underline makes its heading when the caret leaves it', () => {
+  const typed = typeInto('Title\n===', (state) => {
+    assert.deepEqual(headingLines(state), []);
+  });
+  const left = typed.update({ selection: { anchor: 0 } }).state;
+  assert.deepEqual(headingLines(left), ['0:cm-np-heading cm-np-h1']);
+  const back = left.update({ selection: { anchor: 9 } }).state;
+  assert.deepEqual(headingLines(back), ['0:cm-np-heading cm-np-h1']);
+});
+
+await test('a paste on the typed line shows the heading, and a remote edit above keeps the typing', () => {
+  const extend = (text: string, insert: string, at: number, event?: string) => {
+    const state = typeInto(text, () => undefined);
+    const caret = state.selection.main.head;
+    return headingLines(
+      parsedWhole(
+        state.update({
+          changes: { from: at, insert },
+          selection: { anchor: caret + insert.length },
+          ...(event === undefined ? {} : { userEvent: event }),
+        }).state,
+      ),
+    );
+  };
+  assert.deepEqual(
+    extend('Title\n==', '=', 8, 'input.paste'),
+    ['0:cm-np-heading cm-np-h1'],
+    'a paste',
+  );
+  assert.deepEqual(extend('Title\n==', 'My ', 0), [], 'a remote edit above');
+});
+
+await test('an undo, a redo and a remote edit of the typed line make no heading above it', () => {
+  for (const [name, text, changes, caret, userEvent] of [
+    ['undo of a list', 'Para\n- item', { from: 7, to: 11 }, 7, 'undo'],
+    ['undo of a rule', 'Para\n---', { from: 7, to: 8 }, 7, 'undo'],
+    ['redo of a list', 'Para\n-', { from: 6, insert: ' ' }, 7, 'redo'],
+    ['a remote edit', 'Para\n-', { from: 6, insert: '-' }, 6, undefined],
+    [
+      'remote words at the start',
+      'Para\n-',
+      { from: 5, insert: '-' },
+      7,
+      undefined,
+    ],
+    [
+      'a remote line above',
+      'Para\n-',
+      { from: 5, insert: 'x\n' },
+      8,
+      undefined,
+    ],
+  ] as const) {
+    const next = typeInto(text, () => undefined).update({
+      changes,
+      selection: { anchor: caret },
+      ...(userEvent === undefined ? {} : { userEvent }),
+    }).state;
+    assert.deepEqual(headingLines(parsedWhole(next)), [], name);
+  }
+});
+
+await test('an undo that removes the typed line keeps the heading above it', () => {
+  for (const userEvent of ['undo', undefined]) {
+    const opened = parsedWhole(
+      EditorState.create({
+        doc: 'Title\n===',
+        selection: { anchor: 9 },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    let typed = opened;
+    for (const character of '\nMore')
+      typed = typed.update({
+        ...typed.replaceSelection(character),
+        userEvent: 'input.type',
+      }).state;
+    const next = typed.update({
+      changes: { from: 9, to: 14 },
+      selection: { anchor: 9 },
+      ...(userEvent === undefined ? {} : { userEvent }),
+    }).state;
+    assert.deepEqual(
+      headingLines(parsedWhole(next)),
+      ['0:cm-np-heading cm-np-h1'],
+      userEvent ?? 'a remote edit',
+    );
+  }
 });
 
 await test('the preview rebuilds when the parser produced more tree', () => {

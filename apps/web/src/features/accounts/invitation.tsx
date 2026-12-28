@@ -8,7 +8,6 @@ import {
   Button,
   buttonClassName,
   Checkbox,
-  LoadingState,
   Notice,
   ReadOnlyField,
   TextField,
@@ -42,7 +41,9 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { invitationTokenOf } from '../../lib/accounts.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
+import { NoAnswer } from './no-answer.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import { consentTo } from '../../lib/legal.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { trialOffer } from '../../lib/trial.ts';
@@ -75,7 +76,12 @@ type InvitationState =
       /** The address of the invitation, when the page read it before. */
       readonly email?: string;
     }
-  | { readonly kind: 'unreachable'; readonly message: string }
+  | {
+      readonly kind: 'unreachable';
+      readonly message: string;
+      /** Whether the page asks again now. */
+      readonly reading?: boolean;
+    }
   | {
       readonly kind: 'ready';
       readonly trialSeconds: number | null;
@@ -99,7 +105,11 @@ export function InvitationPage(): ReactNode {
       return;
     }
     let cancelled = false;
-    setState({ kind: 'loading' });
+    setState((shown) =>
+      shown.kind === 'unreachable'
+        ? { ...shown, reading: true }
+        : { kind: 'loading' },
+    );
     // The terms and the privacy notice come with the setup status, so the
     // form links both and asks for consent when the installation names them.
     void Promise.all([
@@ -133,11 +143,10 @@ export function InvitationPage(): ReactNode {
     };
   }, [location.hash, attempt]);
 
+  if (state.kind === 'loading') return <StartupScreen />;
   return (
     <AuthFrame title="Make your account">
-      {state.kind === 'loading' ? (
-        <LoadingState label="Loading invitation" />
-      ) : state.kind === 'invalid' ? (
+      {state.kind === 'invalid' ? (
         <Stack gap={3} as="div">
           <Notice tone="problem" message={state.message} />
           <Link
@@ -151,16 +160,12 @@ export function InvitationPage(): ReactNode {
           </Link>
         </Stack>
       ) : state.kind === 'unreachable' ? (
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={state.message} />
-          <Button
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Try again
-          </Button>
-        </Stack>
+        <NoAnswer
+          failure={state}
+          onTryAgain={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
       ) : (
         <AcceptForm
           token={state.token}
