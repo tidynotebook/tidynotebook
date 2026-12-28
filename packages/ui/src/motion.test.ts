@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Window } from 'happy-dom';
 import {
   cssMilliseconds,
   panelMotion,
@@ -81,11 +82,15 @@ await test('a gesture settles in the time of the panel in a production build', (
     '--ease-soft': 'ease-out',
   };
   Object.assign(globalThis, {
+    document: new Window().document,
     getComputedStyle: () => ({
       getPropertyValue: (name: string) => values[name] ?? '',
     }),
   });
-  t.after(() => Reflect.deleteProperty(globalThis, 'getComputedStyle'));
-  const panel: HTMLElement = Object.create(null);
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'document');
+    Reflect.deleteProperty(globalThis, 'getComputedStyle');
+  });
+  const panel = document.createElement('div');
   assert.deepEqual(panelMotion(panel), { duration: 200, easing: 'ease-out' });
 });
