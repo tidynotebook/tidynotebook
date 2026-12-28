@@ -47,13 +47,14 @@ export function holdDialogTop(
     panel.style.alignSelf = '';
     panel.style.marginTop = '';
   };
-  const sizes = new ResizeObserver(place);
-  sizes.observe(panel);
+  const sizes =
+    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+  sizes?.observe(panel);
   root.addEventListener('pointerdown', hold, true);
   root.addEventListener('keydown', hold, true);
   window.addEventListener('resize', release);
   return () => {
-    sizes.disconnect();
+    sizes?.disconnect();
     root.removeEventListener('pointerdown', hold, true);
     root.removeEventListener('keydown', hold, true);
     window.removeEventListener('resize', release);
