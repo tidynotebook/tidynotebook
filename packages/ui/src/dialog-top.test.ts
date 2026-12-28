@@ -11,26 +11,33 @@ await test('a panel goes up only by the part that does not fit', () => {
 
 const page = new Window();
 let resized = () => {};
+let height = 200;
+class Observer {
+  constructor(callback: () => void) {
+    resized = callback;
+  }
+  observe() {}
+  disconnect() {
+    resized = () => {};
+  }
+}
 Object.assign(globalThis, {
   window: page,
   document: page.document,
-  getComputedStyle: () => ({ paddingTop: '24px', paddingBottom: '24px' }),
-  ResizeObserver: class {
-    constructor(callback: () => void) {
-      resized = callback;
-    }
-    observe() {}
-    disconnect() {}
-  },
+  getComputedStyle: () => ({
+    paddingTop: '24px',
+    paddingBottom: '24px',
+    height: `${String(height)}px`,
+  }),
+  ResizeObserver: Observer,
 });
 
 /** A scrim of 800 px with a padding of 24 px, and a panel of 200 px. */
 function openDialog() {
   const root = document.createElement('div');
   const panel = document.createElement('div');
-  let height = 200;
+  height = 200;
   Object.defineProperty(root, 'clientHeight', { value: 800 });
-  Object.defineProperty(panel, 'offsetHeight', { get: () => height });
   const stop = holdDialogTop(root, panel);
   return {
     root,
@@ -55,7 +62,9 @@ await test('a dialog is centred until a person uses it, and then holds its top',
   assert.equal(panel.style.marginTop, '');
   press(root, 'keydown');
   assert.equal(panel.style.marginTop, '226px');
-  grow(324);
+  grow(324.5);
+  press(root, 'keydown');
+  press(root, 'pointerdown');
   assert.equal(panel.style.marginTop, '226px');
   grow(700);
   assert.equal(panel.style.marginTop, '52px');
@@ -63,6 +72,17 @@ await test('a dialog is centred until a person uses it, and then holds its top',
   assert.equal(panel.style.marginTop, '226px');
   stop();
   assert.equal(panel.style.marginTop, '');
+  press(root, 'keydown');
+  press(root, 'pointerdown');
+  resized();
+  assert.equal(panel.style.marginTop, '');
+});
+
+await test('a dialog keeps a part of a pixel at the first press', () => {
+  const { root, panel, grow } = openDialog();
+  grow(300.5);
+  press(root, 'keydown');
+  assert.equal(panel.style.marginTop, '225.75px');
 });
 
 await test('a new size of the window centres the dialog again', () => {
@@ -72,4 +92,13 @@ await test('a new size of the window centres the dialog again', () => {
   page.dispatchEvent(new page.Event('resize'));
   assert.equal(panel.style.marginTop, '');
   assert.equal(panel.style.alignSelf, '');
+});
+
+await test('a dialog stays centred where the browser has no ResizeObserver', () => {
+  Reflect.deleteProperty(globalThis, 'ResizeObserver');
+  const { root, panel, stop } = openDialog();
+  press(root, 'pointerdown');
+  assert.equal(panel.style.marginTop, '');
+  assert.doesNotThrow(stop);
+  Object.assign(globalThis, { ResizeObserver: Observer });
 });

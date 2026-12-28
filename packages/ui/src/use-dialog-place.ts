@@ -2,16 +2,22 @@ import { useLayoutEffect, type RefObject } from 'react';
 import type { DialogWidth } from './dialog-classes.ts';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 
-/** Starts an effect when its module is there, unless the dialog closed. */
+/**
+ * Starts an effect when its module is there, unless the dialog closed. The
+ * effect is a comfort, so a dialog whose module does not load works without it.
+ */
 function whenLoaded<Module>(
   loading: Promise<Module>,
   start: (module: Module) => () => void,
 ): () => void {
   let disposed = false;
   let stop: (() => void) | undefined;
-  void loading.then((module) => {
-    if (!disposed) stop = start(module);
-  });
+  loading.then(
+    (module) => {
+      if (!disposed) stop = start(module);
+    },
+    () => {},
+  );
   return () => {
     disposed = true;
     stop?.();

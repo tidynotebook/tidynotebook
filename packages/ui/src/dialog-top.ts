@@ -22,24 +22,29 @@ export function holdDialogTop(
   root: HTMLElement,
   panel: HTMLElement,
 ): () => void {
+  // With no way to follow the height, a held panel could grow past the bottom.
+  if (typeof ResizeObserver === 'undefined') return () => {};
   let held: number | null = null;
-  const room = () => {
+  const free = () => {
     const { paddingTop, paddingBottom } = getComputedStyle(root);
-    const start = parseFloat(paddingTop);
-    return {
-      start,
-      height: root.clientHeight - start - parseFloat(paddingBottom),
-    };
+    // `offsetHeight` rounds the part of a pixel off, and the panel then moves
+    // by it at the first press.
+    return (
+      root.clientHeight -
+      parseFloat(paddingTop) -
+      parseFloat(paddingBottom) -
+      parseFloat(getComputedStyle(panel).height)
+    );
   };
   const place = () => {
     if (held === null) return;
-    const top = heldDialogTop(held, room().height - panel.offsetHeight);
+    const top = heldDialogTop(held, free());
     panel.style.alignSelf = 'flex-start';
     panel.style.marginTop = `${String(top)}px`;
   };
   const hold = () => {
     if (held !== null) return;
-    held = (room().height - panel.offsetHeight) / 2;
+    held = free() / 2;
     place();
   };
   const release = () => {
@@ -47,14 +52,13 @@ export function holdDialogTop(
     panel.style.alignSelf = '';
     panel.style.marginTop = '';
   };
-  const sizes =
-    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-  sizes?.observe(panel);
+  const sizes = new ResizeObserver(place);
+  sizes.observe(panel);
   root.addEventListener('pointerdown', hold, true);
   root.addEventListener('keydown', hold, true);
   window.addEventListener('resize', release);
   return () => {
-    sizes?.disconnect();
+    sizes.disconnect();
     root.removeEventListener('pointerdown', hold, true);
     root.removeEventListener('keydown', hold, true);
     window.removeEventListener('resize', release);
