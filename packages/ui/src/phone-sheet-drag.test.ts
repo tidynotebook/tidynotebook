@@ -37,12 +37,13 @@ function openSheet({ leaves = false } = {}) {
   let cancelled = 0;
   const ends: (() => void)[] = [];
   const animate = () => {
-    const { promise, resolve } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
     ends.push(resolve);
     return {
       finished: promise,
       cancel: () => {
         cancelled += 1;
+        reject(new DOMException('The animation was cancelled.', 'AbortError'));
       },
     };
   };
