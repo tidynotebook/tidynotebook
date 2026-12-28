@@ -657,7 +657,10 @@ await test('a code card keeps even room and no empty band', () => {
 await test('a fence line is quiet and its language is a small label', () => {
   const fence = rule('.cm-np-code-fence');
   assert.equal(fence.fontSize, 'var(--text-note-reference)');
-  assert.equal(fence.color, 'var(--notes-text-muted)');
+  assert.equal(fence.color, undefined);
+  assert.deepEqual(rule('.cm-np-code-fence-quiet'), {
+    color: 'var(--notes-text-muted)',
+  });
   const info = rule('.cm-np-code-info');
   assert.equal(info.backgroundColor, 'var(--notes-surface-hover)');
   assert.equal(info.borderRadius, 'var(--radius-sm)');

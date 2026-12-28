@@ -16,6 +16,7 @@ import {
   RangeSet,
   type Extension,
   type Range,
+  type TransactionSpec,
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { noteMarkdown, parsedWhole } from './language.ts';
@@ -1291,16 +1292,20 @@ await test('the fence lines of a block are quiet until the caret is on them', ()
   assert.ok(has(away, 'line', 'cm-np-code-fence', open, open));
   assert.ok(has(away, 'line', 'cm-np-code-fence', close, close));
   assert.ok(!has(away, 'line', 'cm-np-code-fence', code, code));
+  assert.ok(has(away, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(away, 'line', 'cm-np-code-fence-quiet', close, close));
   // The language stays a small label on the opening fence.
   assert.ok(has(away, 'mark', 'cm-np-code-info', open + 3, open + 5));
   // The caret in the code keeps both fences quiet.
   const inCode = describe(doc, { from: code, to: code });
-  assert.ok(has(inCode, 'line', 'cm-np-code-fence', open, open));
-  assert.ok(has(inCode, 'line', 'cm-np-code-fence', close, close));
-  // The caret on a fence line shows that line fully.
+  assert.ok(has(inCode, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(inCode, 'line', 'cm-np-code-fence-quiet', close, close));
+  // The caret on a fence line shows that line fully, and keeps its size, so
+  // the text below the block does not move.
   const onOpen = describe(doc, { from: open + 5, to: open + 5 });
-  assert.ok(!has(onOpen, 'line', 'cm-np-code-fence', open, open));
-  assert.ok(has(onOpen, 'line', 'cm-np-code-fence', close, close));
+  assert.ok(!has(onOpen, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(onOpen, 'line', 'cm-np-code-fence', open, open));
+  assert.ok(has(onOpen, 'line', 'cm-np-code-fence-quiet', close, close));
   // No range of the block is hidden, so editing and a copy read the source.
   assert.equal(visibleText(doc), doc);
   assert.equal(visibleText(doc, { from: code, to: code }), doc);
@@ -1555,10 +1560,13 @@ await test('a reference link keeps its brackets and is styled', () => {
  * every intermediate state, so a decoration that appears for one keystroke
  * and disappears again cannot hide from the assertion.
  */
-function typeInto(text: string, onStep: (state: EditorState) => void): void {
+function typeInto(
+  text: string,
+  onStep: (state: EditorState) => void,
+): EditorState {
   let state = EditorState.create({
     doc: '',
-    extensions: [noteMarkdown({ headless: true })],
+    extensions: [noteMarkdown({ headless: true }), livePreview()],
   });
   for (const character of text) {
     const at = state.doc.length;
@@ -1570,6 +1578,7 @@ function typeInto(text: string, onStep: (state: EditorState) => void): void {
     );
     onStep(state);
   }
+  return state;
 }
 
 /** The heading line classes of one state, as `from:class` entries. */
@@ -1611,12 +1620,38 @@ await test('typing a second paragraph never resizes the first one', () => {
 });
 
 await test('a setext heading keeps its size while the text line is edited', () => {
-  // The underline is the marker line of the construct, so only a cursor on
-  // the underline shows the construct as source.
   const doc = 'Title\n=====\n';
   assert.ok(has(describe(doc, { from: 2, to: 2 }), 'line', 'cm-np-h1'));
-  assert.ok(!has(describe(doc, { from: 8, to: 8 }), 'line', 'cm-np-h1'));
   assert.ok(has(describe(doc), 'line', 'cm-np-h1'));
+});
+
+await test('a setext heading keeps its size while the caret visits its underline', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  const change = (state: EditorState, spec: TransactionSpec) =>
+    parsedWhole(state.update(spec).state);
+  let state = parsedWhole(
+    EditorState.create({
+      doc: 'Title\n=====\n',
+      extensions: [noteMarkdown({ headless: true }), livePreview()],
+    }),
+  );
+  state = change(state, { selection: { anchor: 11 } });
+  assert.deepEqual(headingLines(state), title, 'a visit');
+  state = change(state, {
+    changes: { from: 10, to: 11 },
+    selection: { anchor: 10 },
+  });
+  assert.deepEqual(headingLines(state), title, 'a shorter underline');
+});
+
+await test('a typed underline makes its heading when the caret leaves it', () => {
+  const typed = typeInto('Title\n===', (state) => {
+    assert.deepEqual(headingLines(state), []);
+  });
+  const left = typed.update({ selection: { anchor: 0 } }).state;
+  assert.deepEqual(headingLines(left), ['0:cm-np-heading cm-np-h1']);
+  const back = left.update({ selection: { anchor: 9 } }).state;
+  assert.deepEqual(headingLines(back), ['0:cm-np-heading cm-np-h1']);
 });
 
 await test('the preview rebuilds when the parser produced more tree', () => {

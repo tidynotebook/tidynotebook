@@ -13,8 +13,10 @@ import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
  * ends, so no rule reads the text to find out.
  *
  * The fence lines stay on the screen, so editing and a copy read the source
- * as it is. A fence line is quiet, `cm-np-code-fence`, smaller and dim,
- * except while the caret is on it. While the selection is in the block,
+ * as it is. A fence line, `cm-np-code-fence`, is smaller than the code. It is
+ * also dim, `cm-np-code-fence-quiet`, except while the caret is on it. The
+ * caret changes the colour alone, because a change of the size would move the
+ * text below the block. While the selection is in the block,
  * every line takes `cm-np-code-block-active`, so the focus ring goes round
  * the whole card and never round one line. An indented block has no fence
  * to carry its copy action, so its first line keeps the room of the bar,
@@ -43,9 +45,11 @@ function codeBlockLines(draw: PreviewCanvas, code: SyntaxNode): void {
   const fences = new Set<number>();
   for (const fence of [marks[0], marks.length > 1 ? marks.at(-1) : undefined])
     if (fence !== undefined) fences.add(draw.doc.lineAt(fence.from).from);
-  for (const start of fences)
+  for (const start of fences) {
+    draw.lineClass(start, start, 'cm-np-code-fence');
     if (!draw.touches(start, draw.doc.lineAt(start).to))
-      draw.lineClass(start, start, 'cm-np-code-fence');
+      draw.lineClass(start, start, 'cm-np-code-fence-quiet');
+  }
 }
 
 export const codeNodes = (draw: PreviewCanvas): NodeDrawers => {

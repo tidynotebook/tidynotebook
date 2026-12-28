@@ -506,9 +506,11 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingBlockStart: codeBarHeight,
     },
     // A fence line stays on the screen, so editing and a copy read the source,
-    // but it is quiet: smaller and dim while the caret is not on it.
+    // but it is quiet: always smaller, and dim while the caret is not on it.
     '.cm-np-code-fence': {
       fontSize: 'var(--text-note-reference)',
+    },
+    '.cm-np-code-fence-quiet': {
       color: 'var(--notes-text-muted)',
     },
     // While the text has the focus and the selection is in a block, the edges
