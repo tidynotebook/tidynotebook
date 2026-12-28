@@ -27,15 +27,16 @@ export const taskFormClassNames = {
    * details need the room, and always on a phone, so a longer date does not
    * change the height of the form there.
    */
-  foot: '-mt-0.5 flex flex-wrap items-end gap-x-1 md:ps-4 coarse:mt-0 max-md:contents',
-  facts: 'max-w-full max-md:ps-4',
-  // The room of the controls of a row, so the details wrap at the same place.
-  // On a line with the actions it takes no room.
-  factsOfRow: '-me-8 pe-8 max-md:me-0 coarse:pe-10',
+  foot: 'flex flex-wrap items-end gap-x-1 md:ps-4 max-md:contents',
+  // At the top of the line, because a touch button is higher than a detail.
+  facts: '-mt-0.5 max-w-full self-start max-md:ps-4 coarse:mt-0',
+  // The room at the end of a row, so the details wrap at the same place. On a
+  // line with the actions it takes no room.
+  factsOfRow: 'pe-row-end md:-me-row-end',
+  /** The row also has the picture of another person at its end. */
+  factsOfOther: 'pe-person-row-end md:-me-person-row-end',
   factList:
     'flex flex-wrap gap-x-4 gap-y-2 pt-2 pb-1 ps-3 text-secondary text-muted max-md:pb-3 coarse:pt-1',
-  /** The row also has the picture of another person at its end. */
-  factsOfOther: 'pe-16! md:-me-16! coarse:pe-20!',
   // The row does not show the last detail, so it can use the room at the end.
   lastFact: 'flex min-w-0 max-md:-me-8',
   // On a phone the actions stay in view below a long description.

@@ -343,6 +343,16 @@
   --spacing-touch-icon-button-edge: calc(
     (var(--spacing-touch-target) - var(--spacing-icon-inline)) / 2
   );
+  /*
+   * The room at the end of a task row: a gap and the actions, and for the task
+   * of another person also a gap and the picture. The form of a task keeps
+   * this room, so its details wrap where they wrap in the row.
+   */
+  --spacing-row-end: calc(
+    3 * var(--spacing) + var(--spacing-compact-control) -
+      var(--spacing-icon-button-edge)
+  );
+  --spacing-person-row-end: calc(var(--spacing-row-end) + 8 * var(--spacing));
   /* The height of the account button that the script of Google draws. */
   --spacing-google-button: 44px;
   /* The height of the check that the script of Cloudflare draws. */
@@ -496,6 +506,15 @@
   --text-avatar: 0.6875rem;
   --text-avatar--line-height: 1rem;
   --text-avatar--font-weight: 600;
+}
+
+@variant coarse {
+  :root {
+    --spacing-row-end: calc(
+      3 * var(--spacing) + var(--spacing-touch-target) -
+        var(--spacing-touch-icon-button-edge)
+    );
+  }
 }
 
 @variant wide-coarse {

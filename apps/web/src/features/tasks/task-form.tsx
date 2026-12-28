@@ -186,7 +186,7 @@ export function TaskForm({
       <div className={styles.foot}>
         <div
           inert={isStill}
-          className={`${styles.facts} ${task ? styles.factsOfRow : ''} ${isOfOther ? styles.factsOfOther : ''}`}
+          className={`${styles.facts} ${isOfOther ? styles.factsOfOther : task ? styles.factsOfRow : ''}`}
         >
           <div
             role="group"
