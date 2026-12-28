@@ -12,6 +12,11 @@ export const FrameSideTarget = createContext<{
    * ignores `field` and always opens at its top, so it has one view.
    */
   readonly open?: (opener: HTMLElement, field?: string) => void;
+  /**
+   * Tells the frame that the page fills the panel. Call what it returns to
+   * give the panel back.
+   */
+  readonly claim?: () => () => void;
   /** Closes the sheet. The caller moves the focus. */
   readonly closeSheet?: () => void;
 }>({ element: null, overlay: false });

@@ -27,8 +27,10 @@ import {
   useRoutes,
   type RouteObject,
 } from 'react-router';
-import { LoadingState, Page } from '@tidynotebook/ui';
+import { LoadingState, noteScreenClassName, Page } from '@tidynotebook/ui';
+import { NoteLoading } from './features/notes/note-loading.tsx';
 import { RouteBoundary } from './shell/route-error.tsx';
+import { LoadingSide } from './shell/loading-side.tsx';
 import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';
 const LoginPage = lazy(async () => ({
@@ -164,6 +166,23 @@ function deferred(element: ReactNode, fallback?: ReactNode): ReactNode {
   );
 }
 
+/** Holds the task page and its side panel while the module loads. */
+const loadingTasks = (
+  <>
+    <Page>
+      <LoadingState label="Loading screen" />
+    </Page>
+    <LoadingSide />
+  </>
+);
+
+/** Holds the note page and its side panel while the module loads. */
+const loadingNote = (
+  <main className={noteScreenClassName()}>
+    <NoteLoading label="Loading screen" />
+  </main>
+);
+
 /** Holds a page before a session behind the start screen, which it follows. */
 const beforeSession = (element: ReactNode): ReactNode =>
   deferred(element, <StartupScreen />);
@@ -242,7 +261,7 @@ const routes: RouteObject[] = [
                 startsEarly(
                   {
                     path: 'notes/:fileId',
-                    element: deferred(<NoteView />),
+                    element: deferred(<NoteView />, loadingNote),
                     handle: page('note'),
                   },
                   () => Promise.all([loadNoteView(), loadNoteEditor()]),
@@ -265,7 +284,7 @@ const routes: RouteObject[] = [
                 startsEarly(
                   {
                     path: 'tasks/:list/:taskId?',
-                    element: deferred(<TasksView />),
+                    element: deferred(<TasksView />, loadingTasks),
                     handle: page('tasks'),
                   },
                   loadTasks,
