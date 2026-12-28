@@ -5,9 +5,8 @@ import { focusOutlineInset } from './control-classes.ts';
  * stays transparent.
  *
  * The description takes the smaller muted text of the description in a task
- * row, so the editor keeps the two levels of the row it replaces. Its
- * placeholder is slanted: it has the colour of a typed description, so the
- * slant tells the empty field from a written one.
+ * row, so the editor keeps the two levels of the row it replaces. Under touch
+ * the two fields share the padding and the distance of that row.
  *
  * On a phone the actions of the editor stick to the foot of the screen, so the
  * title and the description keep the height of that bar free below them.
@@ -22,10 +21,14 @@ export function inlineTextAreaClassName(
         ? 'text-title-header text-strong'
         : part === 'step'
           ? 'wrap-anywhere text-secondary placeholder:text-secondary text-strong'
-          : 'text-secondary placeholder:text-secondary text-muted placeholder:italic';
-  const actionBar =
-    part === 'title' || part === 'description' ? 'max-md:scroll-mb-16' : '';
-  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${actionBar} ${text}`;
+          : 'text-secondary placeholder:text-secondary text-muted';
+  const target =
+    part === 'title'
+      ? 'coarse:pt-touch-row coarse:pb-0.5 max-md:scroll-mb-16'
+      : part === 'description'
+        ? 'coarse:pb-0.5 max-md:scroll-mb-16'
+        : 'coarse:min-h-touch-target coarse:py-touch-row';
+  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} ${target} placeholder:text-muted ${text}`;
 }
 
 /**

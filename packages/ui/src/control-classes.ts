@@ -559,6 +559,11 @@ export function taskRowActionsClassName(): string {
   return 'flex h-5 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
 }
 
+/** The slot of a toolbar button whose glyph ends on the content edge. */
+export function headerEndActionClassName(): string {
+  return 'flex -me-2 coarse:-me-touch-icon-button-edge';
+}
+
 /**
  * A mark in a task row that shows one of its fields in the side panel, as
  * classes. It reads as the metadata text beside it. A pseudo-element grows its

@@ -191,6 +191,24 @@ function RowCheck({
   );
 }
 
+function RowAssignee({
+  assignee,
+}: {
+  assignee: TaskDirectoryMember | undefined;
+}) {
+  const name = taskMemberName(assignee?.name ?? 'Assigned member');
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      data-tooltip={name}
+      className={taskRowEndClassName()}
+    >
+      <TaskAvatar name={name} slot={assignee?.colorSlot} />
+    </span>
+  );
+}
+
 export const TaskListRow = memo(function TaskListRow({
   task,
   completion,
@@ -234,7 +252,6 @@ export const TaskListRow = memo(function TaskListRow({
   workspace: string | undefined;
   reportLink: (message: string) => void;
 }) {
-  const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
   const editable = !readOnly && !completion && task.state === 'open';
   const key = task.workspaceId + task.id;
   const words = descriptionWords(task.description);
@@ -310,14 +327,7 @@ export const TaskListRow = memo(function TaskListRow({
         />
       </Stack>
       {task.assigneeId && task.assigneeId !== accountId && (
-        <span
-          role="img"
-          aria-label={assigneeName}
-          data-tooltip={assigneeName}
-          className={taskRowEndClassName()}
-        >
-          <TaskAvatar name={assigneeName} slot={assignee?.colorSlot} />
-        </span>
+        <RowAssignee assignee={assignee} />
       )}
       <span
         className={taskRowActionsClassName() + (picking ? ' invisible' : '')}

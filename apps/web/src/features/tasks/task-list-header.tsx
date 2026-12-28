@@ -1,6 +1,12 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
-import { Button, PageHeader, PlusIcon, Stack } from '@tidynotebook/ui';
+import {
+  Button,
+  headerEndActionClassName,
+  PageHeader,
+  PlusIcon,
+  Stack,
+} from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
@@ -62,20 +68,6 @@ export function TaskListHeader({ page }: { page: TaskListModel }) {
           </Suspense>
         ) : showAdd || sortable ? (
           <>
-            {sortable && (
-              <Suspense
-                fallback={
-                  <span className="size-control coarse:size-touch-target" />
-                }
-              >
-                <TaskSortMenu
-                  list={sortable}
-                  sort={sort.sort}
-                  setSort={(choice) => void sort.choose(choice)}
-                  busy={sort.busy}
-                />
-              </Suspense>
-            )}
             {showAdd && (
               <Button
                 ref={page.addButton}
@@ -87,6 +79,23 @@ export function TaskListHeader({ page }: { page: TaskListModel }) {
               >
                 Add task
               </Button>
+            )}
+            {/* At the edge, so it stays there when Add task goes away. */}
+            {sortable && (
+              <div className={headerEndActionClassName()}>
+                <Suspense
+                  fallback={
+                    <span className="size-control coarse:size-touch-target" />
+                  }
+                >
+                  <TaskSortMenu
+                    list={sortable}
+                    sort={sort.sort}
+                    setSort={(choice) => void sort.choose(choice)}
+                    busy={sort.busy}
+                  />
+                </Suspense>
+              </div>
             )}
           </>
         ) : undefined

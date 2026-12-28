@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type DragEvent as ReactDragEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { PublicationScope } from '@tidynotebook/core';
 import type { MenuAnchor } from '@tidynotebook/ui';
@@ -21,6 +21,7 @@ import { treeTabStop } from '../lib/tree-state.ts';
 import { useFiles } from './files-context.ts';
 import type { SidebarScrollAnchor } from './sidebar-scroll-anchor.ts';
 import type { TreeDrag } from './tree-drag.ts';
+import { treeDragMoves } from './tree-drag-moves.ts';
 import { treeGestures } from './tree-gestures.ts';
 import { useLocalBadges } from './use-local-badges.ts';
 import type { OpenFoldersControl } from './use-open-folders.ts';
@@ -214,7 +215,8 @@ export function useNoteTree(props: NoteTreeProps) {
     message: state.message,
     rename,
     targetsOf,
-    dragItems: (key: string) => targetsOf(keysFor(key)).map(dragItemOf),
+    beginDrag: (event: ReactDragEvent, key: string): void =>
+      drag.begin(event, targetsOf(keysFor(key)).map(dragItemOf), treeDragMoves),
     register: (key: string, element: HTMLElement | null): void => {
       if (element === null) elements.current.delete(key);
       else elements.current.set(key, element);

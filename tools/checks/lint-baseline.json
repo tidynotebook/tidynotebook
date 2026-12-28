@@ -608,7 +608,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/deadline.tsx",
       "match": "function `DeadlineForm`",
-      "size": 188
+      "size": 181
     },
     {
       "rule": "complexity",
@@ -626,7 +626,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 119
+      "size": 99
     },
     {
       "rule": "exhaustive-deps",
@@ -637,7 +637,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 551
+      "size": 516
     },
     {
       "rule": "max-lines-per-function",
@@ -650,12 +650,6 @@
       "file": "apps/web/src/features/tasks/source.tsx",
       "match": "function `TaskSource`",
       "size": 177
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/tasks/task-list-row.tsx",
-      "match": "function `TaskListRow`",
-      "size": 151
     },
     {
       "rule": "max-lines-per-function",

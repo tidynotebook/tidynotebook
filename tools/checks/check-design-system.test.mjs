@@ -32,7 +32,7 @@ await test('shared components accept only the spacing scale', () => {
   assert.deepEqual(
     inspectDesignSource(
       'packages/ui/src/example.tsx',
-      'const x="p-3 gap-0.5 coarse:px-4";',
+      'const x="p-3 gap-0.5 coarse:px-4 px-2!";',
     ),
     [],
   );

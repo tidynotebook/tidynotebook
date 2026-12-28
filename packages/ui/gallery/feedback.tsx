@@ -154,6 +154,7 @@ export const feedback: readonly Story[] = [
       'Badge',
       'Pill',
       'PriorityMark',
+      'PriorityLabel',
       'IdentityMark',
       'TileSelectedBadge',
       'PresenceAvatar',
@@ -172,11 +173,15 @@ export const feedback: readonly Story[] = [
         </Inline>
       ),
       Priority: () => (
-        <Inline gap={2}>
-          {([1, 2, 3, 4] as const).map((priority) => (
-            <ui.PriorityMark key={priority} priority={priority} />
+        <Stack gap={2}>
+          {[ui.PriorityMark, ui.PriorityLabel].map((Mark, index) => (
+            <Inline key={index} gap={2}>
+              {([1, 2, 3, 4] as const).map((priority) => (
+                <Mark key={priority} priority={priority} />
+              ))}
+            </Inline>
           ))}
-        </Inline>
+        </Stack>
       ),
       Identity: () => (
         <Inline gap={2}>

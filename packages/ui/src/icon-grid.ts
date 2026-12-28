@@ -1,5 +1,5 @@
 /**
- * The one grid of every icon of the product.
+ * The one grid of every icon of the product, and the grid of the priority mark.
  *
  * `icons.tsx` is JSX, so no unit test can load it. The grid is not JSX, so it
  * lives here and `icons.test.ts` reads it: one 24 by 24 viewport, one stroke
@@ -35,4 +35,15 @@ export const iconAttributes = {
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   'aria-hidden': 'true',
+} as const;
+
+/**
+ * The mark of a priority. Its grid has the 9 by 16 px of its size. Three
+ * arrows have the height of a capital letter, and this stroke then leaves a
+ * space between them that a person can see.
+ */
+export const priorityMarkAttributes = {
+  ...iconAttributes,
+  viewBox: '0 0 9 16',
+  strokeWidth: 1.25,
 } as const;

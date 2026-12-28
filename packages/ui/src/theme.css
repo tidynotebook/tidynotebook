@@ -303,6 +303,8 @@
     var(--spacing-touch-target) + 3 * var(--spacing)
   );
   --spacing-menu-row: var(--spacing);
+  /* How far the surface of a detail in the task form goes past its words. */
+  --spacing-control-surface: calc(1.5 * var(--spacing));
   /* Centers the 1 px sheet rule in the 12 px footer inset, an optical position. */
   --spacing-footer-rule: calc(1.5 * var(--spacing));
   /*
@@ -344,6 +346,16 @@
   --spacing-touch-icon-button-edge: calc(
     (var(--spacing-touch-target) - var(--spacing-icon-inline)) / 2
   );
+  /*
+   * The room at the end of a task row: a gap and the actions, and for the task
+   * of another person also a gap and the picture. The form of a task keeps
+   * this room, so its details wrap where they wrap in the row.
+   */
+  --spacing-row-end: calc(
+    3 * var(--spacing) + var(--spacing-compact-control) -
+      var(--spacing-icon-button-edge)
+  );
+  --spacing-person-row-end: calc(var(--spacing-row-end) + 8 * var(--spacing));
   /* The height of the account button that the script of Google draws. */
   --spacing-google-button: 44px;
   /* The height of the check that the script of Cloudflare draws. */
@@ -434,9 +446,11 @@
   --container-settings: 58.75rem;
   --height-settings: 38.75rem;
   --height-checkout-frame: 36.25rem;
-  /* The mark is beside a word and shows as a line, so it grows with the text. */
-  --height-priority-mark: 0.75rem;
-  --width-priority-mark: 0.25rem;
+  /* The mark is beside a word, so it grows with the text. */
+  --height-priority-mark: 1rem;
+  --width-priority-mark: 0.5625rem;
+  /* The mark, 4 px and the name, for each priority. */
+  --width-priority-label: 1.875rem;
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;
@@ -495,6 +509,15 @@
   --text-avatar: 0.6875rem;
   --text-avatar--line-height: 1rem;
   --text-avatar--font-weight: 600;
+}
+
+@variant coarse {
+  :root {
+    --spacing-row-end: calc(
+      3 * var(--spacing) + var(--spacing-touch-target) -
+        var(--spacing-touch-icon-button-edge)
+    );
+  }
 }
 
 @variant wide-coarse {
@@ -571,11 +594,6 @@
     --notes-row-text-accent,
     var(--notes-accent-text, #6fa8f5)
   );
-  /* The own accent of the theme, which the accent of a person never moves. */
-  --color-info: var(
-    --notes-info-text,
-    var(--notes-row-text-accent, var(--notes-accent-text, #6fa8f5))
-  );
   --color-accent-fill: var(--notes-accent-fill, #ececea);
   --color-accent-fill-hover: var(--notes-accent-fill-hover, #eeeeed);
   --color-on-accent: var(--notes-accent-on-fill, #141414);
@@ -624,7 +642,7 @@
 }
 
 @theme static {
-  --color-priority-two: #aa541b;
+  --color-priority-two: var(--notes-text-priority, #9c4a14);
   --color-system-highlight: Highlight;
   --color-system-highlight-text: HighlightText;
   --color-system-gray: GrayText;
@@ -641,7 +659,7 @@
 
 /* These tokens follow the active appearance, including imported dark themes. */
 [data-theme='dark'] {
-  --color-priority-two: #e8a06a;
+  --color-priority-two: var(--notes-text-priority, #e8a06a);
   --task-match-contrast-base: #fff;
   --depth-overlay:
     0 2px 4px color-mix(in srgb, var(--notes-scrim, #000000) 40%, transparent),
@@ -830,6 +848,8 @@
   --live-extra-lightness: 0.38;
   --live-extra-chroma: 0.1;
   --color-live-ink: #ffffff;
+  /* The letter on a tint of a live colour, in each theme. */
+  --color-live-tint-ink: #000000;
   --color-live-1: #185d9a;
   --color-live-2: #90601b;
   --color-live-3: #7d2946;
@@ -859,6 +879,7 @@
   --live-extra-lightness: 0.82;
   --live-extra-chroma: 0.11;
   --color-live-ink: #141414;
+  --color-live-tint-ink: #ffffff;
   --color-live-1: #7abbfa;
   --color-live-2: #e2a358;
   --color-live-3: #e695ae;

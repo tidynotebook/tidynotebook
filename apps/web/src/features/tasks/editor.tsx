@@ -25,19 +25,13 @@ import type {
   UpdateTaskInput,
 } from '@tidynotebook/api-client';
 import {
-  Button,
-  Card,
-  Inline,
-  Stack,
-  WorkspaceIcon,
-  Notice,
-  Menu,
-  taskRowEditClassNames,
   LoadingState,
-  controlStripClassName,
-  horizontalScrollFadeClassName,
-  observeHorizontalScrollEdges,
-  PanelLeftIcon,
+  Menu,
+  Notice,
+  Stack,
+  taskControlClassName,
+  taskDetailIconClassName,
+  WorkspaceIcon,
 } from '@tidynotebook/ui';
 import { useRowDraft, type KeptRowDraft } from './row-draft.ts';
 import { LengthNotes, LineIssues } from './line-notes.tsx';
@@ -45,9 +39,12 @@ import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { isTooLong } from '../../lib/task-limits.ts';
 import type { EarlyCaret } from './early-editor.tsx';
 import type { SavedEdit } from './task-edits.ts';
-import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
-import { AssigneeMemberRow, TaskChoices } from './task-choices.tsx';
+import {
+  AssigneeMemberRow,
+  AssigneePicker,
+  PriorityPicker,
+} from './task-choices.tsx';
 import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
@@ -58,9 +55,9 @@ import { rowAfterPlace } from './row-after.ts';
 import { focusOrHeading } from './row-focus.ts';
 import type { TaskWords } from './unsaved-tasks.ts';
 import { usePressOutside } from './use-press-outside.ts';
-import { DescriptionField } from './description-field.tsx';
-import { editorCard } from './editor-card.ts';
+import { TaskForm } from './task-form.tsx';
 import { TaskTitleField } from './title-field.tsx';
+import { typeText, withoutPriority } from './typed-priority.ts';
 import {
   newTaskBody,
   writableRepeat,
@@ -92,6 +89,10 @@ type ExistingTask = {
     | undefined;
   /** Whether the editor offers More details: the panel is hidden or a sheet. */
   moreDetails?: boolean;
+  /** The name of the workspace, when the row shows it. */
+  workspace?: string | undefined;
+  /** Whether the row is below the heading of the overdue tasks. */
+  overdueGroup?: boolean;
   /** Whether the title takes the focus, so a touch opens no keyboard. */
   focusTitle?: boolean;
   /** False once another task, or no task, is selected. */
@@ -166,11 +167,7 @@ function TaskEditor({
   const choiceList = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
   const details = useRef<HTMLTextAreaElement>(null);
-  // The options keep the order of the facts in the row, which has no mark for
-  // P4. The order stays the same until the editor closes.
-  const [priorityFirst] = useState(
-    existing !== undefined && existing.task.priority !== 4,
-  );
+  const messages = useRef<HTMLDivElement>(null);
   const words = useWordsClock(),
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState('');
@@ -221,19 +218,21 @@ function TaskEditor({
         ? people
         : people.map((member) => ({ ...member, timeZone: selectedZone })),
   };
-  const parsed = !parser
-    ? undefined
-    : original
-      ? typedParts(
-          (text, literal) =>
-            parser.parseTaskInput(text, {
-              ...parseContext,
-              literal: text === line ? [...ranges.plain, ...literal] : literal,
-            }),
-          line,
-          original.title,
-        )
-      : parser.parseTaskInput(line, { ...parseContext, literal: ranges.plain });
+  const read = (text: string, plain: readonly InputRange[]) =>
+    !parser
+      ? undefined
+      : original
+        ? typedParts(
+            (words, literal) =>
+              parser.parseTaskInput(words, {
+                ...parseContext,
+                literal: words === text ? [...plain, ...literal] : literal,
+              }),
+            text,
+            original.title,
+          )
+        : parser.parseTaskInput(text, { ...parseContext, literal: plain });
+  const parsed = read(line, ranges.plain);
   const ambiguous = parsed?.issues.find(
     (issue) => issue.reason === 'ambiguous_member',
   );
@@ -291,9 +290,10 @@ function TaskEditor({
           ? writableRepeat(original.repeat)
           : null
       : manualRepeat;
+  // A choice in the menu removes a typed code, so a code is the newer one.
   const level =
-    priority ??
     parts.find((part) => part.kind === 'priority')?.value ??
+    priority ??
     original?.priority ??
     4;
   const person =
@@ -312,8 +312,23 @@ function TaskEditor({
     workspaces.find((item) => item.id === workspace)?.name ?? 'Workspace';
   function changeTitle(value: string) {
     setHideChoices(false);
+    setFailure('');
     lineRanges.move(line, value);
     words.typing(setLine)(value);
+  }
+  function choosePriority(value: Priority) {
+    setPriority(value);
+    if (value === level) return;
+    const next = withoutPriority(
+      line,
+      ranges.plain,
+      (text, plain) => read(text, plain)?.parts,
+    );
+    if (
+      next !== line &&
+      !(titleField.current && typeText(titleField.current, next))
+    )
+      changeTitle(next);
   }
   function keepAsText(range: InputRange, matches: readonly TaskPart[]) {
     lineRanges.keep(range);
@@ -425,6 +440,9 @@ function TaskEditor({
       finishOutside.current();
     }
   }, [selected]);
+  useEffect(() => {
+    if (failure) messages.current?.scrollIntoView({ block: 'nearest' });
+  }, [failure]);
   const editor = useRef<HTMLFormElement>(null);
   const placedCaret = useRef(false);
   useLayoutEffect(() => {
@@ -459,30 +477,130 @@ function TaskEditor({
   const deadline = (
     <TaskDeadline
       due={due}
-      needsTime={(existing?.task.reminders ?? []).some(
-        (r) => r.kind !== 'absolute',
-      )}
+      reminders={existing?.task.reminders}
       repeat={repeatRule}
       zone={dueZone}
       displayZone={zone}
       now={words.now}
+      overdueGroup={existing?.overdueGroup}
       change={({ due, repeat }) => {
+        setFailure('');
         setDate(due?.date ?? '');
         setTime(due?.time ?? '');
         setRepeat(repeat);
       }}
     />
   );
-  const moreDetails = existing?.moreDetails ? existing.openPanel : undefined;
   if (!parser && !parserFailed)
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
-    <Card
-      as="form"
-      id={existing ? undefined : 'task-line'}
-      aria-label={existing ? 'Edit task' : 'New task'}
+    <TaskForm
       ref={editor}
-      {...editorCard(existing !== undefined)}
+      edited={existing && { ...existing, complete: () => void complete() }}
+      accountId={accountId}
+      name={
+        <TaskTitleField
+          id={existing ? 'task-edit-title' : 'task-title'}
+          field={titleField}
+          line={line}
+          parts={parts}
+          change={changeTitle}
+          keepAsText={keepAsText}
+          memberName={name}
+          autoFocus={focus && existing?.focusTitle !== false}
+          readOnly={saving}
+        />
+      }
+      description={{
+        field: details,
+        value: description,
+        readOnly: saving,
+        change: setDescription,
+      }}
+      messagesRef={messages}
+      messages={
+        <>
+          <LengthNotes name={title} description={description} />
+          {ambiguous && !hideChoices && (
+            <Stack gap={1}>
+              <span role="status">Choose a member</span>
+              <Stack
+                ref={choiceList}
+                role="menu"
+                data-assignee-choices=""
+                aria-label="Choose a member"
+                gap={0}
+              >
+                {people
+                  .filter((member) =>
+                    ambiguous.accounts.includes(member.accountId),
+                  )
+                  .map((member) => (
+                    <AssigneeMemberRow
+                      key={member.accountId}
+                      member={member}
+                      accountId={accountId}
+                      selected={false}
+                      choose={(id) => {
+                        setAssignee(null);
+                        lineRanges.choose({
+                          start: ambiguous.start,
+                          end: ambiguous.end,
+                          accountId: id,
+                        });
+                        titleField.current?.focus();
+                      }}
+                    />
+                  ))}
+              </Stack>
+            </Stack>
+          )}
+          <LineIssues issues={parsed?.issues ?? []} />
+          {parserFailed && (
+            <Notice
+              tone="problem"
+              message="Task input could not load. Open the editor again."
+            />
+          )}
+          {failure && <Notice tone="problem" message={failure} />}
+        </>
+      }
+      isStill={saving}
+      controls={{
+        date: deadline,
+        priority: <PriorityPicker priority={level} choose={choosePriority} />,
+        person: (
+          <AssigneePicker
+            assignee={person}
+            members={people}
+            accountId={accountId}
+            setAssignee={setAssignee}
+          />
+        ),
+        workspace: !existing && workspaces.length > 0 && (
+          <Menu
+            trigger="property"
+            triggerClassName={`${taskControlClassName} text-muted!`}
+            label={'Workspace, ' + workspaceName}
+            icon={<WorkspaceIcon className={taskDetailIconClassName} />}
+            items={workspaces.map(({ id, name }) => ({
+              id,
+              label: name,
+              selected: workspace === id,
+              onSelect: () => {
+                setWorkspace(id);
+                setAssignee(null);
+                lineRanges.clearChoices();
+                setHideChoices(false);
+              },
+            }))}
+          >
+            {workspaceName}
+          </Menu>
+        ),
+      }}
+      canSave={canAdd}
+      close={() => close(true)}
       onSubmit={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
@@ -532,161 +650,7 @@ function TaskEditor({
       }}
       tabIndex={-1}
       data-unsaved={(existing && unsaved) || undefined}
-    >
-      <Inline
-        gap={3}
-        padX={existing ? undefined : 3}
-        padY={existing ? undefined : 1}
-        className={`min-w-0 md:basis-full ${existing ? taskRowEditClassNames.text : ''}`}
-      >
-        {existing && (
-          <span className={taskRowEditClassNames.check}>
-            <TaskCheck
-              task={existing.task}
-              completed={false}
-              disabled={false}
-              change={() => void complete()}
-            />
-          </span>
-        )}
-        <Stack gap={{ fine: 3, coarse: 0 }} className="min-w-0 flex-1">
-          <TaskTitleField
-            id={existing ? 'task-edit-title' : 'task-title'}
-            field={titleField}
-            line={line}
-            parts={parts}
-            change={changeTitle}
-            keepAsText={keepAsText}
-            memberName={name}
-            autoFocus={focus && existing?.focusTitle !== false}
-            readOnly={saving}
-          />
-          <DescriptionField
-            field={details}
-            value={description}
-            readOnly={saving}
-            change={setDescription}
-          />
-          <LengthNotes name={title} description={description} />
-          {ambiguous && !hideChoices && (
-            <Stack gap={1}>
-              <span role="status">Choose a member</span>
-              <Stack
-                ref={choiceList}
-                role="menu"
-                data-assignee-choices=""
-                aria-label="Choose a member"
-                gap={0}
-              >
-                {people
-                  .filter((member) =>
-                    ambiguous.accounts.includes(member.accountId),
-                  )
-                  .map((member) => (
-                    <AssigneeMemberRow
-                      key={member.accountId}
-                      member={member}
-                      accountId={accountId}
-                      selected={false}
-                      choose={(id) => {
-                        setAssignee(null);
-                        lineRanges.choose({
-                          start: ambiguous.start,
-                          end: ambiguous.end,
-                          accountId: id,
-                        });
-                        titleField.current?.focus();
-                      }}
-                    />
-                  ))}
-              </Stack>
-            </Stack>
-          )}
-          <LineIssues issues={parsed?.issues ?? []} />
-          {parserFailed && (
-            <Notice
-              tone="problem"
-              message="Task input could not load. Open the editor again."
-            />
-          )}
-          {failure && <Notice tone="problem" message={failure} />}
-        </Stack>
-      </Inline>
-      <div
-        inert={saving}
-        className={`min-w-0 md:flex md:grow md:items-center ${existing ? taskRowEditClassNames.options : ''} ${horizontalScrollFadeClassName('raised-card')}`}
-      >
-        <Inline
-          ref={observeHorizontalScrollEdges}
-          role="group"
-          aria-label="Task options"
-          gap={2}
-          padX={existing ? undefined : 2}
-          className={`${controlStripClassName()} ${existing ? taskRowEditClassNames.optionStrip : ''} min-w-0 max-md:overscroll-x-contain max-md:scroll-px-2 max-md:*:shrink-0 md:flex-wrap md:overflow-visible`}
-        >
-          {!priorityFirst && deadline}
-          <TaskChoices
-            priority={level}
-            assignee={person}
-            members={people}
-            accountId={accountId}
-            setPriority={setPriority}
-            setAssignee={setAssignee}
-            afterPriority={priorityFirst && deadline}
-          />
-
-          {!existing && workspaces.length > 0 && (
-            <Menu
-              trigger="property"
-              label={'Workspace, ' + workspaceName}
-              icon={<WorkspaceIcon />}
-              items={workspaces.map(({ id, name }) => ({
-                id,
-                label: name,
-                selected: workspace === id,
-                onSelect: () => {
-                  setWorkspace(id);
-                  setAssignee(null);
-                  lineRanges.clearChoices();
-                  setHideChoices(false);
-                },
-              }))}
-            >
-              {workspaceName}
-            </Menu>
-          )}
-          {existing?.openPanel && (
-            <Inline gap={4} padX={1}>
-              <TaskPanelMarks task={existing.task} open={existing.openPanel} />
-            </Inline>
-          )}
-        </Inline>
-      </div>
-      <Inline
-        gap={2}
-        pad={2}
-        justify="end"
-        className={`bg-card-raised max-md:sticky max-md:bottom-0 max-md:z-10 rounded-b-xl md:grow${moreDetails ? ' max-md:justify-between' : ''}`}
-      >
-        {moreDetails && (
-          <Button
-            variant="ghost"
-            icon={<PanelLeftIcon className="rotate-180" />}
-            onClick={(event) => moreDetails(undefined, event.currentTarget)}
-          >
-            More details
-          </Button>
-        )}
-        <Inline gap={2} justify="end">
-          <Button variant="ghost" onClick={() => close(true)}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!canAdd}>
-            {existing ? 'Save' : 'Add task'}
-          </Button>
-        </Inline>
-      </Inline>
-    </Card>
+    />
   );
 }
 
@@ -739,6 +703,8 @@ export function TaskInlineEditor({
   addButton,
   openPanel,
   moreDetails,
+  workspace,
+  overdueGroup,
   focusTitle,
   selected,
   isDone,
@@ -760,6 +726,8 @@ export function TaskInlineEditor({
   moved: (seen: Task, fields: SavedEdit['fields'], label: string) => void;
   openPanel: ExistingTask['openPanel'];
   moreDetails: boolean;
+  workspace: string | undefined;
+  overdueGroup: boolean;
   focusTitle: boolean;
   selected: boolean;
   isDone: boolean | undefined;
@@ -790,6 +758,8 @@ export function TaskInlineEditor({
         complete: () => complete(closeEditor(true)),
         openPanel,
         moreDetails,
+        workspace,
+        overdueGroup,
         focusTitle,
         selected,
         isDone,

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
-import { act, createElement, type ReactNode } from 'react';
+import {
+  act,
+  createElement,
+  type DragEvent as ReactDragEvent,
+  type ReactNode,
+} from 'react';
 import type {
   LocalChange,
   LocalFileSummary,
@@ -11,6 +16,7 @@ import { SessionContext } from '../app/session-context.ts';
 import { StoreContext } from '../app/store-context.ts';
 import { readCachedAccount } from '../lib/cached-account.ts';
 import { noteOrderStorageKey, type NoteOrder } from '../lib/note-order.ts';
+import { treeDragMoves } from './tree-drag-moves.ts';
 import { useFiles } from './files-context.ts';
 import { FilesProvider } from './files.tsx';
 import { useOpenFolders } from './use-open-folders.ts';
@@ -24,6 +30,9 @@ for (const [name, value] of Object.entries({
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
 const { createRoot } = await import('react-dom/client');
+
+const isDrag = (event: unknown): event is ReactDragEvent =>
+  typeof event === 'object' && event !== null && 'dataTransfer' in event;
 
 const isStore = (store: unknown): store is LocalStore =>
   typeof store === 'object' && store !== null && 'readWorkspaceFiles' in store;
@@ -53,6 +62,7 @@ async function openTree(
     file('b.md', '2026-01-02T00:00:00Z'),
   ];
   const listeners = new Set<(change: LocalChange) => void>();
+  const moved: unknown[] = [];
   const fake: unknown = {
     subscribe: (listener: (change: LocalChange) => void) => {
       listeners.add(listener);
@@ -64,6 +74,9 @@ async function openTree(
       synced: true,
     }),
     readListedDates: async () => null,
+    moveFiles: async (_account: string, _area: string, moves: unknown) => {
+      moved.push(moves);
+    },
   };
   assert.ok(isStore(fake));
   const store = storage === 'open' ? fake : null;
@@ -127,8 +140,14 @@ async function openTree(
     assert.ok(tree);
     return tree.nodes;
   };
+  const drag = () => {
+    assert.ok(tree);
+    return tree.drag;
+  };
   return {
     nodes,
+    moved,
+    drag,
     complete: () => complete,
     names: () =>
       nodes().map((node) =>
@@ -171,4 +190,21 @@ await test('a folder waits for a storage that opens, and not for one that failed
   for (const storage of names)
     complete.push((await openTree(t, 'name-ascending', storage)).complete());
   assert.deepEqual(complete, [true, false, true]);
+});
+
+await test('a drag moves its row with the rules that the row brought', async (t) => {
+  const tree = await openTree(t, 'name-ascending');
+  const event: unknown = { dataTransfer: { setData: () => {} } };
+  assert.ok(isDrag(event));
+  const note = { kind: 'note', fileId: 'a.md', path: 'a.md' } as const;
+  assert.equal(tree.drag().accepts('Empty'), false);
+  await act(async () => tree.drag().begin(event, [note], treeDragMoves));
+  assert.deepEqual(tree.drag().items, [note]);
+  assert.equal(tree.drag().accepts('Empty'), true);
+  assert.equal(tree.drag().accepts(''), false);
+  await act(async () => tree.drag().drop('Empty'));
+  assert.equal(tree.moved.length, 1);
+  assert.match(JSON.stringify(tree.moved), /Empty\/a\.md/);
+  assert.equal(tree.drag().items, null);
+  assert.equal(tree.drag().problem, null);
 });
