@@ -35,7 +35,7 @@ export const taskFormClassNames = {
   factList:
     'flex flex-wrap gap-x-4 gap-y-2 pt-2 pb-1 ps-3 text-secondary text-muted max-md:pb-3 coarse:pt-1',
   /** The row also has the picture of another person at its end. */
-  factsOfOther: 'pe-16! coarse:pe-20!',
+  factsOfOther: 'pe-16! md:-me-16! coarse:pe-20!',
   // The row does not show the last detail, so it can use the room at the end.
   lastFact: 'flex min-w-0 max-md:-me-8',
   // On a phone the actions stay in view below a long description.
