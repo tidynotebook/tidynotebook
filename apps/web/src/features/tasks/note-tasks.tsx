@@ -21,7 +21,7 @@ import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { TaskCompletionToast } from './completion-toast.tsx';
 import { dayLabel } from './date-labels.ts';
 import { NoteTaskList } from './note-task-list.tsx';
-import { noteTaskRows } from './note-task-rows.ts';
+import { noteTaskAnswer, noteTaskRows } from './note-task-rows.ts';
 import {
   NoTasks,
   NoteTasksHint,
@@ -78,9 +78,10 @@ export function NoteTasks({
     setMessage('The task change could not be saved on this device.'),
   );
   const { account, role } = view;
-  const isRead =
-    view.failed ||
-    ((isDayKnown || isLate) && (!view.loading || view.unreached));
+  const { isRead, isKnown } = noteTaskAnswer({
+    ...view,
+    canWait: !isDayKnown && !isLate,
+  });
   useLayoutEffect(() => {
     if (isRead) onRead();
   }, [isRead, onRead]);
@@ -114,7 +115,7 @@ export function NoteTasks({
     <Stack gap={2}>
       {readOnly ? (
         fromNote.length + rows.ofDay.length + rows.completed.length === 0 && (
-          <NoTasks loading={!isRead} />
+          <NoTasks loading={!isKnown} />
         )
       ) : (
         <AddNoteTask

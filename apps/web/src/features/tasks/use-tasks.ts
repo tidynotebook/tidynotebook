@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Task, TaskCompletion } from '@tidynotebook/core';
-import type { LocalStore } from '@tidynotebook/sync';
+import type { Task } from '@tidynotebook/core';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
@@ -8,6 +7,12 @@ import { createCoalescedRead } from '../../lib/coalesced-read.ts';
 import { taskZone } from '../../lib/task-zone.ts';
 import { deadlineZone, useTaskDirectory } from './task-directory.ts';
 import { keepLoadingFirstTasks } from './first-tasks.ts';
+import {
+  keepNewestView,
+  newestView,
+  taskViewKey,
+  type TaskView,
+} from './newest-view.ts';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 
 function keepUnchanged<T extends { readonly id: string }>(
@@ -26,18 +31,6 @@ function keepUnchanged<T extends { readonly id: string }>(
   });
 }
 
-type View = {
-  key: string;
-  tasks: readonly Task[];
-  completions: readonly TaskCompletion[];
-  refused: number;
-  unapplied: ReturnType<typeof unappliedTaskChecks>;
-  source: 'none' | 'open' | 'synced';
-};
-
-/** The newest view of each store, so the next screen starts with its tasks. */
-const newestViews = new WeakMap<LocalStore, View>();
-
 export function useTasks(workspaceId: string) {
   const { account } = useSession(),
     { store } = useLocalStore(),
@@ -49,10 +42,10 @@ export function useTasks(workspaceId: string) {
     (task: Task) => deadlineZone(task, directory, accountId ?? '', zone),
     [directory, accountId, zone],
   );
-  const key = JSON.stringify([accountId, workspaceId]);
-  const [read, setRead] = useState<View | null>(null);
-  const newest = store && role ? newestViews.get(store) : undefined;
-  const view = read?.key === key ? read : newest?.key === key ? newest : null;
+  const key = taskViewKey(accountId, workspaceId);
+  const [read, setRead] = useState<TaskView | null>(null);
+  const newest = store && role ? newestView(store, key) : undefined;
+  const view = read?.key === key ? read : (newest ?? null);
   const [unreached, setUnreached] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // Settles when the view has the newest read. The store starts that read
@@ -78,22 +71,22 @@ export function useTasks(workspaceId: string) {
           Date.now(),
         );
         if (stopped) return;
-        const previous = newestViews.get(store);
-        const next: View = {
+        const previous = newestView(store, key);
+        const next: TaskView = {
           key,
           tasks:
-            previous?.key === key
-              ? keepUnchanged(previous.tasks, value.tasks)
-              : value.tasks,
+            previous === undefined
+              ? value.tasks
+              : keepUnchanged(previous.tasks, value.tasks),
           completions:
-            previous?.key === key
-              ? keepUnchanged(previous.completions, value.completions)
-              : value.completions,
+            previous === undefined
+              ? value.completions
+              : keepUnchanged(previous.completions, value.completions),
           refused: queue.filter((entry) => entry.refusal !== null).length,
           unapplied: unappliedTaskChecks(queue),
           source,
         };
-        newestViews.set(store, next);
+        keepNewestView(store, next);
         setRead(next);
         setFailure(null);
       } catch {
