@@ -312,6 +312,23 @@ export function panelRules(): Record<
 
 const noteThemes = new Map<'light' | 'dark', Extension>();
 
+/** What keeps the height of a line when the caret reaches it. */
+const steadyLineStyle = {
+  // A fence line stays on the screen, so editing and a copy read the source,
+  // but it is quiet: always smaller, and dim while the caret is not on it.
+  '.cm-np-code-fence': {
+    fontSize: 'var(--text-note-reference)',
+  },
+  '.cm-np-code-fence-quiet': {
+    color: 'var(--notes-text-muted)',
+  },
+  // CodeMirror puts an empty box next to the marks that it hides, aligned
+  // with the top of the letters. The letters of a large heading are taller
+  // than its line, so that box made the line taller, and the text below
+  // moved when the caret showed the marks.
+  '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
+};
+
 /** CodeMirror keeps mounted style modules for the life of the document. */
 export function editorTheme(theme: 'light' | 'dark'): Extension {
   const existing = noteThemes.get(theme);
@@ -446,11 +463,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingTop: 'calc(var(--spacing) * 4)',
       paddingBottom: '0',
     },
-    // CodeMirror puts an empty box next to the marks that it hides, aligned
-    // with the top of the letters. The letters of a large heading are taller
-    // than its line, so that box made the line taller, and the text below
-    // moved when the caret showed the marks.
-    '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
     // A chapter of the note starts after a longer pause than its parts.
     '.cm-np-h1, .cm-np-h2': { paddingTop: 'calc(var(--spacing) * 6)' },
     // The first line of a note has no block above it to separate from, and
@@ -510,14 +522,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-code-block-bar': {
       paddingBlockStart: codeBarHeight,
     },
-    // A fence line stays on the screen, so editing and a copy read the source,
-    // but it is quiet: always smaller, and dim while the caret is not on it.
-    '.cm-np-code-fence': {
-      fontSize: 'var(--text-note-reference)',
-    },
-    '.cm-np-code-fence-quiet': {
-      color: 'var(--notes-text-muted)',
-    },
+    ...steadyLineStyle,
     // While the text has the focus and the selection is in a block, the edges
     // of the whole card take the component edge, which marks the place of the
     // caret. One edge goes round the card, never round one line of it, and it
