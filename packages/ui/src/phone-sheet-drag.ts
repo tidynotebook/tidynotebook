@@ -1,5 +1,18 @@
 import { panelMotion, shiftOf } from './motion.ts';
 
+type Drag = {
+  id: number;
+  /** Where the panel was when the finger took it. */
+  from: number;
+  x: number;
+  y: number;
+  lastY: number;
+  time: number;
+  speed: number;
+  active: boolean;
+  header: boolean;
+};
+
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
 export function followPhoneSheetDrag(
   root: HTMLElement,
@@ -14,18 +27,7 @@ export function followPhoneSheetDrag(
   let closing = false;
   let suppressClick = false;
   let y = 0;
-  let drag: {
-    id: number;
-    /** Where the panel was when the finger took it. */
-    from: number;
-    x: number;
-    y: number;
-    lastY: number;
-    time: number;
-    speed: number;
-    active: boolean;
-    header: boolean;
-  } | null = null;
+  let drag: Drag | null = null;
   const fields = 'input,textarea,select,[contenteditable="true"]';
   const focused = () =>
     document.activeElement instanceof Element &&

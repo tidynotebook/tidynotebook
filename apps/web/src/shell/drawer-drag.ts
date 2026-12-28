@@ -1,23 +1,25 @@
 /** Direct horizontal close gesture for the phone navigation drawer. */
 import { panelMotion, shiftOf } from '@tidynotebook/ui';
 
+type Drag = {
+  id: number;
+  /** Where the panel was when the finger took it. */
+  from: number;
+  x: number;
+  y: number;
+  last: number;
+  time: number;
+  speed: number;
+  active: boolean;
+};
+
 export function followDrawerDrag(
   panel: HTMLElement,
   scrim: HTMLElement,
   close: () => void,
 ): () => void {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let drag: {
-    id: number;
-    /** Where the panel was when the finger took it. */
-    from: number;
-    x: number;
-    y: number;
-    last: number;
-    time: number;
-    speed: number;
-    active: boolean;
-  } | null = null;
+  let drag: Drag | null = null;
   let x = 0;
   let closing = false;
   let dismissed = false;
