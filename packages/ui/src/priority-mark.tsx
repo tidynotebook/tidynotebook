@@ -11,19 +11,19 @@ const colors = {
   4: 'text-muted',
 } as const;
 
-/** The distance between two arrows. Three of them are as high as a letter. */
-const distance = 3;
+/**
+ * The foot of the lowest arrow. The arrows stand on the centre of a capital
+ * letter, to a quarter of a pixel, and each one has the same part of a pixel,
+ * so a person can count them on a screen with one device pixel for a CSS pixel.
+ */
+const lowest = { 1: 11.625, 2: 9.625, 3: 8.625 } as const;
 
 /** One flat line for P4, which has no direction. Else one to three arrows. */
 function linesOf(priority: Priority) {
-  if (priority === 4) return ['M.6 7.5h5.8'];
-  const above = 3 - priority;
-  // The arrows stand on the centre of the capital letters. This part of a
-  // pixel keeps them apart on a screen with one device pixel for a CSS pixel.
-  const foot = 9.125 + (distance * above) / 2;
+  if (priority === 4) return ['M1 7.5h7'];
   return Array.from(
-    { length: above + 1 },
-    (_, step) => `M1 ${String(foot - distance * step)}l2.5-2.5 2.5 2.5`,
+    { length: 4 - priority },
+    (_, step) => `M.75 ${String(lowest[priority] - 3 * step)}l3.75-2 3.75 2`,
   );
 }
 

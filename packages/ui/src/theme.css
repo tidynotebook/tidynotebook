@@ -435,9 +435,9 @@
   --height-checkout-frame: 36.25rem;
   /* The mark is beside a word, so it grows with the text. */
   --height-priority-mark: 1rem;
-  --width-priority-mark: 0.4375rem;
+  --width-priority-mark: 0.5625rem;
   /* The mark, 4 px and the name, for each priority. */
-  --width-priority-label: 1.75rem;
+  --width-priority-label: 1.875rem;
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;

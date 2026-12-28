@@ -38,14 +38,12 @@ export const iconAttributes = {
 } as const;
 
 /**
- * The mark of a priority. Its grid has the 7 by 16 px of its size. The sides
- * of an arrow meet in a sharp point, so the ends are not round as in the other
- * icons, and the stroke has the weight of the icons beside the mark.
+ * The mark of a priority. Its grid has the 9 by 16 px of its size. Three
+ * arrows have the height of a capital letter, and this stroke then leaves a
+ * space between them that a person can see.
  */
 export const priorityMarkAttributes = {
   ...iconAttributes,
-  viewBox: '0 0 7 16',
-  strokeWidth: 1.1,
-  strokeLinecap: 'butt',
-  strokeLinejoin: 'miter',
+  viewBox: '0 0 9 16',
+  strokeWidth: 1.25,
 } as const;

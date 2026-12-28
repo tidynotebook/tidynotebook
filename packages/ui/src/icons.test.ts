@@ -56,9 +56,7 @@ await test('the stroke follows the text colour and never a value', () => {
 await test('the mark of a priority has a grid and a stroke of its own', () => {
   assert.deepEqual(priorityMarkAttributes, {
     ...iconAttributes,
-    viewBox: '0 0 7 16',
-    strokeWidth: 1.1,
-    strokeLinecap: 'butt',
-    strokeLinejoin: 'miter',
+    viewBox: '0 0 9 16',
+    strokeWidth: 1.25,
   });
 });
