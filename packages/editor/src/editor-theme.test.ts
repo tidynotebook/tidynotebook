@@ -479,6 +479,10 @@ await test('the focus ring goes round the whole code card and never one line', (
   }
 });
 
+await test('the hidden marks of a heading do not make its line taller', () => {
+  assert.equal(rule('.cm-np-heading .cm-widgetBuffer').verticalAlign, 'top');
+});
+
 await test('front matter uses the metadata style from the theme', () => {
   const frontMatter = rule('.cm-np-front-matter');
   assert.equal(frontMatter.fontFamily, 'var(--font-mono)');
@@ -657,7 +661,10 @@ await test('a code card keeps even room and no empty band', () => {
 await test('a fence line is quiet and its language is a small label', () => {
   const fence = rule('.cm-np-code-fence');
   assert.equal(fence.fontSize, 'var(--text-note-reference)');
-  assert.equal(fence.color, 'var(--notes-text-muted)');
+  assert.equal(fence.color, undefined);
+  assert.deepEqual(rule('.cm-np-code-fence-quiet'), {
+    color: 'var(--notes-text-muted)',
+  });
   const info = rule('.cm-np-code-info');
   assert.equal(info.backgroundColor, 'var(--notes-surface-hover)');
   assert.equal(info.borderRadius, 'var(--radius-sm)');
