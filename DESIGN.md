@@ -1,7 +1,7 @@
 # Design rules
 
-Follow these rules when you change the interface. A reviewer must be able to
-answer yes to each rule that applies. `pnpm lint` checks some of them.
+Follow these rules when you change the interface of the app. A reviewer must be
+able to answer yes to each rule that applies. `pnpm lint` checks some of them.
 
 ## Stability
 
@@ -18,8 +18,8 @@ answer yes to each rule that applies. `pnpm lint` checks some of them.
    `packages/ui`. `packages/ui/src/theme.css` and `packages/ui/src/themes/` hold
    the values, and a feature adds none of its own.
 5. Text and controls are readable in each theme, in light and dark, and with the
-   contrast colours of the operating system. `packages/ui/src/theme-rules.ts`
-   holds the minimum contrast.
+   contrast colours of the operating system. `packages/ui/src/theme.ts` holds
+   the minimum contrast.
 6. Colour is never the only sign of a state or a meaning. A word, a mark or a
    shape says the same.
 7. Motion comes from `packages/ui/src/motion.ts` and stops when the system asks
@@ -28,18 +28,18 @@ answer yes to each rule that applies. `pnpm lint` checks some of them.
 
 ## Input
 
-8. On a touch screen, each button and row is at least as high as
-   `--spacing-touch-target`. An action that shows on hover is always visible
+8. On a touch screen, the touch area of each button and row is at least as high
+   as `--spacing-touch-target`. An action that shows on hover is always visible
    there.
 9. Each screen works on a phone 360 px wide, also with a browser text size of
    200 percent. No control leaves the screen or covers another one.
 10. The keyboard reaches each action. The focus ring shows only when a person
     moves the focus with a navigation key.
-11. Escape closes the top menu or dialog, and Back does the same on a phone. The
-    focus then returns to the control that opened it, or to the next item when
-    that control is gone.
-12. A screen or a dialog has one primary button at most. In a dialog, Cancel
-    comes before it.
+11. Escape closes the top menu or dialog, and so does Back on a phone when the
+    browser supports it. The focus then returns to the control that opened it, or
+    to the next item when that control is gone.
+12. A screen or a dialog has one primary button at most. In a dialog that shows
+    Cancel, Cancel comes before it.
 
 ## Words
 
