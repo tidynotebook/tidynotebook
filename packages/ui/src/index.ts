@@ -90,6 +90,7 @@ export {
   edgeControlClassName,
   fieldClassName,
   inlineFieldClassName,
+  inlineFieldPlaceClassName,
   inlineTaskEditBleed,
   inlineTaskEditTarget,
   railBadgeClassName,

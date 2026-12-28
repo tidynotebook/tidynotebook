@@ -10,6 +10,7 @@ import {
   IconSlot,
   Inline,
   inlineFieldClassName,
+  inlineFieldPlaceClassName,
   ListRow,
   MoreIcon,
   PresenceDots,
@@ -239,7 +240,7 @@ function RowName({
         {row.name}
       </span>
     ) : (
-      <span className="relative w-full min-w-0 flex-1">
+      <span className={inlineFieldPlaceClassName}>
         <span
           aria-hidden="true"
           className={`invisible block ${treeNameTextClassName}`}

@@ -571,6 +571,12 @@ export function taskMarkClassName(): string {
 }
 
 /**
+ * The place of a field inside a row, around the name that holds it. It takes
+ * the full width, so a short name gives no short field.
+ */
+export const inlineFieldPlaceClassName = 'relative w-full min-w-0 flex-1';
+
+/**
  * The appearance of a field inside a row, as classes.
  *
  * A row of the tree turns its name into this field while a person renames
@@ -584,7 +590,7 @@ export function taskMarkClassName(): string {
 export function inlineFieldClassName({
   badge = false,
 }: { readonly badge?: boolean } = {}): string {
-  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-3 coarse:pt-3 ${badge ? 'coarse:pb-2' : 'coarse:pb-3'} rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
+  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-touch-row coarse:pt-touch-row ${badge ? 'coarse:pb-2' : 'coarse:pb-touch-row'} rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
 }
 
 /**

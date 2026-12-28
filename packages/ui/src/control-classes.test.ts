@@ -31,6 +31,7 @@ import {
   rowClassName,
   switchClassNames,
   inlineFieldClassName,
+  inlineFieldPlaceClassName,
   sidebarViewClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
@@ -878,15 +879,22 @@ await test('a field inside a row keeps the letters and the row in place', () => 
   for (const [offset, padding] of [
     ['-left-1', 'px-1'],
     ['-top-0.5', 'py-0.5'],
-    ['coarse:-top-3', 'coarse:pt-3'],
+    ['coarse:-top-touch-row', 'coarse:pt-touch-row'],
   ] as const) {
     assert.ok(field.includes(offset), offset);
     assert.ok(field.includes(padding), padding);
   }
-  assert.ok(field.includes('coarse:pb-3'));
+  // The row uses the same space, so the field ends at its edges with any size
+  // of the text.
+  assert.ok(field.includes('coarse:pb-touch-row'));
+  assert.ok(rowClassName().split(' ').includes('coarse:py-touch-row'));
+  // A short name gives no short field.
+  assert.ok(inlineFieldPlaceClassName.split(' ').includes('w-full'));
   // The badge stands 8 px below the name on a touch screen.
   const local = inlineFieldClassName({ badge: true }).split(' ');
-  assert.ok(local.includes('coarse:pb-2') && !local.includes('coarse:pb-3'));
+  assert.ok(
+    local.includes('coarse:pb-2') && !local.includes('coarse:pb-touch-row'),
+  );
   // An open note is heavier than its neighbours, so the row gives the font.
   assert.ok(!field.some((part) => /^text-(?:body|label)$/.test(part)));
 });
