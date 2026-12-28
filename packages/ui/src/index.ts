@@ -388,7 +388,7 @@ export {
   TableColumnRemoveIcon,
 } from './table-icons.tsx';
 
-export { panelMotion } from './motion.ts';
+export { panelMotion, shiftOf } from './motion.ts';
 
 export { WrapText } from './inline-text.tsx';
 export { MetaFacts } from './meta-facts.tsx';

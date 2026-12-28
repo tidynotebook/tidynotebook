@@ -1128,7 +1128,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/phone-sheet-drag.ts",
       "match": "function `followPhoneSheetDrag`",
-      "size": 192
+      "size": 186
     },
     {
       "rule": "complexity",
