@@ -849,6 +849,8 @@ await test('a button whose words change while it works or is done fails', () => 
     "'Added' : 'Add this browser'",
     "'Sent' : 'Send'",
     "'Adding' : 'Add'",
+    "'Copied!' : 'Copy'",
+    "'Copied to clipboard' : 'Copy'",
     "'Opening Google' : 'Continue'",
   ])
     assert.ok(breaks(`<Button>{done ? ${words}}</Button>`), words);
@@ -878,11 +880,13 @@ await test('a problem that moves the buttons of a dialog fails', () => {
   assert.ok(!breaks('{text && <Notice message={text} />}'));
 });
 
-await test('the disabled colours of the interface also dim a busy button', () => {
-  assert.match(
-    readFileSync(join(root, 'packages/ui/src/theme.css'), 'utf8'),
-    /^@custom-variant disabled \(&:is\(:disabled, \[data-busy\]\)\);$/m,
-  );
+await test('the stylesheet has the colours of a busy button', () => {
+  const css = readFileSync(join(root, 'packages/ui/src/theme.css'), 'utf8');
+  for (const line of [
+    '@custom-variant disabled (&:is(:disabled, [data-busy]));',
+    '  --color-system-gray: GrayText;',
+  ])
+    assert.ok(css.split('\n').includes(line), line);
 });
 
 /** @param {string} source @returns {string[]} */

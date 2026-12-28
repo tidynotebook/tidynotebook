@@ -295,7 +295,7 @@ export function compactButtonVisualClassName(options: {
             : 'h-7 px-2';
   return [
     `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md ${transitionSurface}`,
-    'group-focus-visible:focus-outline',
+    'group-focus-visible:focus-outline forced-colors:group-data-busy:text-system-gray',
     buttonVariantClassName(variant, options.tone, 'group'),
     sizeClass,
   ].join(' ');

@@ -7,7 +7,7 @@ import { attributeName } from './design-tree.mjs';
  * form with -ing leaves out Bring, Nothing and the nouns of a notebook.
  */
 const changingWords =
-  /^(?!(?:meeting|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^(?:copied|saved|added|sent)$/i;
+  /^(?!(?:meeting|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^(?:copied|saved|added|sent)\b/i;
 
 /**
  * If a condition in the content of a button gives such words.

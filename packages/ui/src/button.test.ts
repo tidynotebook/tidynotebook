@@ -34,6 +34,17 @@ await test('a busy button has the dim colours, also while it keeps the focus', (
     assert.ok(classes?.split(' ').includes(name), name);
 });
 
+await test('a busy compact button has the dim colours on the part that shows', () => {
+  const html = markup({ busyText: 'Saving', compact: true });
+  const classes = /<span class="([^"]*)"/.exec(html)?.[1]?.split(' ');
+  for (const name of [
+    'group-disabled:text-muted',
+    'group-disabled:row-hover-text',
+    'forced-colors:group-data-busy:text-system-gray',
+  ])
+    assert.ok(classes?.includes(name), name);
+});
+
 await test('a button at rest has no trace of the work', () => {
   assert.equal(markup({ busyText: false, doneText: false }), markup({}));
   assert.match(
