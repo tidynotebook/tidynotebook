@@ -72,14 +72,15 @@ export const transitionRaise =
 export const transitionAction =
   'motion-safe:transition motion-safe:duration-150 motion-safe:ease-soft motion-safe:starting:translate-x-2 motion-safe:starting:opacity-0';
 
-/**
- * How the line below a text field arrives.
- *
- * The line grows from its center to both ends when the field takes the caret,
- * and goes back when the caret leaves.
- */
-export const transitionFieldLine =
-  'motion-safe:before:transition-all motion-safe:before:duration-200 motion-safe:before:ease-quick';
+const buildStep =
+  'motion-safe:transition motion-safe:duration-150 motion-safe:ease-soft motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0';
+
+/** How the arrows of a new priority build, from the lowest to the highest. */
+export const transitionBuild = [
+  buildStep,
+  `${buildStep} motion-safe:delay-75`,
+  `${buildStep} motion-safe:delay-150`,
+] as const;
 
 /**
  * The milliseconds of a CSS time. A production build writes `.2s` where the

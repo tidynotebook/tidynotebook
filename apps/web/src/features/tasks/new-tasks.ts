@@ -5,6 +5,7 @@
 import type { RefObject } from 'react';
 import type { Role } from '@tidynotebook/core';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
+import { editorBase } from './editor-base.ts';
 import { newTaskDestination } from './input.ts';
 import { lineTask } from './line-task.ts';
 import {
@@ -31,29 +32,6 @@ export type SavingPage = Pick<TaskListModel, 'accountId' | 'workspaceId'> & {
 
 /** The list as it is now, or `null` when the person left it. */
 export type LivePage = RefObject<SavingPage | null>;
-
-/** The person, the device and the zone, or `null` while no store is open. */
-export function editorBase({
-  accountId,
-  view,
-}: Pick<TaskListModel, 'accountId'> & {
-  readonly view: Pick<TaskListModel['view'], 'account' | 'zone'> & {
-    readonly store: { readonly deviceId: string } | null | undefined;
-  };
-}) {
-  return (
-    view.store && {
-      accountId,
-      deviceId: view.store.deviceId,
-      self: {
-        accountId,
-        name: view.account?.name || view.account?.email || 'Me',
-        timeZone: view.zone,
-      },
-      zone: view.zone,
-    }
-  );
-}
 
 let last: Promise<void> = Promise.resolve();
 

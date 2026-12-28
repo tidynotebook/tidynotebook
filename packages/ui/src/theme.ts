@@ -39,6 +39,7 @@
  */
 
 import type { Appearance } from './appearance.ts';
+import { priorityOrange } from './themes/priority.ts';
 
 export type { Appearance, AppearanceChoice } from './appearance.ts';
 export {
@@ -604,6 +605,21 @@ function readableRowText(text: string, fill: string, minimum: number): string {
   return mixHexColors(neutral, text, high / 256) ?? text;
 }
 
+/** The name of the colour of the priority P2. No palette states an orange. */
+export const priorityProperty = '--notes-text-priority';
+
+/** The orange that text can have on each surface with the priority of a task. */
+export function priorityText({ appearance, tokens }: Theme): string {
+  return [
+    ...textSurfaceNames.map((name) => tokens[name]),
+    derivedValue(tokens, 'cardRaised'),
+    derivedValue(tokens, 'cardRaisedHover'),
+  ].reduce(
+    (text, fill) => readableRowText(text, fill, textMinimum(tokens)),
+    priorityOrange[appearance],
+  );
+}
+
 /** Every custom property of one theme, as name and value pairs. */
 export function themeProperties(
   theme: Theme,
@@ -631,6 +647,7 @@ export function themeProperties(
         readableRowText(theme.tokens[name], fill, textMinimum(theme.tokens)),
       ]);
   }
+  pairs.push([priorityProperty, priorityText(theme)]);
   return pairs;
 }
 

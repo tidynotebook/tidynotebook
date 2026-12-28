@@ -366,7 +366,7 @@ function ActionRow({
           height: 0,
         });
       }}
-      onDragStart={(event) => drag.begin(event, tree.dragItems(row.key))}
+      onDragStart={(event) => tree.beginDrag(event, row.key)}
       onDragEnd={() => drag.end()}
       onDragOver={(event) => {
         if (readOnly || !isFolder || !drag.accepts(row.path)) return;

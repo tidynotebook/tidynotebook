@@ -3,6 +3,7 @@ import {
   floatingTimeAt,
   isRepeatRule,
   isTaskDue,
+  type Task,
   type TaskDue,
 } from '@tidynotebook/core';
 import type { TaskRepeat } from '@tidynotebook/api-client';
@@ -14,12 +15,15 @@ import {
   Notice,
   Picker,
   Stack,
+  taskControlClassName,
+  taskControlWordsClassName,
+  taskDetailIconClassName,
   TextField,
   usePhonePicker,
 } from '@tidynotebook/ui';
 import { writableRepeat } from './input.ts';
 import { useTaskParser } from './parser.ts';
-import { dayLabel, deadlineLabel } from './date-labels.ts';
+import { dayLabel, deadlineLabel, openDeadline } from './date-labels.ts';
 import { useWordsClock } from './use-words-clock.ts';
 import { TaskCalendar } from './task-calendar.tsx';
 
@@ -32,9 +36,11 @@ type Props = Deadline & {
   zone: string;
   displayZone: string;
   now: number;
-  needsTime?: boolean;
+  /** The reminders of the task, because most kinds need a time. */
+  reminders?: Task['reminders'] | undefined;
   disabled?: boolean;
   row?: boolean;
+  overdueGroup?: boolean | undefined;
   change: (value: Deadline) => void;
 };
 
@@ -42,9 +48,11 @@ export function TaskDeadline(props: Props) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const label = props.due
-    ? deadlineLabel(props.due, props.now, props.zone, props.displayZone, true)
-    : null;
+  const deadline = props.due && openDeadline(props.due, props);
+  const shown =
+    props.row && props.due
+      ? deadlineLabel(props.due, props.now, props.zone, props.displayZone, true)
+      : deadline?.words;
   const close = () => {
     setOpen(false);
     anchor.current?.focus();
@@ -52,11 +60,19 @@ export function TaskDeadline(props: Props) {
   return (
     <>
       <Button
-        className={!props.row && !props.due ? 'text-muted!' : undefined}
+        className={
+          props.row
+            ? undefined
+            : `${taskControlClassName} ${deadline?.tone ?? 'text-muted!'}`
+        }
         variant="ghost"
         size={props.row ? 'field' : 'property'}
-        label={'Deadline, ' + (label ?? 'None')}
-        icon={<CalendarIcon />}
+        label={'Deadline, ' + (shown ?? 'None')}
+        icon={
+          <CalendarIcon
+            className={props.row ? undefined : taskDetailIconClassName}
+          />
+        }
         ref={anchor}
         ariaControls={id}
         ariaExpanded={open}
@@ -64,10 +80,19 @@ export function TaskDeadline(props: Props) {
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
-        {label ?? (props.row ? 'None' : 'Deadline')}
+        {props.row ? (
+          (shown ?? 'None')
+        ) : (
+          <span className={taskControlWordsClassName}>
+            {shown ?? 'Deadline'}
+          </span>
+        )}
       </Button>
       {open && (
         <DeadlineForm
+          needsTime={
+            props.reminders?.some((r) => r.kind !== 'absolute') ?? false
+          }
           {...props}
           picker={{ id, anchor, close }}
           save={(value) => {
@@ -80,6 +105,16 @@ export function TaskDeadline(props: Props) {
   );
 }
 
+type FormProps = Props & {
+  needsTime: boolean;
+  save: (value: Deadline) => void;
+  picker: {
+    id: string;
+    anchor: RefObject<HTMLButtonElement | null>;
+    close: () => void;
+  };
+};
+
 function DeadlineForm({
   zone,
   due,
@@ -87,14 +122,7 @@ function DeadlineForm({
   needsTime,
   save,
   picker,
-}: Props & {
-  save: (value: Deadline) => void;
-  picker: {
-    id: string;
-    anchor: RefObject<HTMLButtonElement | null>;
-    close: () => void;
-  };
-}) {
+}: FormProps) {
   const { parser, failed } = useTaskParser(),
     id = useId();
   const phone = usePhonePicker();

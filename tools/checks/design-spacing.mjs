@@ -143,7 +143,7 @@ function spacingNode(path, source, node, tree, add) {
         add('content-boundary', token);
       const candidate = baseCandidate(token);
       token = candidate;
-      spacingStep(token, app, named, add);
+      spacingStep(token.replace(/!$/, ''), app, named, add);
       if (/^space-[xy]-/.test(token)) add('child-spacing', token);
       if (
         /^min-h-/.test(token) &&

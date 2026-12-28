@@ -13,7 +13,8 @@ export function SectionHeading({
   readonly label: ReactNode;
   readonly count?: ReactNode;
   readonly action?: ReactNode;
-  readonly divider?: boolean;
+  /** `space` keeps the place of the line, for a card that starts on it. */
+  readonly divider?: boolean | 'space';
   readonly danger?: boolean;
   readonly id?: string;
   /** `2` when the group stands directly under the title of the page. */
@@ -34,7 +35,11 @@ export function SectionHeading({
         )}
         {action}
       </Inline>
-      {divider ? <Divider /> : null}
+      {divider ? (
+        <div className={divider === 'space' ? 'invisible' : undefined}>
+          <Divider />
+        </div>
+      ) : null}
     </Stack>
   );
 }

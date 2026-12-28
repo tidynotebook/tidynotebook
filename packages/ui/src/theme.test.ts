@@ -35,6 +35,10 @@ import {
   themePropertyName,
   themePropertyNames,
   toneSurfaceBlend,
+  priorityProperty,
+  priorityText,
+  textMinimum,
+  textSurfaceNames,
   themeProperties,
   type Theme,
 } from './theme.ts';
@@ -607,6 +611,29 @@ await test('overlay and raised-card row text meets AA in every palette', () => {
       }
     }
   }
+});
+
+await test('the priority P2 is readable on each surface of a task, in every palette', () => {
+  for (const theme of themes) {
+    const { tokens } = theme;
+    const colour = new Map(themeProperties(theme)).get(priorityProperty) ?? '';
+    for (const fill of [
+      ...textSurfaceNames.map((name) => tokens[name]),
+      derivedValue(tokens, 'cardRaised'),
+      derivedValue(tokens, 'cardRaisedHover'),
+    ])
+      assert.ok(
+        contrastRatio(colour, fill) >= textMinimum(tokens),
+        `${theme.id} ${colour} on ${fill}`,
+      );
+    // It stays apart from the text beside it, also with the hue of its theme.
+    assert.notEqual(colour, tokens.textStrong, theme.id);
+  }
+  for (const [appearance, orange] of [
+    ['light', '#9c4a14'],
+    ['dark', '#e8a06a'],
+  ] as const)
+    assert.equal(priorityText(defaultThemeFor(appearance)), orange);
 });
 
 await test('overlay and raised-card state fills have at least 1.2 contrast in every palette', () => {

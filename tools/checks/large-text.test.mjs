@@ -57,6 +57,7 @@ await test('the mark of a priority grows with the word beside it', () => {
     component('priority-mark.tsx'),
     /h-priority-mark w-priority-mark/,
   );
-  assert.equal(remOf('--height-priority-mark') * normalTextPx, 12);
-  assert.equal(remOf('--width-priority-mark') * normalTextPx, 4);
+  assert.equal(remOf('--height-priority-mark') * normalTextPx, 16);
+  assert.equal(remOf('--width-priority-mark') * normalTextPx, 9);
+  assert.equal(remOf('--width-priority-label') * normalTextPx, 30);
 });

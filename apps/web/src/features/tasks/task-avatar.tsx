@@ -16,6 +16,7 @@ export function TaskAvatar({
       slot={slot}
       color={workspacePresenceColor(slot)}
       compact={compact}
+      calm
     >
       {initialOf(name)}
     </PresenceAvatar>

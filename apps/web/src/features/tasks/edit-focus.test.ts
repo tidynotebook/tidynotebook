@@ -81,6 +81,8 @@ async function focusAfterEdit(
       zone: 'UTC',
       taskZone: 'UTC',
       task,
+      workspace: undefined,
+      overdueGroup: false,
       draft,
       write: () => Promise.resolve(true),
       destinationOf: () => (stays ? null : { label: 'Upcoming' }),

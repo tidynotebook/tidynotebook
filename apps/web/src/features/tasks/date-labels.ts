@@ -4,6 +4,7 @@ import {
   formatCalendarDate,
   parseCalendarDate,
   resolveTaskTime,
+  taskDueState,
   type TaskDue,
 } from '@tidynotebook/core';
 
@@ -62,4 +63,32 @@ export function deadlineLabel(
           .formatToParts(instant)
           .find((part) => part.type === 'timeZoneName')?.value;
   return offset ? time + ' ' + offset.replace(/^GMT(?:\+0$)?/, 'UTC') : time;
+}
+
+/** Where and when a row shows a deadline. */
+export type DeadlinePlace = {
+  readonly now: number;
+  readonly zone: string;
+  readonly displayZone: string;
+  /** Whether a heading above the row says that the task is overdue. */
+  readonly overdueGroup?: boolean | undefined;
+};
+
+/** The words and the colour of the deadline of an open task, or of a draft. */
+export function openDeadline(
+  due: TaskDue,
+  { now, zone, displayZone, overdueGroup = false }: DeadlinePlace,
+) {
+  const state = taskDueState(
+    { due, state: 'open', trashedAt: null },
+    now,
+    zone,
+  );
+  const words = deadlineLabel(due, now, zone, displayZone, true);
+  if (state === 'overdue')
+    return {
+      words: overdueGroup ? words : 'Overdue, ' + words,
+      tone: 'text-danger!',
+    };
+  return { words, tone: state === 'today' ? 'text-success!' : 'text-muted!' };
 }

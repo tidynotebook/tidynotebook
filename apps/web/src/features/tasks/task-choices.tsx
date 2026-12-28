@@ -1,6 +1,7 @@
 import type { Priority, TaskMember } from '@tidynotebook/core';
 import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import {
+  PriorityLabel,
   PriorityMark,
   Inline,
   Menu,
@@ -11,9 +12,12 @@ import {
   TextField,
   ChoiceRow,
   Picker,
+  taskControlClassName,
 } from '@tidynotebook/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { TaskAvatar } from './task-avatar.tsx';
+import { assigneeWords, type Assignee } from './assignee-words.ts';
+import { AssigneePicture } from './assignee-picture.tsx';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 
@@ -61,95 +65,47 @@ export function TaskFieldRow({
   );
 }
 
-export function TaskChoices({
+export function PriorityPicker({
   priority,
-  assignee,
-  members,
-  accountId,
-  row,
-  setPriority,
-  setAssignee,
-  afterPriority,
+  choose,
 }: {
   priority: Priority;
-  assignee: string | null;
-  members: readonly (TaskMember & Pick<TaskDirectoryMember, 'colorSlot'>)[];
-  accountId: string;
-  row?: boolean;
-  setPriority: (value: Priority) => void;
-  setAssignee: (value: string) => void;
-  afterPriority?: ReactNode;
+  choose: (value: Priority) => void;
 }) {
-  const priorityMenu = (
+  const [first] = useState(priority);
+  const [isChanged, setChanged] = useState(false);
+  if (!isChanged && priority !== first) setChanged(true);
+  return (
     <Menu
-      label={row || priority === 4 ? 'Priority' : 'Priority, P' + priority}
-      icon={<PriorityMark priority={priority} />}
-      trigger={row ? 'field' : 'property'}
-      align="start"
+      label={'Priority, P' + priority}
+      tooltip="Priority"
+      trigger="property"
+      // The short name is narrower than a finger, so its target is on top.
+      triggerClassName={taskControlClassName + ' z-10'}
       sheetTitle="Priority"
       items={([1, 2, 3, 4] as const).map((p) => ({
         id: String(p),
         label: 'P' + p,
         icon: <PriorityMark priority={p} />,
         selected: p === priority,
-        onSelect: () => setPriority(p),
+        onSelect: () => choose(p),
       }))}
     >
-      {!row && priority === 4 ? (
-        <span className="text-muted">Priority</span>
-      ) : (
-        'P' + priority
-      )}
+      <PriorityLabel priority={priority} builds={isChanged} />
     </Menu>
-  );
-  const assigneeMenu = (
-    <AssigneePicker
-      assignee={assignee}
-      members={members}
-      accountId={accountId}
-      row={row}
-      setAssignee={setAssignee}
-    />
-  );
-  return row ? (
-    <>
-      <TaskFieldRow label="Priority">{priorityMenu}</TaskFieldRow>
-      <TaskFieldRow label="Assignee">{assigneeMenu}</TaskFieldRow>
-    </>
-  ) : (
-    <>
-      {priorityMenu}
-      {afterPriority}
-      <Inline gap={1} wrap className="min-w-0 max-w-full">
-        {assigneeMenu}
-      </Inline>
-    </>
   );
 }
 
-function AssigneePicker({
-  assignee,
-  members,
-  accountId,
-  row,
+export function AssigneePicker({
   setAssignee,
-}: {
-  assignee: string | null;
-  members: readonly (TaskMember & Pick<TaskDirectoryMember, 'colorSlot'>)[];
-  accountId: string;
-  row: boolean | undefined;
-  setAssignee: (value: string) => void;
-}) {
+  ...person
+}: Assignee & { setAssignee: (value: string) => void }) {
+  const { assignee, members, accountId } = person;
   const anchor = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const current = members.find((member) => member.accountId === assignee);
-  const name = current && taskMemberName(current.name);
-  const value =
-    assignee === accountId
-      ? 'Me'
-      : (name ?? (assignee ? 'Assigned member' : 'Unassigned'));
+  const { value } = assigneeWords(person);
   const query = search.trim().toLowerCase();
   const matches = members.filter((member) =>
     member.name.toLowerCase().includes(query),
@@ -166,16 +122,12 @@ function AssigneePicker({
     <>
       <Button
         ref={anchor}
-        size={row ? 'field' : 'property'}
+        size="property"
         variant="ghost"
+        className={taskControlClassName + ' text-muted!'}
         label={'Assignee, ' + value}
-        icon={
-          name ? (
-            <TaskAvatar name={name} slot={current?.colorSlot} compact />
-          ) : (
-            <PersonIcon className="text-muted" />
-          )
-        }
+        icon={<AssigneePicture {...person} />}
+        hideTextOnPhone
         ariaHasPopup="dialog"
         ariaControls={id}
         ariaExpanded={open}
@@ -184,7 +136,7 @@ function AssigneePicker({
           setOpen(true);
         }}
       >
-        <span className={assignee ? undefined : 'text-muted'}>{value}</span>
+        {value}
       </Button>
       {open && (
         <Picker anchor={anchor} id={id} label="Assignee" onClose={close}>
