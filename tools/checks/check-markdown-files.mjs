@@ -14,7 +14,7 @@ import { runCheck } from '../workspace.mjs';
 
 /** The Markdown that may be in the repository. */
 export const allowedMarkdown = [
-  /^(?:AGENTS|CHANGELOG|CODE_OF_CONDUCT|CONTRIBUTING|README|SECURITY)\.md$/,
+  /^(?:AGENTS|CHANGELOG|CODE_OF_CONDUCT|CONTRIBUTING|DESIGN|README|SECURITY)\.md$/,
   /(?:^|\/)LICENSE(?:[.-][^/]*)?\.md$/,
   /(?:^|\/)THIRD_PARTY_LICENSES\.md$/,
   /^docs\/guide\/[^/].*\.mdx?$/,

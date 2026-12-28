@@ -57,6 +57,7 @@ await test('the product and platform Markdown is on the allowlist', () => {
     'CHANGELOG.md',
     'CODE_OF_CONDUCT.md',
     'CONTRIBUTING.md',
+    'DESIGN.md',
     'SECURITY.md',
     'LICENSE.md',
     'tools/release/third-party/rust-runtime/upstream/vex-sdk/LICENSE.md',
