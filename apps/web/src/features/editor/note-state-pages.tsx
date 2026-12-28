@@ -2,6 +2,7 @@ import {
   Inline,
   Button,
   buttonClassName,
+  FrameSide,
   Notice,
   PageHeader,
   PageRegion,
@@ -175,8 +176,13 @@ export function SavedTextPage({
         </p>
       ) : null}
       <PreviewBlock className="max-h-96">{text}</PreviewBlock>
-      {/* The editor that replaces this page fills the panel. */}
-      {isStoreFailed ? null : <LoadingSide />}
+      {/* The editor that replaces this page fills the panel. A late editor can
+          still come, so the panel then stays, with no sign of loading. */}
+      {isStoreFailed ? null : notice === 'unavailable' ? (
+        <FrameSide>{null}</FrameSide>
+      ) : (
+        <LoadingSide />
+      )}
     </PageRegion>
   );
 }

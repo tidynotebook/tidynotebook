@@ -56,11 +56,14 @@ export function NoteTasks({
   store,
   workspaceId,
   fileId,
+  isLate,
   onRead,
 }: {
   readonly store: LocalStore;
   readonly workspaceId: string;
   readonly fileId: string;
+  /** Whether the side panel no longer waits for the day of the note. */
+  readonly isLate: boolean;
   /** Runs when the rows of the note are known. */
   readonly onRead: () => void;
 }) {
@@ -76,7 +79,8 @@ export function NoteTasks({
   );
   const { account, role } = view;
   const isRead =
-    view.failed || (isDayKnown && (!view.loading || view.unreached));
+    view.failed ||
+    ((isDayKnown || isLate) && (!view.loading || view.unreached));
   useLayoutEffect(() => {
     if (isRead) onRead();
   }, [isRead, onRead]);

@@ -8,7 +8,6 @@
 import {
   lazy,
   Suspense,
-  useCallback,
   useContext,
   useState,
   type ComponentProps,
@@ -26,6 +25,7 @@ import {
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
+import { useHeldSections } from './use-held-sections.ts';
 import { NoteTasksLoading } from '../tasks/note-tasks-loading.tsx';
 import {
   noteOutlineScrollClassName,
@@ -63,9 +63,6 @@ const NoteTasks = lazy(async () => ({
   default: (await import('../tasks/note-tasks.tsx')).NoteTasks,
 }));
 
-/** Whether a note of this session showed its links already. */
-let linksReadBefore = false;
-
 export function NoteSide({
   store,
   accountId,
@@ -87,15 +84,8 @@ export function NoteSide({
   const [backlinksOpen, setBacklinksOpen] = useState(true);
   const { visible = false } = useContext(FrameSideTarget);
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
-  // A list that arrives pushes what stands below it, so that shows with it.
-  // The next note already knows the tasks, and its links mostly fit the place.
-  const [tasksRead, setTasksRead] = useState(false);
-  const [linksRead, setLinksRead] = useState(linksReadBefore);
-  const showTasks = useCallback(() => setTasksRead(true), []);
-  const showLinks = useCallback(() => {
-    linksReadBefore = true;
-    setLinksRead(true);
-  }, []);
+  const { isLate, linksHeld, relatedHeld, showTasks, showLinks } =
+    useHeldSections();
   return (
     <FrameSide>
       <Panel
@@ -123,6 +113,7 @@ export function NoteSide({
                 store={store}
                 workspaceId={workspaceId}
                 fileId={fileId}
+                isLate={isLate}
                 onRead={showTasks}
               />
             </Suspense>
@@ -130,7 +121,7 @@ export function NoteSide({
         </Inset>
         <Inset
           as="div"
-          className={`max-h-1/3 shrink-0 overflow-y-auto ${tasksOpen && !tasksRead ? 'invisible' : ''}`}
+          className={`max-h-1/3 shrink-0 overflow-y-auto ${tasksOpen && linksHeld ? 'invisible' : ''}`}
         >
           <CollapsibleSection
             id="notes-backlinks"
@@ -151,7 +142,7 @@ export function NoteSide({
               />
             ) : null}
           </CollapsibleSection>
-          <div className={backlinksOpen && !linksRead ? 'invisible' : ''}>
+          <div className={backlinksOpen && relatedHeld ? 'invisible' : ''}>
             <RelatedPlace
               store={store}
               accountId={accountId}
