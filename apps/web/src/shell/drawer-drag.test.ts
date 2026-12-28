@@ -29,11 +29,17 @@ Object.assign(page, { matchMedia });
 function openDrawer() {
   const panel = document.createElement('div');
   const scrim = document.createElement('div');
+  let cancelled = 0;
   const ends: (() => void)[] = [];
   const animate = () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     ends.push(resolve);
-    return { finished: promise, cancel: () => {} };
+    return {
+      finished: promise,
+      cancel: () => {
+        cancelled += 1;
+      },
+    };
   };
   Object.assign(scrim, { animate });
   Object.assign(panel, {
@@ -70,7 +76,13 @@ function openDrawer() {
     for (const resolve of ends.splice(0)) resolve();
     await new Promise((resolve) => setTimeout(resolve));
   };
-  return { panel, drag, end, closed: () => closed };
+  return {
+    panel,
+    drag,
+    end,
+    closed: () => closed,
+    cancelled: () => cancelled,
+  };
 }
 
 await test('a second drag takes the drawer from the place where it is', async () => {
@@ -80,6 +92,7 @@ await test('a second drag takes the drawer from the place where it is', async ()
   shown = -20;
   const second = drawer.drag(-10, -80);
   assert.equal(drawer.panel.style.transform, 'translateX(-100px)');
+  assert.equal(drawer.cancelled(), 2);
   second.end();
   await drawer.end();
   assert.equal(drawer.closed(), 1);
@@ -93,4 +106,13 @@ await test('a drawer that closes takes no new drag', async () => {
   assert.equal(drawer.panel.style.transform, 'translateX(-300px)');
   await drawer.end();
   assert.equal(drawer.closed(), 1);
+});
+
+await test('a drawer that a finger moves back stays open', async () => {
+  const drawer = openDrawer();
+  shown = -200;
+  drawer.drag(-10, 20).end();
+  assert.equal(drawer.panel.style.transform, 'translateX(0px)');
+  await drawer.end();
+  assert.equal(drawer.closed(), 0);
 });

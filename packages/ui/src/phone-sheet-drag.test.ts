@@ -34,11 +34,17 @@ function openSheet() {
   document.body.replaceChildren(root);
   const [scrim, panel] = root.querySelectorAll<HTMLElement>(':scope > div');
   assert.ok(scrim && panel);
+  let cancelled = 0;
   const ends: (() => void)[] = [];
   const animate = () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     ends.push(resolve);
-    return { finished: promise, cancel: () => {} };
+    return {
+      finished: promise,
+      cancel: () => {
+        cancelled += 1;
+      },
+    };
   };
   Object.assign(scrim, { animate });
   Object.assign(panel, {
@@ -74,9 +80,15 @@ function openSheet() {
   };
   const end = async () => {
     for (const resolve of ends.splice(0)) resolve();
-    await new Promise((resolve) => setTimeout(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
   };
-  return { panel, drag, end, closed: () => closed };
+  return {
+    panel,
+    drag,
+    end,
+    closed: () => closed,
+    cancelled: () => cancelled,
+  };
 }
 
 await test('a drag takes a sheet that moves from the place where it is', async () => {
@@ -84,6 +96,7 @@ await test('a drag takes a sheet that moves from the place where it is', async (
   shown = 60;
   const drag = sheet.drag(10, 80);
   assert.equal(sheet.panel.style.transform, 'translateY(140px)');
+  assert.equal(sheet.cancelled(), 2);
   drag.end();
   await sheet.end();
   assert.equal(sheet.closed(), 1);
@@ -106,4 +119,18 @@ await test('a sheet that closes takes no new drag', async () => {
   assert.equal(sheet.panel.style.transform, 'translateY(400px)');
   await sheet.end();
   assert.equal(sheet.closed(), 1);
+});
+
+await test('a sheet that refuses to close goes back and takes a new drag', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sheet = openSheet();
+  shown = 0;
+  sheet.drag(10, 200).end();
+  await sheet.end();
+  assert.equal(sheet.closed(), 1);
+  assert.equal(sheet.panel.style.transform, 'translateY(400px)');
+  t.mock.timers.tick(300);
+  assert.equal(sheet.panel.style.transform, 'translateY(0px)');
+  sheet.drag(10, 40);
+  assert.equal(sheet.panel.style.transform, 'translateY(40px)');
 });

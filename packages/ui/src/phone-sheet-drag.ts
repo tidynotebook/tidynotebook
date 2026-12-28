@@ -1,5 +1,11 @@
 import { panelMotion, shiftOf } from './motion.ts';
 
+/**
+ * A sheet that is still open this long after it asked to close stays open, such
+ * as the sheet of a link that is not copied, so it goes back to its place.
+ */
+const closeTime = 300;
+
 type Drag = {
   id: number;
   /** Where the panel was when the finger took it. */
@@ -13,6 +19,13 @@ type Drag = {
   header: boolean;
 };
 
+const fields = 'input,textarea,select,[contenteditable="true"]';
+
+function typesIn(panel: HTMLElement): boolean {
+  const active = document.activeElement;
+  return active?.matches(fields) === true && panel.contains(active);
+}
+
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
 export function followPhoneSheetDrag(
   root: HTMLElement,
@@ -25,14 +38,11 @@ export function followPhoneSheetDrag(
   let animations: Animation[] = [];
   let stopped = false;
   let closing = false;
+  let refused: ReturnType<typeof setTimeout> | undefined;
   let suppressClick = false;
   let y = 0;
   let drag: Drag | null = null;
-  const fields = 'input,textarea,select,[contenteditable="true"]';
-  const focused = () =>
-    document.activeElement instanceof Element &&
-    panel.contains(document.activeElement) &&
-    document.activeElement.matches(fields);
+  const focused = () => typesIn(panel);
   const scrollers = () =>
     [...panel.querySelectorAll<HTMLElement>('*')].filter(
       (e) =>
@@ -59,6 +69,7 @@ export function followPhoneSheetDrag(
     );
   };
   const cancelAnimations = () => {
+    clearTimeout(refused);
     for (const a of animations) a.cancel();
     animations = [];
   };
@@ -91,8 +102,10 @@ export function followPhoneSheetDrag(
     );
     void Promise.all(animations.map((a) => a.finished))
       .then(() => {
-        if (stopped) return;
-        if (dismiss) close();
+        closing = false;
+        if (stopped || !dismiss) return;
+        close();
+        refused = setTimeout(settle, closeTime, false);
       })
       .catch(() => {});
   };
