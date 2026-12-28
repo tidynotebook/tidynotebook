@@ -74,7 +74,7 @@ function TaskListPage(props: {
           <Page>
             <LoadingState shape="list" rows={4} label="Loading tasks" />
           </Page>
-          <LoadingSide label="Loading task details" />
+          <LoadingSide />
         </>
       }
     >

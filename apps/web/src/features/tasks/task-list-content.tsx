@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import { FrameSide, LoadingState, Notice, Page } from '@tidynotebook/ui';
 import { isApplicationLaunch } from '../../lib/daily-note.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { LoadingSideContent } from '../../shell/loading-side.tsx';
 import { taskKey } from './completion-feedback.ts';
 import type { TaskRow } from './lists.ts';
 import type { OlderCompletions } from './older-completions.tsx';
@@ -164,7 +165,7 @@ export function TaskListContent({
       )}
       <TaskScheduling page={page} />
       <FrameSide>
-        <Suspense fallback={null}>
+        <Suspense fallback={<LoadingSideContent />}>
           <TaskListDetails page={page} />
         </Suspense>
       </FrameSide>

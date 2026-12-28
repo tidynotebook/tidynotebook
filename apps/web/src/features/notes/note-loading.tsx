@@ -9,7 +9,7 @@ export function NoteLoading({ label }: { readonly label: string }): ReactNode {
       <PageRegion>
         <LoadingState shape="note" label={label} />
       </PageRegion>
-      <LoadingSide label="Loading note details" />
+      <LoadingSide />
     </>
   );
 }

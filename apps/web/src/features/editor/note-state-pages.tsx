@@ -16,6 +16,7 @@ import { useRequestSync } from '../../app/sync.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useParkedSaves } from '../attention/use-parked-saves.ts';
 import { AllNotesAction } from '../../shell/all-notes-action.tsx';
+import { LoadingSide } from '../../shell/loading-side.tsx';
 import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { restoreNote } from '../trash/restore-note.ts';
 import { WaitingText } from '../trash/waiting-text.tsx';
@@ -174,6 +175,8 @@ export function SavedTextPage({
         </p>
       ) : null}
       <PreviewBlock className="max-h-96">{text}</PreviewBlock>
+      {/* The editor that replaces this page fills the panel. */}
+      {isStoreFailed ? null : <LoadingSide />}
     </PageRegion>
   );
 }

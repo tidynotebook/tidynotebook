@@ -8,12 +8,14 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useContext,
   useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import {
   CollapsibleSection,
   FrameSide,
@@ -61,6 +63,9 @@ const NoteTasks = lazy(async () => ({
   default: (await import('../tasks/note-tasks.tsx')).NoteTasks,
 }));
 
+/** Whether a note of this session showed its links already. */
+let linksReadBefore = false;
+
 export function NoteSide({
   store,
   accountId,
@@ -81,6 +86,16 @@ export function NoteSide({
   const [tasksOpen, setTasksOpen] = useState(true);
   const [backlinksOpen, setBacklinksOpen] = useState(true);
   const { visible = false } = useContext(FrameSideTarget);
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  // A list that arrives pushes what stands below it, so that shows with it.
+  // The next note already knows the tasks, and its links mostly fit the place.
+  const [tasksRead, setTasksRead] = useState(false);
+  const [linksRead, setLinksRead] = useState(linksReadBefore);
+  const showTasks = useCallback(() => setTasksRead(true), []);
+  const showLinks = useCallback(() => {
+    linksReadBefore = true;
+    setLinksRead(true);
+  }, []);
   return (
     <FrameSide>
       <Panel
@@ -103,16 +118,20 @@ export function NoteSide({
             open={tasksOpen}
             onToggle={setTasksOpen}
           >
-            <Suspense fallback={<NoteTasksLoading />}>
+            <Suspense fallback={<NoteTasksLoading readOnly={readOnly} />}>
               <NoteTasks
                 store={store}
                 workspaceId={workspaceId}
                 fileId={fileId}
+                onRead={showTasks}
               />
             </Suspense>
           </CollapsibleSection>
         </Inset>
-        <Inset as="div" className="max-h-1/3 shrink-0 overflow-y-auto">
+        <Inset
+          as="div"
+          className={`max-h-1/3 shrink-0 overflow-y-auto ${tasksOpen && !tasksRead ? 'invisible' : ''}`}
+        >
           <CollapsibleSection
             id="notes-backlinks"
             title="Links to this note"
@@ -128,15 +147,18 @@ export function NoteSide({
                 workspaceId={workspaceId}
                 fileId={fileId}
                 restoring={restoring}
+                onRead={showLinks}
               />
             ) : null}
           </CollapsibleSection>
-          <RelatedPlace
-            store={store}
-            accountId={accountId}
-            workspaceId={workspaceId}
-            fileId={fileId}
-          />
+          <div className={backlinksOpen && !linksRead ? 'invisible' : ''}>
+            <RelatedPlace
+              store={store}
+              accountId={accountId}
+              workspaceId={workspaceId}
+              fileId={fileId}
+            />
+          </div>
         </Inset>
       </Panel>
     </FrameSide>

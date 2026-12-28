@@ -27,7 +27,8 @@ import {
   useRoutes,
   type RouteObject,
 } from 'react-router';
-import { LoadingState, Page } from '@tidynotebook/ui';
+import { LoadingState, noteScreenClassName, Page } from '@tidynotebook/ui';
+import { NoteLoading } from './features/notes/note-loading.tsx';
 import { RouteBoundary } from './shell/route-error.tsx';
 import { LoadingSide } from './shell/loading-side.tsx';
 import { StartupScreen } from './shell/startup-screen.ts';
@@ -165,14 +166,21 @@ function deferred(element: ReactNode, fallback?: ReactNode): ReactNode {
   );
 }
 
-/** Holds a page that fills the side panel while its module loads. */
-const loadingWithSide = (
+/** Holds the task page and its side panel while the module loads. */
+const loadingTasks = (
   <>
     <Page>
       <LoadingState label="Loading screen" />
     </Page>
-    <LoadingSide label="Loading details" />
+    <LoadingSide />
   </>
+);
+
+/** Holds the note page and its side panel while the module loads. */
+const loadingNote = (
+  <main className={noteScreenClassName()}>
+    <NoteLoading label="Loading screen" />
+  </main>
 );
 
 /** The handle of a child route of the frame, checked against the page list. */
@@ -243,7 +251,7 @@ const routes: RouteObject[] = [
                 startsEarly(
                   {
                     path: 'notes/:fileId',
-                    element: deferred(<NoteView />, loadingWithSide),
+                    element: deferred(<NoteView />, loadingNote),
                     handle: page('note'),
                   },
                   () => Promise.all([loadNoteView(), loadNoteEditor()]),
@@ -266,7 +274,7 @@ const routes: RouteObject[] = [
                 startsEarly(
                   {
                     path: 'tasks/:list/:taskId?',
-                    element: deferred(<TasksView />, loadingWithSide),
+                    element: deferred(<TasksView />, loadingTasks),
                     handle: page('tasks'),
                   },
                   loadTasks,

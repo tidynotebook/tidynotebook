@@ -10,7 +10,7 @@ import { Stack, Inset, Button } from '@tidynotebook/ui';
  * The panel never reports an empty list for a read that did not happen. With no
  * answer at all it says so and offers one action.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { listBacklinks } from '@tidynotebook/api-client';
 import { localBacklinks, type LocalStore } from '@tidynotebook/sync';
 
@@ -103,12 +103,15 @@ export function Backlinks({
   workspaceId,
   fileId,
   restoring,
+  onRead,
 }: {
   readonly store: LocalStore;
   readonly accountId: string;
   readonly workspaceId: string;
   readonly fileId: string;
   readonly restoring: boolean;
+  /** Runs when the panel shows its answer. */
+  readonly onRead: () => void;
 }): ReactNode {
   const online = useOnline();
   const files = useFiles();
@@ -130,11 +133,16 @@ export function Backlinks({
     attempt,
   );
 
+  const isRead = state.kind !== 'loading';
+  useLayoutEffect(() => {
+    if (isRead) onRead();
+  }, [isRead, onRead]);
+
   // Most notes have no link to them, so the space of that sentence is held.
   if (state.kind === 'loading')
     return (
       <p aria-hidden="true" className="invisible m-0 text-secondary">
-        {backlinksEmptyMessage(false, online)}
+        {backlinksEmptyMessage(!online, online)}
       </p>
     );
   if (state.kind === 'failed')
