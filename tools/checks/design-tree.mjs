@@ -62,6 +62,7 @@ export const repositoryTree = {
       'py-tree-row',
       'py-touch-row',
       'pt-touch-row',
+      'pb-touch-row',
       'py-field-block',
       'pe-select-edge',
       'px-hairline',

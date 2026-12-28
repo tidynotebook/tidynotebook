@@ -31,6 +31,7 @@ import {
   rowClassName,
   switchClassNames,
   inlineFieldClassName,
+  inlineFieldPlaceClassName,
   sidebarViewClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
@@ -865,13 +866,35 @@ await test('the open tab takes the fill of a chosen row and the others rest', ()
   }
 });
 
-await test('a field inside a row keeps the shared field geometry', () => {
-  // An edited tree row grows to fit the same field as every form.
-  const field = inlineFieldClassName();
-  assert.ok(field.split(' ').includes('ui-field'));
-  assert.ok(field.includes('border-edge-line'));
+await test('a field inside a row keeps the letters and the row in place', () => {
+  const field = inlineFieldClassName().split(' ');
+  assert.ok(field.includes('outline-edge-line'));
   assert.ok(field.includes(focusOutlineInset));
-  assert.ok(field.includes('text-body'));
+  // It lies over the name, so it adds no height to the row.
+  for (const part of ['absolute', 'box-content', 'w-full', 'border-0'])
+    assert.ok(field.includes(part), part);
+  // The offset equals the padding on each side.
+  for (const [offset, padding] of [
+    ['-left-1', 'px-1'],
+    ['-top-0.5', 'py-0.5'],
+    ['coarse:-top-touch-row', 'coarse:pt-touch-row'],
+  ] as const) {
+    assert.ok(field.includes(offset), offset);
+    assert.ok(field.includes(padding), padding);
+  }
+  // The row uses the same space, so the field ends at its edges with any size
+  // of the text.
+  assert.ok(field.includes('coarse:pb-touch-row'));
+  assert.ok(rowClassName().split(' ').includes('coarse:py-touch-row'));
+  // A short name gives no short field.
+  assert.ok(inlineFieldPlaceClassName.split(' ').includes('w-full'));
+  // The badge stands 8 px below the name on a touch screen.
+  const local = inlineFieldClassName({ badge: true }).split(' ');
+  assert.ok(
+    local.includes('coarse:pb-2') && !local.includes('coarse:pb-touch-row'),
+  );
+  // An open note is heavier than its neighbours, so the row gives the font.
+  assert.ok(!field.some((part) => /^text-(?:body|label)$/.test(part)));
 });
 
 await test('a task box takes the component edge, a task radius and the page fill', () => {

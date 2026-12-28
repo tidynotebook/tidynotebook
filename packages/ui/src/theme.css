@@ -343,6 +343,10 @@
   --spacing-touch-icon-button-edge: calc(
     (var(--spacing-touch-target) - var(--spacing-icon-inline)) / 2
   );
+  /* The height of the account button that the script of Google draws. */
+  --spacing-google-button: 44px;
+  /* The height of the check that the script of Cloudflare draws. */
+  --spacing-bot-check: 65px;
   /*
    * The height of the frame: the visible part of the screen, which
    * `shell/viewport-fit.ts` writes while the iOS keyboard is open, and the

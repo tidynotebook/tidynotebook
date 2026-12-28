@@ -349,13 +349,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 38
+      "size": 37
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 265
+      "size": 258
     },
     {
       "rule": "complexity",
@@ -414,7 +414,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/join-workspace.tsx",
       "match": "function `JoinWorkspacePage`",
-      "size": 198
+      "size": 191
     },
     {
       "rule": "complexity",
@@ -769,7 +769,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 530
+      "size": 527
     },
     {
       "rule": "max-lines-per-function",
@@ -1075,7 +1075,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/dialog.tsx",
       "match": "function `Dialog`",
-      "size": 321
+      "size": 294
     },
     {
       "rule": "max-lines-per-function",

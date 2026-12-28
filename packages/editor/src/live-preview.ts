@@ -53,7 +53,7 @@ import { isDirected } from './live-preview/cells.ts';
 import { codeNodes } from './live-preview/code.ts';
 import { emphasisNodes } from './live-preview/emphasis.ts';
 import { footnoteNodes } from './live-preview/footnotes.ts';
-import { headingNodes } from './live-preview/headings.ts';
+import { headingNodes, typedLine } from './live-preview/headings.ts';
 import { htmlNodes } from './live-preview/html.ts';
 import { linkNodes } from './live-preview/links.ts';
 import { listNodes } from './live-preview/lists.ts';
@@ -285,6 +285,7 @@ export function livePreview(): Extension {
     },
     {
       provide: (self) => [
+        typedLine,
         Prec.lowest(
           EditorView.decorations.of(
             (view) => view.plugin(self)?.decorations ?? Decoration.none,
