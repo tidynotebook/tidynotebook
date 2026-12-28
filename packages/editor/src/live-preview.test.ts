@@ -1574,6 +1574,7 @@ function typeInto(
       state.update({
         changes: { from: at, insert: character },
         selection: { anchor: at + 1 },
+        userEvent: 'input.type',
       }).state,
     );
     onStep(state);
@@ -1640,8 +1641,98 @@ await test('a setext heading keeps its size while the caret visits its underline
   state = change(state, {
     changes: { from: 10, to: 11 },
     selection: { anchor: 10 },
+    userEvent: 'delete.backward',
   });
   assert.deepEqual(headingLines(state), title, 'a shorter underline');
+});
+
+await test('a setext heading keeps its size when an edit brings the caret to its underline', () => {
+  for (const [name, doc, head, spec] of [
+    [
+      'Backspace on the line below',
+      'Title\n===\n',
+      10,
+      { changes: { from: 9, to: 10 }, selection: { anchor: 9 } },
+    ],
+    [
+      'Backspace below an underline that ends with a space',
+      'Title\n=== \n',
+      11,
+      { changes: { from: 10, to: 11 }, selection: { anchor: 10 } },
+    ],
+    [
+      'Backspace after the space of an underline',
+      'Title\n=== ',
+      10,
+      { changes: { from: 9, to: 10 }, selection: { anchor: 9 } },
+    ],
+    [
+      'a delete from the underline to a later line',
+      'Title\n===\nMore\n',
+      14,
+      { changes: { from: 8, to: 14 }, selection: { anchor: 8 } },
+    ],
+  ] as const) {
+    let state = parsedWhole(
+      EditorState.create({
+        doc,
+        selection: { anchor: head },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    state = parsedWhole(
+      state.update({ ...spec, userEvent: 'delete.backward' }).state,
+    );
+    assert.deepEqual(headingLines(state), ['0:cm-np-heading cm-np-h1'], name);
+  }
+});
+
+await test('Enter and Backspace at the end of an underline keep the heading', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  const typed = typeInto('Title\n===\n', () => undefined);
+  assert.deepEqual(headingLines(typed), title, 'Enter');
+  const back = parsedWhole(
+    typed.update({
+      changes: { from: 9, to: 10 },
+      selection: { anchor: 9 },
+      userEvent: 'delete.backward',
+    }).state,
+  );
+  assert.deepEqual(headingLines(back), title, 'Backspace');
+});
+
+await test('a rule typed directly below a paragraph makes no heading while it is typed', () => {
+  const typed = typeInto('Title\n---', (state) => {
+    assert.deepEqual(headingLines(state), []);
+  });
+  const left = typed.update({ selection: { anchor: 0 } }).state;
+  assert.deepEqual(headingLines(left), ['0:cm-np-heading cm-np-h2']);
+});
+
+await test('a pasted heading and an undone edit have the size of a heading at once', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  for (const [name, doc, insert, userEvent] of [
+    ['a paste', '', 'Title\n===', 'input.paste'],
+    ['an undo', 'Title\n==', '=', 'undo'],
+    ['a remote edit', 'Title\n', '===', undefined],
+  ] as const) {
+    const state = parsedWhole(
+      EditorState.create({
+        doc,
+        selection: { anchor: doc.length },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    const end = doc.length + insert.length;
+    const next = parsedWhole(
+      state.update({
+        changes: { from: doc.length, insert },
+        selection: { anchor: end },
+        ...(userEvent === undefined ? {} : { userEvent }),
+      }).state,
+    );
+    assert.deepEqual(headingLines(next), title, name);
+  }
 });
 
 await test('a typed underline makes its heading when the caret leaves it', () => {

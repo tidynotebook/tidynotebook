@@ -322,10 +322,10 @@ const steadyLineStyle = {
   '.cm-np-code-fence-quiet': {
     color: 'var(--notes-text-muted)',
   },
-  // CodeMirror puts an empty box next to the marks that it hides, aligned
-  // with the top of the letters. The letters of a large heading are taller
-  // than its line, so that box made the line taller, and the text below
-  // moved when the caret showed the marks.
+  // CodeMirror puts an empty box of 1em next to the marks that it hides. The
+  // box stands on the baseline, so in a large heading it went above the line
+  // and made it taller. The text below then moved when the caret showed the
+  // marks.
   '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
 };
 

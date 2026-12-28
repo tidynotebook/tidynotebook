@@ -1,5 +1,10 @@
 import { syntaxTree } from '@codemirror/language';
-import { StateField, type EditorState } from '@codemirror/state';
+import {
+  StateField,
+  type EditorState,
+  type Line,
+  type Transaction,
+} from '@codemirror/state';
 import { Decoration, WidgetType } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 import { frontMatterFences } from '../front-matter.ts';
@@ -31,10 +36,10 @@ const headingNames = [
   'SetextHeading2',
 ];
 
-/** Whether the caret is on the underline of a setext heading. */
-function caretOnUnderline(state: EditorState): boolean {
-  const line = state.doc.lineAt(state.selection.main.head);
-  const node = syntaxTree(state).resolveInner(line.to, -1);
+/** Whether a line is the underline of a setext heading. */
+function isUnderline(state: EditorState, line: Line): boolean {
+  const end = line.from + line.text.trimEnd().length;
+  const node = syntaxTree(state).resolveInner(end, -1);
   return (
     node.name === 'HeaderMark' &&
     node.from >= line.from &&
@@ -42,21 +47,31 @@ function caretOnUnderline(state: EditorState): boolean {
   );
 }
 
+/** Whether a person changes the text with keys, and no paste or undo does. */
+const isTyping = (transaction: Transaction): boolean =>
+  (transaction.isUserEvent('input') &&
+    !transaction.isUserEvent('input.paste') &&
+    !transaction.isUserEvent('input.drop')) ||
+  transaction.isUserEvent('delete');
+
 /**
  * The start of the line that a person types now, or `null`.
  *
- * It tells an underline that is being typed from one that a person only
- * visits. The typing ends when the caret goes to another line. A change to
- * the underline of a heading that was there before is no such typing.
+ * It tells an underline that is being typed from one that was there before.
+ * The typing ends when the caret goes to another line. A key that brings the
+ * caret to the underline of a heading, such as Backspace on the line below,
+ * is no such typing, and a paste, an undo and a remote edit start none.
  */
 export const typedLine = StateField.define<number | null>({
   create: () => null,
   update(typed, transaction) {
     if (!transaction.docChanged && !transaction.selection) return typed;
-    const { doc, selection } = transaction.state;
-    const { from } = doc.lineAt(selection.main.head);
-    if (!transaction.docChanged) return typed === from ? typed : null;
-    return typed === null && caretOnUnderline(transaction.startState)
+    const { startState, state, changes } = transaction;
+    const { from } = state.doc.lineAt(state.selection.main.head);
+    if (!isTyping(transaction))
+      return typed !== null && changes.mapPos(typed) === from ? from : null;
+    const before = startState.doc.lineAt(changes.invertedDesc.mapPos(from, 1));
+    return typed !== before.from && isUnderline(startState, before)
       ? null
       : from;
   },
