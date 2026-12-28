@@ -327,10 +327,10 @@ export function ThemeSettings(): ReactNode {
                       variant="ghost"
                       size="compact"
                       icon={<UploadIcon />}
-                      disabled={busy}
                       onClick={() => fileInput.current?.click()}
+                      busyText={busy && 'Importing the theme'}
                     >
-                      {busy ? 'Importing the theme' : 'Import theme file'}
+                      Import theme file
                     </Button>
                     <Button
                       variant="ghost"

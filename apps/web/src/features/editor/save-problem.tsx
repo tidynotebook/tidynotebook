@@ -82,7 +82,6 @@ export function SaveProblemControl({
               <Button onClick={onCopyText}>Copy text</Button>
               <Button
                 variant="secondary"
-                disabled={busy}
                 onClick={() => {
                   setBusy(true);
                   setRetryProblem('');
@@ -94,8 +93,9 @@ export function SaveProblemControl({
                     )
                     .finally(() => setBusy(false));
                 }}
+                busyText={busy && 'Saving'}
               >
-                {busy ? 'Saving' : 'Try again'}
+                Try again
               </Button>
             </>
           ) : null}

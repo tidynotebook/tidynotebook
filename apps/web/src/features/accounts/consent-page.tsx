@@ -234,17 +234,20 @@ export default function ConsentPage({
           <Button
             className="w-full"
             disabled={busy || accepted || documents === null}
+            busyText={
+              accepted
+                ? connects
+                  ? 'Opening the access request'
+                  : 'Opening your notes'
+                : busy
+                  ? 'Saving your answer'
+                  : undefined
+            }
             onClick={() => {
               void accept();
             }}
           >
-            {accepted
-              ? connects
-                ? 'Opening the access request'
-                : 'Opening your notes'
-              : busy
-                ? 'Saving your answer'
-                : 'Accept and continue'}
+            Accept and continue
           </Button>
           <Inset as="p" className="text-secondary text-muted">
             If you do not accept them, you can export your notes and delete your
