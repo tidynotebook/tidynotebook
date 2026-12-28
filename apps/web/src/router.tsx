@@ -164,6 +164,10 @@ function deferred(element: ReactNode, fallback?: ReactNode): ReactNode {
   );
 }
 
+/** Holds a page before a session behind the start screen, which it follows. */
+const beforeSession = (element: ReactNode): ReactNode =>
+  deferred(element, <StartupScreen />);
+
 /** The handle of a child route of the frame, checked against the page list. */
 function page(name: FrameHandle['page']): FrameHandle {
   return { page: name };
@@ -184,21 +188,27 @@ const routes: RouteObject[] = [
       </RouteBoundary>
     ),
     children: [
-      { path: '/login', element: deferred(<LoginPage />, <StartupScreen />) },
-      { path: oauthSignInRoute, element: deferred(<OAuthSignInPage />) },
-      { path: oauthConsentRoute, element: deferred(<OAuthConsentPage />) },
+      { path: '/login', element: beforeSession(<LoginPage />) },
+      { path: oauthSignInRoute, element: beforeSession(<OAuthSignInPage />) },
+      { path: oauthConsentRoute, element: beforeSession(<OAuthConsentPage />) },
       // The page that an invitation link opens. It needs no session, and the
       // server writes the same path into every link.
-      { path: invitationRoute, element: deferred(<InvitationPage />) },
-      { path: '/join', element: deferred(<JoinWorkspacePage />) },
+      { path: invitationRoute, element: beforeSession(<InvitationPage />) },
+      { path: '/join', element: beforeSession(<JoinWorkspacePage />) },
       // Open registration. The server writes the verification path into every
       // link.
-      { path: signUpRoute, element: deferred(<SignUpPage />) },
-      { path: verificationRoute, element: deferred(<VerifyPage />) },
+      { path: signUpRoute, element: beforeSession(<SignUpPage />) },
+      { path: verificationRoute, element: beforeSession(<VerifyPage />) },
       // A password reset. The server writes the reset path into every reset
       // message.
-      { path: forgotPasswordRoute, element: deferred(<ForgotPasswordPage />) },
-      { path: resetPasswordRoute, element: deferred(<ResetPasswordPage />) },
+      {
+        path: forgotPasswordRoute,
+        element: beforeSession(<ForgotPasswordPage />),
+      },
+      {
+        path: resetPasswordRoute,
+        element: beforeSession(<ResetPasswordPage />),
+      },
       // The way back to the account portal. A page or a message of the portal
       // links it with a portal path. It takes a session of any standing, so it
       // stays outside the session guard, which shows the locked screen, and it

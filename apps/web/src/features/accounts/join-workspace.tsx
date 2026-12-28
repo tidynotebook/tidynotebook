@@ -9,7 +9,6 @@ import {
 import {
   Button,
   Inline,
-  LoadingState,
   Notice,
   Stack,
   ActionGroup,
@@ -19,10 +18,12 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
 import { invitationTokenOf, refusedInvitation } from '../../lib/accounts.ts';
 import { AuthFrame } from './auth-frame.tsx';
 import { AcceptForm } from './invitation.tsx';
+import { NoAnswer } from './no-answer.tsx';
 import {
   clearToken,
   keepToken,
@@ -130,18 +131,11 @@ export function JoinWorkspacePage(): ReactNode {
   }
 
   if (state.kind === 'loading' || session.status === 'loading')
-    return (
-      <AuthFrame title="Workspace invitation">
-        <LoadingState label="Loading invitation" />
-      </AuthFrame>
-    );
+    return <StartupScreen />;
   if (state.kind === 'error')
     return (
       <AuthFrame title="Workspace invitation">
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={state.message} />
-          <Button onClick={readAgain}>Try again</Button>
-        </Stack>
+        <NoAnswer failure={state} onTryAgain={readAgain} />
       </AuthFrame>
     );
   if (state.kind !== 'ready' || token === null)
