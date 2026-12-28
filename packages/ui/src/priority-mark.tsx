@@ -30,15 +30,17 @@ function linesOf(priority: Priority) {
 /** Three arrows for P1, two for P2, one for P3 and a flat line for P4. */
 export function PriorityMark({
   priority,
+  color = colors[priority],
   builds = false,
 }: {
   readonly priority: Priority;
+  readonly color?: string;
   /** Whether the lines arrive one after the other, for a new priority. */
   readonly builds?: boolean;
 }): ReactNode {
   return (
     <svg
-      className={`h-priority-mark w-priority-mark shrink-0 ${colors[priority]}`}
+      className={`h-priority-mark w-priority-mark shrink-0 ${color}`}
       {...priorityMarkAttributes}
     >
       {linesOf(priority).map((line, step) => (
@@ -58,17 +60,26 @@ export function PriorityMark({
  */
 export function PriorityLabel({
   priority,
+  isDone = false,
   builds = false,
 }: {
   readonly priority: Priority;
+  /** Whether the task is completed, so nothing asks for attention. */
+  readonly isDone?: boolean;
   readonly builds?: boolean;
 }): ReactNode {
+  const color = colors[isDone ? 4 : priority];
   return (
     <span
-      className={`flex w-priority-label shrink-0 items-center gap-1 text-secondary tabular-nums ${colors[priority]}`}
+      className={`flex w-priority-label shrink-0 items-center gap-1 text-secondary tabular-nums ${color}`}
     >
-      <PriorityMark key={priority} priority={priority} builds={builds} />P
-      {priority}
+      <PriorityMark
+        key={priority}
+        priority={priority}
+        color={color}
+        builds={builds}
+      />
+      P{priority}
     </span>
   );
 }

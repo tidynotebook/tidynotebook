@@ -248,7 +248,7 @@ export function TaskFacts({
       {task.priority !== 4 && (
         <span>
           <span className="sr-only">Priority </span>
-          <PriorityLabel priority={task.priority} />
+          <PriorityLabel priority={task.priority} isDone={!!completion} />
         </span>
       )}
       {deadline && (
