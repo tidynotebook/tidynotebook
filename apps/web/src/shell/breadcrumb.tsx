@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Inline, focusOutline, transitionSurface } from '@tidynotebook/ui';
+import {
+  Inline,
+  focusOutline,
+  noteNameReadOnlyClassName,
+  transitionSurface,
+} from '@tidynotebook/ui';
 import { breadcrumbKey, type BreadcrumbPart } from '../lib/breadcrumb.ts';
 import { HeaderLeafSlot } from './header-slot.tsx';
 import { useHeaderSlot } from './header-slot-context.ts';
@@ -53,7 +58,7 @@ export function Breadcrumb({
                 </span>
               )}
               {leafFilled ? null : (
-                <span className="truncate text-label text-strong">
+                <span className={`${noteNameReadOnlyClassName} text-strong`}>
                   {part.label}
                 </span>
               )}

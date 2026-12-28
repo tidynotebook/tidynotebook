@@ -25,18 +25,16 @@ import {
 import type { useFrameSize } from './use-frame-size.ts';
 import { useSidePanelFocus } from './use-side-panel-focus.ts';
 
-/** Whether the page put content into the panel. */
-function useFilled(target: HTMLElement | null) {
-  const [filled, setFilled] = useState(false);
-  useLayoutEffect(() => {
-    if (!target) return;
-    const update = () => setFilled(target.childElementCount > 0);
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(target, { childList: true });
-    return () => observer.disconnect();
-  }, [target]);
-  return filled;
+/** Whether the page puts content into the panel, and how it says so. */
+function useClaims() {
+  // A move to the next page gives one claim back and takes another one in the
+  // same commit, so a count stays above zero where a flag would end up false.
+  const [claims, setClaims] = useState(0);
+  const claim = useCallback(() => {
+    setClaims((count) => count + 1);
+    return () => setClaims((count) => count - 1);
+  }, []);
+  return { available: claims > 0, claim };
 }
 
 /** The side panel of the frame, with the focus that enters and leaves it. */
@@ -57,7 +55,7 @@ export function useSidePanel({
   closeTask: () => void;
 }) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  const available = useFilled(target);
+  const { available, claim } = useClaims();
   const button = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const { size, saved, commit } = geometry.right;
@@ -169,9 +167,10 @@ export function useSidePanel({
       drawer,
       visible,
       open,
+      claim,
       closeSheet: dismiss,
     }),
-    [target, overlay, drawer, visible, open, dismiss],
+    [target, overlay, drawer, visible, open, claim, dismiss],
   );
   return {
     ...state,

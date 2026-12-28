@@ -587,15 +587,26 @@ export function taskMarkClassName(): string {
 }
 
 /**
+ * The place of a field inside a row, around the name that holds it. It takes
+ * the full width, so a short name gives no short field.
+ */
+export const inlineFieldPlaceClassName = 'relative w-full min-w-0 flex-1';
+
+/**
  * The appearance of a field inside a row, as classes.
  *
  * A row of the tree turns its name into this field while a person renames
- * it. The field takes the height of the text inside the row, so the row keeps
- * its own height and the rows below it do not move. It has the fill of a field
- * and the resting edge, and the focus edge of every field.
+ * it. The field lies over the name, which stays in the row and holds its
+ * place, so the row keeps its height and the rows below it do not move. The
+ * field starts as far outside the name as its padding is wide, its edge is an
+ * outline that takes no room, and it takes the font of the row, so the letters
+ * keep their place. On a touch screen it fills the height of the row, or ends
+ * above the badge that stands below the name there.
  */
-export function inlineFieldClassName(): string {
-  return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong border-edge-line ${focusOutlineInset}`;
+export function inlineFieldClassName({
+  badge = false,
+}: { readonly badge?: boolean } = {}): string {
+  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-touch-row coarse:pt-touch-row ${badge ? 'coarse:pb-2' : 'coarse:pb-touch-row'} rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
 }
 
 /**

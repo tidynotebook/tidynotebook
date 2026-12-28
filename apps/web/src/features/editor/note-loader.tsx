@@ -1,6 +1,5 @@
 import {
   Inline,
-  LoadingState,
   Button,
   Notice,
   PageHeader,
@@ -96,6 +95,7 @@ import {
 import { StaleDraftRecovery } from './stale-draft-recovery.tsx';
 import { recordTiming } from './timing.ts';
 import { useCreateNote } from '../notes/new-note.tsx';
+import { NoteLoading } from '../notes/note-loading.tsx';
 
 // Each mounted loader owns its Suspense preview across route transitions.
 const createNoteOpens = () =>
@@ -567,12 +567,7 @@ export function NoteEditorLoader({
     status.kind,
   ]);
 
-  if (status.kind === 'loading')
-    return (
-      <PageRegion>
-        <LoadingState shape="note" label="Loading note" />
-      </PageRegion>
-    );
+  if (status.kind === 'loading') return <NoteLoading label="Loading note" />;
   if (status.kind === 'unknown')
     return (
       <PageRegion>

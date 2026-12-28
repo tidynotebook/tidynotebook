@@ -312,6 +312,23 @@ export function panelRules(): Record<
 
 const noteThemes = new Map<'light' | 'dark', Extension>();
 
+/** What keeps the height of a line when the caret reaches it. */
+const steadyLineStyle = {
+  // A fence line stays on the screen, so editing and a copy read the source,
+  // but it is quiet: always smaller, and dim while the caret is not on it.
+  '.cm-np-code-fence': {
+    fontSize: 'var(--text-note-reference)',
+  },
+  '.cm-np-code-fence-quiet': {
+    color: 'var(--notes-text-muted)',
+  },
+  // CodeMirror puts an empty box of 1em next to the marks that it hides. The
+  // box stands on the baseline, so in a large heading it went above the line
+  // and made it taller. The text below then moved when the caret showed the
+  // marks.
+  '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
+};
+
 /** CodeMirror keeps mounted style modules for the life of the document. */
 export function editorTheme(theme: 'light' | 'dark'): Extension {
   const existing = noteThemes.get(theme);
@@ -505,12 +522,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-code-block-bar': {
       paddingBlockStart: codeBarHeight,
     },
-    // A fence line stays on the screen, so editing and a copy read the source,
-    // but it is quiet: smaller and dim while the caret is not on it.
-    '.cm-np-code-fence': {
-      fontSize: 'var(--text-note-reference)',
-      color: 'var(--notes-text-muted)',
-    },
+    ...steadyLineStyle,
     // While the text has the focus and the selection is in a block, the edges
     // of the whole card take the component edge, which marks the place of the
     // caret. One edge goes round the card, never round one line of it, and it
