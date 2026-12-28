@@ -10,6 +10,7 @@ import type { Task, TaskCompletion } from '@tidynotebook/core';
 import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import {
   Inline,
+  RowPriority,
   Stack,
   rowClassName,
   taskRowActionsClassName,
@@ -25,6 +26,7 @@ import {
 import { descriptionWords } from '../../lib/task-step-count.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
+import { hasTaskFacts } from './has-task-facts.ts';
 import { TaskCheck, TaskFacts } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
 import {
@@ -191,6 +193,24 @@ function RowCheck({
   );
 }
 
+function RowAssignee({
+  assignee,
+}: {
+  assignee: TaskDirectoryMember | undefined;
+}) {
+  const name = taskMemberName(assignee?.name ?? 'Assigned member');
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      data-tooltip={name}
+      className={taskRowEndClassName()}
+    >
+      <TaskAvatar name={name} slot={assignee?.colorSlot} />
+    </span>
+  );
+}
+
 export const TaskListRow = memo(function TaskListRow({
   task,
   completion,
@@ -234,10 +254,10 @@ export const TaskListRow = memo(function TaskListRow({
   workspace: string | undefined;
   reportLink: (message: string) => void;
 }) {
-  const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
   const editable = !readOnly && !completion && task.state === 'open';
   const key = task.workspaceId + task.id;
   const words = descriptionWords(task.description);
+  const hasFacts = workspace !== undefined || hasTaskFacts(task, completion);
   const presses = useRowPresses(task, actions, { editable, picking, list });
   return (
     <Inline
@@ -294,30 +314,25 @@ export const TaskListRow = memo(function TaskListRow({
         {words && (
           <span className="truncate text-secondary text-muted">{words}</span>
         )}
-        <TaskFacts
-          task={task}
-          completion={completion}
-          now={now}
-          zone={zone}
-          displayZone={displayZone}
-          overdueGroup={overdueGroup}
-          workspace={workspace}
-          openPanel={
-            completion
-              ? undefined
-              : (field, opener) => actions.current.panel(task, field, opener)
-          }
-        />
+        {hasFacts && (
+          <TaskFacts
+            task={task}
+            completion={completion}
+            now={now}
+            zone={zone}
+            displayZone={displayZone}
+            overdueGroup={overdueGroup}
+            workspace={workspace}
+            openPanel={
+              completion
+                ? undefined
+                : (field, opener) => actions.current.panel(task, field, opener)
+            }
+          />
+        )}
       </Stack>
       {task.assigneeId && task.assigneeId !== accountId && (
-        <span
-          role="img"
-          aria-label={assigneeName}
-          data-tooltip={assigneeName}
-          className={taskRowEndClassName()}
-        >
-          <TaskAvatar name={assigneeName} slot={assignee?.colorSlot} />
-        </span>
+        <RowAssignee assignee={assignee} />
       )}
       <span
         className={taskRowActionsClassName() + (picking ? ' invisible' : '')}
@@ -341,6 +356,10 @@ export const TaskListRow = memo(function TaskListRow({
           reportLink={reportLink}
         />
       </span>
+      <RowPriority
+        priority={task.priority}
+        isBelow={hasFacts || words !== ''}
+      />
     </Inline>
   );
 });

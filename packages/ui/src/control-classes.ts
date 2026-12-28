@@ -556,7 +556,12 @@ export function taskRowEndClassName(): string {
  * the button goes into the gutter of the page.
  */
 export function taskRowActionsClassName(): string {
-  return 'flex h-5 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
+  return 'flex h-5 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge max-md:order-1';
+}
+
+/** The slot of a toolbar button whose glyph ends on the content edge. */
+export function headerEndActionClassName(): string {
+  return 'flex -me-2 coarse:-me-touch-icon-button-edge';
 }
 
 /**

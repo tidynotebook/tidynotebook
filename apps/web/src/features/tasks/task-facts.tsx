@@ -8,7 +8,6 @@ import {
   Inline,
   LinkIcon,
   RepeatIcon,
-  PriorityMark,
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
@@ -229,11 +228,6 @@ export function TaskFacts({
   const state = completion ? undefined : taskDueState(task, now, zone);
   return (
     <Inline gapX={2} gapY={1} wrap className="text-secondary text-muted">
-      {task.priority !== 4 && (
-        <Inline as="span" gap={1}>
-          <PriorityMark priority={task.priority} />P{task.priority}
-        </Inline>
-      )}
       {due && (
         <Inline
           as="span"

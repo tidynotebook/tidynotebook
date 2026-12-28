@@ -427,9 +427,11 @@
   --container-settings: 58.75rem;
   --height-settings: 38.75rem;
   --height-checkout-frame: 36.25rem;
-  /* The mark is beside a word and shows as a line, so it grows with the text. */
-  --height-priority-mark: 0.75rem;
-  --width-priority-mark: 0.25rem;
+  /* The mark is beside a word, so it grows with the text. */
+  --height-priority-mark: 1rem;
+  --width-priority-mark: 0.5625rem;
+  /* The arrows, 4 px and the name, for each priority. */
+  --width-priority-label: 1.875rem;
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;
@@ -564,11 +566,6 @@
     --notes-row-text-accent,
     var(--notes-accent-text, #6fa8f5)
   );
-  /* The own accent of the theme, which the accent of a person never moves. */
-  --color-info: var(
-    --notes-info-text,
-    var(--notes-row-text-accent, var(--notes-accent-text, #6fa8f5))
-  );
   --color-accent-fill: var(--notes-accent-fill, #ececea);
   --color-accent-fill-hover: var(--notes-accent-fill-hover, #eeeeed);
   --color-on-accent: var(--notes-accent-on-fill, #141414);
@@ -617,7 +614,7 @@
 }
 
 @theme static {
-  --color-priority-two: #aa541b;
+  --color-priority-two: var(--notes-text-priority, #9c4a14);
   --color-system-highlight: Highlight;
   --color-system-highlight-text: HighlightText;
 }
@@ -633,7 +630,7 @@
 
 /* These tokens follow the active appearance, including imported dark themes. */
 [data-theme='dark'] {
-  --color-priority-two: #e8a06a;
+  --color-priority-two: var(--notes-text-priority, #e8a06a);
   --task-match-contrast-base: #fff;
   --depth-overlay:
     0 2px 4px color-mix(in srgb, var(--notes-scrim, #000000) 40%, transparent),

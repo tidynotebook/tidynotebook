@@ -1,12 +1,16 @@
 /** The editors of the list. A small one shows until the full one is there. */
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Stack } from '@tidynotebook/ui';
+import type { Task } from '@tidynotebook/core';
+import { FrameSideTarget, Stack } from '@tidynotebook/ui';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
 import { editorsKey } from './editors-load.ts';
 import { EarlyEditor } from './early-editor.tsx';
-import { useEarlyLines } from './use-early-lines.ts';
+import { selfOf } from './editor-base.ts';
+import type { KeptRowDraft } from './row-draft.ts';
+import type { StillOptions } from './task-chips.tsx';
+import { dayOfList, useEarlyLines } from './use-early-lines.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
 /** The draft of the line, once its code is there. Each new task has its own one. */
@@ -40,6 +44,43 @@ function useNewDraft({ add, scope, workspaceId, code }: TaskListModel) {
   return now.draft;
 }
 
+/** The options that the full editor starts with, except the ones in the words. */
+function stillOptions(
+  page: TaskListModel,
+  draft: KeptRowDraft | null,
+  task?: Task,
+): StillOptions {
+  const { accountId, directory, now, scope, view } = page;
+  const kept = draft?.read();
+  const start = task
+    ? { ...task, ...task.due }
+    : {
+        workspaceId: page.workspaceId,
+        assigneeId: accountId,
+        priority: 4 as const,
+        date: dayOfList(page, now),
+        time: undefined,
+      };
+  const workspaceId = kept?.workspaceId ?? start.workspaceId;
+  const members = directory.get(workspaceId);
+  const date = kept?.date ?? start.date;
+  const time = kept?.time ?? start.time;
+  return {
+    accountId,
+    assignee: kept?.assignee ?? start.assigneeId,
+    members: members?.length ? members : [selfOf(page)],
+    due: date ? { date, ...(time && { time }) } : null,
+    now,
+    zone: task ? view.zoneOf(task) : view.zone,
+    displayZone: view.zone,
+    priority: kept?.priority ?? start.priority,
+    workspaceName:
+      !task && scope.all
+        ? (scope.names.get(workspaceId) ?? 'Workspace')
+        : undefined,
+  };
+}
+
 function OpenAddLine({
   page,
   lines,
@@ -69,6 +110,7 @@ function OpenAddLine({
   ) : (
     <Stack gap={{ fine: 2, coarse: 1 }}>
       <EarlyEditor
+        options={stillOptions(page, draft)}
         place={{ accountId, workspaceId }}
         words={add.words}
         draft={draft}
@@ -102,12 +144,18 @@ export function AddLine({ page }: { page: TaskListModel }) {
 
 export function EarlyRowEditor({ page }: { page: TaskListModel }) {
   const { code, editor } = page;
+  const side = useContext(FrameSideTarget);
   if (!editor.edit) return null;
   const { task, focusTitle, lost, draft, done } = editor.edit;
   return (
     <EarlyEditor
       key={taskKey(task)}
       task={task}
+      options={stillOptions(page, draft, task)}
+      row={{
+        moreDetails: !side.visible || side.overlay,
+        showsWorkspace: page.scope.all,
+      }}
       place={{ accountId: page.accountId, workspaceId: task.workspaceId }}
       words={lost ? { title: lost.line, description: lost.description } : task}
       draft={draft}

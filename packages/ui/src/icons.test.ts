@@ -12,7 +12,12 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultIconSize, iconAttributes, iconGrid } from './icon-grid.ts';
+import {
+  defaultIconSize,
+  iconAttributes,
+  iconGrid,
+  priorityMarkAttributes,
+} from './icon-grid.ts';
 
 await test('the grid is one viewport, one stroke and two sizes', () => {
   assert.equal(iconGrid.viewBox, '0 0 24 24');
@@ -46,4 +51,11 @@ await test('the stroke follows the text colour and never a value', () => {
       typeof value !== 'string' || !value.startsWith('#'),
       `${String(value)} is a colour value`,
     );
+});
+
+await test('the mark of a priority has the stroke of an icon at the size it shows', () => {
+  assert.deepEqual(priorityMarkAttributes, {
+    ...iconAttributes,
+    viewBox: '0 0 9 16',
+  });
 });

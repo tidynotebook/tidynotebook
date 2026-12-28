@@ -98,6 +98,7 @@ export {
   taskPickedDotClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
+  headerEndActionClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
   taskPropertyRowClassName,
@@ -110,7 +111,8 @@ export {
   rowClassName,
 } from './control-classes.ts';
 export {
-  taskRowEditClassNames,
+  taskChipClassName,
+  taskFormClassNames,
   taskTitleMatchClasses,
 } from './task-row-classes.ts';
 export { taskStepClassNames } from './task-step-classes.ts';
@@ -192,7 +194,6 @@ export {
 } from './layout-classes.ts';
 export {
   transitionAction,
-  transitionFieldLine,
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,
@@ -419,7 +420,7 @@ export {
   type DensityValue,
 } from './space-classes.ts';
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
-export { PriorityMark } from './priority-mark.tsx';
+export { PriorityLabel, PriorityMark, RowPriority } from './priority-mark.tsx';
 export { FieldValue, IconSlot, Rail } from './primitives.tsx';
 export { usePhonePicker } from './use-phone-picker.ts';
 export { listRowClasses, type RowDensity } from './list-row-classes.ts';

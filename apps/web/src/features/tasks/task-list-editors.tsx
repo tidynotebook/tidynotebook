@@ -5,7 +5,8 @@ import { taskKey } from './completion-feedback.ts';
 import { TaskComposer, TaskInlineEditor } from './editor.tsx';
 import { FailedTasks } from './failed-tasks.tsx';
 import type { TaskRow } from './lists.ts';
-import { editorBase, saveTask, type LivePage } from './new-tasks.ts';
+import { editorBase } from './editor-base.ts';
+import { saveTask, type LivePage } from './new-tasks.ts';
 import type { KeptRowDraft } from './row-draft.ts';
 import { mayTakeFocus } from './task-focus.ts';
 import { holdTask, settleTask } from './unsaved-tasks.ts';
@@ -139,6 +140,7 @@ export function TaskRowEditor({
         side.open?.(opener, field ? taskPanelFieldId(field, task) : undefined)
       }
       moreDetails={!side.visible || side.overlay}
+      showsWorkspace={page.scope.all}
       focus={!editor.edit.caret || mayTakeFocus('[aria-label="Edit task"]')}
       focusTitle={editor.edit.focusTitle}
       caret={editor.edit.caret}

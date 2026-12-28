@@ -4,16 +4,12 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Button,
-  Card,
-  Inline,
-  Stack,
   inlineTextAreaClassName,
-  taskRowEditClassNames,
   taskTitleMatchClasses,
 } from '@tidynotebook/ui';
 import type { Task } from '@tidynotebook/core';
@@ -21,11 +17,9 @@ import { isTooLong } from '../../lib/task-limits.ts';
 import { isTaskComing, strandText, takeComingTask } from './coming-task.ts';
 import type { KeptRowDraft } from './row-draft.ts';
 import type { TaskPlace } from './unsaved-tasks.ts';
-import { TaskCheck } from './task-facts.tsx';
+import { StillChips, type StillOptions } from './task-chips.tsx';
+import { TaskForm } from './task-form.tsx';
 import { mayTakeFocus } from './task-focus.ts';
-import { DescriptionField } from './description-field.tsx';
-import { editorCard } from './editor-card.ts';
-import { taskTextFieldClassName } from './title-field-classes.ts';
 
 /** The place of the caret, for the full editor. */
 export type EarlyCaret = {
@@ -132,7 +126,7 @@ function EarlyName({
   enter: () => void;
 }) {
   return (
-    <div className={taskTextFieldClassName}>
+    <div className="relative">
       <div aria-hidden="true" className={taskTitleMatchClasses.mirror}>
         {text}
       </div>
@@ -161,36 +155,15 @@ function EarlyName({
   );
 }
 
-function EarlyButtons({
-  task,
-  canSave,
-  cancel,
-}: {
-  task: Task | undefined;
-  canSave: boolean;
-  cancel: () => void;
-}) {
-  return (
-    <>
-      {/* The options of the full editor have their own line on a phone. */}
-      <Inline padY={task ? { fine: 1, coarse: 0 } : 1} className="md:hidden">
-        <div className="h-7 coarse:h-touch-target" />
-      </Inline>
-      <Inline gap={2} pad={2} justify="end" className="md:grow">
-        <Button variant="ghost" onClick={cancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!canSave}>
-          {task ? 'Save' : 'Add task'}
-        </Button>
-      </Inline>
-    </>
-  );
-}
-
 type Props = {
   /** The task of the row, or nothing for a new task. */
   task?: Task;
+  options: StillOptions;
+  /** What the form of a saved task shows of its row and its side panel. */
+  row?: Pick<
+    NonNullable<ComponentProps<typeof TaskForm>['edited']>,
+    'moreDetails' | 'showsWorkspace'
+  >;
   place: TaskPlace;
   /** The first words of the fields. */
   words: Words;
@@ -217,6 +190,8 @@ type Props = {
  */
 export function EarlyEditor({
   task,
+  options,
+  row,
   place,
   words,
   draft,
@@ -298,11 +273,34 @@ export function EarlyEditor({
   useStartAndEnd(load, () => leave?.(text, description));
 
   return (
-    <Card
-      as="form"
-      id={task ? undefined : 'task-line'}
-      aria-label={task ? 'Edit task' : 'New task'}
-      {...editorCard(task !== undefined)}
+    <TaskForm
+      edited={
+        task && {
+          ...row,
+          task,
+          complete: undefined,
+          openPanel: () => undefined,
+        }
+      }
+      accountId={options.accountId}
+      name={
+        <EarlyName
+          id={task ? 'task-edit-title' : 'task-title'}
+          field={field}
+          text={text}
+          change={setText}
+          enter={add}
+        />
+      }
+      description={{
+        field: details,
+        value: description,
+        change: setDescription,
+      }}
+      chips={<StillChips {...options} />}
+      isStill
+      canSave={!!text.trim()}
+      close={() => close(true)}
       onCompositionStart={() => setComposing(true)}
       // Safari changes the value after this event.
       onCompositionEnd={() => setTimeout(() => setComposing(false), 0)}
@@ -328,38 +326,6 @@ export function EarlyEditor({
           if (!event.repeat) add();
         }
       }}
-    >
-      <Inline
-        gap={3}
-        padX={task ? undefined : 3}
-        padY={task ? undefined : 1}
-        className={`min-w-0 md:basis-full ${task ? taskRowEditClassNames.text : ''}`}
-      >
-        {task && (
-          <span className={taskRowEditClassNames.check}>
-            <TaskCheck task={task} completed={false} disabled change={add} />
-          </span>
-        )}
-        <Stack gap={{ fine: 3, coarse: 0 }} className="min-w-0 flex-1">
-          <EarlyName
-            id={task ? 'task-edit-title' : 'task-title'}
-            field={field}
-            text={text}
-            change={setText}
-            enter={add}
-          />
-          <DescriptionField
-            field={details}
-            value={description}
-            change={setDescription}
-          />
-        </Stack>
-      </Inline>
-      <EarlyButtons
-        task={task}
-        canSave={!!text.trim()}
-        cancel={() => close(true)}
-      />
-    </Card>
+    />
   );
 }

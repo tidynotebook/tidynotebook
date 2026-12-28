@@ -6,7 +6,6 @@ import {
 } from '@tidynotebook/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
 import { matchWords } from './match-words.ts';
-import { taskTextFieldClassName } from './title-field-classes.ts';
 
 export function TaskTitleField({
   id,
@@ -57,7 +56,7 @@ export function TaskTitleField({
     return () => input.removeEventListener('beforeinput', beforeInput);
   });
   return (
-    <div className={taskTextFieldClassName}>
+    <div className="relative">
       <div
         aria-hidden="true"
         data-task-title-mirror=""

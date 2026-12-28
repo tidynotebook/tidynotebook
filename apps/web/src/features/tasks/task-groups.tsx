@@ -132,6 +132,7 @@ export function TaskGroups({
       data-task-long-list={isLong ? '' : undefined}
     >
       {groups.map(([group, rows]) => {
+        const isFirstEdited = !!rows[0] && editorOf(rows[0]) !== null;
         const inGroup = openGroups ? (openGroups.get(group) ?? []) : rows;
         return (
           <GroupSection key={group} group={group} drag={drag}>
@@ -139,7 +140,7 @@ export function TaskGroups({
               <TaskRowMotion heading phase={headingMotion(rows.map(motionOf))}>
                 <SectionHeading
                   level={2}
-                  divider
+                  divider={isFirstEdited ? 'space' : true}
                   label={
                     /^\d{4}-\d{2}-\d{2}$/.test(group)
                       ? dayLabel(group, true)

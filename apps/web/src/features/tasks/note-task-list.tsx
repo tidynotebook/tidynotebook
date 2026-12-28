@@ -1,6 +1,12 @@
 import { Link } from 'react-router';
 import type { Task } from '@tidynotebook/core';
-import { Inline, Stack, focusOutline, rowClassName } from '@tidynotebook/ui';
+import {
+  Inline,
+  RowPriority,
+  Stack,
+  focusOutline,
+  rowClassName,
+} from '@tidynotebook/ui';
 import { taskDeadlineList } from './lists.ts';
 import { TaskCheck, TaskFacts } from './task-facts.tsx';
 import { taskPath } from './task-path.ts';
@@ -71,6 +77,7 @@ export function NoteTaskList({
                   />
                 )}
               </Stack>
+              <RowPriority priority={done ? 4 : task.priority} />
             </Inline>
           </li>
         );

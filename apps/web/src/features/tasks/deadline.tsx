@@ -14,6 +14,7 @@ import {
   Notice,
   Picker,
   Stack,
+  taskChipClassName,
   TextField,
   usePhonePicker,
 } from '@tidynotebook/ui';
@@ -47,12 +48,17 @@ export function TaskDeadline(props: Props) {
     : null;
   const close = () => {
     setOpen(false);
-    anchor.current?.focus();
+    // The row of options stays at its place when the date gets longer.
+    anchor.current?.focus({ preventScroll: true });
   };
   return (
     <>
       <Button
-        className={!props.row && !props.due ? 'text-muted!' : undefined}
+        className={
+          props.row
+            ? undefined
+            : taskChipClassName + (props.due ? '' : ' text-muted!')
+        }
         variant="ghost"
         size={props.row ? 'field' : 'property'}
         label={'Deadline, ' + (label ?? 'None')}

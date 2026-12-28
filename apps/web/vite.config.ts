@@ -129,7 +129,7 @@ const notesPages = ['src/features/notes/notes-home.tsx', 'src/shell/tree.tsx'];
  * limit of `tools/performance/bundle-budget.mjs` fails and names this constant.
  */
 const taskRowsPart =
-  /\/packages\/(?:core\/dist\/(?:identity\/actor|tasks\/(?:lifecycle|model|occurrence|sort|steps))|ui\/dist\/(?:priority-mark|task-row-classes))\.js$/;
+  /\/packages\/(?:core\/dist\/(?:identity\/actor|tasks\/(?:lifecycle|model|occurrence|sort|steps))|ui\/dist\/(?:native-scroll-edges|priority-mark|scroll-fade-classes|task-row-classes))\.js$/;
 
 /** The package module that each page loads, also a page without the shell. */
 const frameSharedPart = /\/packages\/core\/dist\/files\/path\.js$/;
