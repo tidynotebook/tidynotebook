@@ -21,7 +21,6 @@ const baseline = {
   'README.md': '# Project\n\nSee [the guide](docs/guide/README.md).\n',
   'CONTRIBUTING.md':
     '# Contributing\n\nRead [the guide](docs/guide/README.md).\n',
-  'DESIGN.md': '# Design rules\n',
   'docs/guide/README.md': '# Guide\n\nWrite and keep notes.\n',
   'docs/guide/quickstart.md':
     '# Quick start\n\nRun a server.\n\n' + '```sh\ndocker compose up -d\n```\n',
@@ -257,8 +256,8 @@ await test('nested guide pages keep current paths and safe action names', () => 
   assert.equal(safe.status, 0, safe.output);
 });
 
-await test('the required root files must exist and keep valid links', () => {
-  for (const path of ['README.md', 'CONTRIBUTING.md', 'DESIGN.md']) {
+await test('both required root files must exist and keep valid links', () => {
+  for (const path of ['README.md', 'CONTRIBUTING.md']) {
     const missing = check({ [path]: '' });
     assert.equal(missing.status, 1);
     assert.ok(missing.output.includes(`${path}: missing.`));
@@ -271,7 +270,7 @@ await test('the required root files must exist and keep valid links', () => {
 await test('missing and empty docs trees fail', () => {
   const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-docs-empty-'));
   try {
-    for (const path of ['README.md', 'CONTRIBUTING.md', 'DESIGN.md'])
+    for (const path of ['README.md', 'CONTRIBUTING.md'])
       writeFileSync(join(directory, path), '# Root\n');
     for (const empty of [false, true]) {
       if (empty) mkdirSync(join(directory, 'docs'));

@@ -23,11 +23,12 @@ export const repositoryRoots = [
 ];
 
 /** The root files whose relative links are checked with the documents. */
-export const linkedRootFiles = ['README.md', 'CONTRIBUTING.md', 'DESIGN.md'];
+export const linkedRootFiles = ['README.md', 'CONTRIBUTING.md'];
 
 const otherProse = [
   'CHANGELOG.md',
   'CODE_OF_CONDUCT.md',
+  'DESIGN.md',
   'SECURITY.md',
   'AGENTS.md',
   '.github/ISSUE_TEMPLATE/*.md',

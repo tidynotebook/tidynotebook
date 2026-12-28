@@ -3,8 +3,7 @@
  *
  * The repository holds only the Markdown that the product or the platform
  * needs. Decision records, designs, runbooks, process notes and instructions
- * for agents are kept outside the repository. The one exception is
- * `DESIGN.md` in the root, which holds the design rules of the interface.
+ * for agents are kept outside the repository, except the root `DESIGN.md`.
  * This check refuses every `.md` or `.mdx` file that git tracks, or would
  * track, outside the list below.
  *
@@ -68,7 +67,7 @@ export function checkMarkdownFiles(directory, allowed) {
       [
         'Markdown file check failed:',
         ...refused.map((file) => `  ${file}: not on the Markdown allowlist.`),
-        'Keep decisions, designs, runbooks and process notes outside the repository. The one exception is DESIGN.md in the root. The allowlist is in tools/checks/check-markdown-files.mjs.',
+        'Keep decisions, designs, runbooks and process notes outside the repository. The allowlist is in tools/checks/check-markdown-files.mjs.',
       ].join('\n') + '\n',
     );
     return 1;
