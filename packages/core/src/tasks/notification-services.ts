@@ -51,7 +51,7 @@ function serverField(
     help,
     invalid: root
       ? 'Enter the root HTTPS address of the server.'
-      : 'Enter an HTTPS address without sign-in details, a query or a fragment.',
+      : 'Enter an HTTPS address with no @, ? or #.',
     destination: true,
     ...(initial === undefined ? {} : { initial }),
     normalize(value) {
@@ -98,8 +98,8 @@ function webhookField(
     label: 'Webhook address',
     help,
     invalid: matches
-      ? 'Enter the HTTPS webhook address from this service.'
-      : 'Enter an HTTPS address without sign-in details or a fragment.',
+      ? 'Enter the HTTPS address from this service.'
+      : 'Enter an HTTPS address with no @ or #.',
     secret: true,
     destination: matches === undefined,
     normalize(value) {
@@ -351,7 +351,7 @@ export const notificationServices: readonly NotificationService[] = [
         key: 'chatId',
         label: 'Chat ID',
         help: 'Enter the numeric chat ID or the public channel @username.',
-        invalid: 'Enter a valid Telegram chat ID or channel @username.',
+        invalid: 'Enter a Telegram chat ID or @username.',
         normalize: (value) =>
           (/^-?[1-9]\d{0,15}$/.test(value) &&
             Number.isSafeInteger(Number(value))) ||
@@ -556,7 +556,7 @@ export const notificationServices: readonly NotificationService[] = [
         key: 'signingSecret',
         label: 'Signing secret',
         help: 'Leave this empty unless your receiver verifies Standard Webhooks signatures. For signed requests, enter a secret that starts with whsec_.',
-        invalid: 'Enter whsec_ followed by 24 to 64 random bytes in base64.',
+        invalid: 'Enter whsec_ and 24 to 64 bytes in base64.',
         secret: true,
         optional: true,
         normalize: signingSecret,

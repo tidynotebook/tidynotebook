@@ -41,15 +41,19 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { invitationTokenOf } from '../../lib/accounts.ts';
-import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
+import {
+  differentPasswords,
+  passwordProblem,
+  passwordRule,
+} from '../../lib/password-policy.ts';
 import { NoAnswer } from './no-answer.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { StartupScreen } from '../../shell/startup-screen.ts';
-import { consentTo } from '../../lib/legal.ts';
+import { consentMissing, consentTo } from '../../lib/legal.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { trialOffer } from '../../lib/trial.ts';
 import { AuthFrame } from './auth-frame.tsx';
-import { ConsentLabel } from './legal-links.tsx';
+import { ConsentBox } from './legal-links.tsx';
 import { useRegistrationConsent } from './use-legal-documents.ts';
 
 /** The sentence of an invitation that opens nothing. */
@@ -211,28 +215,22 @@ export function AcceptForm({
   const [confirmation, setConfirmation] = useState('');
   const [reveal, setReveal] = useState(false);
   const [fieldError, setFieldError] = useState('');
+  const [consentError, setConsentError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const { documents, accepted, setAccepted, renew } =
     useRegistrationConsent(shown);
 
   const submit = async (): Promise<void> => {
-    setFieldError('');
-    const problem = passwordProblem(password);
-    if (problem !== null) {
-      setFieldError(problem);
-      return;
-    }
-    if (confirmation !== password) {
-      setFieldError('The two passwords are not the same.');
-      return;
-    }
-    if (documents !== null && !accepted) {
-      setError('Accept the terms and the privacy notice to make an account.');
-      return;
-    }
-    setBusy(true);
+    const passwordError =
+      passwordProblem(password) ??
+      (confirmation === password ? '' : differentPasswords);
+    const missing = documents !== null && !accepted ? consentMissing : '';
     setError('');
+    setFieldError(passwordError);
+    setConsentError(missing);
+    if (passwordError !== '' || missing !== '') return;
+    setBusy(true);
     const result = await registerAccount({
       body: {
         invitation: token,
@@ -275,6 +273,7 @@ export function AcceptForm({
       )}
       <Form
         gap={{ fine: 6, coarse: 4 }}
+        onChange={() => setFieldError('')}
         onSubmit={(event): void => {
           event.preventDefault();
           void submit();
@@ -330,14 +329,13 @@ export function AcceptForm({
               />
             </Inset>
             {documents === null ? null : (
-              <Inset as="div">
-                <Checkbox
-                  id="invite-consent"
-                  label={<ConsentLabel documents={documents} />}
-                  checked={accepted}
-                  onChange={setAccepted}
-                />
-              </Inset>
+              <ConsentBox
+                id="invite-consent"
+                documents={documents}
+                checked={accepted}
+                error={consentError}
+                onChange={setAccepted}
+              />
             )}
           </CheckboxStack>
         </Stack>

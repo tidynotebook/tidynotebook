@@ -1,11 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react';
 import {
+  FormProblem,
   Button,
   Dialog,
   DialogBody,
   DialogFooter,
   LoadingState,
-  Notice,
   Switch,
 } from '@tidynotebook/ui';
 import { baseNameOf } from '../../lib/note-name.ts';
@@ -55,7 +55,6 @@ export function ReadOnlyFolderDialog({
       width="small"
     >
       <DialogBody>
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
         {access === null ? (
           problem === '' ? (
             <LoadingState label="Loading the setting of this folder" />
@@ -76,7 +75,7 @@ export function ReadOnlyFolderDialog({
           </p>
         ) : null}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={problem} />}>
         {canReload ? (
           <Button variant="secondary" onClick={reload}>
             Try again

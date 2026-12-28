@@ -859,6 +859,7 @@ await test('a button whose words change while it works or is done fails', () => 
     "'Meeting notes' : 'Notes'",
     "'Nothing' : 'Everything'",
     "'Bring back' : 'Bring here'",
+    "'Saved searches' : 'Saved notes'",
   ])
     assert.ok(!breaks(`<Button>{open ? ${words}}</Button>`), words);
   assert.ok(!breaks("<Button busyText={busy && 'Saving'}>Save</Button>"));
@@ -879,7 +880,7 @@ await test('a problem that moves the buttons of a dialog fails', () => {
   assert.ok(breaks(`{text && ${notice}}{/* a comment */}`));
   assert.ok(!breaks(notice));
   assert.ok(!breaks(`{text && ${notice}}`, ''));
-  assert.ok(!breaks(`{text && ${notice}}<p>y</p>`));
+  assert.ok(breaks(`{text && ${notice}}<p>y</p>`));
   assert.ok(!breaks('{text && <Notice message={text} />}'));
 });
 

@@ -157,6 +157,12 @@ function MailFooter({
   );
 }
 
+const passwordLost: Outcome = {
+  tone: 'problem',
+  message:
+    'The server can no longer read the saved password. Enter it again and save.',
+};
+
 /** Fill the fixed Mail section so only its body scrolls above the actions. */
 function MailSettingsForm({
   mail,
@@ -271,12 +277,6 @@ function MailSettingsForm({
       }}
     >
       <DialogBody>
-        {lostPassword ? (
-          <Notice
-            tone="problem"
-            message="The server can no longer read the saved password. Enter it again and save."
-          />
-        ) : null}
         <Stack as="section" aria-labelledby="mail-connection" gap={3}>
           <SectionHeading id="mail-connection" label="Connection" />
           <Inline gap={3} align="start" className="w-full" data-field-set="">
@@ -362,7 +362,6 @@ function MailSettingsForm({
           <SectionHeading id="mail-sending" label="Sending" />
           <TextField
             id="mail-sender"
-            longestError="Enter an address the server can send from."
             label="Sender"
             error={fieldErrors.sender}
             value={form.sender}
@@ -393,7 +392,9 @@ function MailSettingsForm({
           </Card>
         ) : null}
       </DialogBody>
-      <FormResult {...outcome} />
+      <FormResult
+        {...(outcome.message === '' && lostPassword ? passwordLost : outcome)}
+      />
       <MailFooter
         canSave={!busy && changed}
         saving={working === 'save'}

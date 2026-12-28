@@ -29,8 +29,8 @@ import {
   type WorkspaceIcon,
 } from '@tidynotebook/core';
 import { WorkspaceMark } from './workspace-mark.tsx';
-import { problemMessage } from '../app/problem-message.ts';
-import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';
+import { formFailure, problemMessage } from '../app/problem-message.ts';
+import { PlanProblem } from '../features/accounts/hosted-plan-action.tsx';
 import { problemCode, problemStatus } from '../lib/problem-text.ts';
 import { workspaceIconDraft } from '../lib/workspace-icon-draft.ts';
 import { noteLeaving } from '../lib/workspace-recovery.ts';
@@ -65,19 +65,19 @@ export function NewWorkspaceDialog({
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [planLimit, setPlanLimit] = useState(false);
+  const [planLimit, setPlanLimit] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setName('');
     setError(null);
     setSaving(false);
-    setPlanLimit(false);
+    setPlanLimit('');
   }, [open]);
 
   const create = (): void => {
     if (saving) return;
-    setPlanLimit(false);
+    setPlanLimit('');
     const wanted = name.trim();
     const problem = nameProblem(
       wanted,
@@ -92,8 +92,9 @@ export function NewWorkspaceDialog({
       const result = await createWorkspace({ body: { name: wanted } });
       setSaving(false);
       if (result.error !== undefined || result.data === undefined) {
-        setPlanLimit(problemCode(result.error) === 'workspace_limit');
-        setError(problemMessage(result.error));
+        if (problemCode(result.error) === 'workspace_limit')
+          setPlanLimit(problemMessage(result.error));
+        else setError(formFailure(result.error));
         return;
       }
       onCreated(result.data);
@@ -129,9 +130,8 @@ export function NewWorkspaceDialog({
               setError(null);
             }}
           />
-          {planLimit && error !== null ? <HostedPlanUpgrade /> : null}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<PlanProblem message={planLimit} upgrade />}>
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
@@ -269,7 +269,7 @@ export function EditWorkspaceDialog({
         if (!live()) return;
         if (renamed.error !== undefined) {
           setSaving(false);
-          setError(problemMessage(renamed.error));
+          setError(formFailure(renamed.error));
           return;
         }
         stored = { ...stored, name: renamed.data.name };
@@ -290,7 +290,7 @@ export function EditWorkspaceDialog({
         setLettersError(
           problemStatus(marked.error) === 400
             ? 'Use one or two letters or digits, or one emoji.'
-            : problemMessage(marked.error),
+            : formFailure(marked.error),
         );
         return;
       }
@@ -417,7 +417,7 @@ export function DeleteWorkspaceDialog({
     void listWorkspaceMembers({ path: { workspaceId: workspace.workspaceId } })
       .then((result) => {
         if (!active) return;
-        if (result.data === undefined) setError(problemMessage(result.error));
+        if (result.data === undefined) setError(formFailure(result.error));
         else setOtherMembers(result.data.memberCount - 1);
       })
       .catch(() => {
@@ -447,7 +447,7 @@ export function DeleteWorkspaceDialog({
       });
       setDeleting(false);
       if (result.error !== undefined) {
-        setError(problemMessage(result.error));
+        setError(formFailure(result.error));
         return;
       }
       onDeleted();

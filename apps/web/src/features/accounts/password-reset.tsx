@@ -36,7 +36,11 @@ import { resetTokenOf } from '../../lib/accounts.ts';
 import { forgotPasswordRoute } from '../../lib/account-routes.ts';
 import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
-import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
+import {
+  differentPasswords,
+  passwordProblem,
+  passwordRule,
+} from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';
 import { AccountFeature } from './account-feature.tsx';
@@ -122,9 +126,11 @@ function ForgotPasswordForm({
       <Form
         noValidate
         gap={{ fine: 6, coarse: 4 }}
+        onChange={() => setAddressError('')}
         onSubmit={(event): void => {
           event.preventDefault();
           const problem = emailError(email);
+          setError('');
           setAddressError(problem);
           if (problem === '') void submit();
           else focusInvalid(event.currentTarget);
@@ -209,6 +215,7 @@ export function ResetPasswordPage(): ReactNode {
   const submit = async (form: HTMLFormElement): Promise<void> => {
     if (token === null) return;
     setFieldError(null);
+    setError('');
     const problem = passwordProblem(password);
     if (problem !== null) {
       setFieldError({ field: 'password', message: problem });
@@ -218,7 +225,7 @@ export function ResetPasswordPage(): ReactNode {
     if (confirmation !== password) {
       setFieldError({
         field: 'confirmation',
-        message: 'The two passwords are not the same.',
+        message: differentPasswords,
       });
       focusInvalid(form);
       return;
@@ -278,6 +285,7 @@ export function ResetPasswordPage(): ReactNode {
     <AuthFrame title={title} description={beforeReset}>
       <Form
         gap={{ fine: 6, coarse: 4 }}
+        onChange={() => setFieldError(null)}
         onSubmit={(event): void => {
           event.preventDefault();
           void submit(event.currentTarget);

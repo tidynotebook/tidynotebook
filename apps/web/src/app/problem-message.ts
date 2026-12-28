@@ -20,3 +20,15 @@ export function problemMessage(error: unknown): string {
     webLogger.emit('web.problem', { problemCode: knownCode });
   return problemSentence(knownCode, knownStatus, problemLimit(error));
 }
+
+/**
+ * The failure of a short form, which keeps no work on the device.
+ *
+ * A request with no answer has its own sentence, short enough for one line
+ * below a field on a phone.
+ */
+export function formFailure(error: unknown): string {
+  return problemCode(error) === null && !problemStatus(error)
+    ? 'The server could not be reached. Try again.'
+    : problemMessage(error);
+}

@@ -1,4 +1,4 @@
-import { hasEmailProblem } from '../../lib/email-problem.ts';
+import { emailFieldError, hasEmailProblem } from '../../lib/email-problem.ts';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
 import { normalizeEmail } from '@tidynotebook/core';
 import {
@@ -56,7 +56,7 @@ import {
 import { oauthRequest } from '../../lib/oauth-consent.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
-import { consentTo } from '../../lib/legal.ts';
+import { consentMissing, consentTo } from '../../lib/legal.ts';
 import { NoAnswer } from './no-answer.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { StartupScreen } from '../../shell/startup-screen.ts';
@@ -66,7 +66,7 @@ import {
   signUpMailPaused,
   signUpMailPausedSentence,
 } from './sign-up-problem.ts';
-import { ConsentLabel } from './legal-links.tsx';
+import { ConsentBox } from './legal-links.tsx';
 import { useRegistrationConsent } from './use-legal-documents.ts';
 import { AccountFeature } from './account-feature.tsx';
 import { TurnstileWidget } from './turnstile-widget.tsx';
@@ -270,14 +270,8 @@ function SignUpForm({
           const form = event.currentTarget;
           const nativeValid = form.checkValidity();
           const emailValid = normalizeEmail(email) !== null;
-          const emailProblem =
-            email.trim() !== '' &&
-            (!emailValid ||
-              form.querySelector<HTMLInputElement>('input[type=email]')
-                ?.validity.valid === false)
-              ? 'Enter an email address.'
-              : '';
-          setEmailError(emailProblem);
+          setError('');
+          setEmailError(emailFieldError(form, email));
           if (nativeValid && emailValid) void submit();
           else focusInvalid(form);
         }}
@@ -292,7 +286,10 @@ function SignUpForm({
             autoComplete="email"
             required
             autoFocus
-            onChange={setEmail}
+            onChange={(value) => {
+              setEmail(value);
+              setEmailError('');
+            }}
           />
           {turnstileSiteKey === null ? null : (
             <TurnstileWidget
@@ -533,7 +530,7 @@ function PasswordForm({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const submit = async (): Promise<void> => {
+  const submit = async (form: HTMLFormElement): Promise<void> => {
     setBusy(true);
     setError('');
     const result = await verifyAddress({
@@ -557,6 +554,7 @@ function PasswordForm({
     const code = problemCode(result.error);
     if (code === 'password_breached') {
       setFieldError(problemMessage(result.error));
+      focusInvalid(form);
       return;
     }
     if ((result.response?.status ?? 0) === 403) {
@@ -576,9 +574,8 @@ function PasswordForm({
         const passwordError =
           password === '' ? '' : (passwordProblem(password) ?? '');
         const consentProblem =
-          documents !== null && !accepted
-            ? 'Accept the terms and the privacy notice to make an account.'
-            : '';
+          documents !== null && !accepted ? consentMissing : '';
+        setError('');
         setFieldError(passwordError);
         setConsentError(consentProblem);
         if (
@@ -586,7 +583,7 @@ function PasswordForm({
           passwordError === '' &&
           consentProblem === ''
         )
-          void submit();
+          void submit(form);
         else focusInvalid(form);
       }}
     >
@@ -608,7 +605,10 @@ function PasswordForm({
           required
           autoFocus
           error={fieldError}
-          onChange={setPassword}
+          onChange={(value) => {
+            setPassword(value);
+            setFieldError('');
+          }}
         />
         <CheckboxStack>
           <Inset as="div">
@@ -620,29 +620,16 @@ function PasswordForm({
             />
           </Inset>
           {documents === null ? null : (
-            <Inset as="div">
-              <Stack gap={2}>
-                <Checkbox
-                  id="verify-consent"
-                  label={<ConsentLabel documents={documents} />}
-                  checked={accepted}
-                  onChange={setAccepted}
-                  invalid={consentError !== ''}
-                  describedBy={
-                    consentError === '' ? undefined : 'verify-consent-error'
-                  }
-                />
-                {consentError === '' ? null : (
-                  <p
-                    id="verify-consent-error"
-                    className="m-0 text-secondary text-danger"
-                    role="alert"
-                  >
-                    {consentError}
-                  </p>
-                )}
-              </Stack>
-            </Inset>
+            <ConsentBox
+              id="verify-consent"
+              documents={documents}
+              checked={accepted}
+              error={consentError}
+              onChange={(next) => {
+                setAccepted(next);
+                setConsentError('');
+              }}
+            />
           )}
         </CheckboxStack>
       </Stack>

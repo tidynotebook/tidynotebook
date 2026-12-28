@@ -30,6 +30,9 @@ export const maxPasswordLength: number = passwordBounds.maxLength;
 /** The rule of a password field, stated before anything is submitted. */
 export const passwordRule = `Use at least ${String(minPasswordLength)} characters.`;
 
+/** The refusal of a password that the second field repeats in another way. */
+export const differentPasswords = 'The two passwords are not the same.';
+
 /**
  * States why a password is refused, or `null` when it is accepted.
  */

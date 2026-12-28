@@ -225,6 +225,7 @@ function CreateKeyDialog({
   };
   async function submit(): Promise<void> {
     if (pending.current) return;
+    setFailure('');
     const problem = apiKeyNameProblem(name);
     if (problem !== null) {
       setError(problem);
@@ -233,7 +234,6 @@ function CreateKeyDialog({
     pending.current = true;
     setBusy(true);
     setError('');
-    setFailure('');
     try {
       const result = await createApiKey({
         body: { name, expiresInDays: Number(days) },

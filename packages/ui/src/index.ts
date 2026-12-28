@@ -466,6 +466,7 @@ export { Stepper } from './stepper.tsx';
 export { FieldGroup } from './fields.tsx';
 export { fieldLabelClassName } from './control-classes.ts';
 export { Form } from './form.tsx';
+export { FieldNote } from './field-note.tsx';
 export { FormProblem } from './form-problem.tsx';
 export { useValidationFocus } from './validation-focus.ts';
 export { SettingEditRow } from './setting-edit-row.tsx';

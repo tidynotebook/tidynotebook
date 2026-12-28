@@ -100,7 +100,7 @@ await test('a form that a person must correct names its field', () => {
       ok: false,
       problem: {
         field: 'storageGigabytes',
-        message: 'Enter a number of GB above zero.',
+        message: 'Enter more than 0 GB.',
       },
     },
   );

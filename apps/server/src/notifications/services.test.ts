@@ -171,8 +171,7 @@ await test('edits keep credentials for the same destination and require a new ke
     'https://bark.example/?key=secret',
   ])
     assert.throws(() => serviceSettings(bark, { server }, savedBark), {
-      message:
-        'Enter an HTTPS address without sign-in details, a query or a fragment.',
+      message: 'Enter an HTTPS address with no @, ? or #.',
     });
 });
 

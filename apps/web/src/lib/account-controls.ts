@@ -101,7 +101,7 @@ export function controlsChangeOf(
       ok: false,
       problem: {
         field: 'storageGigabytes',
-        message: 'Enter a number of GB above zero.',
+        message: 'Enter more than 0 GB.',
       },
     };
   const text =
@@ -127,7 +127,7 @@ export function controlsChangeOf(
         ok: false,
         problem: {
           field,
-          message: 'Enter a number of GB above zero, or leave it empty.',
+          message: 'Enter more than 0 GB, or leave it empty.',
         },
       };
   const memberText = form.memberLimit.trim();
@@ -145,7 +145,7 @@ export function controlsChangeOf(
       ok: false,
       problem: {
         field: 'memberLimit',
-        message: 'Enter a whole number from 0 to 10000, or leave it empty.',
+        message: 'Enter 0 to 10000, or leave it empty.',
       },
     };
   let removalAt: string | null | undefined;
@@ -162,7 +162,7 @@ export function controlsChangeOf(
         ok: false,
         problem: {
           field: 'removeInDays',
-          message: `Enter a number of days from 1 to ${String(maxRemovalDays)}, or leave it empty.`,
+          message: `Enter 1 to ${String(maxRemovalDays)} days, or leave it empty.`,
         },
       };
     removalAt = new Date(now + days * dayMs).toISOString();

@@ -1,4 +1,5 @@
 import {
+  FieldNote,
   ListRow,
   IconSlot,
   Stack,
@@ -318,17 +319,9 @@ export default function FolderTreeView({
             onClick={createFolder}
           />
         </ListRow>
-        {problem === null ? null : (
-          <Inset
-            id={`${id}-new-folder-error`}
-            padX={12}
-            as="p"
-            className="ui-field-error text-secondary text-danger"
-            role="alert"
-          >
-            {problem}
-          </Inset>
-        )}
+        <Inset padX={12} as="div">
+          <FieldNote id={`${id}-new-folder`} canFail error={problem ?? ''} />
+        </Inset>
       </div>
     );
 

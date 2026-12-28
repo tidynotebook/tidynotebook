@@ -7,7 +7,7 @@ import { attributeName } from './design-tree.mjs';
  * form with -ing leaves out Bring, Nothing and the nouns of a notebook.
  */
 const changingWords =
-  /^(?!(?:meeting|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^(?:copied|saved|added|sent)\b/i;
+  /^(?!(?:meeting|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^copied\b|^(?:saved|added|sent)\W*$/i;
 
 /**
  * If a condition in the content of a button gives such words.
@@ -59,15 +59,6 @@ function attributeText(value) {
     : node.value;
 }
 
-/** @param {unknown} child */
-function hasContent(child) {
-  const node = record(child);
-  return (
-    record(node.expression).type !== 'JSXEmptyExpression' &&
-    String(node.value).trim() !== ''
-  );
-}
-
 /** @param {unknown} value @returns {boolean} */
 function isProblem(value) {
   const node = record(value);
@@ -112,7 +103,7 @@ export function readElement(path, node, inDialog, report) {
     body !== undefined &&
     Array.isArray(body.children) &&
     parts.some((part) => elementName(part).endsWith('Footer')) &&
-    canShowProblem(body.children.findLast(hasContent))
+    body.children.some(canShowProblem)
   )
     report(
       'dialog-problem',

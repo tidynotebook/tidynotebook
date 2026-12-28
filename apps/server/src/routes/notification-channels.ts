@@ -46,9 +46,7 @@ function httpsUrl(text: string): URL {
     url.password ||
     url.hash
   )
-    throw new ForbiddenError(
-      'Enter an HTTPS address without sign-in details or a fragment.',
-    );
+    throw new ForbiddenError('Enter an HTTPS address with no @ or #.');
   return url;
 }
 function inputFields(body: unknown, kind: string): unknown {

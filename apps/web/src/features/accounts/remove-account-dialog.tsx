@@ -20,7 +20,7 @@ import { removeOwnAccount } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { deletedAccount } from '../../app/kept-account.ts';
-import { problemMessage } from '../../app/problem-message.ts';
+import { formFailure } from '../../app/problem-message.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { signOutRemovingWork } from '../../pwa/sign-out.ts';
 
@@ -55,8 +55,8 @@ export function RemoveOwnAccountDialog({
       setBusy(false);
       setError(
         problemCode(result.error) === 'forbidden'
-          ? 'That password is not the password of this account.'
-          : problemMessage(result.error),
+          ? 'This is not the password of this account.'
+          : formFailure(result.error),
       );
       focusInvalid(form);
       return;

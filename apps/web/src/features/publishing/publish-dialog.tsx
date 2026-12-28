@@ -132,12 +132,6 @@ function ClosedLink({
   return sentence === null ? null : <Notice message={sentence} />;
 }
 
-function ConnectionNotice(): ReactNode {
-  return useOnline() ? null : (
-    <Notice message="You need a connection to publish." />
-  );
-}
-
 /** Makes the link, or says why there is none. */
 async function makeLink(
   workspaceId: string,
@@ -165,15 +159,28 @@ async function makeLink(
 function PublishFooter({
   busy,
   onCancel,
-  problem,
+  failure,
+  upgrade,
 }: {
   readonly busy: boolean;
   readonly onCancel: () => void;
-  readonly problem: ReactNode;
+  readonly failure: string;
+  readonly upgrade: boolean;
 }): ReactNode {
   const online = useOnline();
   return (
-    <DialogFooter problem={problem}>
+    <DialogFooter
+      problem={
+        failure === '' ? (
+          <FormProblem
+            tone="info"
+            message={online ? '' : 'You need a connection to publish.'}
+          />
+        ) : (
+          <PlanProblem message={failure} upgrade={upgrade} />
+        )
+      }
+    >
       <Button variant="secondary" size="compact" onClick={onCancel}>
         Cancel
       </Button>
@@ -262,9 +269,9 @@ export function PublishDialog({
     if (busy) return;
     const problem = linkPasswordProblem(password);
     setPasswordError(problem ?? '');
+    setFailure('');
     if (problem !== null) return;
     setBusy(true);
-    setFailure('');
     const request = {};
     asked.current = request;
     void (async (): Promise<void> => {
@@ -330,12 +337,12 @@ export function PublishDialog({
                 }}
               />
             </Stack>
-            <ConnectionNotice />
           </DialogBody>
           <PublishFooter
             busy={busy}
             onCancel={requestClose}
-            problem={<PlanProblem message={failure} upgrade={planLimit} />}
+            failure={failure}
+            upgrade={planLimit}
           />
         </Form>
       ) : (

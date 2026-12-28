@@ -1,4 +1,4 @@
-import { hasEmailProblem } from '../../lib/email-problem.ts';
+import { emailFieldError, hasEmailProblem } from '../../lib/email-problem.ts';
 import { AuthFrame } from './auth-frame.tsx';
 import { SignedInFooter } from './signed-in-footer.tsx';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
@@ -68,7 +68,11 @@ import {
 import { useOpenPortal } from './open-portal.ts';
 import { useNow } from '../../shell/now.ts';
 
-import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
+import {
+  differentPasswords,
+  passwordProblem,
+  passwordRule,
+} from '../../lib/password-policy.ts';
 
 import {
   downloadOwnedWorkspaces,
@@ -369,13 +373,12 @@ export function LoginPage({
       return;
     }
     if (setup && confirmation !== password) {
-      setFieldError('The two passwords are not the same.');
+      setFieldError(differentPasswords);
       focusInvalid(form);
       return;
     }
     pending.current = true;
     setBusy(true);
-    setError('');
     const result = await (
       setup
         ? createOwner({
@@ -399,6 +402,7 @@ export function LoginPage({
     if (result.error !== undefined || result.data === undefined) {
       if (hasEmailProblem(result.error)) {
         setEmailError('Enter an email address.');
+        focusInvalid(form);
         return;
       }
       const code = problemCode(result.error);
@@ -417,7 +421,10 @@ export function LoginPage({
           setError(
             'The account could not be created. Check the address and the password.',
           );
-        else setFieldError(mismatch);
+        else {
+          setFieldError(mismatch);
+          focusInvalid(form);
+        }
         return;
       }
       setError(problemMessage(result.error));
@@ -481,18 +488,15 @@ export function LoginPage({
             noValidate
             aria-label={title}
             aria-describedby={error === '' ? undefined : 'login-form-error'}
+            onChange={() => {
+              setEmailError('');
+              setFieldError('');
+            }}
             onSubmit={(event): void => {
               event.preventDefault();
               if (pending.current) return;
-              setEmailError(
-                email.trim() !== '' &&
-                  (normalizeEmail(email) === null ||
-                    event.currentTarget.querySelector<HTMLInputElement>(
-                      'input[type=email]',
-                    )?.validity.valid === false)
-                  ? 'Enter an email address.'
-                  : '',
-              );
+              setError('');
+              setEmailError(emailFieldError(event.currentTarget, email));
               if (
                 event.currentTarget.checkValidity() &&
                 normalizeEmail(email) !== null
@@ -515,7 +519,6 @@ export function LoginPage({
               />
               <TextField
                 id="login-password"
-                longestError={mismatch}
                 label="Password"
                 value={password}
                 inputType={reveal ? 'text' : 'password'}
@@ -566,7 +569,6 @@ export function LoginPage({
                 {setup ? 'Create account' : 'Sign in'}
               </Button>
             </ActionGroup>
-            <FormProblem id="login-form-error" message={error} />
           </Form>
           {!setup && status.googleSignIn ? (
             <GoogleAccountSignIn
@@ -576,6 +578,7 @@ export function LoginPage({
               oauthQuery={oauthQuery}
             />
           ) : null}
+          <FormProblem id="login-form-error" message={error} />
         </>
       )}
     </AuthFrame>

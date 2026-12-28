@@ -71,7 +71,7 @@ import {
   type LinkReport,
 } from '@tidynotebook/api-client';
 
-import { problemMessage } from '../../app/problem-message.ts';
+import { formFailure, problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
@@ -845,7 +845,7 @@ function InviteDialog({
     void createInvitation({ body: { email: email.trim() } }).then((result) => {
       setBusy(false);
       if (result.data === undefined) {
-        setError(problemMessage(result.error));
+        setError(formFailure(result.error));
         focusInvalid(form);
         return;
       }

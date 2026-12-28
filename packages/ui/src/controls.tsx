@@ -315,6 +315,7 @@ export function TextField({
   readonly onChange: (value: string) => void;
   /** An empty text says that the field can show an error, so it holds a line. */
   readonly error?: string | undefined;
+  /** Holds the lines of this error in place of one of the usual length. */
   readonly longestError?: string | undefined;
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
@@ -331,7 +332,7 @@ export function TextField({
   const error =
     suppliedError ||
     (submitted && required && value.trim() === ''
-      ? requiredFieldMessage(typeof label === 'string' ? label : 'value')
+      ? requiredFieldMessage(label)
       : '');
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;

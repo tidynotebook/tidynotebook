@@ -52,7 +52,7 @@ export function TextAreaField({
   const error =
     suppliedError ||
     (submitted && required && value.trim() === ''
-      ? requiredFieldMessage(typeof label === 'string' ? label : 'value')
+      ? requiredFieldMessage(label)
       : '');
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Notice } from './notice.tsx';
+import { Notice, type NoticeTone } from './notice.tsx';
 import { placeProblem } from './problem-place.ts';
 
 /**
@@ -14,8 +14,8 @@ export function FormProblem({
   children,
 }: {
   readonly id?: string | undefined;
-  /** A test in the form also states its success here. */
-  readonly tone?: 'problem' | 'success';
+  /** The form also states here what it waits for, or the result of a test. */
+  readonly tone?: NoticeTone;
   /** An empty text shows nothing. */
   readonly message: string;
   /** Actions of the notice, such as a link to the plans. */
@@ -27,8 +27,18 @@ export function FormProblem({
     [message],
   );
   useEffect(() => {
-    if (message !== '')
-      place.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const box = place.current;
+    if (!box || message === '') return;
+    box.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // The button that is off while a request runs drops the focus.
+    if (document.activeElement === document.body)
+      Array.from(
+        (box.closest('form') ?? box.parentElement)?.querySelectorAll(
+          'button',
+        ) ?? [],
+      )
+        .findLast((button) => !button.disabled)
+        ?.focus({ preventScroll: true });
   }, [message]);
   if (message === '') return null;
   return (

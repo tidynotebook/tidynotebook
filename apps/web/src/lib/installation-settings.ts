@@ -149,7 +149,7 @@ export function mailFormErrors(
 /** What is wrong with the address of a legal document, or nothing. */
 export function legalAddressError(url: string): string | undefined {
   return documentAddress(url) === null
-    ? 'Enter the full address, such as https://example.com/terms.'
+    ? 'Enter the full address, with https://.'
     : undefined;
 }
 

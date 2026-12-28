@@ -1,5 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { WrapText } from './inline-text.tsx';
+
+/** An error of the usual length: one line on a phone, more when text is large. */
+const usualError = 'The server had a problem. Try again in a moment.';
 
 /**
  * The text below a field: its help, or its error in the same place.
@@ -19,16 +22,24 @@ export function FieldNote({
   readonly hint?: string | undefined;
   readonly error?: string | undefined;
   readonly canFail?: boolean;
-  /** Holds the lines of this error, for a text that wraps when it is large. */
+  /** Holds the lines of this error in place of one of the usual length. */
   readonly longestError?: string | undefined;
 }): ReactNode {
+  // The button that is off while a request runs drops the focus. The person
+  // then goes on at the field that the answer is about.
+  useEffect(() => {
+    if (error && document.activeElement === document.body)
+      document.getElementById(id)?.focus();
+  }, [error, id]);
   const shown = canFail || Boolean(hint) || Boolean(error);
   return (
     <div
       className={`${shown ? 'grid' : 'hidden field-line:grid'} text-secondary *:col-start-1 *:row-start-1 *:m-0`}
       data-can-fail={canFail ? '' : undefined}
     >
-      <span className="invisible">{longestError ?? '\u00a0'}</span>
+      <span className="invisible">
+        {longestError ?? (canFail ? usualError : '\u00a0')}
+      </span>
       {hint ? (
         <p className={error ? 'invisible' : 'text-muted'} id={`${id}-hint`}>
           <WrapText>{hint}</WrapText>
