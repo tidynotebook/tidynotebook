@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import type { LegalDocuments } from '@tidynotebook/api-client';
 import { endsAccount } from '../../app/kept-account.ts';
 import { problemMessage } from '../../app/problem-message.ts';
-import { readSetupStatus } from '../../lib/sign-in-start.ts';
+import {
+  keepSetupStatus,
+  knownSetupStatus,
+  readSetupStatus,
+} from '../../lib/sign-in-start.ts';
 
 /** How far the setup status call got. */
 type SetupStatus =
@@ -31,13 +35,16 @@ export function useSetupStatus(): {
   readonly status: SetupStatus;
   readonly readAgain: () => void;
 } {
-  const [status, setStatus] = useState<SetupStatus>({ kind: 'loading' });
+  const [status, setStatus] = useState<SetupStatus>(() => {
+    const known = knownSetupStatus();
+    return known === null ? { kind: 'loading' } : { kind: 'ready', ...known };
+  });
   const [attempt, setAttempt] = useState(0);
   const readAgain = useCallback(() => setAttempt((value) => value + 1), []);
 
   useEffect(() => {
     let cancelled = false;
-    setStatus({ kind: 'loading' });
+    if (attempt > 0) setStatus({ kind: 'loading' });
     void readSetupStatus().then((result) => {
       if (cancelled) return;
       if (result.error !== undefined || result.data === undefined) {
@@ -51,6 +58,7 @@ export function useSetupStatus(): {
         });
         return;
       }
+      keepSetupStatus(result.data);
       setStatus({ kind: 'ready', ...result.data });
     });
     return () => {

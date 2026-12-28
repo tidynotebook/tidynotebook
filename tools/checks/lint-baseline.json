@@ -349,13 +349,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 38
+      "size": 37
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 265
+      "size": 261
     },
     {
       "rule": "complexity",

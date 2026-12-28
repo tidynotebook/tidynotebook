@@ -15,6 +15,7 @@ import type { LegalDocuments } from '@tidynotebook/api-client';
 
 import { productName } from '@tidynotebook/core';
 import { footerSignInAddress } from '../../lib/oauth-consent.ts';
+import { holdFrameTop } from '../../lib/hold-frame-top.ts';
 import { useLegalDocuments } from './use-legal-documents.ts';
 /**
  * The frame of a screen before a session: the wordmark over one raised panel
@@ -48,6 +49,10 @@ export function AuthFrame({
   useEffect(() => {
     if (followsForm) heading.current?.focus();
   }, [followsForm]);
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (frame.current) return holdFrameTop(frame.current);
+  }, []);
   const signIn = footerSignInAddress(useLocation().search);
   const columns = installationFooterColumns(
     documents === null
@@ -61,6 +66,7 @@ export function AuthFrame({
   return (
     <Viewport
       as="div"
+      ref={frame}
       gap={6}
       padX={{ fine: 6, coarse: 4 }}
       padY={{ fine: 6, coarse: 12 }}

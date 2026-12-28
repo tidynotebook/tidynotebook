@@ -4,15 +4,12 @@ import {
   getSetupStatus,
   type GetSetupStatusResponse,
 } from '@tidynotebook/api-client';
-import {
-  Button,
-  buttonClassName,
-  LoadingState,
-  Notice,
-} from '@tidynotebook/ui';
+import { Button, buttonClassName, Notice } from '@tidynotebook/ui';
+import { keepSetupStatus, knownSetupStatus } from '../../lib/sign-in-start.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import { AuthFrame } from './auth-frame.tsx';
 
 const features = {
@@ -38,7 +35,7 @@ export function AccountFeature({
   const signUpRef = signUpRefOf(useLocation().search);
   const [status, setStatus] = useState<
     GetSetupStatusResponse | 'failed' | null
-  >(null);
+  >(knownSetupStatus);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +44,9 @@ export function AccountFeature({
     };
     void getSetupStatus({ signal: controller.signal })
       .then(({ data }) => {
-        if (!controller.signal.aborted) setStatus(data ?? 'failed');
+        if (controller.signal.aborted) return;
+        if (data) keepSetupStatus(data);
+        setStatus(data ?? 'failed');
       })
       .catch(failed);
     return () => controller.abort();
@@ -55,15 +54,14 @@ export function AccountFeature({
 
   if (status && status !== 'failed' && status.initialized && status[feature])
     return children(status);
+  if (status === null) return <StartupScreen />;
 
   return (
     <AuthFrame
       title={title}
-      documents={status && status !== 'failed' ? status.legalDocuments : null}
+      documents={status === 'failed' ? null : status.legalDocuments}
     >
-      {status === null ? (
-        <LoadingState label="Checking availability" />
-      ) : status === 'failed' ? (
+      {status === 'failed' ? (
         <>
           <Notice
             tone="problem"

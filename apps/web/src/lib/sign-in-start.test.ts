@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   askSetupStatus,
+  keepSetupStatus,
+  knownSetupStatus,
   readSetupStatus,
   startsAtSignIn,
 } from './sign-in-start.ts';
@@ -42,4 +44,25 @@ await test('only an address behind the session starts at sign-in', () => {
     assert.equal(startsAtSignIn(path), true, path);
   for (const path of ['/signup', '/forgot-password', '/legal/terms', '/walk'])
     assert.equal(startsAtSignIn(path), false, path);
+});
+
+await test('the next page keeps the answer of an installation with an account', () => {
+  const answer = {
+    initialized: true,
+    setupCodeRequired: false,
+    openRegistration: true,
+    passwordReset: true,
+    legalDocuments: null,
+    googleSignIn: false,
+    googleAccountButton: null,
+    newAccountTrialSeconds: null,
+    turnstileSiteKey: null,
+    analytics: null,
+    errorReports: false,
+  };
+  assert.equal(knownSetupStatus(), null);
+  keepSetupStatus(answer);
+  assert.equal(knownSetupStatus(), answer);
+  keepSetupStatus({ ...answer, initialized: false });
+  assert.equal(knownSetupStatus(), null);
 });

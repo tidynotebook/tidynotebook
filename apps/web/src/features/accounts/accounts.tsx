@@ -13,7 +13,6 @@ import {
   Checkbox,
   DownloadIcon,
   ExternalLinkIcon,
-  LoadingState,
   Notice,
   TextField,
   focusOutline,
@@ -54,6 +53,7 @@ import { lockedSentences } from '../../lib/locked-words.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import { useSetupStatus } from './use-setup-status.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
@@ -226,6 +226,19 @@ export function LockedPage(): ReactNode {
 function PlainLogin({ screen }: { readonly screen: string }): ReactNode {
   useDocumentTitle(screen);
   return <RemovalRefused />;
+}
+
+/**
+ * The sign-in screen before the server said which fields and ways in it has.
+ * The start screen stays until the form can take its final place.
+ */
+function LoginStart({ plain }: { readonly plain: boolean }): ReactNode {
+  return (
+    <>
+      {plain ? <PlainLogin screen="Loading sign-in screen" /> : null}
+      <StartupScreen />
+    </>
+  );
 }
 
 /** The other ways in, under the card of the sign-in screen. */
@@ -424,6 +437,8 @@ export function LoginPage({
     return <Navigate to={back} replace />;
 
   const title = setup ? 'Create your account' : 'Sign in';
+  if (status.kind === 'loading')
+    return <LoginStart plain={oauthQuery === undefined} />;
   const documents = status.kind === 'ready' ? status.legalDocuments : null;
   return (
     <AuthFrame
@@ -451,14 +466,8 @@ export function LoginPage({
         ) : null
       }
     >
-      {oauthQuery === undefined ? (
-        <PlainLogin
-          screen={status.kind === 'loading' ? 'Loading sign-in screen' : title}
-        />
-      ) : null}
-      {status.kind === 'loading' ? (
-        <LoadingState label="Loading sign-in screen" />
-      ) : status.kind === 'unreachable' ? (
+      {oauthQuery === undefined ? <PlainLogin screen={title} /> : null}
+      {status.kind === 'unreachable' ? (
         <Stack gap={3} as="div">
           <Notice tone="problem" message={status.message} />
           <Button onClick={readAgain}>Try again</Button>
