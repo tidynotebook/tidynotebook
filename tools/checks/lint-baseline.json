@@ -1069,7 +1069,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/dialog.tsx",
       "match": "function `Dialog`",
-      "size": 294
+      "size": 290
     },
     {
       "rule": "max-lines-per-function",
@@ -1122,7 +1122,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/phone-sheet-drag.ts",
       "match": "function `followPhoneSheetDrag`",
-      "size": 186
+      "size": 178
     },
     {
       "rule": "complexity",
