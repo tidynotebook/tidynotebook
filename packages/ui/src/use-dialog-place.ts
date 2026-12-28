@@ -2,19 +2,41 @@ import { useLayoutEffect, type RefObject } from 'react';
 import type { DialogWidth } from './dialog-classes.ts';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 
-/** Starts an effect when its module is there, unless the dialog closed. */
+/**
+ * Starts an effect when its module is there, unless the dialog closed. When the
+ * module does not load, `instead` starts, and the error goes on to the error
+ * reporter.
+ */
 function whenLoaded<Module>(
   loading: Promise<Module>,
   start: (module: Module) => (() => void) | undefined,
+  instead?: () => () => void,
 ): () => void {
   let disposed = false;
   let stop: (() => void) | undefined;
-  void loading.then((module) => {
-    if (!disposed) stop = start(module);
-  });
+  void loading.then(
+    (module) => {
+      if (!disposed) stop = start(module);
+    },
+    (error: unknown) => {
+      if (!disposed) stop = instead?.();
+      throw error;
+    },
+  );
   return () => {
     disposed = true;
     stop?.();
+  };
+}
+
+/** Shows a phone sheet and its scrim, which are transparent until it moves in. */
+function showPhoneSheet(root: HTMLElement, panel: HTMLElement): () => void {
+  const scrim = root.querySelector<HTMLElement>('[data-sheet-scrim]');
+  panel.dataset.sheetReady = '';
+  if (scrim) scrim.style.opacity = '1';
+  return () => {
+    delete panel.dataset.sheetReady;
+    if (scrim) scrim.style.opacity = '';
   };
 }
 
@@ -51,15 +73,11 @@ export function useDialogPlace({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!sheet || !root || !panel) return;
-    // The sheet is transparent until this module moves it in. When the module
-    // does not load, the sheet shows without the drag, and the error goes on to
-    // the error reporter.
-    const drag = import('./phone-sheet-drag.ts').catch((error: unknown) => {
-      panel.dataset.sheetReady = '';
-      throw error;
-    });
-    return whenLoaded(drag, (module) =>
-      module.followPhoneSheetDrag(root, panel, () => closeRef.current()),
+    return whenLoaded(
+      import('./phone-sheet-drag.ts'),
+      (module) =>
+        module.followPhoneSheetDrag(root, panel, () => closeRef.current()),
+      () => showPhoneSheet(root, panel),
     );
   }, [sheet, width, rootRef, panelRef, closeRef]);
 

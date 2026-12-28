@@ -11,6 +11,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  cssMilliseconds,
+  panelMotion,
   transitionAction,
   transitionPanel,
   transitionPanelScrim,
@@ -64,4 +66,26 @@ await test('every transition is named once', () => {
     assert.ok(!seen.has(value), `${name} repeats another name`);
     seen.add(value);
   }
+});
+
+await test('a time of the stylesheet has the same length in each unit', () => {
+  for (const time of ['200ms', '0.2s', '.2s', ' 200ms '])
+    assert.equal(cssMilliseconds(time), 200, time);
+  for (const time of ['', '200', 'calc(1s + 1ms)', '1.2.3s'])
+    assert.equal(cssMilliseconds(time), 0, time);
+});
+
+await test('a gesture settles in the time of the panel in a production build', (t) => {
+  const values: Record<string, string> = {
+    '--transition-duration-panel': '.2s',
+    '--ease-soft': 'ease-out',
+  };
+  Object.assign(globalThis, {
+    getComputedStyle: () => ({
+      getPropertyValue: (name: string) => values[name] ?? '',
+    }),
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, 'getComputedStyle'));
+  const panel: HTMLElement = Object.create(null);
+  assert.deepEqual(panelMotion(panel), { duration: 200, easing: 'ease-out' });
 });
