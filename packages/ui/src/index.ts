@@ -359,6 +359,7 @@ export { FieldPopover } from './field-popover.tsx';
 
 export { holdTyping, type HeldTyping } from './held-typing.ts';
 export { useCloseOnBack } from './close-on-back.ts';
+export { lockPageScroll } from './page-scroll-lock.ts';
 export { isTouchInput, typeInFocusedField } from './input-focus.ts';
 
 export { textRoleClasses } from './typography.ts';

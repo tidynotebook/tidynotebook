@@ -57,6 +57,7 @@ import { firstDialogFocus, giveFocusBack } from './dialog-focus.ts';
 import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
+import { lockPageScroll } from './page-scroll-lock.ts';
 import { useDialogPlace } from './use-dialog-place.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
@@ -68,8 +69,6 @@ export type { DialogWidth } from './dialog-classes.ts';
 const focusableSelector =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const toastLayerSelector = '[data-toast-layer]';
-let dialogsOpen = 0;
-let previousBodyOverflow = '';
 
 /** Whether an element is on the screen, where the browser can tell. */
 function shown(element: HTMLElement): boolean {
@@ -229,10 +228,7 @@ export function Dialog({
     const panel = panelRef.current;
     const root = panel?.closest('[data-notes-dialog-root]') ?? null;
     const releaseInert = makeDialogBackgroundInert(root);
-    if (dialogsOpen++ === 0) {
-      previousBodyOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
+    const unlockScroll = lockPageScroll();
     const focusables = (): HTMLElement[] =>
       panel === null ? [] : focusablesOf(panel);
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -316,8 +312,7 @@ export function Dialog({
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       releaseInert();
-      if (--dialogsOpen === 0)
-        document.body.style.overflow = previousBodyOverflow;
+      unlockScroll();
       giveFocusBack(opener, returnRef.current);
     };
   }, [open, opener, closeRef]);
