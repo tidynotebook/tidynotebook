@@ -479,6 +479,10 @@ await test('the focus ring goes round the whole code card and never one line', (
   }
 });
 
+await test('the hidden marks of a heading do not make its line taller', () => {
+  assert.equal(rule('.cm-np-heading .cm-widgetBuffer').verticalAlign, 'top');
+});
+
 await test('front matter uses the metadata style from the theme', () => {
   const frontMatter = rule('.cm-np-front-matter');
   assert.equal(frontMatter.fontFamily, 'var(--font-mono)');

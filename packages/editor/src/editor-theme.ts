@@ -446,6 +446,11 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingTop: 'calc(var(--spacing) * 4)',
       paddingBottom: '0',
     },
+    // CodeMirror puts an empty box next to the marks that it hides, aligned
+    // with the top of the letters. The letters of a large heading are taller
+    // than its line, so that box made the line taller, and the text below
+    // moved when the caret showed the marks.
+    '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
     // A chapter of the note starts after a longer pause than its parts.
     '.cm-np-h1, .cm-np-h2': { paddingTop: 'calc(var(--spacing) * 6)' },
     // The first line of a note has no block above it to separate from, and
