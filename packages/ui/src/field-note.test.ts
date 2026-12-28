@@ -56,11 +56,10 @@ const footer = (phone: boolean): string =>
     createElement(
       PhoneSheetContext.Provider,
       { value: phone },
-      createElement(
-        DialogFooter,
-        { problem: createElement(FormProblem, { message: 'Try again.' }) },
-        createElement(Button, null, 'Save'),
-      ),
+      createElement(DialogFooter, {
+        problem: createElement(FormProblem, { message: 'Try again.' }),
+        children: createElement(Button, null, 'Save'),
+      }),
     ),
   );
 
