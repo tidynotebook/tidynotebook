@@ -28,7 +28,6 @@ export const linkedRootFiles = ['README.md', 'CONTRIBUTING.md'];
 const otherProse = [
   'CHANGELOG.md',
   'CODE_OF_CONDUCT.md',
-  'DESIGN.md',
   'SECURITY.md',
   'AGENTS.md',
   '.github/ISSUE_TEMPLATE/*.md',

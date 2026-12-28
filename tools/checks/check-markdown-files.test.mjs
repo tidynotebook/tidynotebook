@@ -57,7 +57,6 @@ await test('the product and platform Markdown is on the allowlist', () => {
     'CHANGELOG.md',
     'CODE_OF_CONDUCT.md',
     'CONTRIBUTING.md',
-    'DESIGN.md',
     'SECURITY.md',
     'LICENSE.md',
     'tools/release/third-party/rust-runtime/upstream/vex-sdk/LICENSE.md',
@@ -75,14 +74,12 @@ await test('the product and platform Markdown is on the allowlist', () => {
 
 await test('internal Markdown is not on the allowlist', () => {
   for (const path of [
-    'docs/DESIGN.md',
     'docs/README.md',
     'docs/decisions/0001-a-choice.md',
     'docs/design/001-a-design/README.md',
     'docs/development/process.md',
     'docs/runbook/deploy.md',
     'docs/guide.md',
-    'packages/ui/DESIGN.md',
     'packages/ui/README.md',
     'packages/core/AGENTS.md',
     'apps/web/CLAUDE.md',

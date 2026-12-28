@@ -3,9 +3,8 @@
  *
  * The repository holds only the Markdown that the product or the platform
  * needs. Decision records, designs, runbooks, process notes and instructions
- * for agents are kept outside the repository, except the root `DESIGN.md`.
- * This check refuses every `.md` or `.mdx` file that git tracks, or would
- * track, outside the list below.
+ * for agents are kept outside the repository. This check refuses every `.md`
+ * or `.mdx` file that git tracks, or would track, outside the list below.
  *
  * A separate root permits a disposable negative check without the real tree,
  * in the same shape as `tools/checks/check-docs.mjs`.
@@ -15,7 +14,7 @@ import { runCheck } from '../workspace.mjs';
 
 /** The Markdown that may be in the repository. */
 export const allowedMarkdown = [
-  /^(?:AGENTS|CHANGELOG|CODE_OF_CONDUCT|CONTRIBUTING|DESIGN|README|SECURITY)\.md$/,
+  /^(?:AGENTS|CHANGELOG|CODE_OF_CONDUCT|CONTRIBUTING|README|SECURITY)\.md$/,
   /(?:^|\/)LICENSE(?:[.-][^/]*)?\.md$/,
   /(?:^|\/)THIRD_PARTY_LICENSES\.md$/,
   /^docs\/guide\/[^/].*\.mdx?$/,
