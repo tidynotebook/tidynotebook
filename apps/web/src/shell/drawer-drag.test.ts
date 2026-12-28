@@ -13,15 +13,7 @@ Object.assign(globalThis, {
   Event: page.Event,
   MutationObserver: page.MutationObserver,
   matchMedia: () => ({ matches: false }),
-  DOMMatrixReadOnly: class {
-    m41 = shown;
-    m42 = shown;
-  },
-  getComputedStyle: () => ({
-    overflowY: 'visible',
-    transform: '',
-    getPropertyValue: () => '',
-  }),
+  getComputedStyle: () => ({ getPropertyValue: () => '' }),
 });
 Object.assign(page, { matchMedia });
 
@@ -46,6 +38,11 @@ function openDrawer() {
     animate,
     setPointerCapture: () => {},
     hasPointerCapture: () => false,
+    getBoundingClientRect: () => {
+      const { transition, transform } = panel.style;
+      const isStill = transition === 'none' && transform === '';
+      return { left: isStill ? 0 : shown };
+    },
   });
   Object.defineProperty(panel, 'offsetWidth', { value: 300 });
   let closed = 0;
@@ -115,4 +112,23 @@ await test('a drawer that a finger moves back stays open', async () => {
   assert.equal(drawer.panel.style.transform, 'translateX(0px)');
   await drawer.end();
   assert.equal(drawer.closed(), 0);
+});
+
+await test('a drag stops a drawer that opens and gives its movement back', async () => {
+  const drawer = openDrawer();
+  shown = -120;
+  const drag = drawer.drag(-10, -20);
+  assert.equal(drawer.panel.style.transform, 'translateX(-140px)');
+  assert.equal(drawer.panel.style.transition, 'none');
+  drag.end();
+  await drawer.end();
+  assert.equal(drawer.closed(), 1);
+
+  const other = openDrawer();
+  shown = -40;
+  other.drag(-10, -20).end();
+  await other.end();
+  assert.equal(other.closed(), 0);
+  assert.equal(other.panel.style.transform, '');
+  assert.equal(other.panel.style.transition, '');
 });

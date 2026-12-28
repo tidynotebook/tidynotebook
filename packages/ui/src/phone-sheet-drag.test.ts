@@ -26,7 +26,7 @@ Object.assign(globalThis, {
 Object.assign(page, { matchMedia });
 
 /** An open sheet of 400 px, with movements that end only when the test says. */
-function openSheet() {
+function openSheet({ leaves = false } = {}) {
   const root = document.createElement('div');
   root.dataset.notesDialogRoot = '';
   root.innerHTML =
@@ -54,8 +54,9 @@ function openSheet() {
   });
   Object.defineProperty(panel, 'offsetHeight', { value: 400 });
   let closed = 0;
-  followPhoneSheetDrag(root, panel, () => {
+  const stop = followPhoneSheetDrag(root, panel, () => {
     closed += 1;
+    if (leaves) stop();
   });
   const handle = panel.querySelector('p');
   let time = 0;
@@ -133,4 +134,34 @@ await test('a sheet that refuses to close goes back and takes a new drag', async
   assert.equal(sheet.panel.style.transform, 'translateY(0px)');
   sheet.drag(10, 40);
   assert.equal(sheet.panel.style.transform, 'translateY(40px)');
+});
+
+await test('a drag takes a sheet that returns from above without a jump', () => {
+  const sheet = openSheet();
+  shown = -18;
+  sheet.drag(-6);
+  assert.equal(sheet.panel.style.transform, 'translateY(-20px)');
+});
+
+await test('a drag that comes before a refused sheet goes back keeps the sheet', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sheet = openSheet();
+  shown = 0;
+  sheet.drag(10, 200).end();
+  await sheet.end();
+  shown = 400;
+  sheet.drag(-10, -100);
+  t.mock.timers.tick(300);
+  assert.equal(sheet.panel.style.transform, 'translateY(300px)');
+});
+
+await test('a sheet that leaves the page when it closes does not move again', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sheet = openSheet({ leaves: true });
+  shown = 0;
+  sheet.drag(10, 200).end();
+  await sheet.end();
+  t.mock.timers.tick(300);
+  assert.equal(sheet.closed(), 1);
+  assert.equal(sheet.panel.style.transform, '');
 });

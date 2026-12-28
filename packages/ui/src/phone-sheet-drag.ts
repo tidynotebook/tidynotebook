@@ -6,9 +6,12 @@ import { panelMotion, shiftOf } from './motion.ts';
  */
 const closeTime = 300;
 
+/** A finger moves the sheet above its place by this part of its own way. */
+const upwardResistance = 3;
+
 type Drag = {
   id: number;
-  /** Where the panel was when the finger took it. */
+  /** The way that the sheet was from its place when the finger took it. */
   from: number;
   x: number;
   y: number;
@@ -24,6 +27,12 @@ const fields = 'input,textarea,select,[contenteditable="true"]';
 function typesIn(panel: HTMLElement): boolean {
   const active = document.activeElement;
   return active?.matches(fields) === true && panel.contains(active);
+}
+
+/** How far a finger moves to bring the sheet to the place where it is. */
+function wayTo(panel: HTMLElement): number {
+  const { m42 } = shiftOf(panel);
+  return m42 < 0 ? m42 * upwardResistance : m42;
 }
 
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
@@ -104,8 +113,8 @@ export function followPhoneSheetDrag(
       .then(() => {
         closing = false;
         if (stopped || !dismiss) return;
-        close();
         refused = setTimeout(settle, closeTime, false);
+        close();
       })
       .catch(() => {});
   };
@@ -147,7 +156,7 @@ export function followPhoneSheetDrag(
       }
       d.active = true;
       suppressClick = true;
-      d.from = shiftOf(panel).m42;
+      d.from = wayTo(panel);
       cancelAnimations();
       panel.setPointerCapture(event.pointerId);
     }
@@ -157,7 +166,7 @@ export function followPhoneSheetDrag(
     d.lastY = event.clientY;
     d.time = event.timeStamp;
     const next = d.from + dy;
-    paint(next >= 0 ? next : Math.max(-24, next / 3));
+    paint(next >= 0 ? next : Math.max(-24, next / upwardResistance));
   };
   const finish = (event: PointerEvent) => {
     const d = drag;

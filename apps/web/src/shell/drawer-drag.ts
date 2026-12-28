@@ -1,5 +1,5 @@
 /** Direct horizontal close gesture for the phone navigation drawer. */
-import { panelMotion, shiftOf } from '@tidynotebook/ui';
+import { panelMotion } from '@tidynotebook/ui';
 
 type Drag = {
   id: number;
@@ -34,6 +34,15 @@ export function followDrawerDrag(
       Math.max(0, 1 + Math.min(0, next) / panel.offsetWidth),
     );
   };
+  /** Stops the drawer, also while it opens, and tells how far it was from its place. */
+  const stop = () => {
+    const shown = panel.getBoundingClientRect().left;
+    for (const a of animations) a.cancel();
+    panel.style.transition = 'none';
+    scrim.style.transition = 'none';
+    panel.style.transform = '';
+    return shown - panel.getBoundingClientRect().left;
+  };
   const settle = (dismiss: boolean) => {
     closing = dismiss;
     const from = x,
@@ -42,10 +51,10 @@ export function followDrawerDrag(
     const finish = () => {
       if (dismiss) {
         dismissed = true;
-        panel.style.transition = 'none';
         close();
       } else {
         panel.style.transform = '';
+        panel.style.transition = panelTransition;
         scrim.style.opacity = '';
         scrim.style.transition = scrimTransition;
       }
@@ -101,9 +110,7 @@ export function followDrawerDrag(
         return;
       }
       drag.active = true;
-      drag.from = shiftOf(panel).m41;
-      for (const a of animations) a.cancel();
-      scrim.style.transition = 'none';
+      drag.from = stop();
       suppressClick = true;
       panel.setPointerCapture(e.pointerId);
     }
@@ -153,8 +160,8 @@ export function followDrawerDrag(
       // The swipe already moved the drawer off screen. Apply the closed
       // styles before restoring the transition so it does not slide twice.
       panel.getBoundingClientRect();
-      panel.style.transition = panelTransition;
     }
+    panel.style.transition = panelTransition;
     scrim.style.opacity = '';
     scrim.style.transition = scrimTransition;
   };
