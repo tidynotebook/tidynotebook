@@ -67,7 +67,8 @@ await test('a failure stands where it does not move the buttons of a dialog', ()
   const panel = footer(false);
   assert.ok(panel.indexOf('role="alert"') > panel.indexOf('Save'));
   const sheet = footer(true);
-  assert.ok(sheet.indexOf('role="alert"') < sheet.indexOf('Save'));
+  const alert = sheet.indexOf('role="alert"');
+  assert.ok(alert !== -1 && alert < sheet.indexOf('Save'));
 });
 
 await test('a form with no failure shows no box', () => {

@@ -1,4 +1,5 @@
 import {
+  FormProblem,
   Form,
   ListRow,
   Inline,
@@ -83,7 +84,7 @@ import {
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { AccountQuestion, RoleDialog } from './account-dialogs.tsx';
-import { FormResult, ListResult } from './result-notice.tsx';
+import { ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { relativeTime } from '../../lib/relative-time.ts';
 import {
@@ -1097,8 +1098,7 @@ function ControlsDialog({
             </AdminGroup>
           </Stack>
         </DialogBody>
-        <FormResult tone="problem" message={failure} />
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={failure} />}>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>

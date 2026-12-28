@@ -39,15 +39,34 @@ function canShowProblem(value) {
     return canShowProblem(node.expression);
   if (node.type === 'ParenthesizedExpression')
     return canShowProblem(node.expression);
-  if (node.type === 'LogicalExpression') return isProblem(node.right);
-  return (
-    node.type === 'ConditionalExpression' &&
-    (isProblem(node.consequent) || isProblem(node.alternate))
-  );
+  const branches =
+    node.type === 'LogicalExpression'
+      ? [node.right]
+      : node.type === 'ConditionalExpression'
+        ? [node.consequent, node.alternate]
+        : [];
+  return branches.some((branch) => isProblem(branch) || canShowProblem(branch));
 }
 
 /** @param {Record<string, unknown>} node */
 const elementName = (node) => attributeName(record(node.openingElement));
+
+/** @param {unknown} value */
+function attributeText(value) {
+  const node = record(value);
+  return node.type === 'JSXExpressionContainer'
+    ? record(node.expression).value
+    : node.value;
+}
+
+/** @param {unknown} child */
+function hasContent(child) {
+  const node = record(child);
+  return (
+    record(node.expression).type !== 'JSXEmptyExpression' &&
+    String(node.value).trim() !== ''
+  );
+}
 
 /** @param {unknown} value @returns {boolean} */
 function isProblem(value) {
@@ -61,7 +80,7 @@ function isProblem(value) {
     opening.attributes.some(
       (attr) =>
         attributeName(record(attr)) === 'tone' &&
-        record(record(attr).value).value === 'problem',
+        attributeText(record(attr).value) === 'problem',
     )
   );
 }
@@ -93,9 +112,7 @@ export function readElement(path, node, inDialog, report) {
     body !== undefined &&
     Array.isArray(body.children) &&
     parts.some((part) => elementName(part).endsWith('Footer')) &&
-    canShowProblem(
-      body.children.findLast((child) => String(record(child).value).trim()),
-    )
+    canShowProblem(body.children.findLast(hasContent))
   )
     report(
       'dialog-problem',

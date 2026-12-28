@@ -151,7 +151,7 @@ export function NewFolderDialog({
         <DialogBody>
           <TextField
             id="new-folder-name"
-            longestError="Remove the character that cannot be stored."
+            longestError="This folder name is too long. Make it shorter."
             label="Name"
             value={name}
             error={error ?? ''}

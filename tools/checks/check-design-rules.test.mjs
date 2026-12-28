@@ -874,6 +874,9 @@ await test('a problem that moves the buttons of a dialog fails', () => {
   const notice = '<Notice tone="problem" message={text} />';
   assert.ok(breaks(`{text === '' ? null : ${notice}}`));
   assert.ok(breaks(`{text && (${notice})}`));
+  assert.ok(breaks(`{text && (more ? ${notice} : null)}`));
+  assert.ok(breaks("{text && <Notice tone={'problem'} message={text} />}"));
+  assert.ok(breaks(`{text && ${notice}}{/* a comment */}`));
   assert.ok(!breaks(notice));
   assert.ok(!breaks(`{text && ${notice}}`, ''));
   assert.ok(!breaks(`{text && ${notice}}<p>y</p>`));

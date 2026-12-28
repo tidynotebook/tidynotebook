@@ -379,7 +379,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `ControlsDialog`",
-      "size": 161
+      "size": 160
     },
     {
       "rule": "max-lines-per-function",

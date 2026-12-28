@@ -631,25 +631,19 @@ export function DialogFooter({
       scroll="none"
       edge="top"
       pad={!ownsInset && settings ? 6 : 0}
-      gap={3}
       data-dialog-footer=""
       className="ui-dialog-footer"
     >
-      <Inline
-        gap={2}
-        justify="end"
-        wrap
-        className={
-          (column ?? (sectionForm || ownsInset))
-            ? 'w-full fine:max-w-lg'
-            : column === false
-              ? 'w-full'
-              : undefined
-        }
+      <div
+        className={`flex w-full flex-col gap-3 ${
+          (column ?? (sectionForm || ownsInset)) ? 'fine:max-w-lg' : ''
+        }`}
       >
-        {children}
-      </Inline>
-      {problem}
+        <Inline gap={2} justify="end" wrap>
+          {children}
+        </Inline>
+        {problem}
+      </div>
     </Region>
   );
 }

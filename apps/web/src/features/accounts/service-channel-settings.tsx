@@ -11,6 +11,7 @@ import {
   type NotificationService,
 } from '@tidynotebook/core';
 import {
+  FormProblem,
   Button,
   DialogBody,
   DialogFooter,
@@ -295,7 +296,7 @@ export function ServiceChannelSettings({
           problem={
             <>
               <PlanProblem message={problem} upgrade={planLimit} />
-              {result && <p role="status">{result}</p>}
+              <FormProblem tone="success" message={result} />
             </>
           }
         >

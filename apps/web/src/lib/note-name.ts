@@ -105,10 +105,10 @@ export function noteNameProblem(name: string): string | null {
     return 'A note name cannot use "." or ".." as a folder.';
   for (const segment of segments) {
     if (utf8Length(segment) > maxSegmentBytes)
-      return `One part of this note name is longer than ${String(maxSegmentBytes)} bytes. Make it shorter.`;
+      return 'One part of this note name is too long. Make it shorter.';
   }
   if (utf8Length(storageNotePath(cleaned)) > maxPathBytes)
-    return `This note name is longer than ${String(maxPathBytes)} bytes. Make it shorter.`;
+    return 'This note name is too long. Make it shorter.';
   return null;
 }
 
@@ -130,9 +130,9 @@ export function noteBaseNameProblem(name: string): string | null {
   if (cleaned === '.' || cleaned === '..')
     return 'A note name cannot be "." or "..".';
   if (utf8Length(cleaned) > maxSegmentBytes)
-    return `One part of this note name is longer than ${String(maxSegmentBytes)} bytes. Make it shorter.`;
+    return 'This note name is too long. Make it shorter.';
   if (utf8Length(storageNotePath(cleaned)) > maxPathBytes)
-    return `This note name is longer than ${String(maxPathBytes)} bytes. Make it shorter.`;
+    return 'This note name is too long. Make it shorter.';
   return null;
 }
 
