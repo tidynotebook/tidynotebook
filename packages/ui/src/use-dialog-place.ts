@@ -2,22 +2,16 @@ import { useLayoutEffect, type RefObject } from 'react';
 import type { DialogWidth } from './dialog-classes.ts';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 
-/**
- * Starts an effect when its module is there, unless the dialog closed. The
- * effect is a comfort, so a dialog whose module does not load works without it.
- */
+/** Starts an effect when its module is there, unless the dialog closed. */
 function whenLoaded<Module>(
   loading: Promise<Module>,
-  start: (module: Module) => () => void,
+  start: (module: Module) => (() => void) | undefined,
 ): () => void {
   let disposed = false;
   let stop: (() => void) | undefined;
-  loading.then(
-    (module) => {
-      if (!disposed) stop = start(module);
-    },
-    () => {},
-  );
+  void loading.then((module) => {
+    if (!disposed) stop = start(module);
+  });
   return () => {
     disposed = true;
     stop?.();
@@ -57,7 +51,14 @@ export function useDialogPlace({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!sheet || !root || !panel) return;
-    return whenLoaded(import('./phone-sheet-drag.ts'), (module) =>
+    // The sheet is transparent until this module moves it in. When the module
+    // does not load, the sheet shows without the drag, and the error goes on to
+    // the error reporter.
+    const drag = import('./phone-sheet-drag.ts').catch((error: unknown) => {
+      panel.dataset.sheetReady = '';
+      throw error;
+    });
+    return whenLoaded(drag, (module) =>
       module.followPhoneSheetDrag(root, panel, () => closeRef.current()),
     );
   }, [sheet, width, rootRef, panelRef, closeRef]);
@@ -66,8 +67,8 @@ export function useDialogPlace({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!centred || !root || !panel) return;
-    return whenLoaded(import('./dialog-top.ts'), (module) =>
-      module.holdDialogTop(root, panel),
-    );
+    // The held top is a comfort, so a dialog works without this module.
+    const top = import('./dialog-top.ts').catch(() => null);
+    return whenLoaded(top, (module) => module?.holdDialogTop(root, panel));
   }, [centred, rootRef, panelRef]);
 }

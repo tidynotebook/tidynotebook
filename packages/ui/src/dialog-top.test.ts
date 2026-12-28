@@ -10,15 +10,20 @@ await test('a panel goes up only by the part that does not fit', () => {
 });
 
 const page = new Window();
+const observed = new Set<unknown>();
 let resized = () => {};
 let height = 200;
 class Observer {
   constructor(callback: () => void) {
-    resized = callback;
+    resized = () => {
+      if (observed.size > 0) callback();
+    };
   }
-  observe() {}
+  observe(element: unknown) {
+    observed.add(element);
+  }
   disconnect() {
-    resized = () => {};
+    observed.clear();
   }
 }
 Object.assign(globalThis, {
@@ -38,6 +43,7 @@ function openDialog() {
   const panel = document.createElement('div');
   height = 200;
   Object.defineProperty(root, 'clientHeight', { value: 800 });
+  observed.clear();
   const stop = holdDialogTop(root, panel);
   return {
     root,
@@ -62,6 +68,8 @@ await test('a dialog is centred until a person uses it, and then holds its top',
   assert.equal(panel.style.marginTop, '');
   press(root, 'keydown');
   assert.equal(panel.style.marginTop, '226px');
+  // Without this the scrim still centres the panel.
+  assert.equal(panel.style.alignSelf, 'flex-start');
   grow(324.5);
   press(root, 'keydown');
   press(root, 'pointerdown');
