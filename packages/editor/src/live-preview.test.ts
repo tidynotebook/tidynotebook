@@ -1745,6 +1745,28 @@ await test('a typed underline makes its heading when the caret leaves it', () =>
   assert.deepEqual(headingLines(back), ['0:cm-np-heading cm-np-h1']);
 });
 
+await test('a paste on the typed line shows the heading, and a remote edit above keeps the typing', () => {
+  const extend = (text: string, insert: string, at: number, event?: string) => {
+    const state = typeInto(text, () => undefined);
+    const caret = state.selection.main.head;
+    return headingLines(
+      parsedWhole(
+        state.update({
+          changes: { from: at, insert },
+          selection: { anchor: caret + insert.length },
+          ...(event === undefined ? {} : { userEvent: event }),
+        }).state,
+      ),
+    );
+  };
+  assert.deepEqual(
+    extend('Title\n==', '=', 8, 'input.paste'),
+    ['0:cm-np-heading cm-np-h1'],
+    'a paste',
+  );
+  assert.deepEqual(extend('Title\n==', 'My ', 0), [], 'a remote edit above');
+});
+
 await test('the preview rebuilds when the parser produced more tree', () => {
   const quiet = {
     docChanged: false,
