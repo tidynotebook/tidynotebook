@@ -38,3 +38,7 @@ export const frameSideSheetClass =
 export const noteNameFieldText = `px-1 py-1 text-body`;
 
 export const noteNameReadOnlyClassName = `min-w-0 truncate border border-transparent ${noteNameFieldText}`;
+
+export function noteScreenClassName(): string {
+  return 'flex overflow-hidden min-w-0 flex-1 flex-col';
+}

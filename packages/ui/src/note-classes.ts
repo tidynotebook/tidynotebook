@@ -3,10 +3,6 @@ import { focusOutline } from './control-classes.ts';
 import { noteNameFieldText } from './frame-classes.ts';
 import { transitionSurface } from './motion.ts';
 
-export function noteScreenClassName(): string {
-  return 'flex overflow-hidden min-w-0 flex-1 flex-col';
-}
-
 export function noteFrameClassName(): string {
   return 'flex overflow-hidden min-w-0 flex-1 flex-col';
 }
