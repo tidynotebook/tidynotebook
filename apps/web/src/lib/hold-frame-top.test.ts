@@ -45,9 +45,13 @@ await test('a new size of the window puts the frame in the centre again', () => 
   assert.equal(frame.style.justifyContent, '');
 });
 
-await test('the page keeps the space of a scrollbar while the frame shows', () => {
+await test('the page keeps the space of a scrollbar in the colour of the frame', () => {
+  const page = document.documentElement.style;
+  page.backgroundColor = '#191919';
   const { stop } = openFrame();
-  assert.equal(document.documentElement.style.scrollbarGutter, 'stable');
+  assert.equal(page.scrollbarGutter, 'stable');
+  assert.equal(page.backgroundColor, 'var(--color-surface)');
   stop();
-  assert.equal(document.documentElement.style.scrollbarGutter, '');
+  assert.equal(page.scrollbarGutter, '');
+  assert.equal(page.backgroundColor, '#191919');
 });

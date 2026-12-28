@@ -155,7 +155,6 @@ function spacingNode(path, source, node, tree, add) {
             'min-h-64',
             'min-h-touch-target',
             'min-h-google-button',
-            'min-h-bot-check',
           ].includes(token))
       )
         add('minimum-height', token);

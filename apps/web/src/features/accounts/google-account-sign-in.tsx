@@ -46,8 +46,10 @@ export function GoogleAccountSignIn({
   const [drawn, setDrawn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const usable =
-    clientId !== null && session.status === 'signed-out' && hasFedCm(window);
+  // The space of the button is there while the session still loads.
+  const expected =
+    clientId !== null && session.status !== 'signed-in' && hasFedCm(window);
+  const usable = expected && session.status === 'signed-out';
 
   useEffect(() => {
     if (!usable) return;
@@ -133,7 +135,7 @@ export function GoogleAccountSignIn({
     <Stack gap={3}>
       <div
         ref={frame}
-        className={usable ? googleButtonSpaceClassName : 'w-full'}
+        className={expected ? googleButtonSpaceClassName : 'w-full'}
       >
         {usable ? (
           <div

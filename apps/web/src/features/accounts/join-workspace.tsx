@@ -23,6 +23,7 @@ import { signInAddress } from '../../lib/sign-in-return.ts';
 import { invitationTokenOf, refusedInvitation } from '../../lib/accounts.ts';
 import { AuthFrame } from './auth-frame.tsx';
 import { AcceptForm } from './invitation.tsx';
+import { NoAnswer } from './no-answer.tsx';
 import {
   clearToken,
   keepToken,
@@ -134,10 +135,7 @@ export function JoinWorkspacePage(): ReactNode {
   if (state.kind === 'error')
     return (
       <AuthFrame title="Workspace invitation">
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={state.message} />
-          <Button onClick={readAgain}>Try again</Button>
-        </Stack>
+        <NoAnswer failure={state} onTryAgain={readAgain} />
       </AuthFrame>
     );
   if (state.kind !== 'ready' || token === null)

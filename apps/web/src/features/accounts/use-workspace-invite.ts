@@ -18,7 +18,12 @@ const returnToken = 'notesapp:workspace-invite-return';
 
 type JoinState =
   | { readonly kind: 'loading' | 'invalid' }
-  | { readonly kind: 'error'; readonly message: string }
+  | {
+      readonly kind: 'error';
+      readonly message: string;
+      /** Whether the page asks again now. */
+      readonly reading?: boolean;
+    }
   | {
       readonly kind: 'ready';
       readonly invite: PendingWorkspaceInvite;
@@ -60,7 +65,11 @@ export function useWorkspaceInvite(token: string | null): {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<JoinState>({ kind: 'loading' });
   const readAgain = useCallback(() => {
-    setState({ kind: 'loading' });
+    setState((shown) =>
+      shown.kind === 'error'
+        ? { ...shown, reading: true }
+        : { kind: 'loading' },
+    );
     setRevision((current) => current + 1);
   }, []);
 

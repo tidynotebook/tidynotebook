@@ -103,7 +103,9 @@ function useSignUpEntry(): {
 export function SignUpPage(): ReactNode {
   return (
     <AccountFeature feature="openRegistration">
-      {(status) => <SignUpForm status={status} />}
+      {(status, readAgain) => (
+        <SignUpForm status={status} readStatusAgain={readAgain} />
+      )}
     </AccountFeature>
   );
 }
@@ -162,8 +164,10 @@ function SignUpSent({
 
 function SignUpForm({
   status,
+  readStatusAgain,
 }: {
   readonly status: GetSetupStatusResponse;
+  readonly readStatusAgain: () => void;
 }): ReactNode {
   const focusInvalid = useAuthValidationFocus();
   const { signUpRef } = useSignUpEntry();
@@ -222,6 +226,8 @@ function SignUpForm({
         setEmailError('Enter an email address.');
         return;
       }
+      // The installation can have the check since the page got its status.
+      if (problemCode(result.error) === 'human_check_failed') readStatusAgain();
       const paused = signUpMailPaused(result.error);
       setMailPaused(paused);
       setError(

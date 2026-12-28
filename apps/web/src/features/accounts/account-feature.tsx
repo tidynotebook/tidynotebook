@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
   getSetupStatus,
   type GetSetupStatusResponse,
 } from '@tidynotebook/api-client';
 import { Button, buttonClassName, Notice } from '@tidynotebook/ui';
+import { endsAccount } from '../../app/kept-account.ts';
 import { keepSetupStatus, knownSetupStatus } from '../../lib/sign-in-start.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
@@ -28,16 +29,26 @@ export function AccountFeature({
   children,
 }: {
   readonly feature: keyof typeof features;
-  readonly children: (status: GetSetupStatusResponse) => ReactNode;
+  readonly children: (
+    status: GetSetupStatusResponse,
+    /** Asks for the status again, while the form stays. */
+    readAgain: () => void,
+  ) => ReactNode;
 }): ReactNode {
   const { title, unavailable } = features[feature];
   useDocumentTitle(title);
   const signUpRef = signUpRefOf(useLocation().search);
   const [status, setStatus] = useState<
     GetSetupStatusResponse | 'failed' | null
-  >(knownSetupStatus);
+  >(() => (endsAccount() ? null : knownSetupStatus()));
   const [attempt, setAttempt] = useState(0);
   const [reading, setReading] = useState(false);
+  /** Each failure is a new message, so a screen reader reads it again. */
+  const [failures, setFailures] = useState(0);
+  const readAgain = useCallback(() => {
+    setReading(true);
+    setAttempt((value) => value + 1);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     // A form that shows from an earlier answer stays, because a person can use
@@ -45,6 +56,7 @@ export function AccountFeature({
     const failed = () => {
       if (controller.signal.aborted) return;
       setReading(false);
+      setFailures((count) => count + 1);
       setStatus((shown) => shown ?? 'failed');
     };
     void getSetupStatus({ signal: controller.signal })
@@ -63,7 +75,7 @@ export function AccountFeature({
   }, [attempt]);
 
   if (status && status !== 'failed' && status.initialized && status[feature])
-    return children(status);
+    return children(status, readAgain);
   if (status === null) return <StartupScreen />;
 
   return (
@@ -74,15 +86,15 @@ export function AccountFeature({
       {status === 'failed' ? (
         <>
           <Notice
+            key={failures}
             tone="problem"
             message="Could not check if this feature is available."
           />
           <Button
             variant="secondary"
-            disabled={reading}
+            aria-disabled={reading}
             onClick={() => {
-              setReading(true);
-              setAttempt((value) => value + 1);
+              if (!reading) readAgain();
             }}
           >
             Try again

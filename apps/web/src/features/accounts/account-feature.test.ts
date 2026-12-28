@@ -87,14 +87,38 @@ await test('with no earlier answer, a failed read offers a new try in the same f
   });
   const again = host.querySelector('button');
   assert.equal(again?.textContent, 'Try again');
+  again.focus();
+  const alert = host.querySelector('[role=alert]');
+  assert.ok(alert);
+  await act(async () => again.click());
+  assert.equal(host.querySelector('[role=alert]'), alert);
+  assert.equal(again.getAttribute('aria-disabled'), 'true');
+  await act(async () => {
+    await settle();
+    await settle();
+  });
+  // The second failure is a new message for a screen reader.
+  assert.notEqual(host.querySelector('[role=alert]'), alert);
+  assert.equal(document.activeElement, again);
   fails = false;
   await act(async () => again.click());
-  assert.equal(host.querySelector('button'), again);
-  assert.equal(again.disabled, true);
   await act(async () => {
     await settle();
     await settle();
   });
   assert.ok(host.querySelector('input'));
+  await close();
+});
+
+await test('no form shows from an earlier answer while a session still ends', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => {
+    await settle();
+    return Response.json({}, { status: 503 });
+  });
+  keepSetupStatus(setupStatus);
+  page.localStorage.setItem('notesapp.open-account', 'ends');
+  const { host, close } = await open();
+  assert.equal(host.querySelector('input'), null);
+  page.localStorage.removeItem('notesapp.open-account');
   await close();
 });

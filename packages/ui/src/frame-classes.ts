@@ -31,7 +31,8 @@ export const syncStatusClassNames = {
  */
 export const googleButtonSpaceClassName =
   'flex min-h-google-button w-full flex-col justify-center';
-export const botCheckSpaceClassName = 'min-h-bot-check w-full';
+/** The check stands on a line of text, whose room below it stays outside. */
+export const botCheckSpaceClassName = 'h-bot-check w-full';
 
 export const frameSidebarClass = 'w-frame-sidebar';
 
