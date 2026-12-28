@@ -32,7 +32,7 @@ export function drawerClassName(
   size: PanelSize,
   narrowFrame = false,
 ): string {
-  const base = `fixed bottom-0 left-0 top-0 z-50 flex ${frameSidebarClass} ui-phone-drawer coarse:max-md:w-full touch-pan-y touch-pinch-zoom flex-row border-r border-edge-subtle coarse:max-md:border-r-0 bg-surface text-strong md:top-frame-header ${transitionPanel}`;
+  const base = `fixed bottom-0 left-0 top-0 z-50 flex ${frameSidebarClass} ui-phone-drawer coarse:max-md:w-full flex-row border-r border-edge-subtle coarse:max-md:border-r-0 bg-surface text-strong md:top-frame-header ${transitionPanel}`;
   // The shell makes the closing drawer inert while visibility follows the slide.
   const overlay = open ? 'translate-x-0' : '-translate-x-full max-md:invisible';
   if (narrowFrame)
@@ -46,15 +46,8 @@ export function drawerClassName(
 /** The fixed top and footer surround the one scroll region. */
 export const drawerPanelClassName = 'ui-sidebar-panel';
 
-/**
- * The classes of the box that scrolls the tree inside the drawer panel.
- *
- * A browser reads `touch-action` only up to the nearest box that scrolls, so
- * this box repeats the rule of the drawer. Without it, the browser takes a
- * swipe to the left that starts on the tree.
- */
-export const drawerTreeClassName =
-  'ui-sidebar-tree ui-drawer-scroll touch-pan-y touch-pinch-zoom';
+/** The classes of the box that scrolls the tree inside the drawer panel. */
+export const drawerTreeClassName = 'ui-sidebar-tree ui-drawer-scroll';
 
 /**
  * The classes of the calendar view inside the drawer panel.

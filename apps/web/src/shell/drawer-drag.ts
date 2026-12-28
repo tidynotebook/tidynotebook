@@ -1,5 +1,5 @@
 /** Direct horizontal close gesture for the phone navigation drawer. */
-import { panelMotion } from '@tidynotebook/ui';
+import { isZoomed, panelMotion } from '@tidynotebook/ui';
 
 type Drag = {
   id: number;
@@ -12,6 +12,37 @@ type Drag = {
   speed: number;
   active: boolean;
 };
+
+/** Whether a press can start a drag. A field keeps its own gestures. */
+function canDrag(e: PointerEvent): boolean {
+  return (
+    e.isPrimary &&
+    e.pointerType !== 'mouse' &&
+    !isZoomed() &&
+    e.target instanceof Element &&
+    !e.target.closest('input,textarea,select,[contenteditable="true"]')
+  );
+}
+
+/**
+ * Leaves a swipe to the side to the drawer, unless the page is zoomed. A browser
+ * reads `touch-action` only up to the nearest box that scrolls, so the box of
+ * the tree needs the rule too.
+ */
+function leaveSwipes(panel: HTMLElement, signal: AbortSignal): void {
+  const boxes = [
+    panel,
+    ...panel.querySelectorAll<HTMLElement>('.ui-drawer-scroll'),
+  ];
+  const act = () => {
+    const taken = !signal.aborted && !isZoomed();
+    for (const { style } of boxes)
+      style.touchAction = taken ? 'pan-y pinch-zoom' : '';
+  };
+  act();
+  window.visualViewport?.addEventListener('resize', act, { signal });
+  signal.addEventListener('abort', act);
+}
 
 export function followDrawerDrag(
   panel: HTMLElement,
@@ -74,14 +105,7 @@ export function followDrawerDrag(
   };
   const down = (e: PointerEvent) => {
     if (e.isPrimary) suppressClick = false;
-    if (
-      !e.isPrimary ||
-      e.pointerType === 'mouse' ||
-      closing ||
-      !(e.target instanceof Element) ||
-      e.target.closest('input,textarea,select,[contenteditable="true"]')
-    )
-      return;
+    if (closing || !canDrag(e)) return;
     drag = {
       id: e.pointerId,
       from: 0,
@@ -142,6 +166,7 @@ export function followDrawerDrag(
   panel.dataset.drawerReady = '';
   const listeners = new AbortController();
   const { signal } = listeners;
+  leaveSwipes(panel, signal);
   panel.addEventListener('pointerdown', down, { signal });
   panel.addEventListener('pointermove', move, { passive: false, signal });
   panel.addEventListener('pointerup', finish, { signal });

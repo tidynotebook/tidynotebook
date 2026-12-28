@@ -15,11 +15,19 @@ Object.assign(globalThis, {
   matchMedia: () => ({ matches: false }),
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
 });
-Object.assign(page, { matchMedia });
+const visualViewport = Object.assign(document.createElement('i'), { scale: 1 });
+Object.assign(page, { matchMedia, visualViewport });
+
+/** Changes the zoom of the page, as two fingers do. */
+function zoom(scale: number) {
+  visualViewport.scale = scale;
+  visualViewport.dispatchEvent(new Event('resize'));
+}
 
 /** An open drawer of 300 px, with movements that end only when the test says. */
 function openDrawer() {
   const panel = document.createElement('div');
+  panel.innerHTML = '<div class="ui-drawer-scroll"></div>';
   const scrim = document.createElement('div');
   let cancelled = 0;
   /** The styles that the browser read last, where a transition starts. */
@@ -42,8 +50,8 @@ function openDrawer() {
     setPointerCapture: () => {},
     hasPointerCapture: () => false,
     getBoundingClientRect: () => {
-      const { transition, translate } = panel.style;
-      drawn = { transition, translate };
+      const { transition, translate, visibility } = panel.style;
+      drawn = { transition, translate, visibility };
       const isStill = transition === 'none' && !translate;
       return { left: isStill ? 0 : shown };
     },
@@ -149,7 +157,11 @@ await test('a drawer that closes under a finger moves on from its place', () => 
   drawer.drag(-10, -100);
   shown = -100;
   drawer.stop();
-  assert.deepEqual(drawer.drawn(), { transition: 'none', translate: '-100px' });
+  assert.deepEqual(drawer.drawn(), {
+    transition: 'none',
+    translate: '-100px',
+    visibility: 'visible',
+  });
   assert.equal(drawer.panel.style.translate, '');
   assert.equal(drawer.panel.style.visibility, '');
   assert.equal(drawer.panel.style.transition, 'translate 1s');
@@ -161,7 +173,11 @@ await test('a drawer that closes while it goes back moves on from its place', ()
   drawer.drag(-10, -40).end();
   shown = -25;
   drawer.stop();
-  assert.deepEqual(drawer.drawn(), { transition: 'none', translate: '-25px' });
+  assert.deepEqual(drawer.drawn(), {
+    transition: 'none',
+    translate: '-25px',
+    visibility: 'visible',
+  });
   assert.equal(drawer.cancelled(), 2);
   assert.equal(drawer.panel.style.transition, 'translate 1s');
 });
@@ -173,7 +189,11 @@ await test('a swipe that closes the drawer gives its movement back', async () =>
   await drawer.end();
   shown = -300;
   drawer.stop();
-  assert.deepEqual(drawer.drawn(), { transition: 'none', translate: '-300px' });
+  assert.deepEqual(drawer.drawn(), {
+    transition: 'none',
+    translate: '-300px',
+    visibility: 'visible',
+  });
   assert.equal(drawer.panel.style.translate, '');
   assert.equal(drawer.panel.style.transition, 'translate 1s');
 });
@@ -183,4 +203,22 @@ await test('a finger that opened a menu with a long press moves no drawer', () =
   shown = 0;
   drawer.dragAfterMenu(-10, -200).end();
   assert.equal(drawer.panel.style.translate, '');
+});
+
+await test('the drawer leaves one finger to the browser on a zoomed page', () => {
+  const drawer = openDrawer();
+  const tree = drawer.panel.querySelector<HTMLElement>('.ui-drawer-scroll');
+  const actions = () => [drawer.panel, tree].map((e) => e?.style.touchAction);
+  shown = 0;
+  assert.deepEqual(actions(), ['pan-y pinch-zoom', 'pan-y pinch-zoom']);
+  zoom(2);
+  assert.deepEqual(actions(), ['', '']);
+  drawer.drag(-10, -200).end();
+  assert.equal(drawer.panel.style.translate, '');
+  zoom(1);
+  assert.deepEqual(actions(), ['pan-y pinch-zoom', 'pan-y pinch-zoom']);
+  drawer.drag(-10, -200);
+  assert.equal(drawer.panel.style.translate, '-200px');
+  drawer.stop();
+  assert.deepEqual(actions(), ['', '']);
 });

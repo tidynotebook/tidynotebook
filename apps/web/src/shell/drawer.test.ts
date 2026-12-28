@@ -72,14 +72,7 @@ await test('a narrow frame uses the drawer above the phone breakpoint', () => {
 
 await test('only the tree region scrolls between the fixed top and footer', () => {
   assert.equal(drawerPanelClassName, 'ui-sidebar-panel');
-  const tree = drawerTreeClassName.split(' ');
-  assert.ok(tree.includes('ui-drawer-scroll'));
-  // The box that scrolls has its own touch behaviour, so it leaves a swipe to
-  // the left to the drawer too.
-  for (const name of ['touch-pan-y', 'touch-pinch-zoom']) {
-    assert.ok(tree.includes(name));
-    assert.ok(classes(true).includes(name));
-  }
+  assert.equal(drawerTreeClassName, 'ui-sidebar-tree ui-drawer-scroll');
   // The month uses the same scroll region.
   const calendar = drawerCalendarClassName.split(' ');
   assert.ok(!calendar.includes('min-h-0'));
