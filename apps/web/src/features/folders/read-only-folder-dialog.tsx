@@ -82,8 +82,8 @@ export function ReadOnlyFolderDialog({
             Try again
           </Button>
         ) : null}
-        <Button variant="primary" disabled={busy} onClick={onClose}>
-          {busy ? 'Saving' : 'Done'}
+        <Button variant="primary" onClick={onClose} busyText={busy && 'Saving'}>
+          Done
         </Button>
       </DialogFooter>
     </Dialog>

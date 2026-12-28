@@ -111,12 +111,12 @@ export function ReadOnlyFolderSettings(): ReactNode {
             </Button>
             <Button
               variant="danger"
-              disabled={busy}
               onClick={() => {
                 void remove(removing).then(() => setRemoving(null));
               }}
+              busyText={busy && 'Removing'}
             >
-              {busy ? 'Removing' : 'Remove'}
+              Remove
             </Button>
           </DialogFooter>
         </SettingsDialog>

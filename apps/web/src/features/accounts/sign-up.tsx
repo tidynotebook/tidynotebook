@@ -325,16 +325,13 @@ function SignUpActions({
       key="email"
       type="submit"
       variant={googleFirst ? 'secondary' : 'primary'}
-      disabled={busy !== null}
       className="w-full"
+      busyText={
+        busy !== null &&
+        (busy === 'checking' ? 'Checking this browser' : 'Sending the link')
+      }
     >
-      {busy === 'checking'
-        ? 'Checking this browser'
-        : busy === 'sending'
-          ? 'Sending the link'
-          : googleFirst
-            ? 'Try email again'
-            : 'Continue'}
+      {googleFirst ? 'Try email again' : 'Continue'}
     </Button>
   );
   const google = status.googleSignIn ? (
@@ -650,8 +647,12 @@ function PasswordForm({
         {error === '' ? null : <Notice tone="problem" message={error} />}
       </Stack>
       <ActionGroup>
-        <Button type="submit" disabled={busy} className="w-full">
-          {busy ? 'Making your account' : 'Create account'}
+        <Button
+          type="submit"
+          className="w-full"
+          busyText={busy && 'Making your account'}
+        >
+          Create account
         </Button>
       </ActionGroup>
     </Form>

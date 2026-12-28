@@ -115,9 +115,10 @@ export function RemoveOwnAccountDialog({
           <Button
             type="submit"
             variant="danger"
-            disabled={busy || password === ''}
+            disabled={password === ''}
+            busyText={busy && 'Deleting your account'}
           >
-            {busy ? 'Deleting your account' : 'Delete account'}
+            Delete account
           </Button>
         </DialogFooter>
       </Form>

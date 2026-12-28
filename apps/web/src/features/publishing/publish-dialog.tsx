@@ -177,10 +177,11 @@ function PublishFooter({
       <Button
         variant="primary"
         size="compact"
-        disabled={busy || !online}
+        disabled={!online}
         type="submit"
+        busyText={busy && 'Publishing'}
       >
-        {busy ? 'Publishing' : 'Publish'}
+        Publish
       </Button>
     </DialogFooter>
   );
@@ -242,11 +243,8 @@ export function PublishDialog({
 
   /** Asks once before the one time link leaves the screen. */
   const requestClose = (): void => {
-    if (address !== '' && !copied && !asking) {
-      setAsking(true);
-      return;
-    }
-    onClose();
+    if (address !== '' && !copied && !asking) setAsking(true);
+    else onClose();
   };
 
   const copy = (): void => {
@@ -380,8 +378,9 @@ export function PublishDialog({
               size="compact"
               icon={<CopyIcon />}
               onClick={copy}
+              doneText={copied && 'Copied'}
             >
-              {copied ? 'Copied' : 'Copy link'}
+              Copy link
             </Button>
             <Button variant="primary" size="compact" onClick={requestClose}>
               {asking ? 'Close anyway' : 'Done'}

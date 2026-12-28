@@ -144,8 +144,12 @@ function ForgotPasswordForm({
           {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy ? 'Sending the link' : 'Send link'}
+          <Button
+            type="submit"
+            className="w-full"
+            busyText={busy && 'Sending the link'}
+          >
+            Send link
           </Button>
           <Link
             className={`w-full ${buttonClassName({ variant: 'ghost' })}`}
@@ -318,8 +322,12 @@ export function ResetPasswordPage(): ReactNode {
           {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy ? 'Saving your password' : 'Save password'}
+          <Button
+            type="submit"
+            className="w-full"
+            busyText={busy && 'Saving your password'}
+          >
+            Save password
           </Button>
         </ActionGroup>
       </Form>

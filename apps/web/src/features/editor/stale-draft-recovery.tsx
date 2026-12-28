@@ -76,7 +76,7 @@ export function StaleDraftRecovery({
   }, []);
 
   /** Keep the device draft or use the saved version, one choice at a time. */
-  const resolve = async (keep: boolean): Promise<void> => {
+  const pick = async (keep: boolean): Promise<void> => {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
@@ -200,13 +200,13 @@ export function StaleDraftRecovery({
         </p>
       )}
       <Inline gap={2} wrap as="div" aria-busy={pending}>
-        <Button disabled={pending} onClick={() => void resolve(true)}>
-          {pending ? 'Keeping...' : "Keep this device's text"}
+        <Button busyText={pending && 'Keeping'} onClick={() => void pick(true)}>
+          Keep this device's text
         </Button>
         <Button
           variant="secondary"
           disabled={pending}
-          onClick={() => void resolve(false)}
+          onClick={() => void pick(false)}
         >
           Use saved version
         </Button>

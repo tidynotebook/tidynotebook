@@ -110,7 +110,6 @@ export function DeletedNotePage({
       <Inline gap={2} wrap as="div">
         {canRestore ? (
           <Button
-            disabled={busy}
             onClick={() => {
               if (busy) return;
               setBusy(true);
@@ -134,8 +133,9 @@ export function DeletedNotePage({
                   }
                 });
             }}
+            busyText={busy && 'Restoring'}
           >
-            {busy ? 'Restoring' : 'Restore note'}
+            Restore note
           </Button>
         ) : null}
         <AllNotesAction workspaceId={workspaceId} />
