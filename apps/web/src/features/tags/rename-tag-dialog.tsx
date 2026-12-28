@@ -151,7 +151,7 @@ export function RenameTagDialog({
   const renameId = useRef(crypto.randomUUID());
   const problem = newNameProblem(from, text);
   const to = problem === null ? (readTag(text)?.name ?? null) : null;
-  const preview = useRenamePreview(workspaceId, from, online ? to : null);
+  const preview = useRenamePreview(workspaceId, from, to, online);
   const showsProblem = text !== from && text === checked;
   const hasRoom = preview.sum?.enoughStorage ?? true;
   const nothing = preview.sum?.complete === true && preview.sum.notes === 0;
@@ -204,8 +204,8 @@ export function RenameTagDialog({
                 renameId.current = crypto.randomUUID();
               }}
             />
-            {to === null || !online ? null : preview.sum === null ? (
-              preview.failure === '' ? (
+            {to === null ? null : preview.sum === null ? (
+              online && preview.failure === '' ? (
                 <LoadingState shape="list" rows={2} label="Loading preview" />
               ) : null
             ) : (
