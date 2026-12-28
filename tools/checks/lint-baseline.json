@@ -1051,7 +1051,7 @@
       "rule": "complexity",
       "file": "packages/ui/src/controls.tsx",
       "match": "function `Button`",
-      "size": 30
+      "size": 29
     },
     {
       "rule": "complexity",

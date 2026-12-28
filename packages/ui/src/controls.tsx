@@ -63,8 +63,8 @@ type ButtonProps = Omit<
    */
   readonly busyText?: string | false | undefined;
   /**
-   * What the button did, such as Copied. It stands in the middle of the button
-   * and does not change its width, so it is about as long as the words.
+   * What the button did, such as Copied. It stands in the place of the words
+   * and does not change the width, so it is about as long as they are.
    */
   readonly doneText?: string | false | undefined;
   readonly icon?: ReactNode | undefined;
@@ -102,6 +102,7 @@ function ButtonContent({
   const labelClassName =
     [
       hideTextOnPhone && 'max-md:hidden',
+      doneText && 'relative',
       (truncateLabel || size === 'property') && 'truncate',
     ]
       .filter(Boolean)
@@ -119,12 +120,14 @@ function ButtonContent({
       {children !== undefined && children !== null ? (
         <span className={labelClassName}>
           {doneText ? (
-            <span className="relative">
+            <>
               <span className="invisible">{children}</span>
-              <span className="absolute inset-0 flex justify-center">
+              <span
+                className={`absolute inset-0 flex ${icon === undefined ? 'justify-center' : ''}`}
+              >
                 {doneText}
               </span>
-            </span>
+            </>
           ) : (
             children
           )}
