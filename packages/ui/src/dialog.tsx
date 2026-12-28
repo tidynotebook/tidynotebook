@@ -57,7 +57,7 @@ import { firstDialogFocus, giveFocusBack } from './dialog-focus.ts';
 import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
-import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
+import { useDialogPlace } from './use-dialog-place.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
 import { useSettingsSurface } from './settings-surface.ts';
@@ -322,35 +322,7 @@ export function Dialog({
     };
   }, [open, opener, closeRef]);
 
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const panel = panelRef.current;
-    if (!open || !phone || width === 'screen' || !root || !panel) return;
-    return followPhoneSheetViewport(root, panel, width === 'settings');
-  }, [open, phone, width]);
-
-  useLayoutEffect(() => {
-    if (
-      !open ||
-      !phone ||
-      width === 'screen' ||
-      !rootRef.current ||
-      !panelRef.current
-    )
-      return;
-    const root = rootRef.current;
-    const panel = panelRef.current;
-    let disposed = false;
-    let stop: (() => void) | undefined;
-    void import('./phone-sheet-drag.ts').then(({ followPhoneSheetDrag }) => {
-      if (!disposed)
-        stop = followPhoneSheetDrag(root, panel, () => closeRef.current());
-    });
-    return () => {
-      disposed = true;
-      stop?.();
-    };
-  }, [open, phone, width, closeRef]);
+  useDialogPlace({ open, phone, width, rootRef, panelRef, closeRef });
 
   if (!open) return null;
 
