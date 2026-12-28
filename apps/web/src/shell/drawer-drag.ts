@@ -1,5 +1,5 @@
 /** Direct horizontal close gesture for the phone navigation drawer. */
-import { panelMotion } from '@tidynotebook/ui';
+import { panelMotion, shiftOf } from '@tidynotebook/ui';
 
 export function followDrawerDrag(
   panel: HTMLElement,
@@ -9,6 +9,8 @@ export function followDrawerDrag(
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let drag: {
     id: number;
+    /** Where the panel was when the finger took it. */
+    from: number;
     x: number;
     y: number;
     last: number;
@@ -17,7 +19,7 @@ export function followDrawerDrag(
     active: boolean;
   } | null = null;
   let x = 0;
-  let settling = false;
+  let closing = false;
   let dismissed = false;
   let suppressClick = false;
   let animations: Animation[] = [];
@@ -31,12 +33,11 @@ export function followDrawerDrag(
     );
   };
   const settle = (dismiss: boolean) => {
-    settling = true;
+    closing = dismiss;
     const from = x,
       opacity = Math.max(0, 1 + Math.min(0, x) / panel.offsetWidth);
     paint(dismiss ? -panel.offsetWidth : 0);
     const finish = () => {
-      settling = false;
       if (dismiss) {
         dismissed = true;
         panel.style.transition = 'none';
@@ -71,13 +72,14 @@ export function followDrawerDrag(
     if (
       !e.isPrimary ||
       e.pointerType === 'mouse' ||
-      settling ||
+      closing ||
       !(e.target instanceof Element) ||
       e.target.closest('input,textarea,select,[contenteditable="true"]')
     )
       return;
     drag = {
       id: e.pointerId,
+      from: 0,
       x: e.clientX,
       y: e.clientY,
       last: e.clientX,
@@ -97,6 +99,8 @@ export function followDrawerDrag(
         return;
       }
       drag.active = true;
+      drag.from = shiftOf(panel).m41;
+      for (const a of animations) a.cancel();
       scrim.style.transition = 'none';
       suppressClick = true;
       panel.setPointerCapture(e.pointerId);
@@ -106,7 +110,7 @@ export function followDrawerDrag(
       drag.speed = (drag.last - e.clientX) / (e.timeStamp - drag.time);
     drag.time = e.timeStamp;
     drag.last = e.clientX;
-    paint(Math.min(0, dx));
+    paint(Math.min(0, drag.from + dx));
   };
   const finish = (e: PointerEvent) => {
     const d = drag;
@@ -116,6 +120,7 @@ export function followDrawerDrag(
     if (panel.hasPointerCapture(d.id)) panel.releasePointerCapture(d.id);
     settle(
       e.type !== 'pointercancel' &&
+        e.clientX < d.x &&
         (-x > panel.offsetWidth * 0.25 ||
           (x < 0 && e.timeStamp - d.time < 100 && d.speed > 0.5)),
     );

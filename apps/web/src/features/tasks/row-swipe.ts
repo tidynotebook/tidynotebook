@@ -21,6 +21,13 @@ export function swipeOffset(x: number): number {
     : openDistance + (distance - openDistance) / resistance;
 }
 
+/** The way of the finger that brings the row to an offset. */
+export function swipeDistance(offset: number): number {
+  return offset <= openDistance
+    ? offset
+    : openDistance + (offset - openDistance) * resistance;
+}
+
 /** Whether the end of the swipe opens the picker. */
 export function swipeOpens(offset: number): boolean {
   return offset >= openDistance;

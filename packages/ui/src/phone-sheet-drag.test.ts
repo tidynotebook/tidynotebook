@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { followPhoneSheetDrag } from './phone-sheet-drag.ts';
+
+const page = new Window();
+/** Where the browser shows the panel, also in the middle of a movement. */
+let shown = 0;
+Object.assign(globalThis, {
+  window: page,
+  document: page.document,
+  Element: page.Element,
+  Event: page.Event,
+  MutationObserver: page.MutationObserver,
+  matchMedia: () => ({ matches: false }),
+  DOMMatrixReadOnly: class {
+    m41 = shown;
+    m42 = shown;
+  },
+  getComputedStyle: () => ({
+    overflowY: 'visible',
+    transform: '',
+    getPropertyValue: () => '',
+  }),
+});
+Object.assign(page, { matchMedia });
+
+/** An open sheet of 400 px, with movements that end only when the test says. */
+function openSheet() {
+  const root = document.createElement('div');
+  root.dataset.notesDialogRoot = '';
+  root.innerHTML =
+    '<div data-sheet-scrim></div><div><p data-sheet-drag></p></div>';
+  document.body.replaceChildren(root);
+  const [scrim, panel] = root.querySelectorAll<HTMLElement>(':scope > div');
+  assert.ok(scrim && panel);
+  const ends: (() => void)[] = [];
+  const animate = () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    ends.push(resolve);
+    return { finished: promise, cancel: () => {} };
+  };
+  Object.assign(scrim, { animate });
+  Object.assign(panel, {
+    animate,
+    setPointerCapture: () => {},
+    hasPointerCapture: () => false,
+  });
+  Object.defineProperty(panel, 'offsetHeight', { value: 400 });
+  let closed = 0;
+  followPhoneSheetDrag(root, panel, () => {
+    closed += 1;
+  });
+  const handle = panel.querySelector('p');
+  let time = 0;
+  /** Drags the handle by steps of 200 ms, so the speed closes nothing. */
+  const drag = (...way: number[]) => {
+    const at = (type: string, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      time += 200;
+      Object.defineProperties(event, {
+        timeStamp: { value: time },
+        isPrimary: { value: true },
+        pointerId: { value: 1 },
+        pointerType: { value: 'touch' },
+        clientX: { value: 0 },
+        clientY: { value: y },
+      });
+      handle?.dispatchEvent(event);
+    };
+    at('pointerdown', 0);
+    for (const y of way) at('pointermove', y);
+    return { end: () => at('pointerup', way.at(-1) ?? 0) };
+  };
+  const end = async () => {
+    for (const resolve of ends.splice(0)) resolve();
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+  return { panel, drag, end, closed: () => closed };
+}
+
+await test('a drag takes a sheet that moves from the place where it is', async () => {
+  const sheet = openSheet();
+  shown = 60;
+  const drag = sheet.drag(10, 80);
+  assert.equal(sheet.panel.style.transform, 'translateY(140px)');
+  drag.end();
+  await sheet.end();
+  assert.equal(sheet.closed(), 1);
+});
+
+await test('a sheet that a finger moves up during its opening stays open', async () => {
+  const sheet = openSheet();
+  shown = 300;
+  sheet.drag(-10, -40).end();
+  assert.equal(sheet.panel.style.transform, 'translateY(0px)');
+  await sheet.end();
+  assert.equal(sheet.closed(), 0);
+});
+
+await test('a sheet that closes takes no new drag', async () => {
+  const sheet = openSheet();
+  shown = 0;
+  sheet.drag(10, 200).end();
+  sheet.drag(10, 20).end();
+  assert.equal(sheet.panel.style.transform, 'translateY(400px)');
+  await sheet.end();
+  assert.equal(sheet.closed(), 1);
+});

@@ -103,6 +103,11 @@ export function panelMotion(panel: HTMLElement): KeyframeAnimationOptions {
   };
 }
 
+/** How far an element is from its place now, also in the middle of a movement. */
+export function shiftOf(element: Element): DOMMatrixReadOnly {
+  return new DOMMatrixReadOnly(getComputedStyle(element).transform);
+}
+
 /** Scroll shadows change while content passes under a fixed region. */
 export const transitionScrollEdge =
   'before:transition-shadow before:duration-120 motion-reduce:before:transition-none after:transition-shadow after:duration-120 motion-reduce:after:transition-none';

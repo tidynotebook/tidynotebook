@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { followDrawerDrag } from './drawer-drag.ts';
+
+const page = new Window();
+/** Where the browser shows the panel, also in the middle of a movement. */
+let shown = 0;
+Object.assign(globalThis, {
+  window: page,
+  document: page.document,
+  Element: page.Element,
+  Event: page.Event,
+  MutationObserver: page.MutationObserver,
+  matchMedia: () => ({ matches: false }),
+  DOMMatrixReadOnly: class {
+    m41 = shown;
+    m42 = shown;
+  },
+  getComputedStyle: () => ({
+    overflowY: 'visible',
+    transform: '',
+    getPropertyValue: () => '',
+  }),
+});
+Object.assign(page, { matchMedia });
+
+/** An open drawer of 300 px, with movements that end only when the test says. */
+function openDrawer() {
+  const panel = document.createElement('div');
+  const scrim = document.createElement('div');
+  const ends: (() => void)[] = [];
+  const animate = () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    ends.push(resolve);
+    return { finished: promise, cancel: () => {} };
+  };
+  Object.assign(scrim, { animate });
+  Object.assign(panel, {
+    animate,
+    setPointerCapture: () => {},
+    hasPointerCapture: () => false,
+  });
+  Object.defineProperty(panel, 'offsetWidth', { value: 300 });
+  let closed = 0;
+  followDrawerDrag(panel, scrim, () => {
+    closed += 1;
+  });
+  let time = 0;
+  /** Drags by steps of 200 ms, so the speed closes nothing. */
+  const drag = (...way: number[]) => {
+    const at = (type: string, x: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      time += 200;
+      Object.defineProperties(event, {
+        timeStamp: { value: time },
+        isPrimary: { value: true },
+        pointerId: { value: 1 },
+        pointerType: { value: 'touch' },
+        clientX: { value: x },
+        clientY: { value: 0 },
+      });
+      panel.dispatchEvent(event);
+    };
+    at('pointerdown', 0);
+    for (const x of way) at('pointermove', x);
+    return { end: () => at('pointerup', way.at(-1) ?? 0) };
+  };
+  const end = async () => {
+    for (const resolve of ends.splice(0)) resolve();
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+  return { panel, drag, end, closed: () => closed };
+}
+
+await test('a second drag takes the drawer from the place where it is', async () => {
+  const drawer = openDrawer();
+  shown = 0;
+  drawer.drag(-10, -30).end();
+  shown = -20;
+  const second = drawer.drag(-10, -80);
+  assert.equal(drawer.panel.style.transform, 'translateX(-100px)');
+  second.end();
+  await drawer.end();
+  assert.equal(drawer.closed(), 1);
+});
+
+await test('a drawer that closes takes no new drag', async () => {
+  const drawer = openDrawer();
+  shown = 0;
+  drawer.drag(-10, -200).end();
+  drawer.drag(-10, -20).end();
+  assert.equal(drawer.panel.style.transform, 'translateX(-300px)');
+  await drawer.end();
+  assert.equal(drawer.closed(), 1);
+});

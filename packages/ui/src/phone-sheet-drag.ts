@@ -1,4 +1,4 @@
-import { panelMotion } from './motion.ts';
+import { panelMotion, shiftOf } from './motion.ts';
 
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
 export function followPhoneSheetDrag(
@@ -11,11 +11,13 @@ export function followPhoneSheetDrag(
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let animations: Animation[] = [];
   let stopped = false;
-  let settling = false;
+  let closing = false;
   let suppressClick = false;
   let y = 0;
   let drag: {
     id: number;
+    /** Where the panel was when the finger took it. */
+    from: number;
     x: number;
     y: number;
     lastY: number;
@@ -65,7 +67,7 @@ export function followPhoneSheetDrag(
       if (dismiss) close();
       return;
     }
-    settling = true;
+    closing = dismiss;
     const height = panel.offsetHeight;
     const from = opening ? height : y;
     const to = dismiss ? height : 0;
@@ -88,7 +90,6 @@ export function followPhoneSheetDrag(
     void Promise.all(animations.map((a) => a.finished))
       .then(() => {
         if (stopped) return;
-        settling = false;
         if (dismiss) close();
       })
       .catch(() => {});
@@ -98,7 +99,7 @@ export function followPhoneSheetDrag(
     if (
       !event.isPrimary ||
       event.pointerType === 'mouse' ||
-      settling ||
+      closing ||
       !(event.target instanceof Element)
     )
       return;
@@ -108,6 +109,7 @@ export function followPhoneSheetDrag(
       return;
     drag = {
       id: event.pointerId,
+      from: 0,
       x: event.clientX,
       y: event.clientY,
       lastY: event.clientY,
@@ -130,6 +132,7 @@ export function followPhoneSheetDrag(
       }
       d.active = true;
       suppressClick = true;
+      d.from = shiftOf(panel).m42;
       cancelAnimations();
       panel.setPointerCapture(event.pointerId);
     }
@@ -138,7 +141,8 @@ export function followPhoneSheetDrag(
     if (elapsed > 0) d.speed = (event.clientY - d.lastY) / elapsed;
     d.lastY = event.clientY;
     d.time = event.timeStamp;
-    paint(dy >= 0 ? dy : Math.max(-24, dy / 3));
+    const next = d.from + dy;
+    paint(next >= 0 ? next : Math.max(-24, next / 3));
   };
   const finish = (event: PointerEvent) => {
     const d = drag;
@@ -149,6 +153,7 @@ export function followPhoneSheetDrag(
     const fresh = event.timeStamp - d.time < 100;
     settle(
       event.type !== 'pointercancel' &&
+        event.clientY > d.y &&
         (y > panel.offsetHeight * 0.25 || (y > 0 && fresh && d.speed > 0.5)),
     );
   };
