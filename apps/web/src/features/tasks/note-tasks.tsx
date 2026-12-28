@@ -10,14 +10,13 @@ import {
 import type { LocalStore } from '@tidynotebook/sync';
 import { Button, Stack, TextField, focusOutline } from '@tidynotebook/ui';
 import { useFiles } from '../../shell/files-context.ts';
-import { KeyHint } from '../../shell/key-hint.tsx';
-import { makeTaskShortcut } from '../../lib/make-task-key.ts';
 import { useNow } from '../../shell/now.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { TaskCompletionToast } from './completion-toast.tsx';
 import { dayLabel } from './date-labels.ts';
 import { NoteTaskList } from './note-task-list.tsx';
 import { noteTaskRows } from './note-task-rows.ts';
+import { NoteTasksHint, NoteTasksLoading } from './note-tasks-loading.tsx';
 import { useMakeNoteTasks } from './use-make-note-tasks.ts';
 import { useNoteCompletion } from './use-note-completion.ts';
 import { useTasks } from './use-tasks.ts';
@@ -46,7 +45,7 @@ export function NoteTasks({
     setMessage('The task change could not be saved on this device.'),
   );
   const { account, role } = view;
-  if (!account || !role) return null;
+  if (!account || !role) return <NoteTasksLoading />;
   const readOnly = role === 'viewer';
   const today = floatingTimeAt(now, view.zone).date;
   const path = notes.find((note) => note.fileId === fileId)?.path;
@@ -134,10 +133,7 @@ export function NoteTasks({
         </Stack>
       )}
       {!readOnly && fromNote.length === 0 && rows.ofDay.length === 0 && (
-        <p className="text-secondary text-muted coarse:hidden">
-          <KeyHint keys={makeTaskShortcut.keys} /> makes a task from the line
-          with the cursor.
-        </p>
+        <NoteTasksHint />
       )}
       <p role="status" className="text-secondary text-muted empty:hidden">
         {message}

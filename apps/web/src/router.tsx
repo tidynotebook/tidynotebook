@@ -29,6 +29,7 @@ import {
 } from 'react-router';
 import { LoadingState, Page } from '@tidynotebook/ui';
 import { RouteBoundary } from './shell/route-error.tsx';
+import { LoadingSide } from './shell/loading-side.tsx';
 import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';
 const LoginPage = lazy(async () => ({
@@ -164,6 +165,16 @@ function deferred(element: ReactNode, fallback?: ReactNode): ReactNode {
   );
 }
 
+/** Holds a page that fills the side panel while its module loads. */
+const loadingWithSide = (
+  <>
+    <Page>
+      <LoadingState label="Loading screen" />
+    </Page>
+    <LoadingSide label="Loading details" />
+  </>
+);
+
 /** The handle of a child route of the frame, checked against the page list. */
 function page(name: FrameHandle['page']): FrameHandle {
   return { page: name };
@@ -232,7 +243,7 @@ const routes: RouteObject[] = [
                 startsEarly(
                   {
                     path: 'notes/:fileId',
-                    element: deferred(<NoteView />),
+                    element: deferred(<NoteView />, loadingWithSide),
                     handle: page('note'),
                   },
                   () => Promise.all([loadNoteView(), loadNoteEditor()]),
@@ -255,7 +266,7 @@ const routes: RouteObject[] = [
                 startsEarly(
                   {
                     path: 'tasks/:list/:taskId?',
-                    element: deferred(<TasksView />),
+                    element: deferred(<TasksView />, loadingWithSide),
                     handle: page('tasks'),
                   },
                   loadTasks,

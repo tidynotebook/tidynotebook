@@ -24,6 +24,7 @@ import {
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
+import { NoteTasksLoading } from '../tasks/note-tasks-loading.tsx';
 import {
   noteOutlineScrollClassName,
   noteSideRegionClassName,
@@ -102,7 +103,7 @@ export function NoteSide({
             open={tasksOpen}
             onToggle={setTasksOpen}
           >
-            <Suspense fallback={null}>
+            <Suspense fallback={<NoteTasksLoading />}>
               <NoteTasks
                 store={store}
                 workspaceId={workspaceId}

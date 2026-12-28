@@ -130,7 +130,13 @@ export function Backlinks({
     attempt,
   );
 
-  if (state.kind === 'loading') return null;
+  // Most notes have no link to them, so the space of that sentence is held.
+  if (state.kind === 'loading')
+    return (
+      <p aria-hidden="true" className="invisible m-0 text-secondary">
+        {backlinksEmptyMessage(false, online)}
+      </p>
+    );
   if (state.kind === 'failed')
     return (
       <Stack gap={2} as="div">

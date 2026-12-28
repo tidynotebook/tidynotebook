@@ -14,7 +14,7 @@
  */
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
-import { LoadingState, Page, PageHeader, PageRegion } from '@tidynotebook/ui';
+import { Page, PageHeader } from '@tidynotebook/ui';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useFiles } from '../../shell/files-context.ts';
@@ -23,6 +23,7 @@ import { PublishDialog } from '../publishing/publish-dialog.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { noteScreenClassName } from '../../lib/note-column.ts';
 import { loadNoteEditor } from '../../note-modules.ts';
+import { NoteLoading } from './note-loading.tsx';
 
 const NoteEditorLoader = lazy(async () => ({
   default: (await loadNoteEditor()).NoteEditorLoader,
@@ -77,9 +78,9 @@ export function NoteView(): ReactNode {
   if (accountId === null)
     return (
       <NoteRouteTitle screen="Loading note">
-        <Page>
-          <LoadingState shape="note" label="Loading note" />
-        </Page>
+        <main className={noteScreenClassName()}>
+          <NoteLoading label="Loading note" />
+        </main>
       </NoteRouteTitle>
     );
 
@@ -88,9 +89,7 @@ export function NoteView(): ReactNode {
       <Suspense
         fallback={
           <NoteRouteTitle screen="Loading note">
-            <PageRegion>
-              <LoadingState shape="note" label="Loading editor" />
-            </PageRegion>
+            <NoteLoading label="Loading editor" />
           </NoteRouteTitle>
         }
       >

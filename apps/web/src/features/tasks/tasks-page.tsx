@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
-import { LoadingState } from '@tidynotebook/ui';
+import { LoadingState, Page } from '@tidynotebook/ui';
+import { LoadingSide } from '../../shell/loading-side.tsx';
 import {
   createCompletionFeedback,
   type CompletionFeedback,
@@ -68,7 +69,14 @@ function TaskListPage(props: {
     return <TaskListContent {...props} view={view} />;
   return (
     <Suspense
-      fallback={<LoadingState shape="list" rows={4} label="Loading tasks" />}
+      fallback={
+        <>
+          <Page>
+            <LoadingState shape="list" rows={4} label="Loading tasks" />
+          </Page>
+          <LoadingSide label="Loading task details" />
+        </>
+      }
     >
       <CompletedTaskHistory
         store={view.store}
