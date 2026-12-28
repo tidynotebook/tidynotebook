@@ -60,7 +60,8 @@ const isTyping = (transaction: Transaction): boolean =>
  * It tells an underline that is being typed from one that was there before.
  * The typing ends when the caret goes to another line. A key that brings the
  * caret to the underline of a heading, such as Backspace on the line below,
- * is no such typing. A paste, an undo and a remote edit of the line end it.
+ * is no such typing. A paste and a drop end it. An undo, a redo and a remote
+ * edit do not, because the rest of the line can still be a list or a rule.
  */
 export const typedLine = StateField.define<number | null>({
   create: () => null,
@@ -69,10 +70,9 @@ export const typedLine = StateField.define<number | null>({
     const { startState, state, changes } = transaction;
     const { from } = state.doc.lineAt(state.selection.main.head);
     if (!isTyping(transaction)) {
-      if (typed === null) return null;
-      const line = startState.doc.lineAt(typed);
-      const isChanged = changes.touchesRange(line.from, line.to) !== false;
-      return !isChanged && changes.mapPos(typed) === from ? from : null;
+      if (typed === null || transaction.isUserEvent('input')) return null;
+      const line = state.doc.lineAt(changes.mapPos(typed));
+      return line.from === from ? from : null;
     }
     const before = startState.doc.lineAt(changes.invertedDesc.mapPos(from, 1));
     return typed !== before.from && isUnderline(startState, before)

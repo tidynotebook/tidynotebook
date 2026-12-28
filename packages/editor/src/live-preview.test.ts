@@ -1767,6 +1767,22 @@ await test('a paste on the typed line shows the heading, and a remote edit above
   assert.deepEqual(extend('Title\n==', 'My ', 0), [], 'a remote edit above');
 });
 
+await test('an undo, a redo and a remote edit of the typed line make no heading above it', () => {
+  for (const [name, text, changes, caret, userEvent] of [
+    ['undo of a list', 'Para\n- item', { from: 7, to: 11 }, 7, 'undo'],
+    ['undo of a rule', 'Para\n---', { from: 7, to: 8 }, 7, 'undo'],
+    ['redo of a list', 'Para\n-', { from: 6, insert: ' ' }, 7, 'redo'],
+    ['a remote edit', 'Para\n-', { from: 6, insert: '-' }, 6, undefined],
+  ] as const) {
+    const next = typeInto(text, () => undefined).update({
+      changes,
+      selection: { anchor: caret },
+      ...(userEvent === undefined ? {} : { userEvent }),
+    }).state;
+    assert.deepEqual(headingLines(parsedWhole(next)), [], name);
+  }
+});
+
 await test('the preview rebuilds when the parser produced more tree', () => {
   const quiet = {
     docChanged: false,
