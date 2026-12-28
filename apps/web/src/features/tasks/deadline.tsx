@@ -16,6 +16,7 @@ import {
   Picker,
   Stack,
   taskControlClassName,
+  taskControlWordsClassName,
   taskDetailIconClassName,
   TextField,
   usePhonePicker,
@@ -47,10 +48,11 @@ export function TaskDeadline(props: Props) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const label = props.due
-    ? deadlineLabel(props.due, props.now, props.zone, props.displayZone, true)
-    : null;
   const deadline = props.due && openDeadline(props.due, props);
+  const shown =
+    props.row && props.due
+      ? deadlineLabel(props.due, props.now, props.zone, props.displayZone, true)
+      : deadline?.words;
   const close = () => {
     setOpen(false);
     anchor.current?.focus();
@@ -65,7 +67,7 @@ export function TaskDeadline(props: Props) {
         }
         variant="ghost"
         size={props.row ? 'field' : 'property'}
-        label={'Deadline, ' + (label ?? 'None')}
+        label={'Deadline, ' + (shown ?? 'None')}
         icon={
           <CalendarIcon
             className={props.row ? undefined : taskDetailIconClassName}
@@ -78,7 +80,13 @@ export function TaskDeadline(props: Props) {
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
-        {props.row ? (label ?? 'None') : (deadline?.words ?? 'Deadline')}
+        {props.row ? (
+          (shown ?? 'None')
+        ) : (
+          <span className={taskControlWordsClassName}>
+            {shown ?? 'Deadline'}
+          </span>
+        )}
       </Button>
       {open && (
         <DeadlineForm

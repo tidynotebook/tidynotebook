@@ -4,6 +4,7 @@ import {
   CalendarIcon,
   PriorityLabel,
   taskControlClassName,
+  taskControlWordsClassName,
   taskDetailIconClassName,
   WorkspaceIcon,
 } from '@tidynotebook/ui';
@@ -46,7 +47,9 @@ export function stillControls({
         {...still(deadline?.tone)}
         icon={<CalendarIcon className={taskDetailIconClassName} />}
       >
-        {deadline?.words ?? 'Deadline'}
+        <span className={taskControlWordsClassName}>
+          {deadline?.words ?? 'Deadline'}
+        </span>
       </Button>
     ),
     priority: (

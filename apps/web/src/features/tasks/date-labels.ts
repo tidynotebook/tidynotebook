@@ -84,7 +84,7 @@ export function openDeadline(
     now,
     zone,
   );
-  const words = deadlineLabel(due, now, zone, displayZone);
+  const words = deadlineLabel(due, now, zone, displayZone, true);
   if (state === 'overdue')
     return {
       words: overdueGroup ? words : 'Overdue, ' + words,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dayLabel, deadlineLabel } from './date-labels.ts';
+import { dayLabel, deadlineLabel, openDeadline } from './date-labels.ts';
 
 const now = Date.parse('2026-12-03T19:20:00Z');
 
@@ -26,6 +26,23 @@ await test('deadlines in another time zone use their explicit date', () => {
   assert.equal(
     deadlineLabel({ date: '2026-12-04' }, now, 'UTC', 'Asia/Kolkata', true),
     'Fri 4 Dec',
+  );
+});
+
+await test('the row and the form of an open task show the time zone of another person', () => {
+  const place = { now, zone: 'Asia/Tokyo', displayZone: 'Asia/Kolkata' };
+  assert.equal(
+    openDeadline({ date: '2026-12-30', time: '10:00' }, place).words,
+    'Wed 30 Dec, 10:00 UTC+9',
+  );
+  const late = { date: '2026-12-02', time: '10:00' };
+  assert.equal(
+    openDeadline(late, place).words,
+    'Overdue, Wed 2 Dec, 10:00 UTC+9',
+  );
+  assert.equal(
+    openDeadline(late, { ...place, zone: 'Asia/Kolkata' }).words,
+    'Overdue, Wed 2 Dec, 10:00',
   );
 });
 

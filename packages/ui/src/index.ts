@@ -113,6 +113,7 @@ export {
 } from './control-classes.ts';
 export {
   taskControlClassName,
+  taskControlWordsClassName,
   taskControlSurface,
   taskBellIconClassName,
   taskDetailIconClassName,

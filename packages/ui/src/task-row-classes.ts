@@ -59,6 +59,9 @@ export const taskControlSurface =
 /** The same detail on the `property` size of a button. */
 export const taskControlClassName = `relative h-auto! max-w-full px-0! bg-transparent! ${taskControlSurface} coarse:before:start-0 coarse:before:-inset-y-3!`;
 
+/** The words of a detail that goes to a second line, as it does in a row. */
+export const taskControlWordsClassName = 'block whitespace-normal text-start';
+
 /**
  * The icon of a detail. Its line is 1 px at this size, as the line of a larger
  * icon, and it stands on the centre of the capital letters.
