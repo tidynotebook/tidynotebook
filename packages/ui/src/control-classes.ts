@@ -578,10 +578,13 @@ export function taskMarkClassName(): string {
  * place, so the row keeps its height and the rows below it do not move. The
  * field starts as far outside the name as its padding is wide, its edge is an
  * outline that takes no room, and it takes the font of the row, so the letters
- * keep their place.
+ * keep their place. On a touch screen it fills the height of the row, or ends
+ * above the badge that stands below the name there.
  */
-export function inlineFieldClassName(): string {
-  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-3 coarse:py-3 rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
+export function inlineFieldClassName({
+  badge = false,
+}: { readonly badge?: boolean } = {}): string {
+  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-3 coarse:pt-3 ${badge ? 'coarse:pb-2' : 'coarse:pb-3'} rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
 }
 
 /**

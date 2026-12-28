@@ -878,11 +878,15 @@ await test('a field inside a row keeps the letters and the row in place', () => 
   for (const [offset, padding] of [
     ['-left-1', 'px-1'],
     ['-top-0.5', 'py-0.5'],
-    ['coarse:-top-3', 'coarse:py-3'],
+    ['coarse:-top-3', 'coarse:pt-3'],
   ] as const) {
     assert.ok(field.includes(offset), offset);
     assert.ok(field.includes(padding), padding);
   }
+  assert.ok(field.includes('coarse:pb-3'));
+  // The badge stands 8 px below the name on a touch screen.
+  const local = inlineFieldClassName({ badge: true }).split(' ');
+  assert.ok(local.includes('coarse:pb-2') && !local.includes('coarse:pb-3'));
   // An open note is heavier than its neighbours, so the row gives the font.
   assert.ok(!field.some((part) => /^text-(?:body|label)$/.test(part)));
 });

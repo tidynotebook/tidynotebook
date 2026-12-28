@@ -74,15 +74,17 @@ function EmptyFolderRow({ level }: { readonly level: number }) {
 function NameField({
   renaming,
   label,
+  local,
   send,
 }: {
   readonly renaming: RenameField;
   readonly label: string;
+  readonly local: boolean;
   readonly send: (event: RenameEvent) => void;
 }) {
   return (
     <input
-      className={inlineFieldClassName()}
+      className={inlineFieldClassName({ badge: local })}
       value={renaming.value}
       readOnly={renaming.phase !== 'editing'}
       aria-label={label}
@@ -246,6 +248,7 @@ function RowName({
         </span>
         <NameField
           renaming={renaming}
+          local={local}
           label={
             row.kind === 'folder' ? 'Name of the folder' : 'Name of the note'
           }
