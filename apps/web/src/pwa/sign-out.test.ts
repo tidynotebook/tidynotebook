@@ -15,7 +15,6 @@ import {
 import { recordOpenedNote } from '../lib/opened-notes.ts';
 import { noteReturn } from '../lib/returned-notes.ts';
 import { addFolderMove } from '../shell/folder-moves-kept.ts';
-import { tellHasTags } from '../shell/tag-knowledge.ts';
 import {
   removeWorkAgain,
   signOutKeepingWork,
@@ -71,7 +70,6 @@ await test('late work of a page brings no record back and still changes the ones
   await signOutKeepingWork(null);
   writeFolderList('empty-folders', 'a', 'one', ['Secret']);
   recordOpenedNote('a', 'one', 'note');
-  tellHasTags('a', 'one', true);
   writeRecord('a', 'notesapp.workspace:a', 'two');
   assert.deepEqual(keys(), ['notesapp.workspace:a']);
   assert.equal(page.localStorage.getItem('notesapp.workspace:a'), 'two');

@@ -74,8 +74,7 @@ the app offers the tags that you have. Click a tag in the text to see its notes,
 or press <kbd>Alt + Enter</kbd> with the cursor in it. Notes in
 different folders can have the same tag, and a note can have many tags.
 
-When a note has a tag, **Tags** shows in the sidebar below **All notes**.
-Select it to see each tag with the number of its notes, and select a tag to see
+**Tags** is in the sidebar below **All notes**. Select it to see each tag with the number of its notes, and select a tag to see
 the notes.
 
 - **Make a tag below another tag:** put `/` between the words, for example

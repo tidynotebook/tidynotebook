@@ -154,14 +154,13 @@ export function SidebarFolders({
   const { workspaceId, fileId, files } = frame;
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;
-  const hasFavourites = useFavourites().list.length > 0;
+  const favourites = useFavourites();
+  if (favourites.reading === true) return null;
   return (
     <>
       <Stack gap={3}>
-        {hasFavourites && (
-          <Suspense fallback={null}>
-            <SidebarFavourites frame={frame} drag={drag} />
-          </Suspense>
+        {favourites.list.length > 0 && (
+          <SidebarFavourites frame={frame} drag={drag} />
         )}
         <Stack
           as="section"

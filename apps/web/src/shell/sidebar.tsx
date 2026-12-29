@@ -139,7 +139,12 @@ export function Sidebar({
       <aside
         ref={sidebar.panel}
         id="notes-sidebar"
-        className={drawerClassName(drawerOpen, size, geometry.drawer)}
+        className={drawerClassName(
+          drawerOpen,
+          size,
+          geometry.drawer,
+          geometry.settled,
+        )}
         aria-label="Notes navigation"
         inert={
           side.sheetOpen || (sidebar.usesDrawer ? !drawerOpen : size.collapsed)

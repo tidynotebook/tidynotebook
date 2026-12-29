@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import type { DeviceTags } from '../../shell/device-search.ts';
-import { tellHasTags } from '../../shell/tag-knowledge.ts';
 import {
   deviceNotesOf,
   loadDeviceSearch,
@@ -40,8 +39,6 @@ export function useDeviceTags(workspaceId: string): TagsState {
             const answer = await search.deviceTags();
             if (ended || turn !== asked) return;
             setState({ kind: 'ready', ...answer });
-            if (answer.complete || answer.tags.length > 0)
-              tellHasTags(accountId, workspaceId, answer.tags.length > 0);
           } catch {
             if (!ended && turn === asked) setState({ kind: 'failed', retry });
           }

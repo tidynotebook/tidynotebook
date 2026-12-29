@@ -13,6 +13,8 @@ export type FavouritesValue = {
   readonly followFolder: (from: string, to: string) => void;
   /** Why the last addition did not happen, or `null`. */
   readonly problem: string | null;
+  /** This device keeps favourites, and the frame did not read them yet. */
+  readonly reading?: boolean;
 };
 
 /** The favourites before this device read them. */
@@ -23,6 +25,11 @@ export const noFavouritesYet: FavouritesValue = {
   toggle: () => {},
   followFolder: () => {},
   problem: null,
+};
+
+export const readingFavourites: FavouritesValue = {
+  ...noFavouritesYet,
+  reading: true,
 };
 
 export const FavouritesContext = createContext(noFavouritesYet);
