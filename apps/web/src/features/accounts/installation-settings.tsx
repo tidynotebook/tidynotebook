@@ -37,7 +37,7 @@ import {
   type MailSettings,
 } from '@tidynotebook/api-client';
 
-import { problemMessage } from '../../app/problem-message.ts';
+import { administrationProblem } from './administration-problem.ts';
 import { allWordsSaved } from '../../pwa/input-hold.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
@@ -85,7 +85,7 @@ async function testOutcome(): Promise<Outcome> {
     message:
       problemCode(result.error) === 'mail_failed'
         ? mailFailureText(mailFailureReasonOf(result.error))
-        : problemMessage(result.error),
+        : administrationProblem(result.error),
   };
 }
 
@@ -241,7 +241,10 @@ function MailSettingsForm({
         },
       });
       if (result.error !== undefined)
-        return { tone: 'problem', message: problemMessage(result.error) };
+        return {
+          tone: 'problem',
+          message: administrationProblem(result.error),
+        };
       // The server has the password now, and an empty field keeps it there.
       setForm((current) => ({ ...current, password: '' }));
       onSaved();
@@ -257,7 +260,10 @@ function MailSettingsForm({
     run('remove', async () => {
       const result = await removeMailSettings();
       if (result.error !== undefined)
-        return { tone: 'problem', message: problemMessage(result.error) };
+        return {
+          tone: 'problem',
+          message: administrationProblem(result.error),
+        };
       onSaved();
       return {
         tone: 'success',
@@ -602,7 +608,7 @@ function LegalDocumentEditor({
       (result) => {
         if (cancelled) return;
         if (result.data === undefined) {
-          setLoadFailure(problemMessage(result.error));
+          setLoadFailure(administrationProblem(result.error));
           return;
         }
         const stored = result.data.document;
@@ -675,7 +681,7 @@ function LegalDocumentEditor({
         setFailure(
           problemCode(result.error) === 'legal_document_unfinished'
             ? unfinishedText(blanksOf(result.error))
-            : problemMessage(result.error),
+            : administrationProblem(result.error),
         );
         return;
       }
@@ -803,7 +809,7 @@ function LegalDocumentEditor({
               (result) => {
                 setBusy(false);
                 if (result.error !== undefined) {
-                  setFailure(problemMessage(result.error));
+                  setFailure(administrationProblem(result.error));
                   return;
                 }
                 onSaved(legalRemovedText(title.toLowerCase()));

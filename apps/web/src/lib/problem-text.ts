@@ -62,13 +62,6 @@ const sentences: Readonly<Record<string, string>> = {
     'Somebody changed this account at the same time. Read the page again, then make the change.',
   consent_required:
     'The terms or the privacy notice changed. Read them again and accept them.',
-  setting_locked:
-    'The server environment sets this, so it changes there and not on this page.',
-  setting_required:
-    'Anybody can sign up now, and sign-up needs this. Let only invited people make an account first.',
-  legal_document_unfinished: 'Fill each blank of the template before you save.',
-  mail_password_required:
-    'Enter the password of the user name, or leave the user name empty.',
   mail_failed:
     'The mail server did not take the message. Check the settings and try again.',
   last_administrator:
@@ -79,8 +72,6 @@ const sentences: Readonly<Record<string, string>> = {
   mutation_reused: 'That save was already sent. Nothing changed.',
   not_found: 'The server could not find this.',
   not_ready: 'The server is still starting. Try again in a moment.',
-  open_registration_unavailable:
-    'Open sign-up needs a mail server, an address for published pages and legal documents first.',
   origin_required: 'This page is not allowed to reach the server.',
   password_breached: 'This password was in a data leak. Use another.',
   path_conflict:

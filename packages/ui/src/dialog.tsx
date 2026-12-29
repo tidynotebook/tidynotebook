@@ -640,10 +640,10 @@ export function DialogFooter({
       padX={pad}
       padY={pad === 0 ? 0 : 'edge'}
       data-dialog-footer=""
-      className="ui-dialog-footer has-data-form-problem:min-h-0 has-data-form-problem:shrink"
+      className={`ui-dialog-footer has-data-form-problem:min-h-0 has-data-form-problem:shrink ${pad === 0 ? 'data-scroll-overflow:pt-3 has-data-above:pt-3' : ''}`}
     >
       <div
-        className={`flex min-h-0 w-full flex-col gap-dialog-row ${pad === 0 ? 'has-data-above:pt-3' : ''} ${
+        className={`flex min-h-0 w-full flex-col gap-dialog-row ${
           (column ?? (sectionForm || ownsInset)) ? 'fine:max-w-lg' : ''
         }`}
       >

@@ -5,7 +5,6 @@ import {
   Form,
   ActionGroup,
   Stack,
-  Inset,
   Button,
   buttonClassName,
   FormProblem,
@@ -146,7 +145,14 @@ export function InvitationPage(): ReactNode {
 
   if (state.kind === 'loading') return <StartupScreen />;
   return (
-    <AuthFrame title="Make your account">
+    <AuthFrame
+      title="Make your account"
+      description={
+        state.kind === 'ready'
+          ? 'You have an invitation to this installation. Choose a password, and your account and its own notes are ready.'
+          : undefined
+      }
+    >
       {state.kind === 'invalid' ? (
         <Stack gap={3} as="div">
           <Notice tone="problem" message={state.message} />
@@ -179,27 +185,6 @@ export function InvitationPage(): ReactNode {
         />
       )}
     </AuthFrame>
-  );
-}
-
-/** What the invitation gives, and the trial of a new account. */
-function AcceptIntroduction({
-  workspace,
-  trialSeconds,
-}: {
-  readonly workspace: string | undefined;
-  readonly trialSeconds: number | null;
-}): ReactNode {
-  const offer = trialOffer(trialSeconds);
-  return (
-    <>
-      <Inset as="p" className="text-secondary text-muted">
-        {workspace === undefined
-          ? 'You have an invitation to this installation. Choose a password, and your account and its own notes are ready.'
-          : `Create an account to join ${workspace}.`}
-      </Inset>
-      {offer === null ? null : <Notice message={offer} />}
-    </>
   );
 }
 
@@ -237,6 +222,7 @@ export function AcceptForm({
   const [busy, setBusy] = useState(false);
   const { documents, accepted, setAccepted, renew } =
     useRegistrationConsent(shown);
+  const offer = trialOffer(trialSeconds);
 
   const submit = async (form: HTMLFormElement): Promise<void> => {
     const passwordError = newPasswordError(password, confirmation);
@@ -281,10 +267,12 @@ export function AcceptForm({
 
   return (
     <>
-      <AcceptIntroduction
-        workspace={workspace?.name}
-        trialSeconds={trialSeconds}
-      />
+      {workspace && (
+        <p className="text-secondary text-muted">
+          {`Create an account to join ${workspace.name}.`}
+        </p>
+      )}
+      {offer === null ? null : <Notice message={offer} />}
       <Form
         gap={{ fine: 6, coarse: 4 }}
         noValidate

@@ -71,7 +71,8 @@ import {
   type LinkReport,
 } from '@tidynotebook/api-client';
 
-import { formFailure, problemMessage } from '../../app/problem-message.ts';
+import { formFailure } from '../../app/problem-message.ts';
+import { administrationProblem } from './administration-problem.ts';
 import { useSession } from '../../app/session.ts';
 import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
@@ -250,22 +251,22 @@ function AccountsPage({
       if (installation.data === undefined)
         return setState({
           kind: 'failed',
-          message: problemMessage(installation.error),
+          message: administrationProblem(installation.error),
         });
       if (invitations.data === undefined)
         return setState({
           kind: 'failed',
-          message: problemMessage(invitations.error),
+          message: administrationProblem(invitations.error),
         });
       if (accounts.data === undefined)
         return setState({
           kind: 'failed',
-          message: problemMessage(accounts.error),
+          message: administrationProblem(accounts.error),
         });
       if (reports.data === undefined)
         return setState({
           kind: 'failed',
-          message: problemMessage(reports.error),
+          message: administrationProblem(reports.error),
         });
       setState({
         kind: 'ready',
@@ -291,7 +292,7 @@ function AccountsPage({
     void run().then(({ error }) => {
       setBusy(false);
       if (error !== undefined)
-        return result.fail(problemMessage(error), dialog);
+        return result.fail(administrationProblem(error), dialog);
       if (result.isOpen(dialog)) setDialog({ kind: 'none' });
       if (dialog.kind === 'remove') setDetail(unlessAccount(dialog.account));
       result.succeed(success);
@@ -314,7 +315,7 @@ function AccountsPage({
           return result.fail(
             problemCode(error) === 'open_registration_unavailable'
               ? openRegistrationMissingText(missingPartsOf(error))
-              : problemMessage(error),
+              : administrationProblem(error),
           );
         result.succeed(
           policy === 'open'

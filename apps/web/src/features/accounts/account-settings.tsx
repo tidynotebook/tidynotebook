@@ -674,7 +674,7 @@ export function SettingsModal({
     profile: (
       <>
         <ProfileSettings section={settingsSection('profile')} />
-        {documents === null ? null : (
+        {documents && (
           <Inset padX={{ fine: 0, coarse: 4 }}>
             <LegalLinks documents={documents} />
           </Inset>
