@@ -72,11 +72,7 @@ import {
 import { useOpenPortal } from './open-portal.ts';
 import { useNow } from '../../shell/now.ts';
 
-import {
-  differentPasswords,
-  passwordProblem,
-  passwordRule,
-} from '../../lib/password-policy.ts';
+import { newPasswordError, passwordRule } from '../../lib/password-policy.ts';
 
 import {
   downloadOwnedWorkspaces,
@@ -371,19 +367,6 @@ export function LoginPage({
   const askSetupCode = setup && status.setupCodeRequired;
 
   async function submitPassword(form: HTMLFormElement): Promise<void> {
-    if (pending.current) return;
-    setFieldError('');
-    const problem = setup ? passwordProblem(password) : null;
-    if (problem !== null) {
-      setFieldError(problem);
-      focusInvalid(form);
-      return;
-    }
-    if (setup && confirmation !== password) {
-      setFieldError(differentPasswords);
-      focusInvalid(form);
-      return;
-    }
     pending.current = true;
     setBusy(true);
     const result = await (
@@ -500,8 +483,13 @@ export function LoginPage({
               if (pending.current) return;
               setError('');
               setEmailError(emailFieldError(event.currentTarget, email));
+              const passwordError = setup
+                ? newPasswordError(password, confirmation)
+                : '';
+              setFieldError(passwordError);
               if (
                 event.currentTarget.checkValidity() &&
+                passwordError === '' &&
                 normalizeEmail(email) !== null
               )
                 void submitPassword(event.currentTarget);

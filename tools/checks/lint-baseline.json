@@ -355,7 +355,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 243
+      "size": 235
     },
     {
       "rule": "complexity",
@@ -403,12 +403,6 @@
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
       "size": 240
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/invitation.tsx",
-      "match": "function `AcceptForm`",
-      "size": 151
     },
     {
       "rule": "max-lines-per-function",

@@ -97,7 +97,10 @@ await test('a link needs a password of the minimum length', () => {
   assert.match(linkPasswordRule, /^Use at least 15 characters\./);
   assert.equal(linkPasswordProblem(''), 'Enter a password.');
   for (const short of ['short', ' '.repeat(20), `  short${' '.repeat(20)}`])
-    assert.equal(linkPasswordProblem(short), 'This password is too short.');
+    assert.equal(
+      linkPasswordProblem(short),
+      'Too short. Use at least 15 characters.',
+    );
   assert.equal(linkPasswordProblem('orange boat lamp 88'), null);
 });
 

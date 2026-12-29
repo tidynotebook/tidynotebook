@@ -1,5 +1,7 @@
 import {
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
   type Ref,
@@ -289,9 +291,18 @@ function PasswordInput({
   ...props
 }: ComponentProps<'input'> & { readonly label: string }): ReactNode {
   const [shown, setShown] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // A password manager offers to save a password field only, and a shown
+  // password does not stay on the screen after a failure.
+  useEffect(() => {
+    const form = box.current?.closest('form');
+    const hide = () => setShown(false);
+    form?.addEventListener('submit', hide);
+    return () => form?.removeEventListener('submit', hide);
+  }, []);
   const action = `${shown ? 'Hide' : 'Show'} the ${labelInSentence(label)}`;
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <input
         {...props}
         {...inputSettings(shown ? 'shown-password' : 'password')}

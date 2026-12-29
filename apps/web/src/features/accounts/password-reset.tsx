@@ -37,7 +37,7 @@ import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   differentPasswords,
-  passwordProblem,
+  newPasswordError,
   passwordRule,
 } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
@@ -212,19 +212,11 @@ export function ResetPasswordPage(): ReactNode {
 
   const submit = async (form: HTMLFormElement): Promise<void> => {
     if (token === null) return;
-    setFieldError(null);
+    const message = newPasswordError(password, confirmation);
+    const field = message === differentPasswords ? 'confirmation' : 'password';
+    setFieldError(message === '' ? null : { field, message });
     setError('');
-    const problem = passwordProblem(password);
-    if (problem !== null) {
-      setFieldError({ field: 'password', message: problem });
-      focusInvalid(form);
-      return;
-    }
-    if (confirmation !== password) {
-      setFieldError({
-        field: 'confirmation',
-        message: differentPasswords,
-      });
+    if (!form.checkValidity() || message !== '') {
       focusInvalid(form);
       return;
     }
@@ -283,6 +275,7 @@ export function ResetPasswordPage(): ReactNode {
     <AuthFrame title={title} description={beforeReset}>
       <Form
         gap={{ fine: 6, coarse: 4 }}
+        noValidate
         onSubmit={(event): void => {
           event.preventDefault();
           void submit(event.currentTarget);

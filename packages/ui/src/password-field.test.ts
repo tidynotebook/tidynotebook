@@ -10,13 +10,14 @@ const window = new Window();
 Object.assign(globalThis, {
   window,
   document: window.document,
+  Event: window.Event,
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 
 async function open(t: test.TestContext, props: object) {
-  const place = document.createElement('div');
+  const place = document.createElement('form');
   document.body.append(place);
   const root = createRoot(place);
   await act(() =>
@@ -36,7 +37,9 @@ async function open(t: test.TestContext, props: object) {
   });
   const field = place.querySelector('input');
   assert.ok(field);
-  return { field, eye: place.querySelector('button') };
+  const send = () =>
+    act(() => place.dispatchEvent(new Event('submit', { cancelable: true })));
+  return { field, eye: place.querySelector('button'), send };
 }
 
 await test('the eye shows and hides the password', async (t) => {
@@ -70,4 +73,12 @@ await test('a press on the eye leaves the focus in the field', async (t) => {
 await test('the eye is there in an empty field, and only for a password', async (t) => {
   assert.ok((await open(t, { inputType: 'password', value: '' })).eye);
   assert.equal((await open(t, { inputType: 'text' })).eye, null);
+});
+
+await test('a shown password hides when the form is sent', async (t) => {
+  const { field, eye, send } = await open(t, { inputType: 'password' });
+  await act(() => eye?.click());
+  assert.equal(field.type, 'text');
+  await send();
+  assert.equal(field.type, 'password');
 });
