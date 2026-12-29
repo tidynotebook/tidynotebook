@@ -109,7 +109,7 @@ function EnvironmentMail(): ReactNode {
   return (
     <>
       <ListResult
-        message={outcome.message}
+        messages={[outcome.message]}
         onDismiss={() => setOutcome(noOutcome)}
       />
       <SettingActionRow

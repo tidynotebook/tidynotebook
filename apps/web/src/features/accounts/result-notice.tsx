@@ -6,14 +6,18 @@ import type { ReactNode } from 'react';
  * person reads it from each place in the list and no row moves.
  */
 export function ListResult({
-  message,
+  messages,
+  isCovered = false,
   onDismiss,
 }: {
-  /** An empty text shows nothing. */
-  readonly message: string;
+  /** The first one with a text shows. */
+  readonly messages: readonly string[];
+  /** An open dialog shows the message itself. */
+  readonly isCovered?: boolean;
   readonly onDismiss: () => void;
 }): ReactNode {
-  return message === '' ? null : (
+  const message = messages.find((text) => text !== '');
+  return message === undefined || isCovered ? null : (
     <Toast message={message} onDismiss={onDismiss} />
   );
 }

@@ -361,13 +361,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "File",
-      "size": 1043
+      "size": 1042
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `AccountsPage`",
-      "size": 577
+      "size": 576
     },
     {
       "rule": "max-lines-per-function",
@@ -455,13 +455,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "File",
-      "size": 887
+      "size": 881
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 219
+      "size": 212
     },
     {
       "rule": "max-lines-per-function",

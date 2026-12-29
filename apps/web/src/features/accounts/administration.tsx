@@ -279,6 +279,11 @@ function AccountsPage({
     };
   }, [generation]);
 
+  const clearResult = (): void => {
+    setNotice('');
+    setFailure('');
+  };
+
   /** Runs one change, then reads the page again and states the outcome. */
   const change = (
     run: () => Promise<{ readonly error?: unknown }>,
@@ -286,14 +291,11 @@ function AccountsPage({
   ): void => {
     if (busy) return;
     setBusy(true);
-    setNotice('');
-    setFailure('');
+    clearResult();
     void run().then((result) => {
       setBusy(false);
-      if (result.error !== undefined) {
-        setFailure(problemMessage(result.error));
-        return;
-      }
+      if (result.error !== undefined)
+        return setFailure(problemMessage(result.error));
       setDialog({ kind: 'none' });
       if (dialog.kind === 'remove') setDetail(null);
       setNotice(success);
@@ -308,19 +310,16 @@ function AccountsPage({
   const changePolicy = (policy: 'invitation' | 'open'): void => {
     if (busy) return;
     setBusy(true);
-    setNotice('');
-    setFailure('');
+    clearResult();
     void updateInstallation({ body: { registrationPolicy: policy } }).then(
       (result) => {
         setBusy(false);
-        if (result.error !== undefined) {
-          setFailure(
+        if (result.error !== undefined)
+          return setFailure(
             problemCode(result.error) === 'open_registration_unavailable'
               ? openRegistrationMissingText(missingPartsOf(result.error))
               : problemMessage(result.error),
           );
-          return;
-        }
         setNotice(
           policy === 'open'
             ? 'Anybody can sign up now. Each new account proves its address first.'
@@ -329,11 +328,6 @@ function AccountsPage({
         reload();
       },
     );
-  };
-
-  const clearResult = (): void => {
-    setNotice('');
-    setFailure('');
   };
 
   const ask = (next: OpenDialog): void => {
@@ -357,10 +351,7 @@ function AccountsPage({
           (account) => account.accountId === detail.accountId,
         ) ?? detail)
       : detail;
-  const closeDialog = (): void => {
-    setFailure('');
-    setDialog({ kind: 'none' });
-  };
+  const closeDialog = (): void => ask({ kind: 'none' });
   return (
     <Stack
       gap={{ fine: 6, coarse: 4 }}
@@ -368,7 +359,8 @@ function AccountsPage({
       className={page === 'mail' ? 'overflow-hidden' : undefined}
     >
       <ListResult
-        message={notice || (dialog.kind === 'none' ? failure : '')}
+        messages={[notice, failure]}
+        isCovered={dialog.kind !== 'none'}
         onDismiss={clearResult}
       />
       {state.kind === 'loading' ? (
