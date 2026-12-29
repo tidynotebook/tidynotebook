@@ -415,12 +415,7 @@ export {
   Panel,
   Toolbar,
 } from './primitives.tsx';
-export {
-  ActionGroup,
-  CanvasImage,
-  CheckboxStack,
-  Grid,
-} from './page-primitives.tsx';
+export { ActionGroup, CanvasImage, Grid } from './page-primitives.tsx';
 export { StatusLine } from './status-line.tsx';
 export {
   spaceClasses,

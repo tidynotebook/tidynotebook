@@ -278,48 +278,58 @@ export function Badge({
   return <Pill>{children}</Pill>;
 }
 
-/** The eye at the end of a password field. */
-function RevealButton({
-  fieldId,
+/** A password input with an eye at its end. */
+function PasswordInput({
   label,
-  shown,
-  onChange,
-}: {
-  readonly fieldId: string;
-  readonly label: string;
-  readonly shown: boolean;
-  readonly onChange: (shown: boolean) => void;
-}): ReactNode {
-  const place = useRef<readonly [number | null, number | null] | null>(null);
+  ...props
+}: ComponentProps<'input'> & { readonly label: string }): ReactNode {
+  const [shown, setShown] = useState(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const selection = useRef<readonly [number | null, number | null] | null>(
+    null,
+  );
   // A browser can move the cursor to the start when the type changes.
   useLayoutEffect(() => {
-    const field = document.getElementById(fieldId);
-    if (place.current !== null && field instanceof HTMLInputElement)
-      field.setSelectionRange(...place.current);
-    place.current = null;
-  }, [fieldId, shown]);
+    if (selection.current === null) return;
+    boxRef.current
+      ?.querySelector('input')
+      ?.setSelectionRange(...selection.current);
+    selection.current = null;
+  }, [shown]);
   const action = `${shown ? 'Hide' : 'Show'} the ${labelInSentence(label)}`;
   return (
-    <Button
-      variant="ghost"
-      icon={shown ? <EyeOffIcon /> : <EyeIcon />}
-      iconSize="toolbar"
-      label={action}
-      tooltip={action}
-      className="absolute end-1.5 top-1/2 -translate-y-1/2 coarse:end-0"
-      onMouseDown={(event) => {
-        // The field keeps the focus, so the keyboard of a phone stays open.
-        event.preventDefault();
-      }}
-      onClick={() => {
-        const field = document.getElementById(fieldId);
-        if (field instanceof HTMLInputElement)
-          place.current = [field.selectionStart, field.selectionEnd];
-        onChange(!shown);
-      }}
-    />
+    <div ref={boxRef} className="relative">
+      <input
+        {...props}
+        {...inputSettings(shown ? 'shown-password' : 'password')}
+      />
+      <Button
+        variant="ghost"
+        icon={shown ? <EyeOffIcon /> : <EyeIcon />}
+        iconSize="toolbar"
+        label={action}
+        tooltip={action}
+        className="absolute end-1.5 top-1/2 -translate-y-1/2 coarse:end-0"
+        onMouseDown={(event) => {
+          // The input keeps the focus, so the keyboard of a phone stays open.
+          event.preventDefault();
+        }}
+        onClick={() => {
+          const input = boxRef.current?.querySelector('input');
+          if (input)
+            selection.current = [input.selectionStart, input.selectionEnd];
+          setShown(!shown);
+        }}
+      />
+    </div>
   );
 }
+
+/** The room for what stands inside the box of a field. */
+const sideRoomClasses: Readonly<Record<string, string>> = {
+  search: 'ps-8',
+  password: 'pe-10 coarse:pe-12',
+};
 
 /**
  * A labeled text input with an optional rule and an optional field error.
@@ -385,8 +395,6 @@ export function TextField({
     (submitted && required && value.trim() === ''
       ? requiredFieldMessage(label)
       : '');
-  const [shown, setShown] = useState(false);
-  const password = inputType === 'password';
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const hasError = error !== undefined && error !== '';
@@ -398,35 +406,28 @@ export function TextField({
   ]
     .filter(Boolean)
     .join(' ');
-  const input = (
-    <input
-      ref={inputRef}
-      onKeyDown={onKeyDown}
-      id={id}
-      className={fieldClassName({
-        invalid: hasError,
-        className:
-          inputType === 'search'
-            ? 'ps-8'
-            : password
-              ? 'pe-10 coarse:pe-touch-target [&::-ms-reveal]:hidden'
-              : undefined,
-      })}
-      value={value}
-      autoComplete={autoComplete}
-      {...inputSettings(password && shown ? 'shown-password' : inputType)}
-      placeholder={placeholder}
-      required={required ?? false}
-      aria-required={required ?? false}
-      data-list-search={listSearch ? '' : undefined}
-      autoFocus={(autoFocus ?? false) && (!listSearch || !isTouchInput())}
-      aria-invalid={hasError}
-      aria-describedby={described === '' ? undefined : described}
-      onChange={(event): void => {
-        onChange(event.target.value);
-      }}
-    />
-  );
+  const input: ComponentProps<'input'> = {
+    ref: inputRef,
+    onKeyDown,
+    id,
+    className: fieldClassName({
+      invalid: hasError,
+      className: sideRoomClasses[inputType ?? 'text'],
+    }),
+    value,
+    autoComplete,
+    ...inputSettings(inputType),
+    placeholder,
+    required: required ?? false,
+    'aria-required': required ?? false,
+    autoFocus: (autoFocus ?? false) && (!listSearch || !isTouchInput()),
+    'aria-invalid': hasError,
+    'aria-describedby': described === '' ? undefined : described,
+    onChange: (event): void => {
+      onChange(event.target.value);
+    },
+  };
+  const listSearchMark = listSearch ? '' : undefined;
   return (
     <div className={fieldGroupClassName}>
       <label
@@ -444,20 +445,12 @@ export function TextField({
             >
               <SearchIcon />
             </span>
-            {input}
+            <input {...input} data-list-search={listSearchMark} />
           </div>
-        ) : password ? (
-          <div className="relative">
-            {input}
-            <RevealButton
-              fieldId={id}
-              label={label}
-              shown={shown}
-              onChange={setShown}
-            />
-          </div>
+        ) : inputType === 'password' ? (
+          <PasswordInput {...input} label={label} />
         ) : (
-          input
+          <input {...input} data-list-search={listSearchMark} />
         )}
         <FieldNote
           id={id}

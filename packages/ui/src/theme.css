@@ -787,6 +787,11 @@
     outline: none;
   }
 
+  /* Edge draws an eye of its own, which would stand beside ours. */
+  ::-ms-reveal {
+    display: none;
+  }
+
   :focus {
     @variant focus-visible {
       @apply focus-outline;

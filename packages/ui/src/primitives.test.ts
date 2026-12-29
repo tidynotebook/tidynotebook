@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { CheckboxStack } from './page-primitives.tsx';
 import { insetClasses, spaceClasses } from './space-classes.ts';
 import { listRowClasses } from './list-row-classes.ts';
 
@@ -24,9 +21,4 @@ await test('menu and tree rows have their own padding, and one under touch', () 
     assert.ok(classes.includes(`py-${density}-row`));
     assert.ok(classes.includes('coarse:py-touch-row'));
   }
-});
-
-await test('stacked checkboxes keep their touch targets apart', () => {
-  const html = renderToStaticMarkup(createElement(CheckboxStack, null, 'a'));
-  assert.match(html, /class="flex flex-col gap-3 coarse:gap-6 "/);
 });

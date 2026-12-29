@@ -349,13 +349,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 36
+      "size": 34
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 253
+      "size": 244
     },
     {
       "rule": "complexity",
@@ -408,7 +408,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/invitation.tsx",
       "match": "function `AcceptForm`",
-      "size": 163
+      "size": 152
     },
     {
       "rule": "max-lines-per-function",
