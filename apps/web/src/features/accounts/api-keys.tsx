@@ -8,7 +8,6 @@ import {
   DialogBody,
   DialogFooter,
   MetaFacts,
-  LoadingState,
   Notice,
   FormProblem,
   PlusIcon,
@@ -36,9 +35,11 @@ import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
+import { useWaitsForLists } from './settings-lists-context.ts';
 import {
+  SettingListLoading,
   SettingMessage,
-  SettingRow,
+  SettingRetryRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
@@ -77,17 +78,19 @@ export function ApiKeySettings(): ReactNode {
       cancelled = true;
     };
   }, [load]);
+  const isFull = (keys?.length ?? maxApiKeys) >= maxApiKeys;
+  const waits = useWaitsForLists('api-keys', keys !== null || error !== '');
   return (
     <SettingsSection
       section={sectionOf(settingsSections, 'api-keys')}
       description="Let a program read and change your account and notes. Each key has your current access, but cannot change a read-only folder. Keep it as safe as your password."
       action={
-        phone || keys === null ? undefined : (
+        phone ? undefined : (
           <Inline className="grow" justify="end">
             <SectionAddAction
               label="Create API key"
               buttonRef={createButton}
-              disabled={keys.length >= maxApiKeys}
+              disabled={waits || isFull}
               onClick={() => setCreating(true)}
             >
               Create API key
@@ -106,16 +109,12 @@ export function ApiKeySettings(): ReactNode {
           }}
         />
       )}
-      {error === '' ? null : <Notice tone="problem" message={error} />}
-      {keys === null ? (
-        error === '' ? (
-          <LoadingState label="Loading API keys" />
+      {error === '' || waits ? null : <Notice tone="problem" message={error} />}
+      {keys === null || waits ? (
+        error === '' || waits ? (
+          <SettingListLoading label="Loading API keys" />
         ) : (
-          <SettingRow label={null}>
-            <Button variant="secondary" onClick={() => setLoad(load + 1)}>
-              Try again
-            </Button>
-          </SettingRow>
+          <SettingRetryRow onRetry={() => setLoad(load + 1)} />
         )
       ) : (
         <>
@@ -155,7 +154,7 @@ export function ApiKeySettings(): ReactNode {
               ))}
             </Stack>
           )}
-          {keys.length >= maxApiKeys ? (
+          {isFull ? (
             <SettingMessage>
               Your account has 25 API keys. Revoke a key before you create
               another.
@@ -171,7 +170,7 @@ export function ApiKeySettings(): ReactNode {
               labelTone="accent"
               label="Create API key"
               leading={<PlusIcon />}
-              disabled={keys.length >= maxApiKeys}
+              disabled={isFull}
               onClick={() => setCreating(true)}
             />
           ) : null}
