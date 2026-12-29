@@ -353,7 +353,6 @@ function AccountsPage({
         ) ?? detail)
       : detail;
   const closeDialog = (): void => {
-    setFailure('');
     setDialog({ kind: 'none' });
   };
   return (
@@ -363,10 +362,7 @@ function AccountsPage({
       className={page === 'mail' ? 'overflow-hidden' : undefined}
     >
       <ListResult tone="success" message={notice} />
-      <ListResult
-        tone="problem"
-        message={dialog.kind === 'none' ? failure : ''}
-      />
+      <ListResult tone="problem" message={failure} />
       {state.kind === 'loading' ? (
         <LoadingState
           shape="list"
