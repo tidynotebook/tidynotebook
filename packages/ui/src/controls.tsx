@@ -1,10 +1,14 @@
 import {
   useContext,
+  useEffect,
+  useRef,
+  useState,
   type ReactNode,
   type Ref,
   type ComponentProps,
   type MouseEventHandler,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { FormSubmittedContext } from './form-context.ts';
 import { Stack, Inline, Inset, FieldValue } from './primitives.tsx';
 import { ListRow } from './layout.tsx';
@@ -20,6 +24,7 @@ import { FieldNote } from './field-note.tsx';
  * control. No control here writes a class of its own except the distances
  * inside itself.
  */
+import { holdScroll } from './hold-scroll.ts';
 import { inputSettings, isTouchInput } from './input-focus.ts';
 
 import {
@@ -27,6 +32,7 @@ import {
   buttonIconClassName,
   compactButtonVisualClassName,
   fieldClassName,
+  labelInSentence,
   requiredFieldMessage,
   type ButtonSize,
   type IconSize,
@@ -36,6 +42,7 @@ import {
   fieldLabelClassName,
 } from './control-classes.ts';
 import { DisclosureIcon, SearchIcon } from './icons.tsx';
+import { EyeIcon, EyeOffIcon } from './page-icons.tsx';
 
 type ButtonProps = Omit<
   ComponentProps<'button'>,
@@ -280,6 +287,59 @@ export function Badge({
   return <Pill>{children}</Pill>;
 }
 
+/** A password input with an eye at its end. */
+function PasswordInput({
+  label,
+  ...props
+}: ComponentProps<'input'> & { readonly label: string }): ReactNode {
+  const [shown, setShown] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const show = (next: boolean): void => {
+    const restore = box.current ? holdScroll(box.current) : undefined;
+    flushSync(() => setShown(next));
+    restore?.();
+  };
+  // A password manager offers to save a password field only, and a shown
+  // password does not stay on the screen after a failure.
+  useEffect(() => {
+    if (!shown) return;
+    const form = box.current?.closest('form');
+    const hide = () => show(false);
+    form?.addEventListener('submit', hide);
+    return () => form?.removeEventListener('submit', hide);
+  }, [shown]);
+  // "Show the password again" would sound like one more time.
+  const name = labelInSentence(label).replace(/^(.*) again$/, 'second $1');
+  const action = `${shown ? 'Hide' : 'Show'} the ${name}`;
+  return (
+    <div ref={box} className="relative">
+      <input
+        {...props}
+        {...inputSettings(shown ? 'shown-password' : 'password')}
+      />
+      <Button
+        variant="ghost"
+        icon={shown ? <EyeOffIcon /> : <EyeIcon />}
+        iconSize="toolbar"
+        label={action}
+        tooltip={action}
+        className="absolute end-1.5 top-1/2 -translate-y-1/2 coarse:end-0"
+        onMouseDown={(event) => {
+          // The input keeps the focus, so the keyboard of a phone stays open.
+          event.preventDefault();
+        }}
+        onClick={() => show(!shown)}
+      />
+    </div>
+  );
+}
+
+/** The room for what stands inside the box of a field. */
+const sideRoomClasses: Readonly<Record<string, string>> = {
+  search: 'ps-8',
+  password: 'pe-10 coarse:pe-12',
+};
+
 /**
  * A labeled text input with an optional rule and an optional field error.
  *
@@ -292,6 +352,9 @@ export function Badge({
  * answers with its own bubble in its own words, which would compete with
  * the hint and the error of the screen. The screen checks the length and
  * reports it here.
+ *
+ * A password has an eye at its end, which shows and hides the value. The eye
+ * is there from the start, also in an empty field, so nothing moves.
  */
 export function TextField({
   listSearch = false,
@@ -352,30 +415,28 @@ export function TextField({
   ]
     .filter(Boolean)
     .join(' ');
-  const input = (
-    <input
-      ref={inputRef}
-      onKeyDown={onKeyDown}
-      id={id}
-      className={fieldClassName({
-        invalid: hasError,
-        className: inputType === 'search' ? 'ps-8' : undefined,
-      })}
-      value={value}
-      autoComplete={autoComplete}
-      {...inputSettings(inputType)}
-      placeholder={placeholder}
-      required={required ?? false}
-      aria-required={required ?? false}
-      data-list-search={listSearch ? '' : undefined}
-      autoFocus={(autoFocus ?? false) && (!listSearch || !isTouchInput())}
-      aria-invalid={hasError}
-      aria-describedby={described === '' ? undefined : described}
-      onChange={(event): void => {
-        onChange(event.target.value);
-      }}
-    />
-  );
+  const input: ComponentProps<'input'> = {
+    ref: inputRef,
+    onKeyDown,
+    id,
+    className: fieldClassName({
+      invalid: hasError,
+      className: sideRoomClasses[inputType ?? 'text'],
+    }),
+    value,
+    autoComplete,
+    ...inputSettings(inputType),
+    placeholder,
+    required: required ?? false,
+    'aria-required': required ?? false,
+    autoFocus: (autoFocus ?? false) && (!listSearch || !isTouchInput()),
+    'aria-invalid': hasError,
+    'aria-describedby': described === '' ? undefined : described,
+    onChange: (event): void => {
+      onChange(event.target.value);
+    },
+  };
+  const listSearchMark = listSearch ? '' : undefined;
   return (
     <div className={fieldGroupClassName}>
       <label
@@ -393,10 +454,12 @@ export function TextField({
             >
               <SearchIcon />
             </span>
-            {input}
+            <input {...input} data-list-search={listSearchMark} />
           </div>
+        ) : inputType === 'password' ? (
+          <PasswordInput {...input} label={label} />
         ) : (
-          input
+          <input {...input} data-list-search={listSearchMark} />
         )}
         <FieldNote
           id={id}

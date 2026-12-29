@@ -10,7 +10,6 @@ import {
   Stack,
   Button,
   buttonClassName,
-  Checkbox,
   DownloadIcon,
   ExternalLinkIcon,
   FormProblem,
@@ -73,11 +72,7 @@ import {
 import { useOpenPortal } from './open-portal.ts';
 import { useNow } from '../../shell/now.ts';
 
-import {
-  differentPasswords,
-  passwordProblem,
-  passwordRule,
-} from '../../lib/password-policy.ts';
+import { newPasswordError, passwordRule } from '../../lib/password-policy.ts';
 
 import {
   downloadOwnedWorkspaces,
@@ -358,7 +353,6 @@ export function LoginPage({
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [setupCode, setSetupCode] = useState('');
-  const [reveal, setReveal] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -373,19 +367,6 @@ export function LoginPage({
   const askSetupCode = setup && status.setupCodeRequired;
 
   async function submitPassword(form: HTMLFormElement): Promise<void> {
-    if (pending.current) return;
-    setFieldError('');
-    const problem = setup ? passwordProblem(password) : null;
-    if (problem !== null) {
-      setFieldError(problem);
-      focusInvalid(form);
-      return;
-    }
-    if (setup && confirmation !== password) {
-      setFieldError(differentPasswords);
-      focusInvalid(form);
-      return;
-    }
     pending.current = true;
     setBusy(true);
     const result = await (
@@ -502,8 +483,13 @@ export function LoginPage({
               if (pending.current) return;
               setError('');
               setEmailError(emailFieldError(event.currentTarget, email));
+              const passwordError = setup
+                ? newPasswordError(password, confirmation)
+                : '';
+              setFieldError(passwordError);
               if (
                 event.currentTarget.checkValidity() &&
+                passwordError === '' &&
                 normalizeEmail(email) !== null
               )
                 void submitPassword(event.currentTarget);
@@ -526,7 +512,7 @@ export function LoginPage({
                 id="login-password"
                 label="Password"
                 value={password}
-                inputType={reveal ? 'text' : 'password'}
+                inputType="password"
                 autoComplete={setup ? 'new-password' : 'current-password'}
                 hint={setup ? passwordRule : undefined}
                 required
@@ -538,7 +524,7 @@ export function LoginPage({
                   id="login-password-again"
                   label="Password again"
                   value={confirmation}
-                  inputType={reveal ? 'text' : 'password'}
+                  inputType="password"
                   autoComplete="new-password"
                   required
                   onChange={clearingDifference(setConfirmation, setFieldError)}
@@ -555,14 +541,6 @@ export function LoginPage({
                   onChange={setSetupCode}
                 />
               ) : null}
-              <Inset as="div">
-                <Checkbox
-                  id="login-reveal"
-                  label="Show the password"
-                  checked={reveal}
-                  onChange={setReveal}
-                />
-              </Inset>
             </Stack>
             <ActionGroup>
               <Button

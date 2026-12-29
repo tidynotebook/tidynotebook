@@ -23,6 +23,7 @@ type Drag = {
   header: boolean;
 };
 
+const everyText = { childList: true, characterData: true, subtree: true };
 const fields = 'input,textarea,select,[contenteditable="true"]';
 
 function typesIn(panel: HTMLElement): boolean {
@@ -239,7 +240,7 @@ export function followPhoneSheetDrag(
   panel.addEventListener('focusout', focusChanged);
   window.visualViewport?.addEventListener('resize', scrolling);
   const observer = new MutationObserver(scrolling);
-  observer.observe(panel, { childList: true, subtree: true });
+  observer.observe(panel, everyText);
   return () => {
     stopped = true;
     cancelAnimations();

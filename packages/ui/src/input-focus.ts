@@ -16,10 +16,11 @@ export function isTouchInput(): boolean {
 export function inputSettings(
   type: string | undefined,
 ): React.InputHTMLAttributes<HTMLInputElement> {
-  if (type !== 'exact') return { type: type ?? 'text' };
+  if (type !== 'exact' && type !== 'shown-password')
+    return { type: type ?? 'text' };
   return {
     type: 'text',
-    autoComplete: 'off',
+    ...(type === 'exact' ? { autoComplete: 'off' } : {}),
     autoCapitalize: 'none',
     autoCorrect: 'off',
     spellCheck: false,

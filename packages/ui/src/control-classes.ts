@@ -800,9 +800,14 @@ export function switchClassNames(checked: boolean): {
   };
 }
 
-/** Name the missing field and keep initial abbreviations intact. */
+/** The label inside a sentence. It keeps initial abbreviations intact. */
+export function labelInSentence(label: string): string {
+  return label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase());
+}
+
+/** Name the missing field. */
 export function requiredFieldMessage(label: string): string {
-  return `Enter the ${label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase())}.`;
+  return `Enter the ${labelInSentence(label)}.`;
 }
 
 /** The label, the box and the text of one field. */

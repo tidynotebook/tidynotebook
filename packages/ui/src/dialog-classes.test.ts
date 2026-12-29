@@ -66,11 +66,15 @@ await test('the title and the action row stay in view on the card fill', () => {
 });
 
 await test('the title, body and action row have one equal gap', () => {
-  assert.deepEqual(dialogPanelSpacing.split(' '), ['gap-4', 'p-6']);
+  assert.deepEqual(dialogPanelSpacing.split(' '), [
+    'gap-dialog-gap',
+    'px-6',
+    'py-dialog-edge',
+  ]);
   for (const width of panels) {
     const parts = dialogPanelClassName(width).split(' ');
-    assert.ok(parts.includes('gap-4'), width);
-    assert.ok(parts.includes('p-6'), width);
+    assert.ok(parts.includes('gap-dialog-gap'), width);
+    assert.ok(parts.includes('py-dialog-edge'), width);
   }
   // Padding on the title or the action row would make one gap larger.
   for (const parts of [

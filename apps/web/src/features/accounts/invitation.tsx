@@ -1,14 +1,13 @@
+import { useAuthValidationFocus } from './auth-validation-focus.ts';
 import { clearingDifference, clearingError } from './clearing-error.ts';
 import { joinedWorkspaceState } from '../../shell/workspace-invites.ts';
 import {
   Form,
   ActionGroup,
-  CheckboxStack,
   Stack,
   Inset,
   Button,
   buttonClassName,
-  Checkbox,
   FormProblem,
   Notice,
   ReadOnlyField,
@@ -42,11 +41,7 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { invitationTokenOf } from '../../lib/accounts.ts';
-import {
-  differentPasswords,
-  passwordProblem,
-  passwordRule,
-} from '../../lib/password-policy.ts';
+import { newPasswordError, passwordRule } from '../../lib/password-policy.ts';
 import { NoAnswer } from './no-answer.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { StartupScreen } from '../../shell/startup-screen.ts';
@@ -187,6 +182,27 @@ export function InvitationPage(): ReactNode {
   );
 }
 
+/** What the invitation gives, and the trial of a new account. */
+function AcceptIntroduction({
+  workspace,
+  trialSeconds,
+}: {
+  readonly workspace: string | undefined;
+  readonly trialSeconds: number | null;
+}): ReactNode {
+  const offer = trialOffer(trialSeconds);
+  return (
+    <>
+      <Inset as="p" className="text-secondary text-muted">
+        {workspace === undefined
+          ? 'You have an invitation to this installation. Choose a password, and your account and its own notes are ready.'
+          : `Create an account to join ${workspace}.`}
+      </Inset>
+      {offer === null ? null : <Notice message={offer} />}
+    </>
+  );
+}
+
 /** The fields that make the account of one valid invitation. */
 export function AcceptForm({
   token,
@@ -211,10 +227,10 @@ export function AcceptForm({
 }): ReactNode {
   const session = useSession();
   const navigate = useNavigate();
+  const focusInvalid = useAuthValidationFocus();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [reveal, setReveal] = useState(false);
   const [fieldError, setFieldError] = useState('');
   const [consentError, setConsentError] = useState('');
   const [error, setError] = useState('');
@@ -222,15 +238,16 @@ export function AcceptForm({
   const { documents, accepted, setAccepted, renew } =
     useRegistrationConsent(shown);
 
-  const submit = async (): Promise<void> => {
-    const passwordError =
-      passwordProblem(password) ??
-      (confirmation === password ? '' : differentPasswords);
+  const submit = async (form: HTMLFormElement): Promise<void> => {
+    const passwordError = newPasswordError(password, confirmation);
     const missing = documents !== null && !accepted ? consentMissing : '';
     setError('');
     setFieldError(passwordError);
     setConsentError(missing);
-    if (passwordError !== '' || missing !== '') return;
+    if (!form.checkValidity() || passwordError !== '' || missing !== '') {
+      focusInvalid(form);
+      return;
+    }
     setBusy(true);
     const result = await registerAccount({
       body: {
@@ -264,19 +281,16 @@ export function AcceptForm({
 
   return (
     <>
-      <Inset as="p" className="text-secondary text-muted">
-        {workspace === undefined
-          ? 'You have an invitation to this installation. Choose a password, and your account and its own notes are ready.'
-          : `Create an account to join ${workspace.name}.`}
-      </Inset>
-      {trialOffer(trialSeconds) === null ? null : (
-        <Notice message={trialOffer(trialSeconds) ?? ''} />
-      )}
+      <AcceptIntroduction
+        workspace={workspace?.name}
+        trialSeconds={trialSeconds}
+      />
       <Form
         gap={{ fine: 6, coarse: 4 }}
+        noValidate
         onSubmit={(event): void => {
           event.preventDefault();
-          void submit();
+          void submit(event.currentTarget);
         }}
       >
         <Stack gap={3}>
@@ -303,7 +317,7 @@ export function AcceptForm({
             id="invite-password"
             label="Password"
             value={password}
-            inputType={reveal ? 'text' : 'password'}
+            inputType="password"
             autoComplete="new-password"
             hint={passwordRule}
             required
@@ -314,30 +328,20 @@ export function AcceptForm({
             id="invite-password-again"
             label="Password again"
             value={confirmation}
-            inputType={reveal ? 'text' : 'password'}
+            inputType="password"
             autoComplete="new-password"
             required
             onChange={clearingDifference(setConfirmation, setFieldError)}
           />
-          <CheckboxStack>
-            <Inset as="div">
-              <Checkbox
-                id="invite-reveal"
-                label="Show the password"
-                checked={reveal}
-                onChange={setReveal}
-              />
-            </Inset>
-            {documents === null ? null : (
-              <ConsentBox
-                id="invite-consent"
-                documents={documents}
-                checked={accepted}
-                error={consentError}
-                onChange={clearingError(setAccepted, () => setConsentError(''))}
-              />
-            )}
-          </CheckboxStack>
+          {documents === null ? null : (
+            <ConsentBox
+              id="invite-consent"
+              documents={documents}
+              checked={accepted}
+              error={consentError}
+              onChange={clearingError(setAccepted, () => setConsentError(''))}
+            />
+          )}
         </Stack>
         <ActionGroup>
           <Button

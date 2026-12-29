@@ -458,6 +458,13 @@
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;
+  /* In a low window, a dialog gives its space to the content. */
+  --spacing-dialog-edge: min(1.5rem, 5dvh);
+  --spacing-dialog-gap: min(1rem, 4dvh);
+  --spacing-dialog-row: min(0.75rem, 3dvh);
+  /* About one line of large text at 400 px, and all lines at a usual height. */
+  --spacing-dialog-text: max(10dvh, 30dvh - 72px);
+  --spacing-dialog-problem: 15dvh;
   /* A long description in large text scrolls, so the form keeps its room. */
   --spacing-sheet-description: 20dvh;
   /* A size, not a distance: the tallest an inline diagram grows under touch. */
@@ -787,6 +794,11 @@
    */
   :where([data-focus-ring='hidden'] *):focus {
     outline: none;
+  }
+
+  /* Edge draws an eye of its own, which would stand beside ours. */
+  ::-ms-reveal {
+    display: none;
   }
 
   :focus {

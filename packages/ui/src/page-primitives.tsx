@@ -36,30 +36,6 @@ export function ActionGroup<T extends Tag = 'div'>({
   );
 }
 
-/**
- * Checkboxes that stand one above the other.
- *
- * Under a coarse pointer each checkbox has a 44 px target, and a 12 px gap
- * lets 2 targets overlap. The coarse gap is 24 px, so each touch reaches only
- * one checkbox. A fine pointer keeps the field gap.
- */
-export function CheckboxStack<T extends Tag = 'div'>({
-  as,
-  children,
-  className = '',
-  ...rest
-}: FrameProps<T>): ReactNode {
-  return createElement(
-    as ?? 'div',
-    {
-      ...rest,
-      ...compositionData('checkbox-stack', { gap: { fine: 3, coarse: 6 } }),
-      className: `flex flex-col gap-3 coarse:gap-6 ${className}`,
-    },
-    children,
-  );
-}
-
 export function Grid<T extends Tag = 'div'>({
   as,
   children,

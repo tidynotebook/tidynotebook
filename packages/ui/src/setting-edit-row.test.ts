@@ -94,7 +94,7 @@ await test('a desktop dialog owns one inset and keeps Cancel before its primary 
       }),
     }),
   );
-  assert.match(html, /data-ui-gap="6"/);
+  assert.match(html, /class="[^"]* gap-dialog-edge /);
   assert.match(html, /data-ui-pad="0"/);
   assert.ok(!html.includes('data-ui-pad="6"'));
   assert.ok(html.indexOf('Cancel') < html.lastIndexOf('Save'));

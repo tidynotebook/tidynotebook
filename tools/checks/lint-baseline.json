@@ -349,13 +349,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 36
+      "size": 34
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 252
+      "size": 235
     },
     {
       "rule": "complexity",
@@ -403,12 +403,6 @@
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
       "size": 226
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/invitation.tsx",
-      "match": "function `AcceptForm`",
-      "size": 162
     },
     {
       "rule": "max-lines-per-function",
