@@ -10,13 +10,12 @@ import {
   stepTagRename,
   type TagRename,
 } from '@tidynotebook/api-client';
-import { problemMessage } from '../../app/problem-message.ts';
+import { problemOf } from './tag-rename-problem.ts';
 import { isShown } from '../../app/shown-account.ts';
-import { problemCode, problemStatus } from '../../lib/problem-text.ts';
+import { problemStatus } from '../../lib/problem-text.ts';
 import {
   actionOf,
   isOpen,
-  renameProblemText,
   runSteps,
   type RenameAction,
   type StepAnswer,
@@ -54,11 +53,6 @@ const nothing: RenamesState = {
 
 /** A step takes some seconds, so an answer after this time does not come. */
 const stepMs = 30_000;
-
-/** The sentence for a request of a rename that the server did not do. */
-export const problemOf = (error: unknown, started = false): string =>
-  renameProblemText(problemCode(error), problemStatus(error), started) ??
-  problemMessage(error);
 
 /** Sends one step. `signal` ends it, and the server can still complete it. */
 export async function sendStep(

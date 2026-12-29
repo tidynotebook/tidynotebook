@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { TagRename } from '@tidynotebook/api-client';
 import { showAccount } from '../../app/shown-account.ts';
-import { createRenameRuns, problemOf, sendStep } from './tag-rename-runs.ts';
+import { webLogger } from '../../logging.ts';
+import { problemOf } from './tag-rename-problem.ts';
+import { createRenameRuns, sendStep } from './tag-rename-runs.ts';
 
 const renameId = '3b2f1c1e-5a0a-4f7e-9d5e-0f5d2f7c1a11';
 const workspaceId = '7f1a5f6e-1d5b-4c53-8d0b-1a5b0f1f2a10';
@@ -111,6 +113,20 @@ void test('the message of a lost connection does not speak of work on this devic
     problemOf({ code: 'route_not_found', status: 404 }),
     'The server cannot do this yet. Try again later.',
   );
+});
+
+void test('each refusal of a rename has its own sentence', (t) => {
+  t.mock.method(webLogger, 'emit', () => {});
+  for (const code of [
+    'tag_rename_open',
+    'tag_rename_limit',
+    'tag_rename_newer',
+    'tags_unread',
+  ])
+    assert.notEqual(
+      problemOf({ code, status: 409 }),
+      problemOf({ code: 'a_new_reason', status: 409 }),
+    );
 });
 
 void test('a rename whose last step changed notes and then failed has stopped', async (t) => {

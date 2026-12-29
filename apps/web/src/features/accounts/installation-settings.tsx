@@ -241,10 +241,7 @@ function MailSettingsForm({
         },
       });
       if (result.error !== undefined)
-        return {
-          tone: 'problem',
-          message: changeProblem(result.error),
-        };
+        return { tone: 'problem', message: changeProblem(result.error) };
       // The server has the password now, and an empty field keeps it there.
       setForm((current) => ({ ...current, password: '' }));
       onSaved();
@@ -260,10 +257,7 @@ function MailSettingsForm({
     run('remove', async () => {
       const result = await removeMailSettings();
       if (result.error !== undefined)
-        return {
-          tone: 'problem',
-          message: changeProblem(result.error),
-        };
+        return { tone: 'problem', message: changeProblem(result.error) };
       onSaved();
       return {
         tone: 'success',
