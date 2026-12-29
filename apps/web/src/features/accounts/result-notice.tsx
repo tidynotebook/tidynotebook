@@ -1,19 +1,19 @@
-import { Notice } from '@tidynotebook/ui';
+import { Toast } from '@tidynotebook/ui';
 import type { ReactNode } from 'react';
 
-type Result = {
-  readonly tone: 'success' | 'problem';
-  readonly message: string;
-};
-
 /**
- * The result of an action on a long list. It stays at the top of the visible
- * part, so the person reads it and does not lose the place in the list.
+ * The result of an action on a long list. It stands over the page, so the
+ * person reads it from each place in the list and no row moves.
  */
-export function ListResult({ tone, message }: Result): ReactNode {
+export function ListResult({
+  message,
+  onDismiss,
+}: {
+  /** An empty text shows nothing. */
+  readonly message: string;
+  readonly onDismiss: () => void;
+}): ReactNode {
   return message === '' ? null : (
-    <div className="sticky top-0 z-10">
-      <Notice tone={tone} message={message} />
-    </div>
+    <Toast message={message} onDismiss={onDismiss} />
   );
 }

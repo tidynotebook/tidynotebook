@@ -331,6 +331,11 @@ function AccountsPage({
     );
   };
 
+  const clearResult = (): void => {
+    setNotice('');
+    setFailure('');
+  };
+
   const ask = (next: OpenDialog): void => {
     setFailure('');
     setDialog(next);
@@ -353,6 +358,7 @@ function AccountsPage({
         ) ?? detail)
       : detail;
   const closeDialog = (): void => {
+    setFailure('');
     setDialog({ kind: 'none' });
   };
   return (
@@ -361,8 +367,10 @@ function AccountsPage({
       fill={page === 'mail'}
       className={page === 'mail' ? 'overflow-hidden' : undefined}
     >
-      <ListResult tone="success" message={notice} />
-      <ListResult tone="problem" message={failure} />
+      <ListResult
+        message={notice || (dialog.kind === 'none' ? failure : '')}
+        onDismiss={clearResult}
+      />
       {state.kind === 'loading' ? (
         <LoadingState
           shape="list"

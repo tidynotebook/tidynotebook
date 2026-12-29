@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  badAddressText,
   invitations,
   inviteTitle,
   retainInviteSeatQuote,
@@ -38,5 +39,20 @@ await test('the title of the invite dialog says what was sent', () => {
   assert.equal(
     inviteTitle('Bike club', [made, member]),
     '1 invitation created',
+  );
+});
+
+await test('all bad addresses of an invitation are in one short line', () => {
+  assert.equal(badAddressText([]), '');
+  assert.equal(
+    badAddressText(['ada@']),
+    '“ada@” is not a valid email address.',
+  );
+  assert.equal(
+    badAddressText(['ada@', 'grace', 'linus']),
+    '“ada@” and 2 more are not valid addresses.',
+  );
+  assert.ok(
+    badAddressText(['a'.repeat(300), ...Array(18).fill('b')]).length < 72,
   );
 });

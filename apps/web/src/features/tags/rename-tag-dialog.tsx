@@ -188,7 +188,7 @@ export function RenameTagDialog({
           submit();
         }}
       >
-        <DialogBody>
+        <DialogBody className="h-tag-preview">
           <Stack gap={4}>
             <TextField
               id="rename-tag-name"
@@ -204,7 +204,11 @@ export function RenameTagDialog({
                 renameId.current = crypto.randomUUID();
               }}
             />
-            {to === null ? null : preview.sum === null ? (
+            {to === null ? (
+              <p className="m-0 text-secondary text-muted">
+                The changes show here.
+              </p>
+            ) : preview.sum === null ? (
               online && preview.failure === '' ? (
                 <LoadingState shape="list" rows={2} label="Loading preview" />
               ) : null

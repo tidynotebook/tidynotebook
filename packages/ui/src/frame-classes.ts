@@ -29,8 +29,10 @@ export const syncStatusClassNames = {
  * The space of a control that the script of another company draws later, so its
  * arrival moves nothing.
  */
-export const googleButtonSpaceClassName =
-  'flex min-h-google-button w-full flex-col justify-center';
+export function googleButtonSpaceClassName(drawn: boolean): string {
+  // The script draws a taller button first, so its space also has a limit.
+  return `flex w-full flex-col ${drawn ? 'h-google-button' : 'min-h-google-button justify-center'}`;
+}
 /** The check stands on a line of text, whose room below it stays outside. */
 export const botCheckSpaceClassName = 'h-bot-check w-full';
 

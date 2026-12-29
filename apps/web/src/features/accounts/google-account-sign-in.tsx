@@ -135,7 +135,7 @@ export function GoogleAccountSignIn({
     <Stack gap={3}>
       <div
         ref={frame}
-        className={expected ? googleButtonSpaceClassName : 'w-full'}
+        className={expected ? googleButtonSpaceClassName(drawn) : 'w-full'}
       >
         {usable ? (
           <div
