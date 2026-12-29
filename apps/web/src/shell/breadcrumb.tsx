@@ -35,7 +35,10 @@ export function Breadcrumb({
 }): ReactNode {
   const { leafFilled } = useHeaderSlot();
   return (
-    <nav className="min-w-0 flex-1" aria-label="Where you are">
+    <nav
+      className="min-w-0 flex-1 max-md:min-w-touch-target"
+      aria-label="Where you are"
+    >
       <Inline
         gap={1}
         pad={0}

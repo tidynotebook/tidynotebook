@@ -109,8 +109,8 @@ export function FrameHeader({
           folders.select(folder);
         }}
       />
+      <FreshnessBadge markOnPhone={frame.page === 'note'} />
       <HeaderSlot className="shrink-0 empty:hidden" />
-      <FreshnessBadge dotOnPhone={frame.page === 'note'} />
       {/* Only some pages have a side panel. Its button stands before the ones
           of every page, so those keep their place. */}
       {side.available && (

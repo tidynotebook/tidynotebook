@@ -911,6 +911,8 @@
   --spacing-frame-side: min(var(--frame-side-width), 100vw);
   /* The default measure: a wider line never moves the side region. */
   --spacing-frame-measure: 40rem;
+  /* The longest words of the sync status. */
+  --spacing-frame-status: min(10rem, 20vw);
   --grid-template-columns-frame-side: minmax(0, 1fr) var(--frame-side-width);
   --grid-template-columns-frame-both: var(--frame-sidebar-width) minmax(0, 1fr)
     var(--frame-side-width);

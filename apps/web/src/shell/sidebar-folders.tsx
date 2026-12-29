@@ -28,10 +28,6 @@ const NoteTree = lazy(async () => ({
   default: (await import('./tree.tsx')).NoteTree,
 }));
 
-const SidebarFavourites = lazy(async () => ({
-  default: (await import('./sidebar-favourites.tsx')).SidebarFavourites,
-}));
-
 /**
  * The root of the tree.
  *
@@ -143,25 +139,38 @@ function AllNotesRow({
   );
 }
 
-/** The folders and the notes of the workspace, below the row of all notes. */
-export function SidebarFolders({
-  frame,
-  tree,
-}: {
+type SidebarFoldersProps = {
   readonly frame: ShellFrameModel;
   readonly tree: SidebarTree;
-}): ReactNode {
+};
+
+/**
+ * The folders and the notes of the workspace, below the row of all notes. With
+ * this boundary, late code in the tree cannot hide the page around it.
+ */
+export function SidebarFolders(props: SidebarFoldersProps): ReactNode {
+  return (
+    <Suspense>
+      <FolderRows {...props} />
+    </Suspense>
+  );
+}
+
+function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
   const { workspaceId, fileId, files } = frame;
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;
-  const hasFavourites = useFavourites().list.length > 0;
+  const favourites = useFavourites();
+  if (favourites.reading === true) return null;
+  // The favourites take the names of their rows from the files. With no list
+  // of the server, the names come from the notes of this device.
+  const hasNames = files.shown && (files.complete || !files.listUnavailable);
+  if (favourites.waits === true && !hasNames) return null;
   return (
     <>
       <Stack gap={3}>
-        {hasFavourites && (
-          <Suspense fallback={null}>
-            <SidebarFavourites frame={frame} drag={drag} />
-          </Suspense>
+        {favourites.list.length > 0 && favourites.List !== undefined && (
+          <favourites.List frame={frame} drag={drag} />
         )}
         <Stack
           as="section"

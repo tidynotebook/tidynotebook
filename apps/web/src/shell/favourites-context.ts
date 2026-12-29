@@ -1,5 +1,7 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ComponentType } from 'react';
 import type { Favorite, FavoriteChange } from '@tidynotebook/core';
+import type { TreeDrag } from './tree-drag.ts';
+import type { ShellFrameModel } from './use-shell-frame.ts';
 
 export type FavouritesValue = {
   /** Every favourite in the order of the person, also one with no row now. */
@@ -13,6 +15,17 @@ export type FavouritesValue = {
   readonly followFolder: (from: string, to: string) => void;
   /** Why the last addition did not happen, or `null`. */
   readonly problem: string | null;
+  /** This device keeps favourites, and the sidebar still waits for them. */
+  readonly reading?: boolean;
+  /** This device keeps favourites, and the time to wait for them runs. */
+  readonly waits?: boolean;
+  /** The list in the sidebar. Its code loads with the first favourite. */
+  readonly List?:
+    | ComponentType<{
+        readonly frame: ShellFrameModel;
+        readonly drag: TreeDrag;
+      }>
+    | undefined;
 };
 
 /** The favourites before this device read them. */
@@ -24,6 +37,14 @@ export const noFavouritesYet: FavouritesValue = {
   followFolder: () => {},
   problem: null,
 };
+
+export const readingFavourites: FavouritesValue = {
+  ...noFavouritesYet,
+  reading: true,
+};
+
+/** How long the sidebar waits for the favourites that this device keeps. */
+export const favouritesWaitMs = 400;
 
 export const FavouritesContext = createContext(noFavouritesYet);
 
