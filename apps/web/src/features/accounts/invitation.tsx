@@ -1,3 +1,4 @@
+import { clearingError } from './clearing-error.ts';
 import { joinedWorkspaceState } from '../../shell/workspace-invites.ts';
 import {
   Form,
@@ -273,7 +274,6 @@ export function AcceptForm({
       )}
       <Form
         gap={{ fine: 6, coarse: 4 }}
-        onChange={() => setFieldError('')}
         onSubmit={(event): void => {
           event.preventDefault();
           void submit();
@@ -308,7 +308,7 @@ export function AcceptForm({
             hint={passwordRule}
             required
             error={fieldError}
-            onChange={setPassword}
+            onChange={clearingError(setPassword, () => setFieldError(''))}
           />
           <TextField
             id="invite-password-again"
@@ -317,7 +317,7 @@ export function AcceptForm({
             inputType={reveal ? 'text' : 'password'}
             autoComplete="new-password"
             required
-            onChange={setConfirmation}
+            onChange={clearingError(setConfirmation, () => setFieldError(''))}
           />
           <CheckboxStack>
             <Inset as="div">
@@ -334,7 +334,7 @@ export function AcceptForm({
                 documents={documents}
                 checked={accepted}
                 error={consentError}
-                onChange={setAccepted}
+                onChange={clearingError(setAccepted, () => setConsentError(''))}
               />
             )}
           </CheckboxStack>

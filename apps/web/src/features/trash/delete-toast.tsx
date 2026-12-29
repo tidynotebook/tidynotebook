@@ -148,7 +148,6 @@ export function DeleteToast({
       <Button
         variant="secondary"
         size="compact"
-        aria-disabled={busy}
         label={restoreLabel}
         onClick={restore}
         busyText={busy && 'Restoring'}

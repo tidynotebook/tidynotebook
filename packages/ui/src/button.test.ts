@@ -10,17 +10,19 @@ const markup = (props: ComponentProps<typeof Button>): string =>
 
 await test('a busy button is off, keeps its words and names its work', () => {
   const html = markup({ busyText: 'Saving' });
-  assert.match(html, / disabled=""/);
+  assert.match(html, / aria-disabled="true"/);
   assert.match(html, / data-busy=""/);
   assert.match(html, / aria-label="Saving"/);
   assert.match(html, />Save</);
   assert.doesNotMatch(html, />Saving</);
 });
 
-await test('a busy button with aria-disabled keeps the focus', () => {
-  const html = markup({ busyText: 'Saving', 'aria-disabled': true });
-  assert.doesNotMatch(html, / disabled=""/);
-  assert.match(html, / data-busy=""/);
+await test('a busy button can keep the focus, also when its form turns it off', () => {
+  for (const disabled of [false, true])
+    assert.doesNotMatch(
+      markup({ busyText: 'Saving', disabled }),
+      / disabled=""/,
+    );
 });
 
 await test('a busy button has the dim colours, also while it keeps the focus', () => {

@@ -11,6 +11,7 @@ import {
   mailDescription,
   mailFacts,
   mailFormChanged,
+  mailErrorsAfter,
   mailFormErrors,
   mailFailureReasonOf,
   mailFailureText,
@@ -240,6 +241,20 @@ await test('the mail form names each wrong field with the rules of the server', 
     'host',
     'port',
     'password',
+    'sender',
+  ]);
+});
+
+await test('an error of the mail form goes away when its value changes', () => {
+  const errors = { host: 'a', port: 'b', password: 'c', sender: 'd' };
+  assert.deepEqual(Object.keys(mailErrorsAfter(errors, { host: 'x' })), [
+    'port',
+    'password',
+    'sender',
+  ]);
+  assert.deepEqual(Object.keys(mailErrorsAfter(errors, { username: '' })), [
+    'host',
+    'port',
     'sender',
   ]);
 });

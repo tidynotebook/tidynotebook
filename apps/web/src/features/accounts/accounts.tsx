@@ -56,6 +56,7 @@ import { returnOf } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { StartupScreen } from '../../shell/startup-screen.ts';
 import { NoAnswer } from './no-answer.tsx';
+import { clearingError } from './clearing-error.ts';
 import { useSetupStatus } from './use-setup-status.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
@@ -359,6 +360,10 @@ export function LoginPage({
   const [busy, setBusy] = useState(false);
   const { status, readAgain } = useSetupStatus();
   const pending = useRef(false);
+  const clearErrors = (): void => {
+    setEmailError('');
+    setFieldError('');
+  };
 
   const setup = status.kind === 'ready' && !status.initialized;
   const askSetupCode = setup && status.setupCodeRequired;
@@ -488,10 +493,6 @@ export function LoginPage({
             noValidate
             aria-label={title}
             aria-describedby={error === '' ? undefined : 'login-form-error'}
-            onChange={() => {
-              setEmailError('');
-              setFieldError('');
-            }}
             onSubmit={(event): void => {
               event.preventDefault();
               if (pending.current) return;
@@ -515,7 +516,7 @@ export function LoginPage({
                 autoComplete={setup ? 'email' : 'username'}
                 required
                 autoFocus
-                onChange={setEmail}
+                onChange={clearingError(setEmail, clearErrors)}
               />
               <TextField
                 id="login-password"
@@ -526,7 +527,7 @@ export function LoginPage({
                 hint={setup ? passwordRule : undefined}
                 required
                 error={fieldError}
-                onChange={setPassword}
+                onChange={clearingError(setPassword, clearErrors)}
               />
               {setup ? (
                 <TextField
@@ -536,7 +537,7 @@ export function LoginPage({
                   inputType={reveal ? 'text' : 'password'}
                   autoComplete="new-password"
                   required
-                  onChange={setConfirmation}
+                  onChange={clearingError(setConfirmation, clearErrors)}
                 />
               ) : null}
               {askSetupCode ? (
@@ -562,7 +563,6 @@ export function LoginPage({
             <ActionGroup>
               <Button
                 type="submit"
-                aria-disabled={busy}
                 busyText={busy && (setup ? 'Creating account' : 'Signing in')}
                 className="w-full"
               >

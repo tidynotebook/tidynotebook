@@ -146,6 +146,21 @@ export function mailFormErrors(
   };
 }
 
+/** The errors that stay after a person changes some values of the form. */
+export function mailErrorsAfter(
+  errors: MailFormErrors,
+  change: Partial<MailForm>,
+): MailFormErrors {
+  return Object.fromEntries(
+    Object.entries(errors).filter(
+      ([field]) =>
+        !(field in change) &&
+        // The password is necessary only with a user name.
+        !(field === 'password' && 'username' in change),
+    ),
+  );
+}
+
 /** What is wrong with the address of a legal document, or nothing. */
 export function legalAddressError(url: string): string | undefined {
   return documentAddress(url) === null

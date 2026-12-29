@@ -11,7 +11,8 @@ Object.assign(globalThis, {
 });
 
 /** A panel of 200 px at 100 px from the top, with a problem of 60 px. */
-function dialog(windowHeight: number, canGrow = true) {
+function dialog(height: number, canGrow = true) {
+  let windowHeight = height;
   const [root, panel, footer, buttons, problem] = Array.from(
     { length: 5 },
     () => document.createElement('div'),
@@ -28,7 +29,11 @@ function dialog(windowHeight: number, canGrow = true) {
   box(root, () => ({ bottom: windowHeight }));
   box(panel, () => ({ bottom: 300 + (canGrow ? added() : 0) }));
   box(buttons, () => ({ top: 260 - (canGrow ? 0 : added()) }));
-  return { problem, panel };
+  const resize = (next: number) => {
+    windowHeight = next;
+    page.dispatchEvent(new page.Event('resize'));
+  };
+  return { problem, panel, resize };
 }
 
 await test('a problem with room below the buttons stays there', () => {
@@ -51,6 +56,22 @@ for (const [name, height, canGrow] of [
     assert.equal(problem.style.order, '');
     assert.equal(panel.style.maxHeight, '');
   });
+
+await test('a new size of the window places the problem again', () => {
+  const { problem, panel, resize } = dialog(340);
+  const release = placeProblem(problem);
+  resize(341);
+  assert.equal(problem.style.order, '-1');
+  assert.equal(panel.style.maxHeight, '200px');
+  resize(400);
+  assert.equal(problem.style.order, '');
+  assert.equal(panel.style.maxHeight, '');
+  resize(340);
+  assert.equal(problem.style.order, '-1');
+  release();
+  resize(339);
+  assert.equal(problem.style.order, '');
+});
 
 await test('a problem outside a dialog keeps its place', () => {
   const alone = document.createElement('div');

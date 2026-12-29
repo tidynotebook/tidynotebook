@@ -30,19 +30,14 @@ export function FormProblem({
     const box = place.current;
     if (!box || message === '') return;
     box.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    // The button that is off while a request runs drops the focus.
+    // A button that turns off with the result, such as Save, drops the focus.
+    // Another button would act on the next press, so the message takes it.
     if (document.activeElement === document.body)
-      Array.from(
-        (box.closest('form') ?? box.parentElement)?.querySelectorAll(
-          'button',
-        ) ?? [],
-      )
-        .findLast((button) => !button.disabled)
-        ?.focus({ preventScroll: true });
+      box.focus({ preventScroll: true });
   }, [message]);
   if (message === '') return null;
   return (
-    <div ref={place} id={id}>
+    <div ref={place} id={id} tabIndex={-1}>
       <Notice tone={tone} message={message}>
         {children}
       </Notice>

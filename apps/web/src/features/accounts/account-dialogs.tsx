@@ -48,7 +48,7 @@ export function AccountQuestion({
         <Button
           variant={permanent ? 'danger' : 'primary'}
           tone={permanent ? undefined : 'danger'}
-          disabled={busy}
+          busyText={busy && 'Saving'}
           onClick={onAnswer}
         >
           {answer}
@@ -124,7 +124,8 @@ export function RoleDialog({
           </Button>
           <Button
             type="submit"
-            disabled={busy || role === account.installationRole}
+            disabled={role === account.installationRole}
+            busyText={busy && 'Saving'}
           >
             Save
           </Button>

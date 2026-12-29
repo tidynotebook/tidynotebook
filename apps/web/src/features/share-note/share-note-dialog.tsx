@@ -152,8 +152,8 @@ export function ShareNoteDialog({
       <DialogFooter problem={<FormProblem message={problem} />}>
         <Button
           onClick={share}
-          disabled={isEmpty || isPreparing || isSharing}
-          busyText={isPreparing && 'Preparing'}
+          disabled={isEmpty}
+          busyText={isPreparing ? 'Preparing' : isSharing && 'Sharing'}
         >
           Share
         </Button>
