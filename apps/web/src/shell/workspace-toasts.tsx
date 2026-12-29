@@ -23,6 +23,7 @@ import {
   lostWords,
   type LostWords,
 } from '../lib/note-typing.ts';
+import { lostSettings, onLostSettings } from '../lib/lost-setting.ts';
 import { hasReturnedWork } from '../lib/returned-notes.ts';
 import {
   onSecondDayNotes,
@@ -35,13 +36,14 @@ type ToastsProps = {
   readonly workspaceId: string;
   readonly lost: LostWords | null;
   readonly tasks: readonly UnsavedTask[];
+  readonly setting: string;
   readonly dayNotes: string;
   readonly dismissRoleChange: (() => void) | undefined;
   readonly returned: ReturnType<typeof useReturnedNotes>;
 };
 
 /** The words of a person must show when the code of the messages is missing. */
-function PlainWords({ lost, tasks }: ToastsProps): ReactNode {
+function PlainWords({ lost, tasks, setting }: ToastsProps): ReactNode {
   return (
     <>
       {lost === null ? null : (
@@ -50,6 +52,7 @@ function PlainWords({ lost, tasks }: ToastsProps): ReactNode {
       {tasks.length === 0 ? null : (
         <p role="alert">{`Not saved: ${wordsOfTasks(tasks)}`}</p>
       )}
+      {setting === '' ? null : <p role="alert">{`Not saved: ${setting}`}</p>}
     </>
   );
 }
@@ -86,6 +89,9 @@ export function WorkspaceToasts({
   const tasks = unsaved.filter(
     (task) => task.accountId === accountId && task.workspaceId === workspaceId,
   );
+  const setting = useSyncExternalStore(onLostSettings, () =>
+    lostSettings(accountId),
+  );
   const dayNotes = useSyncExternalStore(onSecondDayNotes, () =>
     storedSecondDayNotes(accountId ?? '', workspaceId),
   );
@@ -96,6 +102,7 @@ export function WorkspaceToasts({
     recoveryNotice == null &&
     !hasReturnedWork(returned.work) &&
     lost === null &&
+    setting === '' &&
     dayNotes === ''
   )
     return null;
@@ -105,6 +112,7 @@ export function WorkspaceToasts({
         workspaceId={workspaceId}
         lost={lost}
         tasks={tasks}
+        setting={setting}
         dayNotes={dayNotes}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
         returned={returned}

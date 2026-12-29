@@ -1,6 +1,7 @@
 import type { MemberSettingsState } from '../../lib/member-settings.ts';
 import type { DailyNoteSettings, CalendarDate } from '@tidynotebook/core';
 import { createContext, useContext } from 'react';
+import type { SaveMemberSettings } from '../../shell/member-settings.ts';
 
 /** Where the settings of the member stand. */
 export type DailyNoteSettingsState = MemberSettingsState<DailyNoteSettings>;
@@ -14,10 +15,7 @@ export type DailyNoteListener = (
 /** What the frame and the Daily notes page read. */
 export type DailyNotesValue = {
   readonly settings: DailyNoteSettingsState;
-  /** Stores new settings. The visible choice moves at once. */
-  readonly save: (next: DailyNoteSettings) => void;
-  /** Why the last change of a setting did not reach the server. */
-  readonly saveProblem: string | null;
+  readonly save: SaveMemberSettings<DailyNoteSettings>;
   /**
    * Opens the note of a date, and makes it first when there is none.
    * `opening` hears which note it is and its path, before the note opens. The
@@ -37,8 +35,7 @@ export type DailyNotesValue = {
 
 export const DailyNotesContext = createContext<DailyNotesValue>({
   settings: { status: 'loading' },
-  save: () => {},
-  saveProblem: null,
+  save: () => Promise.resolve(null),
   open: () => Promise.resolve(false),
   cancel: () => {},
   waiting: true,

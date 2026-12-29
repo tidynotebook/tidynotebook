@@ -333,7 +333,7 @@ export const controls: readonly Story[] = [
   },
   {
     name: 'Forms',
-    shows: ['Form', 'SettingEditRow'],
+    shows: ['Form', 'SettingTextRow'],
     states: {
       'Required field': () => (
         <Held initial="">
@@ -353,28 +353,35 @@ export const controls: readonly Story[] = [
           )}
         </Held>
       ),
-      'Edit in a row': () => (
-        <Stack gap={4}>
-          {[false, true].map((busy) => (
-            <Held key={String(busy)} initial="Plans">
-              {(value, set) => (
-                <ui.SettingEditRow
-                  label="Save the name"
-                  busy={busy}
-                  onSubmit={(event) => event.preventDefault()}
-                  onCancel={nothing}
-                >
-                  <TextField
-                    id={`gallery-edit-${String(busy)}`}
-                    label="Name"
-                    hideLabel
-                    value={value}
-                    onChange={set}
-                  />
-                </ui.SettingEditRow>
-              )}
-            </Held>
-          ))}
+      'A text of Settings': () => (
+        <Stack gap={0} pad={0}>
+          <Held initial="Plans">
+            {(value, set) => (
+              <ui.SettingTextRow
+                id="gallery-setting-text"
+                label="Name"
+                value={value}
+                problemOf={(text) => (text === '' ? 'Enter a name.' : '')}
+                onLost={() => {}}
+                onSave={(text) => {
+                  set(text);
+                  return Promise.resolve('');
+                }}
+              />
+            )}
+          </Held>
+          <ui.SettingTextRow
+            id="gallery-setting-failure"
+            label="Name format"
+            help="Use YYYY, MM and DD for the date."
+            value="YYYY-MM-DD"
+            hintOf={(text) => `Today: ${text}`}
+            problemOf={() => ''}
+            onLost={() => {}}
+            onSave={() =>
+              Promise.resolve('The server could not be reached. Try again.')
+            }
+          />
         </Stack>
       ),
     },

@@ -19,7 +19,7 @@ export const layoutProblemSentences: Readonly<
   no_year: 'Add a year to the format, for example YYYY.',
   no_month: 'Add a month to the format, for example MM.',
   no_day: 'Add a day to the format, for example DD.',
-  path: 'That format makes a name that cannot be stored. Remove the empty folder or the space at the end.',
+  path: 'This format makes a name that cannot be stored.',
 };
 
 /**

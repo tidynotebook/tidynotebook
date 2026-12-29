@@ -3,9 +3,11 @@
  *
  * The server is the source of a member setting, and this device keeps the
  * last answer in browser settings, so a start with no connection still knows
- * it. A change shows at once, goes to the server one after another in the
- * order the person made them, and falls back to the last confirmed answer
- * with one sentence when the server refuses it. A read that found nothing
+ * it. A change shows at once and goes to the server one after another in the
+ * order the person made them. Each change is a function of the settings, which
+ * runs on the last confirmed answer when its request starts. So a change that
+ * the server refuses takes back itself alone, and no later request carries it.
+ * A read that found nothing
  * runs again when the connection or the tab comes back, so the sentence that
  * asks the person to connect and try again keeps its word. The daily note
  * settings and the template settings each give one `MemberSettingsSource`,
@@ -22,14 +24,38 @@ import {
   type MemberSettingsState,
 } from '../lib/member-settings.ts';
 
+/** Gives the settings with one change in them, and nothing else of its page. */
+type Change<T> = (now: T) => T;
+
+export type SaveMemberSettings<T> = (
+  change: Change<T>,
+) => Promise<string | null>;
+
+/** The settings of one account in one workspace, from one read. */
+type Held<T> = {
+  /** The last settings that the server confirmed. */
+  confirmed: T | null;
+  /** The changes with no answer yet, in the order of the person. */
+  readonly waiting: Change<T>[];
+  /** A read that is slower than a change must not bring old settings back. */
+  changed: boolean;
+};
+
+const nothingHeld = <T>(confirmed: T | null): Held<T> => ({
+  confirmed,
+  waiting: [],
+  changed: false,
+});
+
 /** What a provider of a member setting reads from this hook. */
 export type MemberSettings<T> = {
   readonly settings: MemberSettingsState<T>;
   readonly retry?: () => void;
-  /** Stores new settings. The visible choice moves at once. */
-  readonly save: (next: T) => void;
-  /** Why the last change of a setting did not reach the server. */
-  readonly saveProblem: string | null;
+  /**
+   * Stores one change. The visible choice moves at once. The answer is the
+   * problem of this change, or null.
+   */
+  readonly save: SaveMemberSettings<T>;
 };
 
 /**
@@ -46,17 +72,10 @@ export function useMemberSettings<T>(
   const [settings, setSettings] = useState<MemberSettingsState<T>>({
     status: 'loading',
   });
-  const [saveProblem, setSaveProblem] = useState<string | null>(null);
-  // The last settings that the server confirmed, which a refused change
-  // falls back to, and the chain that sends one change after another.
-  const confirmed = useRef<T | null>(null);
+  // A new account, workspace or attempt has settings of its own, so a late
+  // answer never reaches the ones that follow.
+  const held = useRef<Held<T>>(nothingHeld<T>(null));
   const queue = useRef<Promise<void>>(Promise.resolve());
-  // `scope` names the account and the workspace that a read is for, and an
-  // answer of another scope is dropped. `change` counts the changes of the
-  // person: a slow read never overwrites a change that came after it, and
-  // the answer of a change shows only when no later change follows it.
-  const scope = useRef(0);
-  const change = useRef(0);
   const [attempt, setAttempt] = useState(0);
   const unavailable = settings.status === 'unavailable';
 
@@ -79,25 +98,22 @@ export function useMemberSettings<T>(
   }, [unavailable]);
 
   useEffect(() => {
-    scope.current += 1;
     if (accountId === null) {
+      held.current = nothingHeld<T>(null);
       setSettings({ status: 'loading' });
       return;
     }
-    const current = scope.current;
-    const changes = change.current;
-    /** Whether the answer of this read is still the one to show. */
-    const fresh = (): boolean =>
-      current === scope.current && changes === change.current;
     const key = memberSettingsKey(source.name, accountId, workspaceId);
     const cached = source.decode(readKeptSetting(key));
-    confirmed.current = cached;
+    const own = nothingHeld(cached);
+    held.current = own;
+    /** Whether the answer of this read is still the one to show. */
+    const fresh = (): boolean => held.current === own && !own.changed;
     setSettings(
       cached === null
         ? { status: 'loading' }
         : { status: 'ready', settings: cached },
     );
-    setSaveProblem(null);
     void source
       .read(workspaceId)
       .then((answer) => {
@@ -106,7 +122,7 @@ export function useMemberSettings<T>(
           if (cached === null) setSettings({ status: 'unavailable' });
           return;
         }
-        confirmed.current = answer.settings;
+        own.confirmed = answer.settings;
         writeRecord(accountId, key, source.encode(answer.settings));
         setSettings({ status: 'ready', settings: answer.settings });
       })
@@ -116,52 +132,46 @@ export function useMemberSettings<T>(
       });
   }, [source, accountId, workspaceId, attempt]);
 
-  const save = useCallback(
-    (next: T): void => {
-      if (accountId === null) return;
-      change.current += 1;
-      const current = scope.current;
-      const changes = change.current;
-      /** Whether this change is the newest of its scope. */
-      const newest = (): boolean =>
-        current === scope.current && changes === change.current;
-      const key = memberSettingsKey(source.name, accountId, workspaceId);
-      /** States why, and shows the choice the server last confirmed. */
-      const refuse = (problem: string): void => {
-        setSaveProblem(problem);
-        const fallback = confirmed.current;
-        setSettings(
-          fallback === null
-            ? { status: 'unavailable' }
-            : { status: 'ready', settings: fallback },
+  const save = useCallback<SaveMemberSettings<T>>(
+    (change) => {
+      const own = held.current;
+      if (accountId === null || own.confirmed === null)
+        return Promise.resolve(memberSettingsUnsent);
+      const first = own.confirmed;
+      const show = (): void => {
+        if (held.current !== own) return;
+        const settings = own.waiting.reduce<T>(
+          (now, next) => next(now),
+          own.confirmed ?? first,
         );
+        setSettings({ status: 'ready', settings });
       };
-      setSettings({ status: 'ready', settings: next });
-      setSaveProblem(null);
+      own.changed = true;
+      own.waiting.push(change);
+      show();
       // One change at a time, in the order the person made them, so the
       // server ends on the last choice and never on an earlier one.
-      queue.current = queue.current.then(async () => {
+      const sent = queue.current.then(async () => {
+        const next = change(own.confirmed ?? first);
         const answer = await source.write(workspaceId, next);
-        if (answer.kind === 'refused') {
-          if (newest()) refuse(refusalSentence(source, answer));
-          return;
-        }
+        if (answer.kind === 'refused') return refusalSentence(source, answer);
         // The copy of this device is the copy of the scope of the change.
+        const key = memberSettingsKey(source.name, accountId, workspaceId);
         writeRecord(accountId, key, source.encode(answer.settings));
-        if (current !== scope.current) return;
-        confirmed.current = answer.settings;
-        // The newest change shows what the server stored. An earlier one
-        // leaves the screen to the change that follows it.
-        if (newest()) {
-          setSettings({ status: 'ready', settings: answer.settings });
-          setSaveProblem(null);
-        }
+        own.confirmed = answer.settings;
+        return null;
       });
       // A change that throws must not stop every later change, so the chain
       // never stays in a rejected state, and the person reads why.
-      queue.current = queue.current.catch(() => {
-        if (newest()) refuse(memberSettingsUnsent);
-      });
+      const answer = sent
+        .catch(() => memberSettingsUnsent)
+        .then((problem) => {
+          own.waiting.splice(own.waiting.indexOf(change), 1);
+          show();
+          return problem;
+        });
+      queue.current = answer.then(() => {});
+      return answer;
     },
     [source, accountId, workspaceId],
   );
@@ -169,7 +179,6 @@ export function useMemberSettings<T>(
   return {
     settings,
     save,
-    saveProblem,
     retry: () => setAttempt((value) => value + 1),
   };
 }

@@ -473,7 +473,7 @@ export { Form } from './form.tsx';
 export { FieldNote } from './field-note.tsx';
 export { FormProblem } from './form-problem.tsx';
 export { useValidationFocus } from './validation-focus.ts';
-export { SettingEditRow } from './setting-edit-row.tsx';
+export { SettingTextRow } from './setting-text-row.tsx';
 
 export { deferredDialog } from './deferred-dialog.tsx';
 export { DialogLoading } from './dialog-loading.tsx';
