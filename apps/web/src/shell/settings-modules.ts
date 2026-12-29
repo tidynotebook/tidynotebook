@@ -5,7 +5,14 @@ export function loadLegacySettings() {
 
 export const loadSettingsLoading = () => import('./settings-loading.tsx');
 
-export const preloadSettings = () => {
+type Settings = typeof import('../features/accounts/account-settings.tsx');
+let settings: Settings | undefined;
+
+/** The code of Settings, when it is there already. */
+export const loadedSettings = () => settings?.SettingsModal;
+
+export const preloadSettings = async (): Promise<Settings> => {
   void loadSettingsLoading().catch(() => {});
-  return import('../features/accounts/account-settings.tsx');
+  settings = await import('../features/accounts/account-settings.tsx');
+  return settings;
 };

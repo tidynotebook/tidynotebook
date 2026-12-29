@@ -31,6 +31,22 @@ function typesIn(panel: HTMLElement): boolean {
   return active?.matches(fields) === true && panel.contains(active);
 }
 
+/** Where a sheet starts to move, and the opacity of its scrim there. */
+type SheetStart = { readonly y: number; readonly shade: number };
+
+function shadeAt(y: number, panel: HTMLElement): number {
+  return Math.max(0, 1 - Math.max(0, y) / panel.offsetHeight);
+}
+
+function startOf(
+  panel: HTMLElement,
+  before: { readonly top: number; readonly shade: number } | undefined,
+): SheetStart {
+  if (before === undefined) return { y: panel.offsetHeight, shade: 0 };
+  const { top } = panel.getBoundingClientRect();
+  return { y: Math.max(0, before.top - top), shade: before.shade };
+}
+
 /** How far a finger moves to bring the sheet to the place where it is. */
 function wayTo(panel: HTMLElement): number {
   const { m42 } = shiftOf(panel);
@@ -82,11 +98,17 @@ function touchOf(panel: HTMLElement) {
   return { atTop, grips, share, restore };
 }
 
-/** Direct manipulation and lifecycle motion for the shared phone sheet. */
+/**
+ * Direct manipulation and lifecycle motion for the shared phone sheet.
+ *
+ * `before` is the sheet that this one takes the place of. This one then starts
+ * with the same top edge and scrim, and moves only by the difference in height.
+ */
 export function followPhoneSheetDrag(
   root: HTMLElement,
   panel: HTMLElement,
   close: () => void,
+  before?: { readonly top: number; readonly shade: number },
 ): () => void {
   const scrim = root.querySelector<HTMLElement>('[data-sheet-scrim]');
   if (!scrim) return () => {};
@@ -103,16 +125,14 @@ export function followPhoneSheetDrag(
   const paint = (next: number) => {
     y = next;
     panel.style.transform = `translateY(${next}px)`;
-    scrim.style.opacity = String(
-      Math.max(0, 1 - Math.max(0, next) / panel.offsetHeight),
-    );
+    scrim.style.opacity = String(shadeAt(next, panel));
   };
   const cancelAnimations = () => {
     clearTimeout(refused);
     for (const a of animations) a.cancel();
     animations = [];
   };
-  const settle = (dismiss: boolean, opening = false) => {
+  const settle = (dismiss: boolean, start?: SheetStart) => {
     cancelAnimations();
     if (reduced.matches || typeof panel.animate !== 'function') {
       paint(0);
@@ -120,22 +140,20 @@ export function followPhoneSheetDrag(
       return;
     }
     closing = dismiss;
-    const height = panel.offsetHeight;
-    const from = opening ? height : y;
-    const to = dismiss ? height : 0;
-    const fromOpacity = opening ? 0 : Math.max(0, 1 - Math.max(0, y) / height);
+    const from = start ?? { y, shade: shadeAt(y, panel) };
+    const to = dismiss ? panel.offsetHeight : 0;
     paint(to);
     const timing = panelMotion(panel);
     animations.push(
       panel.animate(
         [
-          { transform: `translateY(${from}px)` },
+          { transform: `translateY(${from.y}px)` },
           { transform: `translateY(${to}px)` },
         ],
         timing,
       ),
       scrim.animate(
-        [{ opacity: fromOpacity }, { opacity: dismiss ? 0 : 1 }],
+        [{ opacity: from.shade }, { opacity: dismiss ? 0 : 1 }],
         timing,
       ),
     );
@@ -143,7 +161,7 @@ export function followPhoneSheetDrag(
       .then(() => {
         closing = false;
         if (stopped || !dismiss) return;
-        refused = setTimeout(settle, closeTime, false);
+        refused = setTimeout(() => settle(false), closeTime);
         close();
       })
       .catch(() => {});
@@ -229,7 +247,7 @@ export function followPhoneSheetDrag(
   panel.dataset.sheetReady = '';
   panel.style.transition = 'none';
   scrolling();
-  settle(false, true);
+  settle(false, startOf(panel, before));
   panel.addEventListener('pointerdown', down);
   panel.addEventListener('pointermove', move, { passive: false });
   panel.addEventListener('pointerup', finish);

@@ -15,16 +15,21 @@ export function heldDialogTop(held: number, free: number): number {
  * An error, a notice or a longer text changes the height of the panel, and a
  * centred panel then moves its title, its close button and its fields. The
  * panel stays in the centre until the first press or key, so content that
- * loads after it opens is still centred. A new size of the window puts it in
- * the centre again.
+ * loads after it opens is still centred. A panel that takes the place of
+ * another one keeps the top edge of that one, which is `before`. A new size of
+ * the window puts it in the centre again.
  */
 export function holdDialogTop(
   root: HTMLElement,
   panel: HTMLElement,
+  before?: number,
 ): () => void {
   // With no way to follow the height, a held panel could grow past the bottom.
   if (typeof ResizeObserver === 'undefined') return () => {};
-  let held: number | null = null;
+  let held =
+    before === undefined
+      ? null
+      : before - parseFloat(getComputedStyle(root).paddingTop);
   const free = () => {
     const { paddingTop, paddingBottom } = getComputedStyle(root);
     // `offsetHeight` rounds the part of a pixel off, and the panel then moves
@@ -52,6 +57,7 @@ export function holdDialogTop(
     panel.style.alignSelf = '';
     panel.style.marginTop = '';
   };
+  place();
   const sizes = new ResizeObserver(place);
   sizes.observe(panel);
   root.addEventListener('pointerdown', hold, true);

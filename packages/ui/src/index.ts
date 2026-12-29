@@ -476,6 +476,7 @@ export { useValidationFocus } from './validation-focus.ts';
 export { SettingTextRow } from './setting-text-row.tsx';
 
 export { deferredDialog } from './deferred-dialog.tsx';
+export { DialogSequence } from './dialog-sequence.tsx';
 export { DialogLoading } from './dialog-loading.tsx';
 export { SettingsLoading } from './settings-loading.tsx';
 

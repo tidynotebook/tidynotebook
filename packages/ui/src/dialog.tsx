@@ -1,7 +1,7 @@
 import {
   DialogInsetContext,
   SectionFormContext,
-  DeferredDialogOpener,
+  DialogFrameContext,
   PhoneSheetContext,
   DialogHeaderActionsContext,
   FixedDialogContext,
@@ -36,7 +36,6 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -58,6 +57,7 @@ import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
 import { lockPageScroll } from './page-scroll-lock.ts';
+import { useDialogFrame } from './use-dialog-frame.ts';
 import { useDialogPlace } from './use-dialog-place.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
@@ -202,14 +202,7 @@ export function Dialog({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [headerTarget, setHeaderTarget] = useState<HTMLDivElement | null>(null);
-  // Capture before a child's autoFocus runs during the commit.
-  const deferredOpener = useContext(DeferredDialogOpener);
-  const opener = useMemo(() => {
-    const active =
-      deferredOpener ??
-      (typeof document === 'undefined' ? null : document.activeElement);
-    return open && active && active instanceof HTMLElement ? active : null;
-  }, [open, deferredOpener]);
+  const frame = useDialogFrame(open);
   // The latest close handler, which the effect below reads when a key or a
   // pointer asks for it. A screen passes a new function on every render, and
   // the effect must not run again for that: it moves focus when it starts and
@@ -240,6 +233,7 @@ export function Dialog({
     return () => window.cancelAnimationFrame(frame);
   }, [open, form]);
 
+  const { opener } = frame;
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
@@ -334,7 +328,7 @@ export function Dialog({
     };
   }, [open, opener, closeRef]);
 
-  useDialogPlace({ open, phone, width, rootRef, panelRef, closeRef });
+  useDialogPlace({ open, phone, width, rootRef, panelRef, closeRef, frame });
 
   if (!open) return null;
 
@@ -343,7 +337,7 @@ export function Dialog({
     !phone && !screen && width !== 'settings' && width !== 'command';
   const root = dialogRootClassName(width, align, phone);
   const panel = dialogPanelClassName(width, phone, fillSheet);
-  const fadeIn = phone && !screen ? '' : transitionRaise;
+  const fadeIn = frame.follows || (phone && !screen) ? '' : transitionRaise;
 
   const rendered = (
     <div
@@ -444,13 +438,13 @@ export function Dialog({
           value={phone && !screen && width !== 'settings'}
         >
           <DialogInsetContext value={ownsInset}>
-            <DeferredDialogOpener value={null}>
+            <DialogFrameContext value={null}>
               <SectionFormContext value={false}>
                 <DialogHeaderActionsContext value={headerTarget}>
                   {children}
                 </DialogHeaderActionsContext>
               </SectionFormContext>
-            </DeferredDialogOpener>
+            </DialogFrameContext>
           </DialogInsetContext>
         </PhoneSheetContext.Provider>
       </div>

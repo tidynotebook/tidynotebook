@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { rowClassName } from './control-classes.ts';
 import { menuLeadingSlot } from './menu-row-classes.ts';
 import { CheckIcon, ChevronRightIcon } from './icons.tsx';
@@ -35,7 +35,7 @@ export type MenuItem = {
   /** Place this action beside the preceding item in a popover. */
   readonly inlineAction?: boolean;
   readonly submenu?: readonly MenuItem[];
-  /** Load an action when a pointer or keyboard shows intent. */
+  /** Loads the action when its menu opens, before a person chooses it. */
   readonly onIntent?: () => void;
 };
 
@@ -54,6 +54,8 @@ export function MenuRow({
   readonly onRun: (item: MenuItem) => void;
 }): ReactNode {
   const choice = item.selected !== undefined;
+  const load = useEffectEvent(() => item.onIntent?.());
+  useEffect(() => load(), []);
   return (
     <button
       type="button"
