@@ -1,0 +1,161 @@
+/** A text of Settings is a field at all times, which saves in its place. */
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { SettingTextRow } from './setting-text-row.tsx';
+
+const window = new Window();
+Object.assign(globalThis, {
+  window,
+  document: window.document,
+  Event: window.Event,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  matchMedia: () => ({ matches: false }),
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+Object.assign(window, { matchMedia });
+
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+/** A row with the name Ada, whose server answers when the test says so. */
+async function open(t: TestContext) {
+  const place = document.createElement('div');
+  document.body.append(place);
+  const root = createRoot(place);
+  const sent: string[] = [];
+  const answers: ((failure: string) => void)[] = [];
+  const show = (value: string) =>
+    act(async () => {
+      root.render(
+        createElement(SettingTextRow, {
+          id: 'name',
+          label: 'Name',
+          value,
+          problemOf: (text) => (text === '' ? 'Enter a name.' : ''),
+          onSave: (text) => {
+            sent.push(text);
+            const { promise, resolve } = Promise.withResolvers<string>();
+            answers.push(resolve);
+            return promise;
+          },
+        }),
+      );
+      await settled();
+    });
+  await show('Ada');
+  const leave = () =>
+    act(async () => {
+      root.render(null);
+      await settled();
+    });
+  t.after(async () => {
+    await leave();
+    place.remove();
+  });
+  const field = place.querySelector('input');
+  const form = place.querySelector('form');
+  assert.ok(field && form);
+  const does = (event: Event) =>
+    act(async () => {
+      (event.type === 'submit' ? form : field).dispatchEvent(event);
+      await settled();
+    });
+  return {
+    field,
+    form,
+    sent,
+    show,
+    leave,
+    type: (text: string) => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(field, text);
+      return does(new Event('input', { bubbles: true }));
+    },
+    enter: () => does(new Event('submit', { bubbles: true, cancelable: true })),
+    blur: () => does(new Event('focusout', { bubbles: true })),
+    escape: () =>
+      does(
+        Object.assign(new Event('keydown', { bubbles: true }), {
+          key: 'Escape',
+        }),
+      ),
+    answer: (failure = '') =>
+      act(async () => {
+        answers.shift()?.(failure);
+        await settled();
+      }),
+    note: () => place.querySelector('[id$="-hint"]')?.textContent ?? '',
+    error: () => place.querySelector('[role="alert"]')?.textContent ?? '',
+  };
+}
+
+for (const way of ['enter', 'blur'] as const)
+  await test(`a changed text saves one time with ${way}`, async (t) => {
+    const row = await open(t);
+    await row.type(' Ada Lovelace ');
+    await row[way]();
+    await row.blur();
+    assert.deepEqual(row.sent, ['Ada Lovelace']);
+    assert.equal(row.note(), 'Saving');
+    await row.show('Ada Lovelace');
+    await row.answer();
+    assert.equal(row.note(), 'Saved');
+    assert.equal(row.field.value, 'Ada Lovelace');
+  });
+
+await test('a text that did not change sends nothing', async (t) => {
+  const row = await open(t);
+  await row.enter();
+  await row.type('Ada ');
+  await row.blur();
+  assert.deepEqual(row.sent, []);
+  assert.equal(row.field.value, 'Ada');
+});
+
+await test('a wrong text stays with its error, and Escape brings the value back', async (t) => {
+  const row = await open(t);
+  assert.equal(row.form.hasAttribute('data-dialog-escape'), false);
+  await row.type(' ');
+  await row.blur();
+  assert.deepEqual(row.sent, []);
+  assert.equal(row.error(), 'Enter a name.');
+  assert.equal(row.form.dataset.dialogEscape, 'local');
+  await row.escape();
+  assert.equal(row.field.value, 'Ada');
+  assert.equal(row.error(), '');
+  assert.equal(row.form.hasAttribute('data-dialog-escape'), false);
+});
+
+await test('a failure keeps the text, and the next Enter sends it again', async (t) => {
+  const row = await open(t);
+  await row.type('Grace');
+  await row.enter();
+  await row.answer('The server had a problem.');
+  assert.equal(row.error(), 'The server had a problem.');
+  assert.equal(row.field.value, 'Grace');
+  await row.enter();
+  assert.deepEqual(row.sent, ['Grace', 'Grace']);
+});
+
+await test('a text that changes during a save goes after it', async (t) => {
+  const row = await open(t);
+  await row.type('Grace');
+  await row.enter();
+  await row.type('Grace Hopper');
+  await row.blur();
+  assert.deepEqual(row.sent, ['Grace']);
+  await row.answer();
+  assert.deepEqual(row.sent, ['Grace', 'Grace Hopper']);
+});
+
+await test('a page that closes saves the text', async (t) => {
+  const row = await open(t);
+  await row.type('Grace');
+  await row.leave();
+  assert.deepEqual(row.sent, ['Grace']);
+});

@@ -3,8 +3,7 @@ import { WorkspaceMark } from '../../shell/workspace-mark.tsx';
 import { SpellCheckSettings } from './spell-check-settings.tsx';
 import { HostedPlanSettings } from './hosted-plan-settings.tsx';
 import {
-  Form,
-  SettingEditRow,
+  SettingTextRow,
   NavigationHeading,
   SectionHeading,
   IconButton,
@@ -33,9 +32,7 @@ import {
   TaskListIcon,
   SettingsIcon,
   Dialog,
-  DialogBody,
   DialogClose,
-  DialogFooter,
   DialogHeaderActionsContext,
   ExternalLinkIcon,
   FileTextIcon,
@@ -48,12 +45,10 @@ import {
   LoadingState,
   Meter,
   MetaFacts,
-  FormProblem,
   Notice,
   rowClassName,
   SignOutIcon,
   TemplateIcon,
-  TextField,
   UploadIcon,
   UsersIcon,
   type PageSection,
@@ -64,7 +59,6 @@ import {
   type SettingsActionRegistration,
 } from './settings-action-context.ts';
 import { LoadProblem } from './load-problem.tsx';
-import { SettingsDialog } from './settings-dialog.tsx';
 import { useSessions } from './use-sessions.ts';
 import { ImportSettings } from './settings-import.tsx';
 import { appAccessSections } from './app-access-sections.tsx';
@@ -108,7 +102,7 @@ import {
   updateProfile,
 } from '@tidynotebook/api-client';
 
-import { problemMessage } from '../../app/problem-message.ts';
+import { formFailure, problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
@@ -137,7 +131,6 @@ import { useSettingsListFocus } from './settings-list-focus.ts';
 import {
   SettingRow,
   SettingActionRow,
-  SettingChoiceRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
@@ -361,7 +354,7 @@ function SessionsSettings(): ReactNode {
 
 /**
  * The name a person can change and the sign-in address they can read, as
- * two rows. Edit opens the name field in place.
+ * two rows.
  */
 function ProfileSettings({
   name,
@@ -371,189 +364,27 @@ function ProfileSettings({
   readonly email: string | null | undefined;
 }): ReactNode {
   const session = useSession();
-  const phone = usePhoneSettings();
-  const [editing, setEditing] = useState(false);
-  const nameButton = useRef<HTMLButtonElement | null>(null);
-  const [draft, setDraft] = useState(name ?? '');
-  const [attempted, setAttempted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    setDraft(name ?? '');
-  }, [name]);
-
-  /** Save the profile name, then update the current account and avatar together. */
-  async function save(): Promise<void> {
-    setAttempted(true);
-    setSaved(false);
-    setProblem('');
-    if (profileNameProblem(draft) !== null) return;
-    const nextName = draft.trim();
-    if (nextName === name) {
-      setEditing(false);
-      return;
-    }
-    setBusy(true);
-    const result = await updateProfile({ body: { name: nextName } });
-    setBusy(false);
-    if (result.error !== undefined || result.data === undefined) {
-      setProblem(problemMessage(result.error));
-      return;
-    }
-    session.adoptProfileName(nextName);
-    setSaved(true);
-    setEditing(false);
-    window.requestAnimationFrame(() => nameButton.current?.focus());
-  }
-
-  const cancelName = (): void => {
-    setEditing(false);
-    setAttempted(false);
-    setProblem('');
-    setDraft(name ?? '');
-    window.requestAnimationFrame(() => nameButton.current?.focus());
+  /** Saves the name, then updates the account and its avatar together. */
+  const save = async (text: string): Promise<string> => {
+    const next = text.trim();
+    const result = await updateProfile({ body: { name: next } });
+    if (result.data === undefined) return formFailure(result.error);
+    session.adoptProfileName(next);
+    return '';
   };
-  const profileForm = (
-    <Form
-      regions
-
-      className="ui-settings-profile-form flex-1 overflow-hidden"
-      onSubmit={(event): void => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <DialogBody>
-        <TextField
-          id="profile-name"
-          label="Name"
-          value={draft}
-          autoComplete="name"
-          hint="Use no more than 256 characters."
-          error={attempted ? (profileNameProblem(draft) ?? '') : ''}
-          onChange={(value) => {
-            setDraft(value);
-            setSaved(false);
-            setProblem('');
-          }}
-        />
-      </DialogBody>
-      <DialogFooter problem={<FormProblem message={problem} />}>
-        <Button
-          className={phone ? 'w-full' : undefined}
-          type="submit"
-          variant={phone ? 'primary' : 'secondary'}
-          disabled={
-            profileNameProblem(draft) !== null ||
-            draft.trim() === (name ?? '').trim()
-          }
-          busyText={busy && 'Saving'}
-        >
-          {phone ? 'Save' : 'Save name'}
-        </Button>
-        {phone ? null : (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setEditing(false);
-              setAttempted(false);
-              setProblem('');
-              setDraft(name ?? '');
-            }}
-          >
-            Cancel
-          </Button>
-        )}
-      </DialogFooter>
-    </Form>
-  );
-
   return (
     <SettingsSection
       section={settingsSection('profile')}
       description="Your name appears with your account. Use your email address to sign in."
     >
-      {editing ? (
-        phone ? (
-          <SettingsDialog
-            open
-            title="Edit name"
-            titleId="profile-edit-title"
-            returnFocus={() => nameButton.current?.focus()}
-            onClose={() => {
-              setEditing(false);
-              setDraft(name ?? '');
-            }}
-          >
-            {profileForm}
-          </SettingsDialog>
-        ) : (
-          <SettingEditRow
-            label="Edit name"
-            onCancel={cancelName}
-            busy={busy}
-            disabled={
-              profileNameProblem(draft) !== null ||
-              draft.trim() === (name ?? '').trim()
-            }
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            <TextField
-              id="profile-name"
-              label="Name"
-              value={draft}
-              autoComplete="name"
-              autoFocus
-              hint="Use no more than 256 characters."
-              error={attempted ? (profileNameProblem(draft) ?? '') : ''}
-              onChange={(value) => {
-                setDraft(value);
-                setSaved(false);
-                setProblem('');
-              }}
-            />
-            {problem === '' ? null : (
-              <Notice tone="problem" message={problem} />
-            )}
-          </SettingEditRow>
-        )
-      ) : phone ? (
-        <SettingChoiceRow
-          buttonRef={nameButton}
-          label="Name"
-          help=""
-          value={name ?? ''}
-          stackValueOnPhone
-          onClick={() => {
-            setEditing(true);
-            setSaved(false);
-          }}
-        />
-      ) : (
-        <SettingRow label="Name" value={name ?? ''}>
-          <Button
-            variant="secondary"
-            size="compact"
-            label="Edit name"
-            buttonRef={nameButton}
-            onClick={() => {
-              setEditing(true);
-              setSaved(false);
-            }}
-          >
-            Edit
-          </Button>
-        </SettingRow>
-      )}
-      {saved ? (
-        <Notice tone="info" message="Your new name appears in your account." />
-      ) : null}
+      <SettingTextRow
+        id="profile-name"
+        label="Name"
+        value={name ?? ''}
+        autoComplete="name"
+        problemOf={(text) => profileNameProblem(text) ?? ''}
+        onSave={save}
+      />
       <SettingRow
         label="Email"
         help="Use this address to sign in."

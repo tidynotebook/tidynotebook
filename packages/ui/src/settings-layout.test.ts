@@ -3,8 +3,6 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  SettingEditRow,
-  TextField,
   Form,
   DialogBody,
   DialogFooter,
@@ -19,30 +17,6 @@ import {
   DialogInsetContext,
   PhoneSheetContext,
 } from './dialog-layout-context.ts';
-await test('an inline value edit has no dialog inset or internal scroll line and Cancel precedes Save', () => {
-  const html = renderToStaticMarkup(
-    createElement(SettingEditRow, {
-      label: 'Name edit',
-      onCancel: () => {},
-      onSubmit: () => {},
-      children: createElement(TextField, {
-        id: 'name',
-        label: 'Name',
-        value: 'Review',
-        hint: 'Name help',
-        onChange: () => {},
-      }),
-    }),
-  );
-  assert.ok(html.includes('ui-settings-row'));
-  assert.ok(!html.includes('ui-scroll-region'));
-  assert.ok(!html.includes('ui-dialog-footer'));
-  assert.ok(html.indexOf('Cancel') < html.lastIndexOf('Save'));
-  assert.match(html, /data-ui-gap="3"/);
-  assert.ok(!/\bclass="[^"]*\bgap-4\b/.test(html));
-  assert.match(html, /data-dialog-escape="local"/);
-});
-
 await test('every scroll-edge layer stays outside flex and grid flow', () => {
   for (const edge of ['top', 'bottom', 'both'] as const) {
     const classes = fixedRegionClasses(edge).split(/\s+/);

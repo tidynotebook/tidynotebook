@@ -325,13 +325,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1267
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/account-settings.tsx",
-      "match": "function `ProfileSettings`",
-      "size": 194
+      "size": 1103
     },
     {
       "rule": "max-lines-per-function",

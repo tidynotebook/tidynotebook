@@ -5,7 +5,7 @@ import type { TemplateSettings } from '@tidynotebook/core';
 export const TemplatesContext = createContext<MemberSettings<TemplateSettings>>(
   {
     settings: { status: 'loading' },
-    save: () => {},
+    save: () => Promise.resolve(null),
     saveProblem: null,
   },
 );

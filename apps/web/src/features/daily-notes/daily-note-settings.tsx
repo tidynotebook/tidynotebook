@@ -6,10 +6,11 @@ import { SettingsDialog } from '../accounts/settings-dialog.tsx';
  * member in the open workspace, and the provider of `daily-notes.tsx` reads
  * and stores them, so the sidebar and this section read one value.
  *
- * Template choices and layouts apply with Done. Back cancels a draft.
- * The start choice applies when the person selects it.
+ * Template choices and the folder apply with Done. Back cancels a draft. The
+ * name format applies when the person leaves its field or presses Enter. The
+ * start choice applies when the person selects it.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import {
   cleanFolderPath,
@@ -17,14 +18,13 @@ import {
   type DailyNoteSettings,
 } from '@tidynotebook/core';
 import {
-  SettingEditRow,
+  SettingTextRow,
   Button,
   DialogBody,
   FolderIcon,
   DialogFooter,
   LoadingState,
   Notice,
-  TextField,
 } from '@tidynotebook/ui';
 import { FolderTreePicker } from '../folders/folder-tree-picker.tsx';
 import { knownFolderPaths } from '../../lib/folder-selection.ts';
@@ -39,49 +39,43 @@ import {
   SettingChoiceRow,
   ViewerSettingsMessage,
 } from '../accounts/settings-section.tsx';
+import { memberSettingsUnsent } from '../../lib/member-settings.ts';
+import { formFailure } from '../../app/problem-message.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { today, useAccountZone } from './account-day.ts';
 import { useDailyNotes } from './daily-notes-context.ts';
 
-/** The folder and the name format, applied with Done. */
+/** The folder, which applies with Done, and the name format. */
 function LayoutFields({
   settings,
   readOnly,
   onSave,
+  onSaveFormat,
 }: {
   readonly settings: DailyNoteSettings;
   readonly readOnly: boolean;
   readonly onSave: (next: DailyNoteSettings) => void;
+  /** Answers with the failure, or with an empty text. */
+  readonly onSaveFormat: (format: string) => Promise<string>;
 }): ReactNode {
   const zone = useAccountZone();
   const [folder, setFolder] = useState(settings.folder);
-  const [format, setFormat] = useState(settings.format);
-  const [editing, setEditing] = useState<'folder' | 'format' | null>(null);
-  const formatButton = useRef<HTMLButtonElement | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const files = useFiles();
   useEffect(() => {
     setFolder(settings.folder);
-    setFormat(settings.format);
-  }, [settings.folder, settings.format]);
-  const problem = dailyNoteLayoutProblem({
-    folder: cleanFolderPath(folder),
-    format,
-  });
-  const sentence =
-    problem === null ? undefined : layoutProblemSentences[problem];
+  }, [settings.folder]);
+  const preview = (format: string): string =>
+    dailyNotePreview(today(zone), { folder: '', format });
+  const layout = { folder, format: settings.format };
   const close = (): void => {
     setFolder(settings.folder);
-    setFormat(settings.format);
-    setEditing(null);
-    if (editing === 'format')
-      window.requestAnimationFrame(() => formatButton.current?.focus());
+    setChoosing(false);
   };
   const save = (): void => {
-    const next = layoutToStore({ folder, format }, settings);
+    const next = layoutToStore(layout, settings);
     if (next !== null) onSave({ ...settings, ...next });
-    setEditing(null);
-    if (editing === 'format')
-      window.requestAnimationFrame(() => formatButton.current?.focus());
+    setChoosing(false);
   };
   return (
     <>
@@ -91,46 +85,33 @@ function LayoutFields({
         help="New daily notes go here."
         value={settings.folder === '' ? 'All notes' : settings.folder}
         stackValueOnPhone
-        onClick={readOnly ? undefined : () => setEditing('folder')}
+        onClick={readOnly ? undefined : () => setChoosing(true)}
       />
-      {editing === 'format' && !readOnly ? (
-        <SettingEditRow
-          label="Edit name format"
-          onCancel={close}
-          disabled={problem !== null || format === settings.format}
-          onSubmit={(event) => {
-            event.preventDefault();
-            save();
-          }}
-        >
-          <TextField
-            id="daily-format"
-            label="Name format"
-            value={format}
-            onChange={setFormat}
-            autoFocus
-            hint={
-              problem === null
-                ? `Use YYYY, MM and DD for the date. Today: ${dailyNotePreview(today(zone), { folder: '', format })}`
-                : undefined
-            }
-            error={
-              problem !== null && problem !== 'folder' ? sentence : undefined
-            }
-          />
-        </SettingEditRow>
-      ) : (
+      {readOnly ? (
         <SettingChoiceRow
           label="Name format"
-          buttonRef={formatButton}
-          help={`Today's note: ${dailyNotePreview(today(zone), settings)}`}
+          help={`Today's note: ${preview(settings.format)}`}
           value={settings.format}
           stackValueOnPhone
-          onClick={readOnly ? undefined : () => setEditing('format')}
+          onClick={undefined}
+        />
+      ) : (
+        <SettingTextRow
+          id="daily-format"
+          label="Name format"
+          help="Use YYYY, MM and DD for the date."
+          inputType="exact"
+          value={settings.format}
+          hintOf={(format) => `Today: ${preview(format)}`}
+          problemOf={(format) => {
+            const problem = dailyNoteLayoutProblem({ folder: '', format });
+            return problem === null ? '' : layoutProblemSentences[problem];
+          }}
+          onSave={onSaveFormat}
         />
       )}
       <SettingsDialog
-        open={editing === 'folder' && !readOnly}
+        open={choosing && !readOnly}
         onClose={close}
         title="Save in"
         description="Choose a folder for your daily notes."
@@ -156,7 +137,15 @@ function LayoutFields({
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
-          <Button disabled={problem !== null} onClick={save}>
+          <Button
+            disabled={
+              dailyNoteLayoutProblem({
+                ...layout,
+                folder: cleanFolderPath(folder),
+              }) !== null
+            }
+            onClick={save}
+          >
             Done
           </Button>
         </DialogFooter>
@@ -170,6 +159,8 @@ export function DailyNoteSettingsFields(): ReactNode {
   const { workspaceId = '' } = useParams();
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const daily = useDailyNotes();
+  // The field of the name format shows its own failure.
+  const [formatFailed, setFormatFailed] = useState(false);
   const state = daily.settings;
 
   if (state.status === 'loading')
@@ -184,20 +175,31 @@ export function DailyNoteSettingsFields(): ReactNode {
       />
     );
   const settings = state.settings;
+  const save = (next: DailyNoteSettings): void => {
+    setFormatFailed(false);
+    void daily.save(next);
+  };
+  const saveFormat = async (format: string): Promise<string> => {
+    const failure = await daily.save({ ...settings, format });
+    setFormatFailed(failure !== null);
+    if (failure === memberSettingsUnsent) return formFailure(null);
+    return failure ?? '';
+  };
   return (
     <>
       {readOnly ? <ViewerSettingsMessage /> : null}
       <LayoutFields
         settings={settings}
         readOnly={readOnly}
-        onSave={daily.save}
+        onSave={save}
+        onSaveFormat={saveFormat}
       />
       <DailyTemplatePicker
         settings={settings}
         readOnly={readOnly}
-        onSave={daily.save}
+        onSave={save}
       />
-      {daily.saveProblem === null ? null : (
+      {daily.saveProblem === null || formatFailed ? null : (
         <Notice tone="problem" message={daily.saveProblem} />
       )}
     </>

@@ -26,8 +26,11 @@ import {
 export type MemberSettings<T> = {
   readonly settings: MemberSettingsState<T>;
   readonly retry?: () => void;
-  /** Stores new settings. The visible choice moves at once. */
-  readonly save: (next: T) => void;
+  /**
+   * Stores new settings. The visible choice moves at once. The answer is the
+   * problem of this change, or null.
+   */
+  readonly save: (next: T) => Promise<string | null>;
   /** Why the last change of a setting did not reach the server. */
   readonly saveProblem: string | null;
 };
@@ -117,8 +120,8 @@ export function useMemberSettings<T>(
   }, [source, accountId, workspaceId, attempt]);
 
   const save = useCallback(
-    (next: T): void => {
-      if (accountId === null) return;
+    (next: T): Promise<string | null> => {
+      if (accountId === null) return Promise.resolve(memberSettingsUnsent);
       change.current += 1;
       const current = scope.current;
       const changes = change.current;
@@ -127,7 +130,8 @@ export function useMemberSettings<T>(
         current === scope.current && changes === change.current;
       const key = memberSettingsKey(source.name, accountId, workspaceId);
       /** States why, and shows the choice the server last confirmed. */
-      const refuse = (problem: string): void => {
+      const refuse = (problem: string): string => {
+        if (!newest()) return problem;
         setSaveProblem(problem);
         const fallback = confirmed.current;
         setSettings(
@@ -135,20 +139,19 @@ export function useMemberSettings<T>(
             ? { status: 'unavailable' }
             : { status: 'ready', settings: fallback },
         );
+        return problem;
       };
       setSettings({ status: 'ready', settings: next });
       setSaveProblem(null);
       // One change at a time, in the order the person made them, so the
       // server ends on the last choice and never on an earlier one.
-      queue.current = queue.current.then(async () => {
+      const sent = queue.current.then(async () => {
         const answer = await source.write(workspaceId, next);
-        if (answer.kind === 'refused') {
-          if (newest()) refuse(refusalSentence(source, answer));
-          return;
-        }
+        if (answer.kind === 'refused')
+          return refuse(refusalSentence(source, answer));
         // The copy of this device is the copy of the scope of the change.
         writeRecord(accountId, key, source.encode(answer.settings));
-        if (current !== scope.current) return;
+        if (current !== scope.current) return null;
         confirmed.current = answer.settings;
         // The newest change shows what the server stored. An earlier one
         // leaves the screen to the change that follows it.
@@ -156,12 +159,13 @@ export function useMemberSettings<T>(
           setSettings({ status: 'ready', settings: answer.settings });
           setSaveProblem(null);
         }
+        return null;
       });
       // A change that throws must not stop every later change, so the chain
       // never stays in a rejected state, and the person reads why.
-      queue.current = queue.current.catch(() => {
-        if (newest()) refuse(memberSettingsUnsent);
-      });
+      const answer = sent.catch(() => refuse(memberSettingsUnsent));
+      queue.current = answer.then(() => {});
+      return answer;
     },
     [source, accountId, workspaceId],
   );
