@@ -1200,7 +1200,7 @@ export function SettingsModal({
                 data-sheet-drag=""
                 data-scroll-edge="above"
                 padX={{ fine: 6, coarse: 1 }}
-                padY={{ fine: 6, coarse: 4 }}
+                padY={{ fine: 'edge', coarse: 4 }}
                 className="touch-pan-x touch-pinch-zoom"
               >
                 <HeaderSlot

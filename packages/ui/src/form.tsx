@@ -62,7 +62,7 @@ export function Form({
             onSubmit?.(event);
             if (regions && event.defaultPrevented) focusInvalid(form);
           }}
-          gap={regions && dialogInset ? 6 : gap}
+          gap={regions && dialogInset ? 'edge' : gap}
           fill={fill ?? regions}
         >
           {children}

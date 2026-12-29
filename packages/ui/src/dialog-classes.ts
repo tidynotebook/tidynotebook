@@ -53,14 +53,14 @@ export function dialogRootClassName(
   if (phone && width !== 'screen') return 'h-viewport items-end';
   if (width === 'screen') return 'bg-scrim/80';
   if (width === 'settings')
-    return 'bg-scrim/40 items-stretch lg:items-center lg:p-6';
+    return 'bg-scrim/40 items-stretch lg:items-center lg:px-6 lg:py-dialog-edge';
   // The palette holds its top edge while the number of its rows changes.
   if (width === 'command') return 'bg-scrim/40 px-6 pt-16 pb-6 items-start';
-  return 'bg-scrim/40 px-6 py-6 items-center';
+  return 'bg-scrim/40 px-6 py-dialog-edge items-center';
 }
 
 /** The inset and the gap between the parts of a reading panel. */
-export const dialogPanelSpacing = 'gap-4 p-6';
+export const dialogPanelSpacing = 'gap-dialog-gap px-6 py-dialog-edge';
 
 /** The panel of a dialog, as classes. */
 export function dialogPanelClassName(

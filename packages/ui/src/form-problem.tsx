@@ -51,7 +51,7 @@ function ProblemBox({
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The keyboard scrolls a box only when the box can take the focus.
       tabIndex={scrolls ? 0 : -1}
       data-form-problem=""
-      className={`overflow-y-auto overscroll-contain rounded-lg data-above:order-first ${focusOutlineInset}`}
+      className={`overflow-y-auto overscroll-contain rounded-lg lg:max-h-dialog-problem data-above:order-first ${focusOutlineInset}`}
     >
       <Notice tone={tone} message={message}>
         {children}
