@@ -1,4 +1,4 @@
-import { clearingError } from './clearing-error.ts';
+import { clearingDifference, clearingError } from './clearing-error.ts';
 import { joinedWorkspaceState } from '../../shell/workspace-invites.ts';
 import {
   Form,
@@ -317,7 +317,7 @@ export function AcceptForm({
             inputType={reveal ? 'text' : 'password'}
             autoComplete="new-password"
             required
-            onChange={clearingError(setConfirmation, () => setFieldError(''))}
+            onChange={clearingDifference(setConfirmation, setFieldError)}
           />
           <CheckboxStack>
             <Inset as="div">

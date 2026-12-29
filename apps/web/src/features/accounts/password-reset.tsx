@@ -318,7 +318,11 @@ export function ResetPasswordPage(): ReactNode {
                 ? fieldError.message
                 : undefined
             }
-            onChange={clearingError(setConfirmation, () => setFieldError(null))}
+            onChange={clearingError(setConfirmation, () =>
+              setFieldError((current) =>
+                current?.field === 'confirmation' ? null : current,
+              ),
+            )}
           />
           <Inset as="div">
             <Checkbox

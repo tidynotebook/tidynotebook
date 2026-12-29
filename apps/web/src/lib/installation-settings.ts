@@ -149,15 +149,19 @@ export function mailFormErrors(
 /** The errors that stay after a person changes some values of the form. */
 export function mailErrorsAfter(
   errors: MailFormErrors,
+  form: MailForm,
   change: Partial<MailForm>,
 ): MailFormErrors {
+  const before = new Map(Object.entries(form));
+  const changed = new Set(
+    Object.entries(change)
+      .filter(([field, value]) => value !== before.get(field))
+      .map(([field]) => field),
+  );
+  // The password is necessary only with a user name.
+  if (changed.has('username')) changed.add('password');
   return Object.fromEntries(
-    Object.entries(errors).filter(
-      ([field]) =>
-        !(field in change) &&
-        // The password is necessary only with a user name.
-        !(field === 'password' && 'username' in change),
-    ),
+    Object.entries(errors).filter(([field]) => !changed.has(field)),
   );
 }
 

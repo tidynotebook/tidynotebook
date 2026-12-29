@@ -202,7 +202,7 @@ function MailSettingsForm({
 
   const update = (change: Partial<MailForm>): void => {
     setForm((current) => ({ ...current, ...change }));
-    setFieldErrors((current) => mailErrorsAfter(current, change));
+    setFieldErrors((current) => mailErrorsAfter(current, form, change));
     setOutcome(noOutcome);
   };
 
