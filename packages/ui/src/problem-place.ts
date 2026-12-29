@@ -25,7 +25,10 @@ function place(problem: HTMLElement): () => void {
   const root = panel?.parentElement;
   const buttons = problem.previousElementSibling;
   if (!footer || !panel || !root || !buttons) return () => {};
-  const top = () => buttons.getBoundingClientRect().top;
+  // A new size of the window puts the panel in the centre, where it grows up
+  // and down, so the place of the buttons counts from the top of the panel.
+  const top = () =>
+    buttons.getBoundingClientRect().top - panel.getBoundingClientRect().top;
   problem.style.display = 'none';
   const rest = top();
   const { height } = getComputedStyle(panel);
@@ -38,10 +41,10 @@ function place(problem: HTMLElement): () => void {
     panel.getBoundingClientRect().bottom < end + 1
   )
     return () => {};
-  problem.style.order = '-1';
+  problem.dataset.above = '';
   panel.style.maxHeight = height;
   return () => {
-    problem.style.order = '';
+    delete problem.dataset.above;
     panel.style.maxHeight = '';
   };
 }

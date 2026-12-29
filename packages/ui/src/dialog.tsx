@@ -500,7 +500,7 @@ export function DialogBody({
       padX={sectionForm ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
       padY={sectionForm ? { fine: 6, coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={`${fixed || phone ? 'flex-1' : ''} ${className ?? ''}`}
+      className={`${fixed || phone ? 'flex-1' : ''} ${phone ? 'shrink-9999' : ''} ${className ?? ''}`}
     >
       <div
         data-form-column=""
@@ -601,7 +601,7 @@ export function DialogFooter({
           gap={2}
           data-dialog-footer=""
           data-phone-sheet-footer=""
-          className="ui-dialog-footer bg-card before:top-footer-rule"
+          className="ui-dialog-footer bg-card before:top-footer-rule has-data-form-problem:min-h-0 has-data-form-problem:shrink"
         >
           {problem}
           {extra.length === 0 ? null : (
@@ -621,16 +621,17 @@ export function DialogFooter({
       </>
     );
   }
+  const pad = !ownsInset && settings ? 6 : 0;
   return (
     <Region
       scroll="none"
       edge="top"
-      pad={!ownsInset && settings ? 6 : 0}
+      pad={pad}
       data-dialog-footer=""
       className="ui-dialog-footer"
     >
       <div
-        className={`flex w-full flex-col gap-3 ${
+        className={`flex w-full flex-col gap-3 ${pad === 0 ? 'has-data-above:pt-3' : ''} ${
           (column ?? (sectionForm || ownsInset)) ? 'fine:max-w-lg' : ''
         }`}
       >

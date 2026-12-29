@@ -1238,7 +1238,9 @@ export function SettingsModal({
                     </HeaderTitle>
                   </Inline>
                   {subtitle === undefined ? null : (
-                    <p className="text-secondary text-muted">{subtitle}</p>
+                    <p className="text-secondary text-muted max-lg:max-h-sheet-description max-lg:overflow-y-auto">
+                      {subtitle}
+                    </p>
                   )}
                 </Stack>
                 <Inline gap={8} justify="end" className="shrink-0 self-start">

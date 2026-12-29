@@ -37,7 +37,13 @@ export function FormProblem({
   }, [message]);
   if (message === '') return null;
   return (
-    <div ref={place} id={id} tabIndex={-1}>
+    <div
+      ref={place}
+      id={id}
+      tabIndex={-1}
+      data-form-problem=""
+      className="overflow-y-auto overscroll-contain data-above:order-first"
+    >
       <Notice tone={tone} message={message}>
         {children}
       </Notice>

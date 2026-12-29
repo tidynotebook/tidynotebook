@@ -353,6 +353,7 @@ function AccountsPage({
         ) ?? detail)
       : detail;
   const closeDialog = (): void => {
+    setFailure('');
     setDialog({ kind: 'none' });
   };
   return (
@@ -362,7 +363,10 @@ function AccountsPage({
       className={page === 'mail' ? 'overflow-hidden' : undefined}
     >
       <ListResult tone="success" message={notice} />
-      <ListResult tone="problem" message={failure} />
+      <ListResult
+        tone="problem"
+        message={dialog.kind === 'none' ? failure : ''}
+      />
       {state.kind === 'loading' ? (
         <LoadingState
           shape="list"
@@ -968,8 +972,8 @@ function ControlsDialog({
     controlsFormOf(account.controls, now),
   );
   const [problem, setProblem] = useState<ControlsProblem | null>(null);
-  const errorOf = (field: keyof ControlsForm): string | undefined =>
-    problem?.field === field ? problem.message : undefined;
+  const errorOf = (field: keyof ControlsForm): string =>
+    problem?.field === field ? problem.message : '';
   const set = (patch: Partial<ControlsForm>): void => {
     setForm((current) => ({ ...current, ...patch }));
     setProblem((current) =>

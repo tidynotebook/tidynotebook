@@ -122,7 +122,7 @@ export function Region({
         <>
           {children}
           {safeArea ? (
-            <div aria-hidden="true" className="h-0 coarse:h-safe" />
+            <div aria-hidden="true" className="h-0 shrink-0 coarse:h-safe" />
           ) : null}
         </>
       ) : (

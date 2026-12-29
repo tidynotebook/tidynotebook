@@ -458,6 +458,8 @@
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;
+  /* A long description in large text scrolls, so the form keeps its room. */
+  --spacing-sheet-description: 20dvh;
   /* A size, not a distance: the tallest an inline diagram grows under touch. */
   --spacing-diagram-inline: min(800px, 60dvh);
   --spacing-note-block: calc(var(--spacing) * 2);
