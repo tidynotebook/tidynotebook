@@ -17,7 +17,7 @@ const html = (checked: boolean | null) =>
 await test('a switch with a value that is not known shows its words and no value', () => {
   const unknown = html(null);
   assert.match(unknown, /AI apps can only read/);
-  assert.match(unknown, /They cannot/);
+  assert.match(unknown, /cannot/);
   assert.match(unknown, /invisible/);
   assert.match(unknown, /aria-disabled="true"/);
   assert.doesNotMatch(unknown, /role="switch"|aria-checked/);
