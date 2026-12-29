@@ -99,6 +99,7 @@ import {
   accountActions,
   accountName,
   roleWord,
+  unlessAccount,
   enabledAdministrators,
   invitationFacts,
   lifetimeWords,
@@ -292,7 +293,7 @@ function AccountsPage({
       if (error !== undefined)
         return result.fail(problemMessage(error), dialog);
       if (result.isOpen(dialog)) setDialog({ kind: 'none' });
-      if (dialog.kind === 'remove') setDetail(null);
+      if (dialog.kind === 'remove') setDetail(unlessAccount(dialog.account));
       result.succeed(success);
       reload();
     });
@@ -342,9 +343,8 @@ function AccountsPage({
 
   const selected =
     state.kind === 'ready' && detail !== null
-      ? (state.accounts.find(
-          (account) => account.accountId === detail.accountId,
-        ) ?? detail)
+      ? (state.accounts.find((item) => item.accountId === detail.accountId) ??
+        detail)
       : detail;
   const closeDialog = (): void => ask({ kind: 'none' });
   return (

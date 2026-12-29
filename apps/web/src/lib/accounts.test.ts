@@ -19,6 +19,7 @@ import {
   profileNameProblem,
   refusedInvitation,
   resetTokenOf,
+  unlessAccount,
   verificationTokenOf,
   verificationRecoveryOf,
   verificationTitleOf,
@@ -122,6 +123,16 @@ await test('a name that repeats the address is no name', () => {
   assert.equal(accountName(account()), 'ada@example.test');
   assert.equal(accountName(account({ name: 'Ada' })), 'Ada');
   assert.equal(accountName(account({ name: null, email: null })), 'Account');
+});
+
+await test('a deleted account closes its own page only', () => {
+  const [gone, other] = [{ accountId: 'gone' }, { accountId: 'other' }].map(
+    account,
+  );
+  assert.ok(gone && other);
+  assert.equal(unlessAccount(gone)({ ...gone }), null);
+  assert.equal(unlessAccount(gone)(other), other);
+  assert.equal(unlessAccount(gone)(null), null);
 });
 
 await test('the facts of a row name the role, the state and the activity', () => {

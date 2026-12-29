@@ -367,7 +367,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `AccountsPage`",
-      "size": 571
+      "size": 570
     },
     {
       "rule": "max-lines-per-function",

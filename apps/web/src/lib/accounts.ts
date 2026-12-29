@@ -161,6 +161,12 @@ export function bytesOfGigabytes(text: string): number | null {
   return bytes;
 }
 
+/** Clears the shown account if it is this one, and keeps another account. */
+export function unlessAccount({ accountId }: AccountSummary) {
+  return (shown: AccountSummary | null): AccountSummary | null =>
+    shown?.accountId === accountId ? null : shown;
+}
+
 /**
  * The name of an account in a row.
  *

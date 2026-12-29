@@ -35,7 +35,7 @@ import {
   type LinkTarget,
 } from './commands.ts';
 import { imageRemovalTarget } from './image-removal.ts';
-import { isRemoteChange } from './document-binding.ts';
+import { isRefusedEdit, isRemoteChange } from './document-binding.ts';
 
 /**
  * What a bound editor needs of the open note: its extensions and nothing
@@ -265,7 +265,6 @@ export function createEditor(
     {
       key: 'Mod-Enter',
       run: (view): boolean => {
-        if (view.state.readOnly) return false;
         const spec = toggleTaskSpec(view.state);
         if (spec === null) return false;
         view.dispatch(view.state.update(editingTransaction(spec)));
@@ -392,7 +391,14 @@ export function createEditor(
     options.place?.read() ?? [],
   );
   const state = selection === null ? folded : folded.update(selection).state;
-  const view = new EditorView({ state, parent, ...scroll });
+  const view = new EditorView({
+    state,
+    parent,
+    ...scroll,
+    dispatchTransactions: (transactions, target) => {
+      if (!transactions.some(isRefusedEdit)) target.update(transactions);
+    },
+  });
   view.dom.setAttribute('data-notesapp-theme', options.theme ?? 'dark');
   sentContext = formatContextOf(state);
   options.onFormatContext?.(sentContext);
