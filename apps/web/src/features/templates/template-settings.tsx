@@ -32,6 +32,7 @@ import {
   ViewerSettingsMessage,
 } from '../accounts/settings-section.tsx';
 import { useWorkspaceRole } from '../../app/workspace.ts';
+import { useSettingSaves } from '../accounts/use-setting-saves.ts';
 import { useTemplates } from './templates-context.ts';
 
 /** The folder choice, applied with Done. */
@@ -42,7 +43,7 @@ function FolderField({
 }: {
   readonly settings: TemplateSettings;
   readonly readOnly: boolean;
-  readonly onSave: (next: TemplateSettings) => void;
+  readonly onSave: (folder: string) => void;
 }): ReactNode {
   const files = useFiles();
   const [folder, setFolder] = useState(settings.folder);
@@ -119,7 +120,7 @@ function FolderField({
             onClick={() => {
               if (problem === null) {
                 const next = templateFolderToStore(folder, settings);
-                if (next !== null) onSave({ folder: next });
+                if (next !== null) onSave(next);
                 setChanging(false);
               }
             }}
@@ -137,6 +138,7 @@ export function TemplateSettingsFields(): ReactNode {
   const { workspaceId = '' } = useParams();
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const templates = useTemplates();
+  const { choose, problem } = useSettingSaves(templates.save);
   const state = templates.settings;
 
   if (state.status === 'loading')
@@ -156,11 +158,11 @@ export function TemplateSettingsFields(): ReactNode {
       <FolderField
         settings={state.settings}
         readOnly={readOnly}
-        onSave={templates.save}
+        onSave={(folder) =>
+          void choose('Templates folder', folder, () => ({ folder }))
+        }
       />
-      {templates.saveProblem === null ? null : (
-        <Notice tone="problem" message={templates.saveProblem} />
-      )}
+      {problem === null ? null : <Notice tone="problem" message={problem} />}
     </>
   );
 }

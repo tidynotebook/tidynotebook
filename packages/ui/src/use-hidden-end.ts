@@ -1,6 +1,9 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-/** Whether a box scrolls, and whether text is hidden below its visible part. */
+/**
+ * Whether a box scrolls, and whether a line of text is hidden below its visible
+ * part. The space below the last line does not count.
+ */
 export function useHiddenEnd(place: RefObject<HTMLElement | null>): {
   readonly scrolls: boolean;
   readonly hidden: boolean;
@@ -13,7 +16,8 @@ export function useHiddenEnd(place: RefObject<HTMLElement | null>): {
     const measure = () => {
       const way = box.scrollHeight - box.clientHeight;
       setScrolls(way > 1);
-      setHidden(box.scrollTop < way - 1);
+      const line = parseFloat(getComputedStyle(box).lineHeight) || 0;
+      setHidden(way - box.scrollTop > Math.max(1, line / 4));
     };
     const sizes = new ResizeObserver(measure);
     sizes.observe(box);
