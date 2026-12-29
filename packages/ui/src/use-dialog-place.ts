@@ -141,8 +141,8 @@ export function useDialogPlace({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!sheet || !root || !panel) return;
-    let before: { top: number; shade: number } | undefined =
-      follows && place?.shown ? place : undefined;
+    const before = follows && place?.shown ? place : undefined;
+    let isShown = false;
     return whenLoaded(
       sheetDrag,
       (module) =>
@@ -150,10 +150,13 @@ export function useDialogPlace({
           root,
           panel,
           () => closeRef.current(),
-          before,
+          // A sheet that shows already can have a new height since then.
+          isShown
+            ? { top: panel.getBoundingClientRect().top, shade: 1 }
+            : before,
         ),
       () => {
-        before = { top: panel.getBoundingClientRect().top, shade: 1 };
+        isShown = true;
         return showPhoneSheet(root, panel);
       },
       before !== undefined,
