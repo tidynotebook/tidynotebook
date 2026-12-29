@@ -45,7 +45,7 @@ export function FieldNote({
       </span>
       {hint ? (
         <p
-          className={`${error ? 'invisible' : 'text-muted'} ${oneLine ? 'truncate' : ''}`}
+          className={`${error ? 'invisible' : 'text-muted'}${oneLine ? ' truncate' : ''}`}
           id={`${id}-hint`}
         >
           {oneLine ? hint : <WrapText>{hint}</WrapText>}
