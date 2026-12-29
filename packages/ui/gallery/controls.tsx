@@ -164,6 +164,20 @@ export const controls: readonly Story[] = [
           )}
         </Held>
       ),
+      Password: () => (
+        <Held initial="correct horse battery">
+          {(value, set) => (
+            <TextField
+              id="gallery-password"
+              label="Password"
+              hint="Use at least 15 characters."
+              inputType="password"
+              value={value}
+              onChange={set}
+            />
+          )}
+        </Held>
+      ),
       'Text area': () => (
         <Held initial={'Two lines\nof text'}>
           {(value, set) => (
@@ -217,7 +231,6 @@ export const controls: readonly Story[] = [
     name: 'Choices',
     shows: [
       'Checkbox',
-      'CheckboxStack',
       'Switch',
       'SwitchRow',
       'SegmentedControl',
@@ -227,7 +240,7 @@ export const controls: readonly Story[] = [
     ],
     states: {
       Checkbox: () => (
-        <ui.CheckboxStack>
+        <Stack gap={3}>
           <Held initial={true}>
             {(value, set) => (
               <Checkbox
@@ -252,7 +265,7 @@ export const controls: readonly Story[] = [
             checked
             onChange={nothing}
           />
-        </ui.CheckboxStack>
+        </Stack>
       ),
       Switch: () => (
         <Stack gap={2}>

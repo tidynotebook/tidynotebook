@@ -38,7 +38,20 @@ export const differentPasswords = 'The two passwords are not the same.';
  */
 export function passwordProblem(password: string): string | null {
   const problem = boundsProblem(password);
-  if (problem === 'too_short') return 'This password is too short.';
-  if (problem === 'too_long') return 'This password is too long.';
+  if (problem === 'too_short') return `Too short. ${passwordRule}`;
+  if (problem === 'too_long')
+    return `Too long. Use no more than ${String(maxPasswordLength)} characters.`;
   return null;
+}
+
+/**
+ * The error at a new password and its second field. An empty field has the
+ * message of a necessary field, so it gives no error here.
+ */
+export function newPasswordError(password: string, again: string): string {
+  if (password === '') return '';
+  return (
+    passwordProblem(password) ??
+    (again === '' || again === password ? '' : differentPasswords)
+  );
 }

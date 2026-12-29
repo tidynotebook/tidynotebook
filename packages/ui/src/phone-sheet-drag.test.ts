@@ -209,3 +209,25 @@ for (const [name, height, moved] of [
     sheet.drag(80);
     assert.equal(sheet.panel.style.transform, moved);
   });
+
+await test('a description that grows in its place scrolls', async () => {
+  const sheet = openSheet();
+  const text = sheet.panel.querySelector('p');
+  assert.ok(text);
+  text.append('Short');
+  text.style.overflowY = 'auto';
+  let height = 40;
+  Object.defineProperties(text, {
+    clientHeight: { value: 40 },
+    clientWidth: { value: 40 },
+    scrollHeight: { get: () => height },
+  });
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(text.style.touchAction, 'pan-x pinch-zoom');
+  height = 200;
+  const words = text.lastChild;
+  assert.ok(words);
+  words.nodeValue = 'A long text';
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(text.style.touchAction, 'pan-x pan-down pinch-zoom');
+});

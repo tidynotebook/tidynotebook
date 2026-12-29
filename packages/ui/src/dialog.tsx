@@ -491,9 +491,12 @@ export function FixedDialogLayout({
 export function DialogBody({
   children,
   className,
+  steady = false,
 }: {
   readonly children: ReactNode;
   readonly className?: string;
+  /** The body keeps its height, such as a description above the form. */
+  readonly steady?: boolean;
 }): ReactNode {
   const fixed = useContext(FixedDialogContext);
   const phone = useContext(PhoneSheetContext);
@@ -501,23 +504,14 @@ export function DialogBody({
   const ownsInset = useContext(DialogInsetContext);
   const sectionForm = useContext(SectionFormContext);
   const compact = phone && !settings && !sectionForm && !ownsInset;
+  const inSection = sectionForm || (settings && !ownsInset);
   return (
     <Region
-      pad={
-        sectionForm || compact
-          ? undefined
-          : ownsInset
-            ? 0
-            : settings
-              ? { fine: 6, coarse: 4 }
-              : phone
-                ? 4
-                : 0
-      }
-      padX={sectionForm ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
-      padY={sectionForm ? { fine: 6, coarse: 4 } : compact ? 2 : undefined}
+      pad={inSection || compact ? undefined : phone && !ownsInset ? 4 : 0}
+      padX={inSection ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
+      padY={inSection ? { fine: 'edge', coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={`${fixed || phone ? 'flex-1' : ''} ${phone ? 'shrink-9999' : ''} ${className ?? ''}`}
+      className={`${steady ? 'shrink-0' : `${fixed || phone ? 'flex-1' : ''} shrink-9999`} ${className ?? ''}`}
     >
       <div
         data-form-column=""
@@ -643,12 +637,13 @@ export function DialogFooter({
     <Region
       scroll="none"
       edge="top"
-      pad={pad}
+      padX={pad}
+      padY={pad === 0 ? 0 : 'edge'}
       data-dialog-footer=""
-      className="ui-dialog-footer"
+      className="ui-dialog-footer has-data-form-problem:min-h-0 has-data-form-problem:shrink"
     >
       <div
-        className={`flex w-full flex-col gap-3 ${pad === 0 ? 'has-data-above:pt-3' : ''} ${
+        className={`flex min-h-0 w-full flex-col gap-dialog-row ${pad === 0 ? 'has-data-above:pt-3' : ''} ${
           (column ?? (sectionForm || ownsInset)) ? 'fine:max-w-lg' : ''
         }`}
       >

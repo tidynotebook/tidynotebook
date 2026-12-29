@@ -6,6 +6,7 @@ import {
 } from 'react';
 import {
   type InsetProps,
+  type EdgeValue,
   type SpaceValue,
   compositionData,
   spaceClasses,
@@ -47,7 +48,7 @@ export function Stack<T extends Tag = 'div'>({
   ...rest
 }: FrameProps<T> &
   InsetProps & {
-    readonly gap?: SpaceValue;
+    readonly gap?: EdgeValue;
     readonly align?: keyof typeof aligns;
     readonly fill?: boolean;
   }): ReactNode {
