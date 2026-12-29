@@ -23,7 +23,19 @@ export function NoteToolRow({
   );
 }
 
-/** The text of a note at the place where the editor will show it. */
+const headingLook = [
+  'text-note-h1',
+  'text-note-h2',
+  'text-note-h3',
+  'text-note-h4',
+  'text-note-h5',
+  'text-note-h6',
+] as const;
+
+/**
+ * The source of a note at the place where the editor will show it. A heading
+ * has the size that it gets there, so the lines below it stay in their place.
+ */
 export function NoteSourceText({
   children,
 }: {
@@ -32,7 +44,17 @@ export function NoteSourceText({
   return (
     <div className={`min-h-0 flex-1 overflow-y-auto py-6 ${noteNoticeColumn}`}>
       <pre className="col-start-2 m-0 min-w-0 whitespace-pre-wrap break-words font-note text-note text-strong">
-        {children}
+        {children.split(/^(#{1,6} .*\n?)/m).map((part, at) => {
+          const marks = /^(#{1,6}) /.exec(part)?.[1];
+          const look = headingLook[(marks?.length ?? 0) - 1];
+          return look === undefined ? (
+            part
+          ) : (
+            <span key={at} className={`block note-heading ${look}`}>
+              {part}
+            </span>
+          );
+        })}
       </pre>
     </div>
   );

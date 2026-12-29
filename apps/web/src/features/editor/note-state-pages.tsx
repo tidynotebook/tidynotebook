@@ -3,6 +3,7 @@ import {
   Button,
   buttonClassName,
   FrameSide,
+  noteEditorGutterClassName,
   NoteSourceText,
   NoteToolRow,
   Notice,
@@ -23,7 +24,7 @@ import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { restoreNote } from '../trash/restore-note.ts';
 import { WaitingText } from '../trash/waiting-text.tsx';
 import { editorWaitMs, savedTextNotice } from '../../lib/note-load-state.ts';
-import { noteFrameClassName } from '../../lib/note-column.ts';
+import { noteFrameClassName, noteRowClassName } from '../../lib/note-column.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 
 /** Kept text is offered only when this account and note have a record. */
@@ -165,22 +166,28 @@ export function SavedTextPage({
   }, []);
   const notice = savedTextNotice({ isStoreOpen, isStoreFailed, isLate });
   return (
-    <div className={noteFrameClassName()}>
+    <div
+      className={`flex flex-1 flex-col overflow-hidden ${noteEditorGutterClassName()}`}
+    >
       <h1 className="sr-only">{displayNoteName(path)}</h1>
-      <NoteToolRow>
-        {notice === null ? null : (
-          <Notice
-            compact
-            tone={notice === 'opening' ? 'info' : 'problem'}
-            message={
-              notice === 'opening'
-                ? 'Opening the editor'
-                : 'Editing is unavailable on this device. You can read the saved text.'
-            }
-          />
-        )}
-      </NoteToolRow>
-      <NoteSourceText>{text}</NoteSourceText>
+      <div className={noteRowClassName()}>
+        <div className={noteFrameClassName()}>
+          <NoteToolRow>
+            {notice === null ? null : (
+              <Notice
+                compact
+                tone={notice === 'opening' ? 'info' : 'problem'}
+                message={
+                  notice === 'opening'
+                    ? 'Opening the editor'
+                    : 'Editing is unavailable on this device. You can read the saved text.'
+                }
+              />
+            )}
+          </NoteToolRow>
+          <NoteSourceText>{text}</NoteSourceText>
+        </div>
+      </div>
       {/* The editor that replaces this page fills the panel. A late editor can
           still come, so the panel then stays, with no sign of loading. */}
       {isStoreFailed ? null : notice === 'unavailable' ? (

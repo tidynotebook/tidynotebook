@@ -188,8 +188,8 @@ export function RenameTagDialog({
           submit();
         }}
       >
-        <DialogBody className="h-tag-preview">
-          <Stack gap={4}>
+        <DialogBody>
+          <Stack gap={4} className="h-tag-preview">
             <TextField
               id="rename-tag-name"
               label="New name"

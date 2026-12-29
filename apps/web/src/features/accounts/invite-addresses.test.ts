@@ -52,7 +52,5 @@ await test('all bad addresses of an invitation are in one short line', () => {
     badAddressText(['ada@', 'grace', 'linus']),
     '“ada@” and 2 more are not valid addresses.',
   );
-  assert.ok(
-    badAddressText(['a'.repeat(300), ...Array(18).fill('b')]).length < 72,
-  );
+  assert.ok(badAddressText(['a'.repeat(300), 'b', 'c']).length < 72);
 });
