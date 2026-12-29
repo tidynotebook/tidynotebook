@@ -171,7 +171,7 @@ await test('edits keep credentials for the same destination and require a new ke
     'https://bark.example/?key=secret',
   ])
     assert.throws(() => serviceSettings(bark, { server }, savedBark), {
-      message: 'Enter an HTTPS address with no @, ? or #.',
+      message: 'Use HTTPS, with no user name, password, ? or #.',
     });
 });
 
@@ -189,6 +189,6 @@ await test('server address validation applies the length limit after URL normali
   );
   assert.throws(
     () => settings('https://gotify.example/' + 'é'.repeat(400)),
-    /Enter an HTTPS address/,
+    /Use HTTPS/,
   );
 });

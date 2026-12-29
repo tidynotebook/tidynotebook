@@ -51,7 +51,7 @@ function serverField(
     help,
     invalid: root
       ? 'Enter the root HTTPS address of the server.'
-      : 'Enter an HTTPS address with no @, ? or #.',
+      : 'Use HTTPS, with no user name, password, ? or #.',
     destination: true,
     ...(initial === undefined ? {} : { initial }),
     normalize(value) {
@@ -99,7 +99,7 @@ function webhookField(
     help,
     invalid: matches
       ? 'Enter the HTTPS address from this service.'
-      : 'Enter an HTTPS address with no @ or #.',
+      : 'Use HTTPS, with no user name, password or #.',
     secret: true,
     destination: matches === undefined,
     normalize(value) {
@@ -556,7 +556,7 @@ export const notificationServices: readonly NotificationService[] = [
         key: 'signingSecret',
         label: 'Signing secret',
         help: 'Leave this empty unless your receiver verifies Standard Webhooks signatures. For signed requests, enter a secret that starts with whsec_.',
-        invalid: 'Enter whsec_ and 24 to 64 bytes in base64.',
+        invalid: 'Use whsec_ and 24 to 64 random bytes in base64.',
         secret: true,
         optional: true,
         normalize: signingSecret,

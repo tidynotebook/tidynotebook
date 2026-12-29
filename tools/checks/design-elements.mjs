@@ -7,7 +7,7 @@ import { attributeName } from './design-tree.mjs';
  * form with -ing leaves out Bring, Nothing and the nouns of a notebook.
  */
 const changingWords =
-  /^(?!(?:meeting|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^copied\b|^(?:saved|added|sent)\W*$/i;
+  /^(?!(?:meeting|billing|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^copied(?:\W*$|\s+(?:to|the)\b)|^(?:saved|added|sent)\W*$/i;
 
 /**
  * If a condition in the content of a button gives such words.
@@ -28,7 +28,8 @@ function hasChangingWords(value) {
 }
 
 /**
- * If a condition can show a problem Notice.
+ * If a condition can show a problem Notice beside the content. A load that
+ * failed shows its Notice in place of the content, so that one is right.
  *
  * @param {unknown} value
  * @returns {boolean}
@@ -39,13 +40,49 @@ function canShowProblem(value) {
     return canShowProblem(node.expression);
   if (node.type === 'ParenthesizedExpression')
     return canShowProblem(node.expression);
-  const branches =
-    node.type === 'LogicalExpression'
-      ? [node.right]
-      : node.type === 'ConditionalExpression'
-        ? [node.consequent, node.alternate]
-        : [];
-  return branches.some((branch) => isProblem(branch) || canShowProblem(branch));
+  if (isContainer(node)) return childrenOf(node).some(canShowProblem);
+  if (node.type === 'LogicalExpression')
+    return holdsProblem(node.right) || canShowProblem(node.right);
+  if (node.type !== 'ConditionalExpression') return false;
+  const branches = [node.consequent, node.alternate];
+  return (
+    branches.some(canShowProblem) ||
+    (branches.some(holdsProblem) && branches.some(isNothing))
+  );
+}
+
+/** @param {unknown} value */
+function isNothing(value) {
+  const node = record(value);
+  return (
+    (node.type === 'Literal' && !node.value) ||
+    (node.type === 'Identifier' && node.name === 'undefined')
+  );
+}
+
+/** @param {Record<string, unknown>} node @returns {unknown[]} */
+const childrenOf = (node) =>
+  Array.isArray(node.children) ? node.children : [];
+
+/** @param {Record<string, unknown>} node */
+const isContainer = (node) =>
+  node.type === 'JSXFragment' ||
+  (node.type === 'JSXElement' && elementName(node) === 'Stack');
+
+/**
+ * If an element is a problem Notice or a group with one in it.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function holdsProblem(value) {
+  const node = record(value);
+  if (node.type === 'ParenthesizedExpression')
+    return holdsProblem(node.expression);
+  return (
+    isProblem(node) ||
+    (isContainer(node) && childrenOf(node).some(holdsProblem))
+  );
 }
 
 /** @param {Record<string, unknown>} node */
@@ -97,13 +134,17 @@ export function readElement(path, node, inDialog, report) {
       'The words of a Button do not change. Name the work in busyText and the result in doneText, which keep its width.',
       node.start,
     );
-  const parts = Array.isArray(node.children) ? node.children.map(record) : [];
-  const body = parts.find((part) => elementName(part) === 'DialogBody');
+  const parts = childrenOf(node).map(record);
+  const start = parts.findIndex((part) => elementName(part) === 'DialogBody');
+  const end = parts.findIndex((part) => elementName(part).endsWith('Footer'));
+  const body = parts[start];
   if (
     body !== undefined &&
-    Array.isArray(body.children) &&
-    parts.some((part) => elementName(part).endsWith('Footer')) &&
-    body.children.some(canShowProblem)
+    end > start &&
+    (childrenOf(body).some(canShowProblem) ||
+      parts
+        .slice(start + 1, end)
+        .some((part) => holdsProblem(part) || canShowProblem(part)))
   )
     report(
       'dialog-problem',

@@ -22,6 +22,7 @@ import {
   Button,
   SettingsSurface,
   settingsContentClassName,
+  SettingsDescription,
   Region,
   ScrollCueRegion,
   CalendarIcon,
@@ -1237,9 +1238,7 @@ export function SettingsModal({
                       </h2>
                     </HeaderTitle>
                   </Inline>
-                  {subtitle === undefined ? null : (
-                    <p className="text-secondary text-muted">{subtitle}</p>
-                  )}
+                  <SettingsDescription text={subtitle} />
                 </Stack>
                 <Inline gap={8} justify="end" className="shrink-0 self-start">
                   <div

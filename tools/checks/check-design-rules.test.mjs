@@ -860,6 +860,8 @@ await test('a button whose words change while it works or is done fails', () => 
     "'Nothing' : 'Everything'",
     "'Bring back' : 'Bring here'",
     "'Saved searches' : 'Saved notes'",
+    "'Copied notes' : 'Notes'",
+    "'Billing' : 'Plan'",
   ])
     assert.ok(!breaks(`<Button>{open ? ${words}}</Button>`), words);
   assert.ok(!breaks("<Button busyText={busy && 'Saving'}>Save</Button>"));
@@ -882,6 +884,21 @@ await test('a problem that moves the buttons of a dialog fails', () => {
   assert.ok(!breaks(`{text && ${notice}}`, ''));
   assert.ok(breaks(`{text && ${notice}}<p>y</p>`));
   assert.ok(!breaks('{text && <Notice message={text} />}'));
+  assert.ok(breaks(`<Stack>{text && ${notice}}</Stack>`));
+  assert.ok(breaks(`{text && <Stack><p>y</p>${notice}</Stack>}`));
+  assert.ok(breaks(`<>{text === '' ? null : ${notice}}</>`));
+  assert.ok(!breaks(`{failed ? ${notice} : <List />}`));
+  assert.ok(
+    !breaks(`{list === null ? failed ? ${notice} : <Loading /> : <List />}`),
+  );
+  for (const between of [
+    notice,
+    `{text && ${notice}}`,
+    `<Stack>${notice}</Stack>`,
+    `<>{text && ${notice}}</>`,
+  ])
+    assert.ok(breaks('', `${between}<DialogFooter />`), between);
+  assert.ok(!breaks('', `<p>y</p><DialogFooter />${notice}`));
 });
 
 await test('the stylesheet has the colours of a busy button', () => {

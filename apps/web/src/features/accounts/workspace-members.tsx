@@ -4,7 +4,6 @@ import {
   createWorkspaceInvites,
   getSetupStatus,
   previewWorkspaceInvites,
-  removeWorkspaceMember,
   revokeWorkspaceInvite,
   updateWorkspaceMemberRole,
   type Role,
@@ -20,7 +19,6 @@ import {
   Card,
   CheckIcon,
   ChevronDownIcon,
-  Dialog,
   DialogBody,
   DialogFooter,
   ExternalLinkIcon,
@@ -29,7 +27,6 @@ import {
   IconSlot,
   InfoIcon,
   Inline,
-  Inset,
   PresenceAvatar,
   ListRow,
   LoadingState,
@@ -54,6 +51,7 @@ import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
 import { normalizeEmail, workspacePresenceColor } from '@tidynotebook/core';
 import { relativeTime } from '../../lib/relative-time.ts';
+import { RemoveMemberDialog } from './remove-member-dialog.tsx';
 import { useNow } from '../../shell/now.ts';
 import { initialOf } from '../../lib/initial.ts';
 import { portalRoute } from '../../lib/portal-route.ts';
@@ -260,7 +258,6 @@ export function WorkspaceMembers({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [rolePicker, setRolePicker] = useState<WorkspaceMember | null>(null);
   const [removal, setRemoval] = useState<WorkspaceMember | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (collaborationOff) setInviteOpen(false);
@@ -518,61 +515,17 @@ export function WorkspaceMembers({
         </SettingsDialog>
       )}
       {removal === null ? null : (
-        <Dialog
-          open
-          titleId="remove-workspace-member-title"
-          title="Remove from workspace"
-          titleDivider={false}
-          describedBy="remove-workspace-member-detail"
-          width="small"
+        <RemoveMemberDialog
+          workspaceId={workspaceId}
+          workspaceName={workspaceName}
+          member={removal}
+          freesSeat={seats !== null && removal.ownerWorkspaceMemberships === 1}
           onClose={() => setRemoval(null)}
-        >
-          <Form
-            regions
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!busy) {
-                setBusy(true);
-                void removeWorkspaceMember({
-                  path: { workspaceId, accountId: removal.accountId },
-                })
-                  .then((result) => {
-                    if (result.data === undefined)
-                      setProblem(problemMessage(result.error));
-                    else {
-                      setRemoval(null);
-                      refresh();
-                    }
-                  })
-                  .finally(() => setBusy(false));
-              }
-            }}
-          >
-            <DialogBody>
-              <Inset
-                as="p"
-                id="remove-workspace-member-detail"
-                className="text-body text-strong"
-              >
-                {removal.displayName ?? removal.email} will lose access to{' '}
-                {workspaceName}.
-              </Inset>
-              {seats !== null && removal.ownerWorkspaceMemberships === 1 ? (
-                <Inset as="p">
-                  {removal.displayName ?? removal.email}'s seat becomes free.
-                </Inset>
-              ) : null}
-            </DialogBody>
-            <DialogFooter>
-              <Button variant="secondary" onClick={() => setRemoval(null)}>
-                Cancel
-              </Button>
-              <Button variant="danger" type="submit" disabled={busy}>
-                Remove
-              </Button>
-            </DialogFooter>
-          </Form>
-        </Dialog>
+          onRemoved={() => {
+            setRemoval(null);
+            refresh();
+          }}
+        />
       )}
     </Stack>
   );
@@ -936,12 +889,12 @@ function InvitePeople({
               type="submit"
               variant="primary"
               disabled={
-                busy ||
                 checking ||
                 shortage !== '' ||
                 emails.length === 0 ||
                 emails.length > 20
               }
+              busyText={busy && 'Sending'}
             >
               Send {validCount <= 1 ? 'invitation' : invitations(validCount)}
             </Button>

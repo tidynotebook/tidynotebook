@@ -234,7 +234,6 @@ export function RenameTagDialog({
             variant="primary"
             type="submit"
             disabled={
-              starting ||
               !online ||
               to === null ||
               open !== undefined ||
@@ -243,6 +242,7 @@ export function RenameTagDialog({
               preview.sum === null ||
               preview.sum.notesToRead > 0
             }
+            busyText={starting && 'Renaming'}
           >
             Rename
           </Button>

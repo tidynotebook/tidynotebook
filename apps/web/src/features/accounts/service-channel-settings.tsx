@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import {
   createNotificationChannel,
   updateNotificationChannel,
@@ -25,6 +25,30 @@ import { PlanProblem } from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { serviceTestSent } from './service-test-sent.ts';
+
+type Work = 'save' | 'test' | null;
+
+function TestButton({
+  full,
+  working,
+  onPress,
+}: {
+  readonly full: boolean;
+  readonly working: Work;
+  readonly onPress: (form: HTMLFormElement | null) => void;
+}): ReactNode {
+  return (
+    <Button
+      variant="secondary"
+      full={full}
+      disabled={working === 'save'}
+      busyText={working === 'test' && 'Sending a test'}
+      onClick={(event) => onPress(event.currentTarget.form)}
+    >
+      Send a test
+    </Button>
+  );
+}
 
 export function ServiceChannelSettings({
   service,
@@ -61,7 +85,7 @@ export function ServiceChannelSettings({
   const [showTaskName, setShowTaskName] = useState(
     channel?.showTaskName ?? defaultShowName,
   );
-  const [busy, setBusy] = useState(false);
+  const [working, setWorking] = useState<Work>(null);
   const focusInvalid = useValidationFocus();
   const [planLimit, setPlanLimit] = useState(false);
   const [problem, setProblem] = useState(''),
@@ -86,7 +110,7 @@ export function ServiceChannelSettings({
     setFields((previous) => ({ ...previous, [key]: value }));
   }
 
-  async function submit(test: boolean) {
+  async function submit(kind: NonNullable<Work>) {
     setProblem('');
     setPlanLimit(false);
     setResult('');
@@ -130,9 +154,9 @@ export function ServiceChannelSettings({
       showTaskName,
       ...(typeof accessToken === 'string' ? { accessToken } : {}),
     };
-    setBusy(true);
+    setWorking(kind);
     try {
-      if (test) {
+      if (kind === 'test') {
         const reply = await testNotificationChannel({
           body: legacy
             ? legacyInput
@@ -183,23 +207,19 @@ export function ServiceChannelSettings({
         error instanceof Error ? error.message : 'The channel request failed.',
       );
     } finally {
-      setBusy(false);
+      setWorking(null);
     }
   }
 
   const testButton = (
-    <Button
-      variant="secondary"
-      type="button"
+    <TestButton
       full={phone}
-      disabled={busy}
-      onClick={(event) => {
-        void submit(true);
-        if (event.currentTarget.form) focusInvalid(event.currentTarget.form);
+      working={working}
+      onPress={(form) => {
+        void submit('test');
+        if (form) focusInvalid(form);
       }}
-    >
-      Send a test
-    </Button>
+    />
   );
 
   return (
@@ -223,7 +243,7 @@ export function ServiceChannelSettings({
         }}
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(false);
+          void submit('save');
         }}
       >
         <DialogBody>
@@ -304,7 +324,11 @@ export function ServiceChannelSettings({
             Cancel
           </Button>
           {!phone && testButton}
-          <Button type="submit" disabled={busy}>
+          <Button
+            type="submit"
+            disabled={working === 'test'}
+            busyText={working === 'save' && 'Saving'}
+          >
             {channel ? 'Save changes' : 'Add channel'}
           </Button>
         </DialogFooter>

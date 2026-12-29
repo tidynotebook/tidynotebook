@@ -374,7 +374,8 @@ export function MoveItemsDialog({
             variant="primary"
             type="submit"
             buttonRef={moveButton}
-            disabled={busy || outcome.plan === null || outcome.problem !== null}
+            disabled={outcome.plan === null || outcome.problem !== null}
+            busyText={busy && 'Moving'}
           >
             Move
           </Button>

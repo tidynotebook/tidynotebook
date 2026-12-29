@@ -47,6 +47,15 @@ function touchOf(panel: HTMLElement) {
         /auto|scroll/.test(getComputedStyle(e).overflowY),
     );
   const atTop = () => scrollers().every((e) => e.scrollTop <= 0);
+  /** Whether a finger here moves the sheet. A long description scrolls. */
+  const grips = (target: Element) => {
+    const grip = target.closest('[data-sheet-drag]');
+    const scrolls = (e: HTMLElement) =>
+      e.contains(target) && e.scrollHeight > e.clientHeight;
+    return (
+      grip !== null && !scrollers().some((e) => grip.contains(e) && scrolls(e))
+    );
+  };
   const act = (e: HTMLElement, action: string) => {
     if (!prior.has(e)) prior.set(e, e.style.touchAction);
     e.style.touchAction = action;
@@ -62,7 +71,7 @@ function touchOf(panel: HTMLElement) {
   const restore = () => {
     for (const [e, action] of prior) e.style.touchAction = action;
   };
-  return { atTop, share, restore };
+  return { atTop, grips, share, restore };
 }
 
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
@@ -142,7 +151,7 @@ export function followPhoneSheetDrag(
     )
       return;
     if (event.target.closest('[data-notes-dialog-root]') !== root) return;
-    const header = event.target.closest('[data-sheet-drag]') !== null;
+    const header = touch.grips(event.target);
     if (
       !header &&
       (focused() || !touch.atTop() || event.target.closest(fields))

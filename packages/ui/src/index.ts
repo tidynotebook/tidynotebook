@@ -403,6 +403,7 @@ export { fixedRegionClasses } from './scroll-classes.ts';
 export { observeScrollEdges } from './observe-scroll-edges.ts';
 
 export { SettingsSurface, SettingsRowActions } from './settings-layout.tsx';
+export { SettingsDescription } from './settings-description.tsx';
 export {
   settingsContentClassName,
   useSettingsSurface,

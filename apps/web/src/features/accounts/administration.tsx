@@ -968,10 +968,13 @@ function ControlsDialog({
     controlsFormOf(account.controls, now),
   );
   const [problem, setProblem] = useState<ControlsProblem | null>(null);
-  const errorOf = (field: keyof ControlsForm): string | undefined =>
-    problem?.field === field ? problem.message : undefined;
+  const errorOf = (field: keyof ControlsForm): string =>
+    problem?.field === field ? problem.message : '';
   const set = (patch: Partial<ControlsForm>): void => {
     setForm((current) => ({ ...current, ...patch }));
+    setProblem((current) =>
+      current !== null && current.field in patch ? null : current,
+    );
   };
   const administrator = account.installationRole === 'administrator';
   return (
@@ -1026,9 +1029,7 @@ function ControlsDialog({
               value={form.removeInDays}
               hint="Leave it empty to keep the locked account."
               error={errorOf('removeInDays')}
-              onChange={(value) => {
-                set({ removeInDays: value });
-              }}
+              onChange={(removeInDays) => set({ removeInDays })}
             />
           ) : null}
           <TextField
@@ -1038,36 +1039,28 @@ function ControlsDialog({
             value={form.storageGigabytes}
             required
             error={errorOf('storageGigabytes')}
-            onChange={(value) => {
-              set({ storageGigabytes: value });
-            }}
+            onChange={(storageGigabytes) => set({ storageGigabytes })}
           />
           <TextField
             id="controls-text"
             label="Text and history limit in GB"
             value={form.textGigabytes}
             error={errorOf('textGigabytes')}
-            onChange={(value) => {
-              set({ textGigabytes: value });
-            }}
+            onChange={(textGigabytes) => set({ textGigabytes })}
           />
           <TextField
             id="controls-transfer"
             label="Published pages each month, in GB"
             value={form.transferGigabytes}
             error={errorOf('transferGigabytes')}
-            onChange={(value) => {
-              set({ transferGigabytes: value });
-            }}
+            onChange={(transferGigabytes) => set({ transferGigabytes })}
           />
           <TextField
             id="controls-download"
             label="Downloads each month, in GB"
             value={form.downloadGigabytes}
             error={errorOf('downloadGigabytes')}
-            onChange={(value) => {
-              set({ downloadGigabytes: value });
-            }}
+            onChange={(downloadGigabytes) => set({ downloadGigabytes })}
           />
           <TextField
             id="controls-member-limit"

@@ -20,6 +20,7 @@ import {
  * password. The server then ends every session of the account, so the person
  * signs in again with the new password.
  */
+import { clearingError } from './clearing-error.ts';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
@@ -282,7 +283,6 @@ export function ResetPasswordPage(): ReactNode {
     <AuthFrame title={title} description={beforeReset}>
       <Form
         gap={{ fine: 6, coarse: 4 }}
-        onChange={() => setFieldError(null)}
         onSubmit={(event): void => {
           event.preventDefault();
           void submit(event.currentTarget);
@@ -301,7 +301,7 @@ export function ResetPasswordPage(): ReactNode {
             error={
               fieldError?.field === 'password' ? fieldError.message : undefined
             }
-            onChange={setPassword}
+            onChange={clearingError(setPassword, () => setFieldError(null))}
           />
           <TextField
             id="reset-password-again"
@@ -315,7 +315,11 @@ export function ResetPasswordPage(): ReactNode {
                 ? fieldError.message
                 : undefined
             }
-            onChange={setConfirmation}
+            onChange={clearingError(setConfirmation, () =>
+              setFieldError((current) =>
+                current?.field === 'confirmation' ? null : current,
+              ),
+            )}
           />
         </Stack>
         <ActionGroup>

@@ -3,15 +3,32 @@
  *
  * The problem stands below the buttons while the window has room there. In a
  * panel with no room it stands above them, and the body that scrolls gives the
- * height. Returns the function that gives the panel its own height back.
+ * height. A new size of the window measures again. Returns the function that
+ * gives the panel its own height back.
  */
 export function placeProblem(problem: HTMLElement): () => void {
+  let release = place(problem);
+  const placeAgain = () => {
+    release();
+    release = place(problem);
+  };
+  window.addEventListener('resize', placeAgain);
+  return () => {
+    window.removeEventListener('resize', placeAgain);
+    release();
+  };
+}
+
+function place(problem: HTMLElement): () => void {
   const footer = problem.closest<HTMLElement>('[data-dialog-footer]');
   const panel = footer?.closest<HTMLElement>('[role="dialog"]');
   const root = panel?.parentElement;
   const buttons = problem.previousElementSibling;
   if (!footer || !panel || !root || !buttons) return () => {};
-  const top = () => buttons.getBoundingClientRect().top;
+  // A new size of the window puts the panel in the centre, where it grows up
+  // and down, so the place of the buttons counts from the top of the panel.
+  const top = () =>
+    buttons.getBoundingClientRect().top - panel.getBoundingClientRect().top;
   problem.style.display = 'none';
   const rest = top();
   const { height } = getComputedStyle(panel);
@@ -24,13 +41,10 @@ export function placeProblem(problem: HTMLElement): () => void {
     panel.getBoundingClientRect().bottom < end + 1
   )
     return () => {};
-  const release = () => {
-    problem.style.order = '';
-    panel.style.maxHeight = '';
-    window.removeEventListener('resize', release);
-  };
-  problem.style.order = '-1';
+  problem.dataset.above = '';
   panel.style.maxHeight = height;
-  window.addEventListener('resize', release);
-  return release;
+  return () => {
+    delete problem.dataset.above;
+    panel.style.maxHeight = '';
+  };
 }

@@ -88,6 +88,7 @@ export function NewWorkspaceDialog({
       return;
     }
     setSaving(true);
+    setError(null);
     void (async (): Promise<void> => {
       const result = await createWorkspace({ body: { name: wanted } });
       setSaving(false);
@@ -135,7 +136,11 @@ export function NewWorkspaceDialog({
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit" disabled={saving}>
+          <Button
+            variant="primary"
+            type="submit"
+            busyText={saving && 'Making the workspace'}
+          >
             Make workspace
           </Button>
         </DialogFooter>
@@ -379,7 +384,7 @@ export function EditWorkspaceDialog({
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit" disabled={saving}>
+          <Button variant="primary" type="submit" busyText={saving && 'Saving'}>
             Save
           </Button>
         </DialogFooter>
@@ -441,6 +446,7 @@ export function DeleteWorkspaceDialog({
   const remove = (): void => {
     if (deleting || !matches) return;
     setDeleting(true);
+    setError(null);
     void (async (): Promise<void> => {
       const result = await deleteWorkspace({
         path: { workspaceId: workspace.workspaceId },
@@ -499,7 +505,8 @@ export function DeleteWorkspaceDialog({
           <Button
             variant="danger"
             type="submit"
-            disabled={deleting || !matches}
+            disabled={!matches}
+            busyText={deleting && 'Deleting the workspace'}
           >
             Delete permanently
           </Button>
@@ -541,7 +548,7 @@ export function LeaveWorkspaceDialog({
         </Button>
         <Button
           variant="danger"
-          disabled={busy}
+          busyText={busy && 'Leaving the workspace'}
           onClick={() => {
             setBusy(true);
             setFailure(null);

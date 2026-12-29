@@ -49,6 +49,7 @@ import {
   mailFailureReasonOf,
   mailFailureText,
   mailFormChanged,
+  mailErrorsAfter,
   mailFormErrors,
   mailPortOf,
   mailSecurityOf,
@@ -201,6 +202,7 @@ function MailSettingsForm({
 
   const update = (change: Partial<MailForm>): void => {
     setForm((current) => ({ ...current, ...change }));
+    setFieldErrors((current) => mailErrorsAfter(current, form, change));
     setOutcome(noOutcome);
   };
 
@@ -338,9 +340,7 @@ function MailSettingsForm({
                 describedBy="mail-password-hint"
                 value={form.username}
                 autoComplete="off"
-                onChange={(username) => {
-                  update({ username });
-                }}
+                onChange={(username) => update({ username })}
               />
               <TextField
                 id="mail-password"
