@@ -640,19 +640,16 @@ function HistoryDetail({
                     const current = index === 0;
                     const panelId = `history-panel-${String(index)}`;
                     const label = savedAtLabel(row);
+                    const when = `${label.toLowerCase()} (${day.label})`;
                     const restoreAction =
                       current || readOnly || (phone && !selected) ? null : (
                         <Button
                           variant="secondary"
                           size="compact"
-                          disabled={!online || busy || !restorable}
+                          busy={busy}
+                          disabled={!online || !restorable}
                           label={`Restore the version ${label.toLowerCase()}, ${day.label}`}
-                          onClick={() => {
-                            void restore(
-                              item.revisionId,
-                              `${label.toLowerCase()} (${day.label})`,
-                            );
-                          }}
+                          onClick={() => void restore(item.revisionId, when)}
                         >
                           Restore
                         </Button>

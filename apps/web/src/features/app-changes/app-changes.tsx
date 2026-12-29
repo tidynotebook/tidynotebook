@@ -213,7 +213,7 @@ function AppChangeList({
             <Button
               variant="secondary"
               size="compact"
-              disabled={busy}
+              busy={busy}
               onClick={readMore}
               busyText={reading && 'Loading older changes'}
             >

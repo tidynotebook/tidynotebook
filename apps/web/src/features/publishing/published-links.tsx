@@ -175,13 +175,13 @@ function LinkRow({
   link,
   workspaceId,
   now,
-  disabled,
+  busy,
   onRevoke,
 }: {
   readonly link: PublishedLink;
   readonly workspaceId: string;
   readonly now: number;
-  readonly disabled: boolean;
+  readonly busy: boolean;
   readonly onRevoke: () => void;
 }): ReactNode {
   const { notes, emptyFolders } = useFiles();
@@ -227,7 +227,7 @@ function LinkRow({
           <Button
             variant="secondary"
             size="compact"
-            disabled={disabled}
+            busy={busy}
             label={`Revoke the link to ${name}`}
             onClick={onRevoke}
           >
@@ -389,7 +389,7 @@ function PublishedLinksList({
                   link={link}
                   workspaceId={workspaceId}
                   now={now}
-                  disabled={busy !== null}
+                  busy={busy !== null}
                   onRevoke={() =>
                     isClosedLink(link) ? revoke(link) : setAsked(link)
                   }

@@ -402,19 +402,19 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/join-workspace.tsx",
       "match": "function `JoinWorkspacePage`",
-      "size": 191
+      "size": 188
     },
     {
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/notification-settings.tsx",
       "match": "function `NotificationSettings`",
-      "size": 29
+      "size": 28
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/notification-settings.tsx",
       "match": "function `NotificationSettings`",
-      "size": 337
+      "size": 326
     },
     {
       "rule": "complexity",
@@ -566,13 +566,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 874
+      "size": 871
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 513
+      "size": 510
     },
     {
       "rule": "max-lines-per-function",
@@ -637,7 +637,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/source.tsx",
       "match": "function `TaskSource`",
-      "size": 177
+      "size": 173
     },
     {
       "rule": "max-lines-per-function",
@@ -1028,12 +1028,6 @@
       "file": "packages/ui/src/control-classes.ts",
       "match": "function `rowClassName`",
       "size": 26
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/ui/src/controls.tsx",
-      "match": "function `Button`",
-      "size": 28
     },
     {
       "rule": "complexity",

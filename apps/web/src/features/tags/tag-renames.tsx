@@ -93,7 +93,7 @@ export function RenameStatus({
           <Button
             variant="secondary"
             size="compact"
-            disabled={busy}
+            busy={busy}
             onClick={() => go(actionOf(rename))}
           >
             Continue
@@ -103,7 +103,7 @@ export function RenameStatus({
           <Button
             variant="secondary"
             size="compact"
-            disabled={busy}
+            busy={busy}
             label={`Undo the rename of #${from} to #${to}`}
             onClick={() => go('undo')}
           >

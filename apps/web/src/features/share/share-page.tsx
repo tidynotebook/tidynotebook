@@ -168,7 +168,8 @@ function SaveForm({
       {form.problem !== '' && <Notice tone="problem" message={form.problem} />}
       <Inline gap={2} wrap>
         <Button
-          disabled={busy || form.noteName === null || waitsForNetwork}
+          busy={busy}
+          disabled={form.noteName === null || waitsForNetwork}
           onClick={form.saveNote}
         >
           {others.length === 0 ? 'New note' : 'New notes'}
@@ -176,7 +177,8 @@ function SaveForm({
         {others.length === 0 && (
           <Button
             variant="secondary"
-            disabled={busy || waitsForNetwork}
+            busy={busy}
+            disabled={waitsForNetwork}
             onClick={form.saveToday}
           >
             Add to today’s note
@@ -185,7 +187,8 @@ function SaveForm({
         {others.length === 0 && images.length === 0 && (
           <Button
             variant="secondary"
-            disabled={busy || name.trim() === ''}
+            busy={busy}
+            disabled={name.trim() === ''}
             onClick={form.saveTask}
           >
             New task

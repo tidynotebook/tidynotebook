@@ -293,7 +293,7 @@ function CreateKeyDialog({
           />
         </DialogBody>
         <DialogFooter problem={<FormProblem message={failure} />}>
-          <Button variant="ghost" onClick={close} disabled={busy}>
+          <Button variant="ghost" onClick={close} busy={busy}>
             Cancel
           </Button>
           <Button type="submit" busyText={busy && 'Creating key'}>

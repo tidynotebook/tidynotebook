@@ -435,7 +435,7 @@ function TrashList({
           </Button>
           <Button
             variant="danger"
-            disabled={busy}
+            busy={busy}
             onClick={() => {
               if (!confirming) return;
               const target = confirming;
@@ -526,7 +526,7 @@ function TrashList({
                           variant="secondary"
                           size="compact"
                           compact
-                          disabled={busy}
+                          busy={busy}
                           label={`Restore ${name}`}
                           onClick={() => restore(item)}
                         >

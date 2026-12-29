@@ -261,7 +261,7 @@ function SessionsSettings(): ReactNode {
                       variant="secondary"
                       className="max-lg:w-full"
                       icon={<SignOutIcon />}
-                      disabled={busy}
+                      busy={busy}
                       onClick={() => setEndingOthers(true)}
                     >
                       Sign out every other device
@@ -292,7 +292,7 @@ function SessionsSettings(): ReactNode {
                       <Button
                         variant="secondary"
                         size="compact"
-                        disabled={busy}
+                        busy={busy}
                         label={`Sign out ${name}`}
                         onClick={() => {
                           change(async () => ({

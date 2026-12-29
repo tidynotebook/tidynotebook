@@ -99,11 +99,9 @@ export function UndoToast({
       <Button
         variant="secondary"
         size="compact"
-        aria-disabled={busy}
+        busy={busy}
         label={label}
-        onClick={(event) => {
-          if (!busy) void run(event.currentTarget);
-        }}
+        onClick={(event) => void run(event.currentTarget)}
       >
         Undo
       </Button>

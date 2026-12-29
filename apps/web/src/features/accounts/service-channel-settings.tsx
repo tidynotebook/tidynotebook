@@ -41,7 +41,7 @@ function TestButton({
     <Button
       variant="secondary"
       full={full}
-      disabled={working === 'save'}
+      busy={working === 'save'}
       busyText={working === 'test' && 'Sending a test'}
       onClick={(event) => onPress(event.currentTarget.form)}
     >

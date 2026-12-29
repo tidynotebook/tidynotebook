@@ -145,7 +145,7 @@ export function LockedPage(): ReactNode {
       footer={
         <SignedInFooter
           email={account.email}
-          disabled={busy}
+          busy={busy}
           onSignOut={() => {
             void session.signOut();
           }}
@@ -173,7 +173,7 @@ export function LockedPage(): ReactNode {
         <Button
           className="w-full"
           variant={account.supportLock === undefined ? 'primary' : 'secondary'}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setExportError('');
             void portal.open(portalHome, true);
@@ -192,7 +192,7 @@ export function LockedPage(): ReactNode {
           className="grow basis-0"
           variant="secondary"
           icon={<DownloadIcon />}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             void exportNotes();
           }}
@@ -204,7 +204,7 @@ export function LockedPage(): ReactNode {
           variant="secondary"
           tone="danger"
           icon={actionIcon(deleteGlyph)}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setRemoving(true);
           }}

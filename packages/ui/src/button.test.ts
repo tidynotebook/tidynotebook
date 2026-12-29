@@ -25,6 +25,22 @@ await test('a busy button can keep the focus, also when its form turns it off', 
     );
 });
 
+await test('a button of a page that works keeps the focus, and its name says why', () => {
+  const html = markup({ busy: true, disabled: true });
+  assert.doesNotMatch(html, / disabled=""/);
+  assert.match(html, / aria-disabled="true"/);
+  assert.match(html, / data-busy=""/);
+  assert.match(html, />Save<span class="sr-only">, busy<\/span></);
+  assert.match(
+    markup({ busy: true, label: 'Save the name' }),
+    / aria-label="Save the name, busy"/,
+  );
+  assert.match(
+    markup({ busy: true, busyText: 'Saving' }),
+    / aria-label="Saving"/,
+  );
+});
+
 await test('a busy button has the dim colours, also while it keeps the focus', () => {
   const classes = /class="([^"]*)"/.exec(markup({ busyText: 'Saving' }))?.[1];
   for (const name of [

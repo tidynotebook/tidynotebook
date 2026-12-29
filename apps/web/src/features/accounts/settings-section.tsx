@@ -30,6 +30,7 @@ export function SettingActionRow({
   actionLabel,
   onClick,
   disabled,
+  busy = false,
   busyText,
   danger = false,
   icon,
@@ -40,6 +41,8 @@ export function SettingActionRow({
   readonly actionLabel: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
+  /** Another action of the page runs. The row waits and keeps the focus. */
+  readonly busy?: boolean;
   /** Names the work that runs. The row ignores a press but keeps the focus. */
   readonly busyText?: string | false;
   readonly danger?: boolean;
@@ -55,6 +58,7 @@ export function SettingActionRow({
           tone={danger ? 'danger' : undefined}
           icon={icon}
           disabled={disabled}
+          busy={busy}
           busyText={busyText}
           onClick={onClick}
         >
@@ -70,8 +74,12 @@ export function SettingActionRow({
       label={label}
       labelTone={danger ? 'danger' : 'accent'}
       help={help?.trim() ? <WrapText>{help}</WrapText> : undefined}
-      {...(busyText
-        ? { 'aria-disabled': true, 'aria-label': busyText, onClick: () => {} }
+      {...(busy || busyText
+        ? {
+            'aria-disabled': true,
+            'aria-label': busyText || undefined,
+            onClick: () => {},
+          }
         : { disabled, onClick })}
       className="ui-settings-action-link text-left"
     />
@@ -246,9 +254,11 @@ export function SettingChoiceRow({
             as: 'button',
             buttonRef,
             trailing: { kind: 'chevron' },
-            disabled,
-            onClick,
-            className: 'ui-settings-choice text-left',
+            // It keeps the focus of the person while a choice is saved.
+            'aria-disabled': disabled,
+            onClick: disabled ? () => {} : onClick,
+            className:
+              'ui-settings-choice text-left aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent',
           })}
     />
   );
