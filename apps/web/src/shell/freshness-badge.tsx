@@ -12,10 +12,14 @@ import { useNow } from './now.ts';
  * reach a person whose sidebar is closed.
  *
  * The space is there also with no words, and the mark stands at its end, so
- * the controls beside it stay in their place. A phone shows the mark alone,
- * because the name of the page needs the row.
+ * the controls beside it stay in their place.
  */
-export function FreshnessBadge(): ReactNode {
+export function FreshnessBadge({
+  markOnPhone,
+}: {
+  /** A phone shows the mark alone, because the name of a note needs the row. */
+  readonly markOnPhone: boolean;
+}): ReactNode {
   const freshness = useFreshness();
   const now = useNow();
   const at =
@@ -34,12 +38,14 @@ export function FreshnessBadge(): ReactNode {
       justify="end"
       role="status"
       aria-live="polite"
-      className="min-w-frame-status shrink-0 text-secondary text-muted max-md:min-w-1.5"
+      className="min-w-frame-status text-secondary text-muted max-md:min-w-1.5"
       data-freshness={freshness.kind}
     >
       {line === null ? null : (
         <>
-          <span className="whitespace-nowrap max-md:sr-only">{line}</span>
+          <span className={`truncate ${markOnPhone ? 'max-md:sr-only' : ''}`}>
+            {line}
+          </span>
           <span className={syncDotClassName('pending')} aria-hidden="true" />
         </>
       )}
