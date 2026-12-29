@@ -44,11 +44,13 @@ for (const [name, value] of Object.entries({
 Object.assign(page, { matchMedia });
 const loadingTop = 295;
 const contentTop = 197;
+/** How much the content of a phone sheet became lower after it opened. */
+let lowered = 0;
 Object.defineProperties(page.HTMLElement.prototype, {
   getBoundingClientRect: {
     value(this: HTMLElement) {
       const loads = this.querySelector('[aria-busy="true"]') !== null;
-      return { top: loads ? loadingTop : contentTop };
+      return { top: loads ? loadingTop : contentTop + lowered };
     },
   },
   offsetHeight: { value: 400 },
@@ -216,4 +218,18 @@ await test('a helper that comes after the content does not move the dialog', asy
   await pause(550);
   assert.ok(dialogHelpers.dialogTop.loaded);
   assert.equal(panel()?.style.marginTop, '');
+});
+
+await test('a helper that comes late leaves a phone sheet where it is, also with a new height', async (t) => {
+  phone = true;
+  helpersThat(t, 'come later');
+  t.after(() => {
+    lowered = 0;
+  });
+  await contentAfterLoading(t);
+  assert.equal(panel()?.dataset['sheetReady'], '');
+  lowered = 54;
+  assert.deepEqual(starts, []);
+  await pause(650);
+  assert.deepEqual(starts, [{ transform: 'translateY(0px)' }, { opacity: 1 }]);
 });
