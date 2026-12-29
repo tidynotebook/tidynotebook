@@ -1,7 +1,5 @@
 import {
   useContext,
-  useLayoutEffect,
-  useRef,
   useState,
   type ReactNode,
   type Ref,
@@ -284,21 +282,9 @@ function PasswordInput({
   ...props
 }: ComponentProps<'input'> & { readonly label: string }): ReactNode {
   const [shown, setShown] = useState(false);
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const selection = useRef<readonly [number | null, number | null] | null>(
-    null,
-  );
-  // A browser can move the cursor to the start when the type changes.
-  useLayoutEffect(() => {
-    if (selection.current === null) return;
-    boxRef.current
-      ?.querySelector('input')
-      ?.setSelectionRange(...selection.current);
-    selection.current = null;
-  }, [shown]);
   const action = `${shown ? 'Hide' : 'Show'} the ${labelInSentence(label)}`;
   return (
-    <div ref={boxRef} className="relative">
+    <div className="relative">
       <input
         {...props}
         {...inputSettings(shown ? 'shown-password' : 'password')}
@@ -315,9 +301,6 @@ function PasswordInput({
           event.preventDefault();
         }}
         onClick={() => {
-          const input = boxRef.current?.querySelector('input');
-          if (input)
-            selection.current = [input.selectionStart, input.selectionEnd];
           setShown(!shown);
         }}
       />

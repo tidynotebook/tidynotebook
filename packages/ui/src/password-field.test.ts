@@ -1,4 +1,4 @@
-/** The eye of a password field shows the value and keeps the cursor. */
+/** The eye of a password field shows and hides the value in its place. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
@@ -39,7 +39,7 @@ async function open(t: test.TestContext, props: object) {
   return { field, eye: place.querySelector('button') };
 }
 
-await test('the eye shows and hides the password and keeps the cursor', async (t) => {
+await test('the eye shows and hides the password', async (t) => {
   const { field, eye } = await open(t, {
     inputType: 'password',
     autoComplete: 'new-password',
@@ -48,11 +48,9 @@ await test('the eye shows and hides the password and keeps the cursor', async (t
   assert.equal(eye.type, 'button');
   assert.equal(field.type, 'password');
   assert.equal(eye.getAttribute('aria-label'), 'Show the new password');
-  field.setSelectionRange(3, 7);
   await act(() => eye.click());
   assert.equal(field.type, 'text');
   assert.equal(eye.getAttribute('aria-label'), 'Hide the new password');
-  assert.deepEqual([field.selectionStart, field.selectionEnd], [3, 7]);
   assert.equal(field.getAttribute('autocomplete'), 'new-password');
   assert.equal(field.getAttribute('autocapitalize'), 'none');
   assert.equal(field.getAttribute('spellcheck'), 'false');
