@@ -87,6 +87,23 @@ function focusablesOf(panel: HTMLElement): HTMLElement[] {
   ).filter(shown);
 }
 
+/**
+ * Whether Tab leaves the panel from here. A message below the last button can
+ * hold the focus, and it is no control.
+ */
+function endsAt(
+  last: HTMLElement | undefined,
+  active: Element | null,
+): boolean {
+  if (last === undefined || active === null) return false;
+  return (
+    active === last ||
+    (last.compareDocumentPosition(active) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0
+  );
+}
+
 /** Marks the page behind the dialog inert where the browser supports it. */
 function makeDialogBackgroundInert(root: Element | null): () => void {
   const changed: HTMLElement[] = [];
@@ -291,7 +308,7 @@ export function Dialog({
           ? (toastTargets[index - 1] ?? last ?? panel)
           : (toastTargets[index + 1] ?? first ?? panel)
         ).focus();
-      } else if (!event.shiftKey && active === last) {
+      } else if (!event.shiftKey && endsAt(last, active)) {
         event.preventDefault();
         (toastTargets[0] ?? first ?? panel).focus();
       } else if (event.shiftKey && active === first) {

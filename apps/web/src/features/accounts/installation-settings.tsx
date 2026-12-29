@@ -17,6 +17,7 @@ import {
   useValidationFocus,
 } from '@tidynotebook/ui';
 
+import { MailServerActions, type MailWork } from './mail-server-actions.tsx';
 import { ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingChoiceRow, SettingActionRow } from './settings-section.tsx';
@@ -166,43 +167,6 @@ const passwordLost: Outcome = {
   message:
     'The server can no longer read the saved password. Enter it again and save.',
 };
-
-/** The actions of a saved mail server. */
-function MailServerActions({
-  working,
-  changed,
-  onTest,
-  onRemove,
-}: {
-  readonly working: MailWork | null;
-  /** The form has words that no save has, so a test would not try them. */
-  readonly changed: boolean;
-  readonly onTest: () => void;
-  readonly onRemove: () => void;
-}): ReactNode {
-  const busy = working !== null;
-  return (
-    <Card responsive>
-      <SettingActionRow
-        label="Send a test message"
-        actionLabel="Send a test message"
-        disabled={busy || changed}
-        busyText={working === 'test' && 'Sending a test message'}
-        onClick={onTest}
-      />
-      <SettingActionRow
-        label="Remove mail server…"
-        actionLabel="Remove mail server"
-        danger
-        disabled={busy}
-        busyText={working === 'remove' && 'Removing the mail server'}
-        onClick={onRemove}
-      />
-    </Card>
-  );
-}
-
-type MailWork = 'save' | 'test' | 'remove';
 
 /** Fill the fixed Mail section so only its body scrolls above the actions. */
 function MailSettingsForm({
