@@ -156,7 +156,7 @@ export function TemplateSettingsFields(): ReactNode {
       <FolderField
         settings={state.settings}
         readOnly={readOnly}
-        onSave={templates.save}
+        onSave={(next) => void templates.save(next)}
       />
       {templates.saveProblem === null ? null : (
         <Notice tone="problem" message={templates.saveProblem} />
