@@ -3,10 +3,16 @@ import type { DialogWidth } from './dialog-classes.ts';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 import type { OpenDialogFrame } from './use-dialog-frame.ts';
 
+/** A dialog with these properties of the screen is a sheet. */
+export const phoneSheetQuery = '(max-width: 1023px) and (pointer: coarse)';
+
+/** A dialog opens without its helper when the helper is this late. */
+const helperMs = 300;
+
 /** A module that an open dialog needs. It stays here, so its effect can start before the paint. */
 type Helper<Module> = {
-  loaded?: Module;
-  readonly load: () => Promise<Module>;
+  loaded?: Module | undefined;
+  load: () => Promise<Module>;
 };
 
 const sheetDrag: Helper<typeof import('./phone-sheet-drag.ts')> = {
@@ -15,40 +21,61 @@ const sheetDrag: Helper<typeof import('./phone-sheet-drag.ts')> = {
 const dialogTop: Helper<typeof import('./dialog-top.ts')> = {
   load: async () => (dialogTop.loaded = await import('./dialog-top.ts')),
 };
+export const dialogHelpers = { sheetDrag, dialogTop };
 
-/** Loads the helpers with the code of a dialog, which opens without them too. */
-export async function loadDialogHelpers(): Promise<void> {
-  await Promise.allSettled([sheetDrag.load(), dialogTop.load()]);
+/**
+ * Gives the code of a dialog when the helper of this screen is there too, so
+ * the first paint has the right place. The dialog does not wait long for it.
+ */
+export async function withDialogHelper<Code>(
+  code: Promise<Code>,
+): Promise<Code> {
+  const helper = window.matchMedia(phoneSheetQuery).matches
+    ? sheetDrag
+    : dialogTop;
+  const ready = helper.load().catch(() => {});
+  const loaded = await code;
+  await Promise.race([
+    ready,
+    new Promise((resolve) => setTimeout(resolve, helperMs)),
+  ]);
+  return loaded;
 }
 
 /**
  * Starts an effect now when its module is there. In the other case it starts
- * later, unless the dialog closed. When the module does not load, `instead`
- * starts, and the error goes on to the error reporter. With `meanwhile`, it
- * starts before that, because the person sees the dialog already.
+ * later, unless the dialog closed. `instead` starts when the module fails or is
+ * late, and at once with `isSeen`, when the person sees the dialog already. An
+ * error goes on to the error reporter.
  */
 function whenLoaded<Module>(
   helper: Helper<Module>,
   start: (module: Module) => () => void,
   instead?: () => () => void,
-  meanwhile = false,
+  isSeen = false,
 ): () => void {
   if (helper.loaded) return start(helper.loaded);
   let disposed = false;
-  let stop = meanwhile ? instead?.() : undefined;
+  let stop = isSeen ? instead?.() : undefined;
+  const show = () => {
+    if (!disposed) stop ??= instead?.();
+  };
+  const late = setTimeout(show, helperMs);
   void helper.load().then(
     (module) => {
       if (disposed) return;
+      clearTimeout(late);
       stop?.();
       stop = start(module);
     },
     (error: unknown) => {
-      if (!disposed) stop ??= instead?.();
+      show();
       if (instead) throw error;
     },
   );
   return () => {
     disposed = true;
+    clearTimeout(late);
     stop?.();
   };
 }
@@ -114,7 +141,8 @@ export function useDialogPlace({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!sheet || !root || !panel) return;
-    const before = follows && place?.shown ? place : undefined;
+    let before: { top: number; shade: number } | undefined =
+      follows && place?.shown ? place : undefined;
     return whenLoaded(
       sheetDrag,
       (module) =>
@@ -125,10 +153,7 @@ export function useDialogPlace({
           before,
         ),
       () => {
-        if (before) {
-          before.top = panel.getBoundingClientRect().top;
-          before.shade = 1;
-        }
+        before = { top: panel.getBoundingClientRect().top, shade: 1 };
         return showPhoneSheet(root, panel);
       },
       before !== undefined,
@@ -139,9 +164,11 @@ export function useDialogPlace({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!centred || !root || !panel) return;
-    // The held top is a comfort, so a dialog works without this module.
+    // The held top is a comfort, so a dialog works without this module. One that
+    // comes after the paint does not move the panel.
+    const before = follows && dialogTop.loaded ? place?.top : undefined;
     return whenLoaded(dialogTop, (module) =>
-      module.holdDialogTop(root, panel, follows ? place?.top : undefined),
+      module.holdDialogTop(root, panel, before),
     );
   }, [centred, rootRef, panelRef, place, follows]);
 }

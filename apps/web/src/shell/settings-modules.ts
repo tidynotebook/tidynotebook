@@ -1,4 +1,4 @@
-import { loadDialogHelpers } from '@tidynotebook/ui';
+import { withDialogHelper } from '@tidynotebook/ui';
 
 /** Loads the old Settings routes, which the frame chunk owns. */
 export function loadLegacySettings() {
@@ -15,10 +15,8 @@ export const loadedSettings = () => settings?.SettingsModal;
 
 export const preloadSettings = async (): Promise<Settings> => {
   void loadSettingsLoading().catch(() => {});
-  const [code] = await Promise.all([
+  settings = await withDialogHelper(
     import('../features/accounts/account-settings.tsx'),
-    loadDialogHelpers(),
-  ]);
-  settings = code;
-  return code;
+  );
+  return settings;
 };

@@ -14,7 +14,7 @@ import { type DialogWidth } from './dialog.tsx';
 import { DialogFrameContext, newDialogPlace } from './dialog-layout-context.ts';
 import { DialogLoading, HeldText } from './dialog-loading.tsx';
 import type { HeldTyping } from './held-typing.ts';
-import { loadDialogHelpers } from './use-dialog-place.ts';
+import { withDialogHelper } from './use-dialog-place.ts';
 
 export function deferredDialog<
   Props extends { readonly open: boolean; readonly onClose: () => void },
@@ -29,9 +29,7 @@ export function deferredDialog<
   let loaded: ComponentType<Props> | undefined;
   const preload = () => {
     if (pending) return pending;
-    const request = Promise.all([load(), loadDialogHelpers()]).then(
-      ([module]) => module,
-    );
+    const request = withDialogHelper(load());
     pending = request;
     // An intent is not an action. A failed preload can retry when selected.
     void request.then(

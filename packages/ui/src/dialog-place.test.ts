@@ -63,6 +63,7 @@ Object.defineProperties(page.HTMLElement.prototype, {
 const { createRoot } = await import('react-dom/client');
 const { deferredDialog } = await import('./deferred-dialog.tsx');
 const { Dialog } = await import('./dialog.tsx');
+const { dialogHelpers } = await import('./use-dialog-place.ts');
 
 type Props = { readonly open: boolean; readonly onClose: () => void };
 const panel = () => document.querySelector<HTMLElement>('[role="dialog"]');
@@ -74,10 +75,35 @@ type FirstPaint = {
   readonly starts: readonly unknown[];
 };
 
+/** Replaces the load of the two helpers, as in a page that has none of them. */
+function helpersThat(t: TestContext, answer: 'come later' | 'never come') {
+  const { sheetDrag, dialogTop } = dialogHelpers;
+  for (const helper of [sheetDrag, dialogTop]) {
+    const { load, loaded } = helper;
+    helper.loaded = undefined;
+    t.after(() => {
+      helper.load = load;
+      helper.loaded = loaded;
+    });
+  }
+  const { load: loadDrag } = sheetDrag;
+  const { load: loadTop } = dialogTop;
+  const wait = () =>
+    new Promise<void>((resolve) => {
+      if (answer === 'come later') setTimeout(resolve, 500);
+    });
+  sheetDrag.load = () => wait().then(loadDrag);
+  dialogTop.load = () => wait().then(loadTop);
+}
+
+const pause = (ms: number) =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
 /** Opens a dialog whose code comes late, and reads the first paint of it. */
 async function contentAfterLoading(
   t: TestContext,
   meanwhile: (loading: HTMLElement) => void = () => {},
+  codeMs = 50,
 ): Promise<FirstPaint> {
   const code = Promise.withResolvers<{ default: ComponentType<Props> }>();
   const Late = deferredDialog(() => code.promise, 'Edit workspace');
@@ -106,20 +132,19 @@ async function contentAfterLoading(
     act(() => root.unmount());
     place.remove();
   });
-  await act(async () => {
+  act(() => {
     root.render(createElement(Late, { open: true, onClose: () => {} }));
-    // The helpers of the dialog load too.
-    await new Promise((resolve) => setTimeout(resolve, 50));
   });
+  // The helpers of the dialog load too.
+  await pause(codeMs);
   const loading = panel();
   assert.ok(loading);
   assert.ok(loading.querySelector('[aria-busy="true"]'));
   meanwhile(loading);
   starts = [];
-  await act(async () => {
-    code.resolve({ default: Form });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  code.resolve({ default: Form });
+  await pause(0);
+  if (paints.length === 0) await pause(350);
   assert.equal(paints.length, 1);
   assert.ok(paints[0]);
   return paints[0];
@@ -151,4 +176,44 @@ await test('a phone sheet whose loading state was not visible yet opens as a new
     { transform: 'translateY(400px)' },
     { opacity: 0 },
   ]);
+});
+
+for (const isPhone of [false, true]) {
+  const screen = isPhone ? 'a phone' : 'a desktop';
+
+  await test(`the content of a dialog waits for its helper on ${screen}`, async (t) => {
+    phone = isPhone;
+    helpersThat(t, 'come later');
+    // React holds content that comes in the first 300 ms of a loading state.
+    const first = await contentAfterLoading(t, undefined, 400);
+    const way = `translateY(${loadingTop - contentTop}px)`;
+    if (isPhone) assert.deepEqual(first.starts.at(-2), { transform: way });
+    else assert.equal(first.top, `${loadingTop - padding}px`);
+  });
+
+  await test(`a helper that never comes holds a dialog for a short time only on ${screen}`, async (t) => {
+    phone = isPhone;
+    helpersThat(t, 'never come');
+    await contentAfterLoading(t);
+    await pause(350);
+    if (isPhone) assert.equal(panel()?.dataset['sheetReady'], '');
+  });
+}
+
+await test('the content of a visible sheet is visible at once without its helper', async (t) => {
+  phone = true;
+  const first = await contentAfterLoading(t, () =>
+    helpersThat(t, 'never come'),
+  );
+  assert.ok(first.isVisible);
+});
+
+await test('a helper that comes after the content does not move the dialog', async (t) => {
+  phone = false;
+  helpersThat(t, 'come later');
+  await contentAfterLoading(t);
+  assert.equal(dialogHelpers.dialogTop.loaded, undefined);
+  await pause(550);
+  assert.ok(dialogHelpers.dialogTop.loaded);
+  assert.equal(panel()?.style.marginTop, '');
 });
