@@ -108,7 +108,10 @@ function EnvironmentMail(): ReactNode {
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <ListResult {...outcome} />
+      <ListResult
+        messages={[outcome.message]}
+        onDismiss={() => setOutcome(noOutcome)}
+      />
       <SettingActionRow
         label="Send a test message"
         actionLabel="Send a test message"

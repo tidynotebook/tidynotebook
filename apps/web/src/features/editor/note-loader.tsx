@@ -197,6 +197,24 @@ const editorStore = (
   store: LocalStore | null,
 ): LocalStore | null => (isPreview === true ? null : store);
 
+/** The note of this device that a link in the note at `from` names. */
+async function linkedNote(
+  store: LocalStore,
+  { accountId, workspaceId }: NoteLoadIdentity,
+  link:
+    | { readonly kind: 'wiki'; readonly target: string }
+    | { readonly kind: 'note-path'; readonly path: string },
+  from: string,
+): Promise<LocalFileSummary | undefined> {
+  const files = await store.listLocalFiles(accountId, workspaceId);
+  const notes = files.filter((file) => file.kind === 'note' && !file.deleted);
+  const path =
+    link.kind === 'wiki'
+      ? wikiLinkResolver(notes.map((note) => note.path))(link.target, from)
+      : link.path;
+  return notes.find((note) => note.path === path);
+}
+
 /** An address that holds no identifier of a note answers 400. */
 function refusedRead(code: number, error: unknown): NoteLoadStatus {
   if (code === 410) return { kind: 'purged' };
@@ -612,13 +630,69 @@ export function NoteEditorLoader({
       </PageRegion>
     );
   const activeStore = editorStore(status, store);
+  const openLink = (target: LinkTarget): void => {
+    const action =
+      target.kind === 'wiki'
+        ? target
+        : resolveLinkAction(target.target, status.path);
+    if (action.kind === 'note-id') {
+      setLinkNotice('');
+      void navigate(`/w/${workspaceId}/notes/${action.fileId}`);
+      return;
+    }
+    if (action.kind === 'external') {
+      setLinkNotice('');
+      void openExternalLink(action.url, flushDraft).then((opened) => {
+        if (opened === 'save-failed') setLinkNotice(protocolSaveFailureNotice);
+      });
+      return;
+    }
+    if (action.kind === 'wiki' || action.kind === 'note-path') {
+      if (activeStore === null) return;
+      void (async (): Promise<void> => {
+        let found: LocalFileSummary | undefined;
+        try {
+          found = await linkedNote(activeStore, identity, action, status.path);
+        } catch {
+          // The link stays where it is and the note stays open. When
+          // local storage stopped, the write of the note fails too, and
+          // the note states that cause once (`lib/local-write.ts`).
+          return;
+        }
+        if (found === undefined) {
+          if (
+            action.kind === 'wiki' &&
+            role !== undefined &&
+            role !== 'viewer'
+          ) {
+            const missingPath = wikiNotePath(action.target, status.path);
+            if (missingPath !== null) {
+              setLinkNotice('');
+              openOrCreate(missingPath);
+              return;
+            }
+          }
+          setLinkNotice(missingNoteNotice);
+          return;
+        }
+        setLinkNotice('');
+        void navigate(`/w/${workspaceId}/notes/${found.fileId}`);
+      })();
+      return;
+    }
+    if (classifyUrl(target.target, status.path).kind === 'blocked')
+      setLinkNotice(blockedLinkNotice);
+  };
   if (activeStore === null)
     return (
       <SavedTextPage
+        key={fileId}
+        note={identity}
         path={status.path}
         text={status.text}
         isStoreOpen={store !== null}
         isStoreFailed={isStoreFailed}
+        onOpenLink={openLink}
       />
     );
 
@@ -673,70 +747,7 @@ export function NoteEditorLoader({
       onMoveToFolder={onMoveToFolder}
       onPublish={role === 'owner' || role === 'admin' ? onPublish : undefined}
       onHeadReplaced={reopen}
-      onOpenLink={(target: LinkTarget): void => {
-        const action =
-          target.kind === 'wiki'
-            ? target
-            : resolveLinkAction(target.target, status.path);
-        if (action.kind === 'note-id') {
-          setLinkNotice('');
-          void navigate(`/w/${workspaceId}/notes/${action.fileId}`);
-          return;
-        }
-        if (action.kind === 'external') {
-          setLinkNotice('');
-          void openExternalLink(action.url, flushDraft).then((opened) => {
-            if (opened === 'save-failed')
-              setLinkNotice(protocolSaveFailureNotice);
-          });
-          return;
-        }
-        if (action.kind === 'wiki' || action.kind === 'note-path') {
-          void (async (): Promise<void> => {
-            let files: readonly LocalFileSummary[];
-            try {
-              files = await activeStore.listLocalFiles(accountId, workspaceId);
-            } catch {
-              // The link stays where it is and the note stays open. When
-              // local storage stopped, the write of the note fails too, and
-              // the note states that cause once (`lib/local-write.ts`).
-              return;
-            }
-            const notes = files.filter(
-              (file) => file.kind === 'note' && !file.deleted,
-            );
-            const path =
-              action.kind === 'wiki'
-                ? wikiLinkResolver(notes.map((note) => note.path))(
-                    action.target,
-                    status.path,
-                  )
-                : action.path;
-            const found = notes.find((note) => note.path === path);
-            if (found === undefined) {
-              if (
-                action.kind === 'wiki' &&
-                role !== undefined &&
-                role !== 'viewer'
-              ) {
-                const missingPath = wikiNotePath(action.target, status.path);
-                if (missingPath !== null) {
-                  setLinkNotice('');
-                  openOrCreate(missingPath);
-                  return;
-                }
-              }
-              setLinkNotice(missingNoteNotice);
-              return;
-            }
-            setLinkNotice('');
-            void navigate(`/w/${workspaceId}/notes/${found.fileId}`);
-          })();
-          return;
-        }
-        if (classifyUrl(target.target, status.path).kind === 'blocked')
-          setLinkNotice(blockedLinkNotice);
-      }}
+      onOpenLink={openLink}
     />
   );
 }

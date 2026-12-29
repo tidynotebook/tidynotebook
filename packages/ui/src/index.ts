@@ -249,6 +249,7 @@ export { AnchoredMenu, Menu } from './menu.tsx';
 export { ChoiceRow, MenuInformation } from './menu-choice.tsx';
 export type { NoticeTone } from './notice.tsx';
 export { Notice } from './notice.tsx';
+export { NoteToolRow } from './note-tool-row.tsx';
 export { Toast, ToastStack } from './toast.tsx';
 export type { IconProps } from './icons.tsx';
 export {

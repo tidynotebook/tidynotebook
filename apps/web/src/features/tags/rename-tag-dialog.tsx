@@ -21,7 +21,7 @@ import {
   type PreviewSum,
 } from '../../lib/tag-rename.ts';
 import { ExceptionRows } from './rename-exceptions.tsx';
-import { useRenamePreview } from './use-rename-preview.ts';
+import { useRenamePreview, type RenamePreview } from './use-rename-preview.ts';
 import type { TagRenames } from './use-tag-renames.ts';
 
 const mostExceptions = 5;
@@ -103,30 +103,39 @@ function PreviewText({
   );
 }
 
-/** What keeps the rename from its start. */
-function RenameProblem({
+/** The space of the preview: what the rename would do, or what stops it. */
+function PreviewSpace({
   renames: { online, open },
-  hasRoom,
-  failures,
+  preview: { sum, failure },
+  from,
+  to,
+  workspaceId,
 }: {
   readonly renames: TagRenames;
-  readonly hasRoom: boolean;
-  readonly failures: readonly string[];
+  readonly preview: RenamePreview;
+  readonly from: string;
+  readonly to: string | null;
+  readonly workspaceId: string;
 }): ReactNode {
-  const failure =
-    failures.find((text) => text !== '') ?? (hasRoom ? '' : noRoomText);
-  if (failure !== '') return <FormProblem message={failure} />;
+  const waitsFor = !online
+    ? 'Connect to rename a tag.'
+    : open === undefined
+      ? ''
+      : `#${open.from} is renamed now. Wait until that is complete.`;
+  const problem =
+    failure === '' && sum?.enoughStorage === false ? noRoomText : failure;
   return (
-    <FormProblem
-      tone="info"
-      message={
-        !online
-          ? 'Connect to rename a tag.'
-          : open === undefined
-            ? ''
-            : `#${open.from} is renamed now. Wait until that is complete.`
-      }
-    />
+    <>
+      <FormProblem tone="info" message={waitsFor} />
+      <FormProblem message={problem} />
+      {to === null ? (
+        <p className="m-0 text-secondary text-muted">The changes show here.</p>
+      ) : sum !== null ? (
+        <PreviewText sum={sum} from={from} to={to} workspaceId={workspaceId} />
+      ) : online && failure === '' ? (
+        <LoadingState shape="list" rows={2} label="Loading preview" />
+      ) : null}
+    </>
   );
 }
 
@@ -189,7 +198,7 @@ export function RenameTagDialog({
         }}
       >
         <DialogBody>
-          <Stack gap={4}>
+          <Stack gap={4} className="h-tag-preview coarse:h-tag-preview-touch">
             <TextField
               id="rename-tag-name"
               label="New name"
@@ -204,29 +213,16 @@ export function RenameTagDialog({
                 renameId.current = crypto.randomUUID();
               }}
             />
-            {to === null ? null : preview.sum === null ? (
-              online && preview.failure === '' ? (
-                <LoadingState shape="list" rows={2} label="Loading preview" />
-              ) : null
-            ) : (
-              <PreviewText
-                sum={preview.sum}
-                from={from}
-                to={to}
-                workspaceId={workspaceId}
-              />
-            )}
+            <PreviewSpace
+              renames={renames}
+              preview={preview}
+              from={from}
+              to={to}
+              workspaceId={workspaceId}
+            />
           </Stack>
         </DialogBody>
-        <DialogFooter
-          problem={
-            <RenameProblem
-              renames={renames}
-              hasRoom={hasRoom}
-              failures={[failure, preview.failure]}
-            />
-          }
-        >
+        <DialogFooter problem={<FormProblem message={failure} />}>
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>

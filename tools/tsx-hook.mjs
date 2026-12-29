@@ -3,9 +3,11 @@ import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { transformSync } from 'rolldown/utils';
 
-// Node strips types, but it does not compile JSX.
+// Node strips types, but it does not compile JSX and it reads no stylesheet.
 registerHooks({
   load(url, context, nextLoad) {
+    if (url.endsWith('.css'))
+      return { format: 'module', source: '', shortCircuit: true };
     if (!url.startsWith('file:') || !url.endsWith('.tsx'))
       return nextLoad(url, context);
     const file = fileURLToPath(url);

@@ -56,6 +56,7 @@ import { useNow } from '../../shell/now.ts';
 import { initialOf } from '../../lib/initial.ts';
 import { portalRoute } from '../../lib/portal-route.ts';
 import {
+  badAddressText,
   invitations,
   inviteTitle,
   retainInviteSeatQuote,
@@ -834,14 +835,7 @@ function InvitePeople({
                   setInput(value);
                 }}
                 size="growing"
-                error={
-                  shortage ||
-                  (checked ? invalid : [])
-                    .map(
-                      (address) => `“${address}” is not a valid email address.`,
-                    )
-                    .join('\n')
-                }
+                error={shortage || badAddressText(checked ? invalid : [])}
                 hint="Enter up to 20 addresses. Use a comma or a new line between addresses."
               />
               <SelectField

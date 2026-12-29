@@ -86,6 +86,7 @@ import { usePhoneSettings } from './use-phone-settings.ts';
 import { AccountQuestion, RoleDialog } from './account-dialogs.tsx';
 import { ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { useActionResult } from './use-action-result.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
 import {
   LegalDocumentsBody,
@@ -98,6 +99,7 @@ import {
   accountActions,
   accountName,
   roleWord,
+  unlessAccount,
   enabledAdministrators,
   invitationFacts,
   lifetimeWords,
@@ -228,8 +230,7 @@ function AccountsPage({
   const [state, setState] = useState<PageState>({ kind: 'loading' });
   const [generation, setGeneration] = useState(0);
   const [dialog, setDialog] = useState<OpenDialog>({ kind: 'none' });
-  const [notice, setNotice] = useState('');
-  const [failure, setFailure] = useState('');
+  const result = useActionResult(dialog);
   const [busy, setBusy] = useState(false);
 
   const reload = useCallback((): void => {
@@ -286,17 +287,14 @@ function AccountsPage({
   ): void => {
     if (busy) return;
     setBusy(true);
-    setNotice('');
-    setFailure('');
-    void run().then((result) => {
+    result.clear();
+    void run().then(({ error }) => {
       setBusy(false);
-      if (result.error !== undefined) {
-        setFailure(problemMessage(result.error));
-        return;
-      }
-      setDialog({ kind: 'none' });
-      if (dialog.kind === 'remove') setDetail(null);
-      setNotice(success);
+      if (error !== undefined)
+        return result.fail(problemMessage(error), dialog);
+      if (result.isOpen(dialog)) setDialog({ kind: 'none' });
+      if (dialog.kind === 'remove') setDetail(unlessAccount(dialog.account));
+      result.succeed(success);
       reload();
     });
   };
@@ -308,20 +306,17 @@ function AccountsPage({
   const changePolicy = (policy: 'invitation' | 'open'): void => {
     if (busy) return;
     setBusy(true);
-    setNotice('');
-    setFailure('');
+    result.clear();
     void updateInstallation({ body: { registrationPolicy: policy } }).then(
-      (result) => {
+      ({ error }) => {
         setBusy(false);
-        if (result.error !== undefined) {
-          setFailure(
-            problemCode(result.error) === 'open_registration_unavailable'
-              ? openRegistrationMissingText(missingPartsOf(result.error))
-              : problemMessage(result.error),
+        if (error !== undefined)
+          return result.fail(
+            problemCode(error) === 'open_registration_unavailable'
+              ? openRegistrationMissingText(missingPartsOf(error))
+              : problemMessage(error),
           );
-          return;
-        }
-        setNotice(
+        result.succeed(
           policy === 'open'
             ? 'Anybody can sign up now. Each new account proves its address first.'
             : 'A new account needs an invitation now.',
@@ -332,7 +327,7 @@ function AccountsPage({
   };
 
   const ask = (next: OpenDialog): void => {
-    setFailure('');
+    result.leaveDialog();
     setDialog(next);
   };
 
@@ -348,21 +343,21 @@ function AccountsPage({
 
   const selected =
     state.kind === 'ready' && detail !== null
-      ? (state.accounts.find(
-          (account) => account.accountId === detail.accountId,
-        ) ?? detail)
+      ? (state.accounts.find((item) => item.accountId === detail.accountId) ??
+        detail)
       : detail;
-  const closeDialog = (): void => {
-    setDialog({ kind: 'none' });
-  };
+  const closeDialog = (): void => ask({ kind: 'none' });
   return (
     <Stack
       gap={{ fine: 6, coarse: 4 }}
       fill={page === 'mail'}
       className={page === 'mail' ? 'overflow-hidden' : undefined}
     >
-      <ListResult tone="success" message={notice} />
-      <ListResult tone="problem" message={failure} />
+      <ListResult
+        messages={[result.notice, result.pageFailure]}
+        isCovered={dialog.kind !== 'none'}
+        onDismiss={result.clear}
+      />
       {state.kind === 'loading' ? (
         <LoadingState
           shape="list"
@@ -528,7 +523,7 @@ function AccountsPage({
                             )
                               detailOpener.current = event.currentTarget;
                             setDetail(account);
-                            setFailure('');
+                            result.leaveDialog();
                           }}
                         />
                       </li>
@@ -736,7 +731,7 @@ function AccountsPage({
           account={dialog.account}
           now={now}
           busy={busy}
-          failure={failure}
+          failure={result.dialogFailure}
           onClose={closeDialog}
           onSave={(controls) =>
             change(
@@ -756,7 +751,7 @@ function AccountsPage({
           asked={dialog.role}
           administrators={enabledAdministrators(state.accounts)}
           busy={busy}
-          failure={failure}
+          failure={result.dialogFailure}
           onClose={closeDialog}
           onSave={(role) => update(dialog.account, { installationRole: role })}
         />
@@ -773,7 +768,7 @@ function AccountsPage({
             dialog.action === 'disable' ? 'Disable account' : 'Enable account'
           }
           busy={busy}
-          failure={failure}
+          failure={result.dialogFailure}
           onClose={closeDialog}
           onAnswer={() =>
             update(dialog.account, {
@@ -789,7 +784,7 @@ function AccountsPage({
           answer="Delete account"
           permanent
           busy={busy}
-          failure={failure}
+          failure={result.dialogFailure}
           onClose={closeDialog}
           onAnswer={() =>
             change(

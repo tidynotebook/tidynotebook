@@ -47,6 +47,7 @@ export function useOpeningFocus(
       void waiting.settled().then(() => {
         const view = viewRef.current;
         if (!isOpen || view === null) return;
+        if (view.state.readOnly && !readOnly) return;
         clearTimeout(later);
         waiting.field.onkeydown = null;
         const keepsField =
