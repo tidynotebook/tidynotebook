@@ -9,6 +9,21 @@ export function splitInviteAddresses(input: string): string[] {
   return input.split(/[\s,]+/u).filter(Boolean);
 }
 
+const longestAddress = 28;
+
+/** One line for all bad addresses, so many of them do not move the form. */
+export function badAddressText(addresses: readonly string[]): string {
+  const [first, ...others] = addresses;
+  if (first === undefined) return '';
+  const name =
+    first.length > longestAddress
+      ? `${first.slice(0, longestAddress - 1)}…`
+      : first;
+  return others.length === 0
+    ? `“${name}” is not a valid email address.`
+    : `“${name}” and ${others.length} more are not valid addresses.`;
+}
+
 export function retainInviteSeatQuote(
   quote: InviteSeatQuote | null,
   input: string,

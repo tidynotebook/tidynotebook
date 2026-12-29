@@ -140,17 +140,18 @@ export function TurnstileWidget({
   }, [round]);
 
   return (
-    <>
+    <div className="grid w-full items-center *:col-start-1 *:row-start-1">
       <div
         ref={container}
-        className={failed ? 'hidden' : botCheckSpaceClassName}
+        className={`${botCheckSpaceClassName} ${failed ? 'invisible' : ''}`}
       />
       {failed ? (
         <Notice
+          compact
           tone="problem"
-          message="The security check did not load. Make sure that this browser can reach challenges.cloudflare.com, then reload the page."
+          message="The security check did not load. Allow challenges.cloudflare.com, then reload."
         />
       ) : null}
-    </>
+    </div>
   );
 }

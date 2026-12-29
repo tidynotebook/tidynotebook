@@ -95,7 +95,7 @@ export function useImageUpload({
       if (viewRef.current !== null)
         await composed(viewRef.current, closed.promise);
       const view = viewRef.current;
-      if (view === null) return null;
+      if (view === null || view.state.readOnly) return null;
       const { state } = view;
       const bound = screen.noteRef.current;
       const { offset, text, end } = imageInsert(

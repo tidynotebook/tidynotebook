@@ -3,13 +3,15 @@ import {
   Button,
   buttonClassName,
   FrameSide,
+  noteEditorGutterClassName,
+  NoteToolRow,
   Notice,
   PageHeader,
   PageRegion,
-  PreviewBlock,
 } from '@tidynotebook/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import type { LinkTarget } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { useSession } from '../../app/session.ts';
@@ -21,7 +23,13 @@ import { LoadingSide } from '../../shell/loading-side.tsx';
 import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { restoreNote } from '../trash/restore-note.ts';
 import { WaitingText } from '../trash/waiting-text.tsx';
-import { editorWaitMs, savedTextNotice } from '../../lib/note-load-state.ts';
+import {
+  editorWaitMs,
+  savedTextNotice,
+  type NoteLoadIdentity,
+} from '../../lib/note-load-state.ts';
+import { SavedNoteText } from './saved-note-text.tsx';
+import { noteFrameClassName, noteRowClassName } from '../../lib/note-column.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 
 /** Kept text is offered only when this account and note have a record. */
@@ -146,15 +154,19 @@ export function DeletedNotePage({
 
 /** The text of the server, before this device can open an editor. */
 export function SavedTextPage({
+  note,
   path,
   text,
   isStoreOpen,
   isStoreFailed,
+  onOpenLink,
 }: {
+  readonly note: NoteLoadIdentity;
   readonly path: string;
   readonly text: string;
   readonly isStoreOpen: boolean;
   readonly isStoreFailed: boolean;
+  readonly onOpenLink: (target: LinkTarget) => void;
 }): ReactNode {
   const [isLate, setIsLate] = useState(false);
   useEffect(() => {
@@ -163,19 +175,43 @@ export function SavedTextPage({
   }, []);
   const notice = savedTextNotice({ isStoreOpen, isStoreFailed, isLate });
   return (
-    <PageRegion>
-      <PageHeader title={displayNoteName(path)} />
-      {notice === 'opening' ? (
-        <p className="text-secondary text-muted" role="status">
-          Opening the editor
-        </p>
-      ) : null}
-      {notice === 'unavailable' ? (
-        <p className="text-secondary text-danger" role="alert">
-          Editing is unavailable on this device. You can read the saved text.
-        </p>
-      ) : null}
-      <PreviewBlock className="max-h-96">{text}</PreviewBlock>
+    <div
+      className={`flex flex-1 flex-col overflow-hidden ${noteEditorGutterClassName()}`}
+    >
+      <h1 className="sr-only">{displayNoteName(path)}</h1>
+      <div className={noteRowClassName()}>
+        <div className={noteFrameClassName()}>
+          <NoteToolRow>
+            {notice === null ? null : (
+              <Notice
+                compact
+                tone={notice === 'opening' ? 'info' : 'problem'}
+                message={
+                  notice === 'opening' ? (
+                    'Opening the editor'
+                  ) : (
+                    <>
+                      <span className="max-md:hidden">
+                        Editing is unavailable on this device. You can read the
+                        saved text.
+                      </span>
+                      <span className="md:hidden">
+                        You can only read on this device.
+                      </span>
+                    </>
+                  )
+                }
+              />
+            )}
+          </NoteToolRow>
+          <SavedNoteText
+            note={note}
+            path={path}
+            text={text}
+            onOpenLink={onOpenLink}
+          />
+        </div>
+      </div>
       {/* The editor that replaces this page fills the panel. A late editor can
           still come, so the panel then stays, with no sign of loading. */}
       {isStoreFailed ? null : notice === 'unavailable' ? (
@@ -183,6 +219,6 @@ export function SavedTextPage({
       ) : (
         <LoadingSide />
       )}
-    </PageRegion>
+    </div>
   );
 }

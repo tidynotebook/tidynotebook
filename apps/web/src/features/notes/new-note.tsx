@@ -29,6 +29,7 @@ export function useCreateNote(
   readonly create: (folder?: string) => void;
   readonly openOrCreate: (path: string) => void;
   readonly error: string | null;
+  readonly clearError: () => void;
 } {
   const navigate = useNavigate();
   const currentScope = useRef<CreationScope | null>(null);
@@ -120,5 +121,6 @@ export function useCreateNote(
     (path: string) => create('', path),
     [create],
   );
-  return { create, openOrCreate, error };
+  const clearError = useCallback(() => setError(null), []);
+  return { create, openOrCreate, error, clearError };
 }

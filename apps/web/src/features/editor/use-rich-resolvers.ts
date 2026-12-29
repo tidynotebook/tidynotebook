@@ -11,16 +11,20 @@ import { createDiagramWidget, diagramFramePath } from '../../diagram/widget.ts';
 
 type RenderMath = (source: string, display: boolean) => string;
 
+/** The next text shows its formulas at once, so it has its height from the start. */
+let loadedMath: RenderMath | null = null;
+
 /**
  * The renderer of a formula. KaTeX and its stylesheet load after the first
  * paint, and the answer is `null` until then.
  */
 function useMathRenderer(): RenderMath | null {
-  const [renderMath, setRenderMath] = useState<RenderMath | null>(null);
+  const [renderMath, setRenderMath] = useState(() => loadedMath);
   useEffect(() => {
     let cancelled = false;
     void import('../../lib/markdown.ts').then((module) => {
-      if (!cancelled) setRenderMath(() => module.renderMath);
+      loadedMath = module.renderMath;
+      if (!cancelled) setRenderMath(() => loadedMath);
     });
     return () => {
       cancelled = true;

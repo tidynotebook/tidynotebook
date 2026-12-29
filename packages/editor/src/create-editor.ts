@@ -9,6 +9,7 @@
  * the document, so undo history, IME composition, selection, and clipboard
  * content survive them.
  */
+import { readerKeys } from './reader-keys.ts';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { withinParseLimits } from '@tidynotebook/markdown';
 import { noteScrollClassName } from '@tidynotebook/ui/static';
@@ -34,7 +35,7 @@ import {
   type LinkTarget,
 } from './commands.ts';
 import { imageRemovalTarget } from './image-removal.ts';
-import { isRemoteChange } from './document-binding.ts';
+import { isRefusedEdit, isRemoteChange } from './document-binding.ts';
 
 /**
  * What a bound editor needs of the open note: its extensions and nothing
@@ -191,12 +192,9 @@ export const emptyNoteHint =
 
 function noteAccessExtensions(readOnly: boolean): Extension {
   return [
-    readOnly ? [] : placeholder(emptyNoteHint),
+    readOnly ? Prec.highest(readerKeys) : placeholder(emptyNoteHint),
     EditorState.readOnly.of(readOnly),
     EditorView.editable.of(!readOnly),
-    EditorView.contentAttributes.of(
-      readOnly ? { 'aria-readonly': 'true' } : {},
-    ),
   ];
 }
 
@@ -289,6 +287,8 @@ export function createEditor(
   const opened = EditorState.create({
     doc: initialText,
     extensions: [
+      // The keys of a reader come before the keys that edit.
+      readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       imageRemovalTarget,
       // A bound editor takes its undo from Yjs, so the two histories never
       // both answer the same key.
@@ -379,7 +379,6 @@ export function createEditor(
       // The content element carries the accessible name. The wrapper around
       // it must not declare a second text box (UI-26, MD-19).
       EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
-      readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       spellCheckCompartment.of(spellCheck(options.spellCheck ?? false)),
       focusModeCompartment.of(focusMode(options.focusMode ?? false)),
     ],
@@ -392,7 +391,14 @@ export function createEditor(
     options.place?.read() ?? [],
   );
   const state = selection === null ? folded : folded.update(selection).state;
-  const view = new EditorView({ state, parent, ...scroll });
+  const view = new EditorView({
+    state,
+    parent,
+    ...scroll,
+    dispatchTransactions: (transactions, target) => {
+      if (!transactions.some(isRefusedEdit)) target.update(transactions);
+    },
+  });
   view.dom.setAttribute('data-notesapp-theme', options.theme ?? 'dark');
   sentContext = formatContextOf(state);
   options.onFormatContext?.(sentContext);

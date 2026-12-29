@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changesSheets, toastEdge } from './toast-position.ts';
+import { Window } from 'happy-dom';
+import {
+  changesSheets,
+  followToastPosition,
+  toastEdge,
+} from './toast-position.ts';
 
 const screen = { top: 0, bottom: 740 };
 
@@ -32,6 +37,13 @@ await test('a notice reads the area above the keyboard', () => {
   const sheet = [{ top: 220, height: 200 }];
   assert.equal(toastEdge(area, 94, sheet, []), 220);
   assert.equal(toastEdge(area, 181, sheet, []), 420);
+});
+
+await test('a notice covers no action row of a dialog in the middle', () => {
+  const row = (top: number) => [{ top, height: 32 }];
+  assert.equal(toastEdge(screen, 94, [], [], row(600)), 740);
+  assert.equal(toastEdge(screen, 94, [], [], row(640)), 640);
+  assert.equal(toastEdge(screen, 94, [], [], [...row(640), ...row(500)]), 640);
 });
 
 /** An element that holds its own marks and the ones of its children. */
@@ -81,6 +93,7 @@ await test('only a change with a sheet or a footer in it moves a notice', (t) =>
     '[data-sheet-drag]',
     '[data-phone-sheet-footer]',
     '[data-menu-sheet-actions]',
+    '[data-dialog-footer]:not([data-phone-sheet-footer])',
   ]) {
     const marked = new FakeElement([mark]);
     for (const node of [marked, new FakeElement([], [row, marked])]) {
@@ -91,4 +104,46 @@ await test('only a change with a sheet or a footer in it moves a notice', (t) =>
   }
   const inert = { type: 'attributes', addedNodes: [], removedNodes: [] };
   assert.equal(changesSheets([inert]), true);
+});
+
+/** Where a message stands while the header of a phone sheet is in `panel`. */
+function edgeWith(panel: string): string {
+  const page = new Window({ url: 'https://notes.test/', height: 740 });
+  Object.assign(globalThis, {
+    window: page,
+    document: page.document,
+    Element: page.Element,
+    HTMLElement: page.HTMLElement,
+    MutationObserver: page.MutationObserver,
+    requestAnimationFrame: page.requestAnimationFrame.bind(page),
+    cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
+  });
+  page.document.body.innerHTML = `${panel}<div id="layer"></div>`;
+  for (const [id, height] of [
+    ['panel', 600],
+    ['layer', 94],
+  ] as const) {
+    const box = document.getElementById(id);
+    assert.ok(box);
+    box.getBoundingClientRect = () => new page.DOMRect(0, 70, 390, height);
+    Object.defineProperty(box, 'offsetHeight', { value: height });
+  }
+  Object.defineProperty(page.document.documentElement, 'clientHeight', {
+    value: 740,
+  });
+  const layer = document.getElementById('layer');
+  assert.ok(layer);
+  followToastPosition(layer)();
+  return layer.style.bottom;
+}
+
+await test('only a phone sheet lifts a notice, not a dialog with its header', () => {
+  const header = '<div data-sheet-drag=""></div>';
+  assert.equal(
+    edgeWith(
+      `<div id="panel" role="dialog" class="phone-sheet">${header}</div>`,
+    ),
+    '600px',
+  );
+  assert.equal(edgeWith(`<div id="panel" role="dialog">${header}</div>`), '');
 });
