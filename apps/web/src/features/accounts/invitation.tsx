@@ -188,6 +188,27 @@ export function InvitationPage(): ReactNode {
   );
 }
 
+/** The workspace that the account joins, and the trial of a new account. */
+function AcceptIntroduction({
+  workspace,
+  trialSeconds,
+}: {
+  readonly workspace: string | undefined;
+  readonly trialSeconds: number | null;
+}): ReactNode {
+  const offer = trialOffer(trialSeconds);
+  return (
+    <>
+      {workspace === undefined ? null : (
+        <p className="text-secondary text-muted">
+          {`Create an account to join ${workspace}.`}
+        </p>
+      )}
+      {offer === null ? null : <Notice message={offer} />}
+    </>
+  );
+}
+
 /** The fields that make the account of one valid invitation. */
 export function AcceptForm({
   token,
@@ -222,7 +243,6 @@ export function AcceptForm({
   const [busy, setBusy] = useState(false);
   const { documents, accepted, setAccepted, renew } =
     useRegistrationConsent(shown);
-  const offer = trialOffer(trialSeconds);
 
   const submit = async (form: HTMLFormElement): Promise<void> => {
     const passwordError = newPasswordError(password, confirmation);
@@ -267,12 +287,10 @@ export function AcceptForm({
 
   return (
     <>
-      {workspace && (
-        <p className="text-secondary text-muted">
-          {`Create an account to join ${workspace.name}.`}
-        </p>
-      )}
-      {offer === null ? null : <Notice message={offer} />}
+      <AcceptIntroduction
+        workspace={workspace?.name}
+        trialSeconds={trialSeconds}
+      />
       <Form
         gap={{ fine: 6, coarse: 4 }}
         noValidate
