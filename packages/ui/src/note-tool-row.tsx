@@ -50,9 +50,9 @@ export function NoteSourceText({
           return look === undefined ? (
             part
           ) : (
-            <span key={at} className={`block note-heading ${look}`}>
+            <b key={at} className={`block ${look}`}>
               {part}
-            </span>
+            </b>
           );
         })}
       </pre>

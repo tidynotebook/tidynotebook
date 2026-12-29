@@ -816,10 +816,6 @@
  * surface, one pixel outside the control so it never covers the label. The
  * inset ring sits on the inner edge, for a control in a box that clips.
  */
-@utility note-heading {
-  font-weight: var(--font-weight-note-heading);
-}
-
 @utility focus-outline {
   outline: 1.5px solid var(--color-focus);
   outline-offset: 1px;
