@@ -132,8 +132,11 @@ export function SettingTextRow({
       }}
     >
       <div className="flex w-full min-w-0 items-start gap-4 narrow-coarse:flex-col narrow-coarse:gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 fine:pt-1.5">
-          <label htmlFor={id} className="text-body text-strong">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <label
+            htmlFor={id}
+            className="text-body text-strong fine:flex fine:h-control fine:items-center"
+          >
             {label}
           </label>
           {help ? (
@@ -156,7 +159,7 @@ export function SettingTextRow({
             onChange={(event) => type(event.target.value)}
             onBlur={() => void save()}
           />
-          <FieldNote id={id} hint={hint} error={error} canFail />
+          <FieldNote id={id} hint={hint} error={error} canFail oneLine />
           <span role="status" className="sr-only">
             {work}
           </span>

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { createRoot } from 'react-dom/client';
 import { SettingTextRow } from './setting-text-row.tsx';
 
 const window = new Window();
@@ -17,6 +16,7 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 Object.assign(window, { matchMedia });
+const { createRoot } = await import('react-dom/client');
 
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 

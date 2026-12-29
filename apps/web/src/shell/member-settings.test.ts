@@ -70,7 +70,10 @@ for (const [name, signOut] of [
   for (const kind of ['read', 'write'] as const)
     await test(`a late answer to a ${kind} does not come back after a sign-out that ${name} the work`, async (t) => {
       const { shown, answer } = await openPage(t);
-      if (kind === 'write') await act(async () => shown.value?.save('Secret'));
+      if (kind === 'write')
+        await act(async () => {
+          void shown.value?.save('Secret');
+        });
       await signOut();
       await answer(kind);
       assert.equal(page.localStorage.getItem(key), null);
