@@ -5,7 +5,6 @@ import {
   Dialog,
   DialogBody,
   DialogFooter,
-  LoadingState,
   Switch,
 } from '@tidynotebook/ui';
 import { baseNameOf } from '../../lib/note-name.ts';
@@ -55,20 +54,19 @@ export function ReadOnlyFolderDialog({
       width="small"
     >
       <DialogBody>
-        {access === null ? (
-          problem === '' ? (
-            <LoadingState label="Loading the setting of this folder" />
-          ) : null
-        ) : (
-          <Switch
-            contentEdge
-            label="AI apps can only read"
-            hint="Connected apps and API keys can still read these notes. They cannot change, move or delete them."
-            checked={wanted ?? access.kind !== 'write'}
-            disabled={access.kind === 'marked-above'}
-            onChange={(readOnly) => void change(readOnly)}
-          />
-        )}
+        <Switch
+          contentEdge
+          label="AI apps can only read"
+          hint="Connected apps and API keys can still read these notes. They cannot change, move or delete them."
+          checked={wanted ?? (access !== null && access.kind !== 'write')}
+          disabled={access === null || access.kind === 'marked-above'}
+          onChange={(readOnly) => void change(readOnly)}
+        />
+        {access === null && problem === '' ? (
+          <span className="sr-only" role="status">
+            Loading the setting of this folder
+          </span>
+        ) : null}
         {access?.kind === 'marked-above' ? (
           <p className="m-0 text-secondary text-muted">
             The folder {access.folder} has this setting. Change it there.
