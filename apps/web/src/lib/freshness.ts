@@ -173,3 +173,17 @@ export function freshnessLine(
   if (freshness.currentAt !== null && ago !== '') return `Updated ${ago}`;
   return freshness.syncing ? 'Still syncing' : 'Not synced yet';
 }
+
+/**
+ * The words of the header of a phone, where the name of the note shares the
+ * row. `ago` is the narrow phrase, such as `3d ago`, and the full words go to
+ * a screen reader.
+ */
+export function freshnessPhoneLine(
+  freshness: Freshness,
+  ago: string,
+): string | null {
+  if (freshness.kind === 'stale' && freshness.currentAt !== null && ago !== '')
+    return ago;
+  return freshnessLine(freshness, ago);
+}

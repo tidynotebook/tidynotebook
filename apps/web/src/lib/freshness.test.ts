@@ -4,6 +4,7 @@ import {
   checkCanStart,
   checkEnded,
   freshnessLine,
+  freshnessPhoneLine,
   freshnessOf,
   keepsProof,
   resumeStartsCheck,
@@ -126,6 +127,21 @@ await test('a device that cannot reach the server does not claim to sync', () =>
   assert.equal(
     freshnessLine({ kind: 'stale', currentAt: null, syncing: false }, ''),
     'Not synced yet',
+  );
+});
+
+await test('a phone says only how long ago, and the same words otherwise', () => {
+  assert.equal(
+    freshnessPhoneLine(
+      { kind: 'stale', currentAt: before, syncing: true },
+      '3d ago',
+    ),
+    '3d ago',
+  );
+  assert.equal(freshnessPhoneLine({ kind: 'checking', since }, ''), 'Updating');
+  assert.equal(
+    freshnessPhoneLine({ kind: 'stale', currentAt: null, syncing: true }, ''),
+    'Still syncing',
   );
 });
 

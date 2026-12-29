@@ -32,6 +32,9 @@ export const readingFavourites: FavouritesValue = {
   reading: true,
 };
 
+/** How long the sidebar waits for the favourites that this device keeps. */
+export const favouritesWaitMs = 400;
+
 export const FavouritesContext = createContext(noFavouritesYet);
 
 export function useFavourites(): FavouritesValue {

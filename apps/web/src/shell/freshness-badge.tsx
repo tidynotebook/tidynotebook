@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Inline } from '@tidynotebook/ui';
 import { useFreshness } from '../app/sync.ts';
-import { freshnessLine } from '../lib/freshness.ts';
+import { freshnessLine, freshnessPhoneLine } from '../lib/freshness.ts';
 import { relativeTime } from '../lib/relative-time.ts';
 import { syncDotClassName } from '../lib/sync-state.ts';
 import { useNow } from './now.ts';
@@ -30,6 +30,12 @@ export function FreshnessBadge({
     freshness,
     at === null ? '' : relativeTime(at, now),
   );
+  const phoneLine = markOnPhone
+    ? ''
+    : freshnessPhoneLine(
+        freshness,
+        at === null ? '' : relativeTime(at, now, 'narrow'),
+      );
   return (
     <Inline
       as="span"
@@ -43,9 +49,16 @@ export function FreshnessBadge({
     >
       {line === null ? null : (
         <>
-          <span className={`truncate ${markOnPhone ? 'max-md:sr-only' : ''}`}>
+          <span
+            className={`truncate ${phoneLine === line ? '' : 'max-md:sr-only'}`}
+          >
             {line}
           </span>
+          {phoneLine === line || phoneLine === '' ? null : (
+            <span className="truncate md:hidden" aria-hidden="true">
+              {phoneLine}
+            </span>
+          )}
           <span className={syncDotClassName('pending')} aria-hidden="true" />
         </>
       )}

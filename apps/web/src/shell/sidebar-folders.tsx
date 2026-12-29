@@ -143,14 +143,27 @@ function AllNotesRow({
   );
 }
 
-/** The folders and the notes of the workspace, below the row of all notes. */
-export function SidebarFolders({
-  frame,
-  tree,
-}: {
+type SidebarFoldersProps = {
   readonly frame: ShellFrameModel;
   readonly tree: SidebarTree;
-}): ReactNode {
+};
+
+/**
+ * The folders and the notes of the workspace, below the row of all notes.
+ *
+ * The boundary is around the favourites and the tree together: one around the
+ * favourites would move the tree a second time, and with none the late code
+ * of the favourites could hide the whole page.
+ */
+export function SidebarFolders(props: SidebarFoldersProps): ReactNode {
+  return (
+    <Suspense>
+      <FolderRows {...props} />
+    </Suspense>
+  );
+}
+
+function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
   const { workspaceId, fileId, files } = frame;
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;

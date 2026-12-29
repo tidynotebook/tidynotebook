@@ -4,6 +4,7 @@ import { readStored } from '../app/stored-value.ts';
 import { memberSettingsKey } from '../lib/member-settings.ts';
 import {
   FavouritesContext,
+  favouritesWaitMs,
   noFavouritesYet,
   readingFavourites,
   type FavouritesValue,
@@ -31,15 +32,16 @@ export function FavouritesProvider({
     if (accountId === '') return;
     let close: (() => void) | null = null;
     let ended = false;
-    let empty = true;
     setValue(firstValue(accountId, workspaceId));
+    const timer = setTimeout(
+      () => setValue((now) => (now.reading === true ? noFavouritesYet : now)),
+      favouritesWaitMs,
+    );
     // The code of the list loads with the first favourite. A transition keeps
-    // the sidebar as it is until then, so the tree moves one time at most.
-    const show = (next: FavouritesValue): void => {
-      if (empty) startTransition(() => setValue(next));
-      else setValue(next);
-      empty = next.list.length === 0;
-    };
+    // the page as it is until then. A usual update would show the fallback of
+    // the nearest boundary in its place.
+    const show = (next: FavouritesValue): void =>
+      startTransition(() => setValue(next));
     void import('./favourites-device.ts').then(
       ({ openFavourites }) => {
         if (!ended) close = openFavourites(accountId, workspaceId, show);
@@ -50,6 +52,7 @@ export function FavouritesProvider({
     );
     return () => {
       ended = true;
+      clearTimeout(timer);
       close?.();
     };
   }, [accountId, workspaceId]);

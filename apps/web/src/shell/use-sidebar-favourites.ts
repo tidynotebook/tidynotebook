@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { favoriteKey, type Favorite } from '@tidynotebook/core';
 import type { MenuAnchor } from '@tidynotebook/ui';
 import {
@@ -121,7 +121,9 @@ export function useSidebarFavourites(
     dragEnd(dropped: boolean): void {
       if (dropped && reorder !== null)
         move(placeOf(rows, reorder.key), reorder.to, false);
-      setReorder(null);
+      // The new order comes in a transition. The row stays at its new place
+      // until then.
+      startTransition(() => setReorder(null));
     },
     /** Takes the rows that a person drags from the tree. */
     dropFromTree(): void {
