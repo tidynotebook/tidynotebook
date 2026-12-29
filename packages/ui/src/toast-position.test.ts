@@ -34,6 +34,13 @@ await test('a notice reads the area above the keyboard', () => {
   assert.equal(toastEdge(area, 181, sheet, []), 420);
 });
 
+await test('a notice covers no action row of a dialog in the middle', () => {
+  const row = (top: number) => [{ top, height: 32 }];
+  assert.equal(toastEdge(screen, 94, [], [], row(600)), 740);
+  assert.equal(toastEdge(screen, 94, [], [], row(640)), 640);
+  assert.equal(toastEdge(screen, 94, [], [], [...row(640), ...row(500)]), 640);
+});
+
 /** An element that holds its own marks and the ones of its children. */
 class FakeElement {
   readonly #own: readonly string[];
@@ -81,6 +88,7 @@ await test('only a change with a sheet or a footer in it moves a notice', (t) =>
     '[data-sheet-drag]',
     '[data-phone-sheet-footer]',
     '[data-menu-sheet-actions]',
+    '[data-dialog-footer]:not([data-phone-sheet-footer])',
   ]) {
     const marked = new FakeElement([mark]);
     for (const node of [marked, new FakeElement([], [row, marked])]) {

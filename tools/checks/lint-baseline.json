@@ -515,7 +515,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 465
+      "size": 458
     },
     {
       "rule": "exhaustive-deps",
