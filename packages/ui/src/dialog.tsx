@@ -333,11 +333,11 @@ export function Dialog({
   if (!open) return null;
 
   const screen = width === 'screen';
-  const ownsInset =
-    !phone && !screen && width !== 'settings' && width !== 'command';
+  const sheet = phone && !screen;
+  const ownsInset = !sheet && width !== 'settings' && width !== 'command';
   const root = dialogRootClassName(width, align, phone);
   const panel = dialogPanelClassName(width, phone, fillSheet);
-  const fadeIn = frame.follows || (phone && !screen) ? '' : transitionRaise;
+  const fadeIn = frame.follows || sheet ? '' : transitionRaise;
 
   const rendered = (
     <div
@@ -349,7 +349,7 @@ export function Dialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      {phone && !screen ? (
+      {sheet ? (
         <div
           data-sheet-scrim=""
           role="presentation"
@@ -369,7 +369,7 @@ export function Dialog({
         aria-describedby={describedBy}
         tabIndex={-1}
       >
-        {phone && !screen ? (
+        {sheet ? (
           <div
             data-sheet-drag=""
             className="flex h-6 shrink-0 touch-pan-x touch-pinch-zoom items-center justify-center"
@@ -434,9 +434,7 @@ export function Dialog({
             <DialogClose onClose={onClose} />
           </div>
         )}
-        <PhoneSheetContext.Provider
-          value={phone && !screen && width !== 'settings'}
-        >
+        <PhoneSheetContext.Provider value={sheet && width !== 'settings'}>
           <DialogInsetContext value={ownsInset}>
             <DialogFrameContext value={null}>
               <SectionFormContext value={false}>
