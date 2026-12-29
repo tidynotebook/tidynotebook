@@ -34,7 +34,7 @@ export function FreshnessBadge(): ReactNode {
       justify="end"
       role="status"
       aria-live="polite"
-      className="min-w-frame-status shrink-0 text-secondary text-muted max-md:min-w-frame-status-mark"
+      className="min-w-frame-status shrink-0 text-secondary text-muted max-md:min-w-1.5"
       data-freshness={freshness.kind}
     >
       {line === null ? null : (

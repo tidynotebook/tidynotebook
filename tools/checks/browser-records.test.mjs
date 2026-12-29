@@ -133,7 +133,6 @@ await test('only the known files write in a store of the browser', async () => {
       'src/shell/member-settings.ts',
       'src/shell/open-address.ts',
       'src/shell/settings-modal.tsx',
-      'src/shell/tag-knowledge.ts',
       'src/shell/use-frame-size.ts',
       'src/shell/use-note-order.ts',
       'src/shell/use-persistent-storage.ts',
