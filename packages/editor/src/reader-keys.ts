@@ -46,11 +46,15 @@ const readerBindings: readonly KeyBinding[] = [
   {
     key: 'End',
     run: (view) => {
-      // The text below the screen has no measured height yet.
+      // The text below the screen has no measured height yet, so the editor
+      // finds the end. The margin shows the space under the last line too.
+      const end = view.state.doc.length;
+      const { paddingBottom } = getComputedStyle(view.contentDOM);
+      const yMargin = Number.parseFloat(paddingBottom) || 0;
       view.dispatch({
-        effects: EditorView.scrollIntoView(view.state.doc.length, { y: 'end' }),
+        effects: EditorView.scrollIntoView(end, { y: 'end', yMargin }),
       });
-      return scrollBy((box) => box.scrollHeight)(view);
+      return true;
     },
   },
 ];
