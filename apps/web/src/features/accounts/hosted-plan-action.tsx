@@ -30,7 +30,7 @@ export function HostedPlanActionButton({
       <Button
         variant={variant}
         icon={<ExternalLinkIcon />}
-        disabled={portal.busy}
+        busyText={portal.busyText}
         onClick={() => {
           void portal.open(planActionPath(action), true);
         }}

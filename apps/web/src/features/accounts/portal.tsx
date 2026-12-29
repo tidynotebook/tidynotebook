@@ -79,7 +79,8 @@ export function PortalPage(): ReactNode {
           <Notice tone="problem" message={portal.error} />
           <Button
             className="w-full"
-            disabled={portal.busy || path === null}
+            disabled={path === null}
+            busyText={portal.busyText}
             onClick={() => {
               if (path !== null) void open(path);
             }}
