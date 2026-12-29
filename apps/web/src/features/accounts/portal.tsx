@@ -4,6 +4,7 @@ import {
   buttonClassName,
   LoadingState,
   Notice,
+  Stack,
 } from '@tidynotebook/ui';
 /**
  * The route `/portal`, the way back to the account portal of the operator.
@@ -23,6 +24,8 @@ import { portalStep } from '../../lib/portal.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';
 import { useOpenPortal } from './open-portal.ts';
+
+const usualFailure = 'The server had a problem. Try again in a moment.';
 
 /** The link back to the notes, the way out of every state of the route. */
 function BackToNotes(): ReactNode {
@@ -72,11 +75,16 @@ export function PortalPage(): ReactNode {
     );
   return (
     <AuthFrame title={title}>
-      {portal.error === '' ? (
-        <LoadingState label="Billing is opening." />
-      ) : (
-        <>
-          <Notice tone="problem" message={portal.error} />
+      {/* A failure has its space from the start, so the page keeps its place. */}
+      <div className="grid *:col-start-1 *:row-start-1">
+        {portal.error === '' ? (
+          <LoadingState label="Billing is opening." />
+        ) : null}
+        <Stack
+          gap={4}
+          className={portal.error === '' ? 'invisible' : undefined}
+        >
+          <Notice tone="problem" message={portal.error || usualFailure} />
           <Button
             className="w-full"
             disabled={path === null}
@@ -88,8 +96,8 @@ export function PortalPage(): ReactNode {
             Try again
           </Button>
           <BackToNotes />
-        </>
-      )}
+        </Stack>
+      </div>
     </AuthFrame>
   );
 }

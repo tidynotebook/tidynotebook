@@ -3,7 +3,6 @@ import {
   lazy,
   Suspense,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,28 +10,37 @@ import {
   type ReactNode,
 } from 'react';
 import { type DialogWidth } from './dialog.tsx';
-import { DeferredDialogOpener } from './dialog-layout-context.ts';
+import { DialogFrameContext, newDialogPlace } from './dialog-layout-context.ts';
 import { DialogLoading, HeldText } from './dialog-loading.tsx';
 import type { HeldTyping } from './held-typing.ts';
+import { loadDialogHelpers } from './use-dialog-place.ts';
 
 export function deferredDialog<
   Props extends { readonly open: boolean; readonly onClose: () => void },
 >(
   load: () => Promise<{ default: ComponentType<Props> }>,
-  title: string,
+  title: string | ((props: Props) => string),
   width: DialogWidth = 'small',
 ): ComponentType<Props> & {
   readonly preload: () => Promise<{ default: ComponentType<Props> }>;
 } {
   let pending: Promise<{ default: ComponentType<Props> }> | undefined;
+  let loaded: ComponentType<Props> | undefined;
   const preload = () => {
     if (pending) return pending;
-    const request = load();
+    const request = Promise.all([load(), loadDialogHelpers()]).then(
+      ([module]) => module,
+    );
     pending = request;
     // An intent is not an action. A failed preload can retry when selected.
-    void request.catch(() => {
-      if (pending === request) pending = undefined;
-    });
+    void request.then(
+      (module) => {
+        loaded = module.default;
+      },
+      () => {
+        if (pending === request) pending = undefined;
+      },
+    );
     return request;
   };
   let held: HeldTyping | null = null;
@@ -44,18 +52,21 @@ export function deferredDialog<
   function DeferredDialog(props: Props): ReactNode {
     // Some actions finish their work after the frame closes, such as creating
     // a note from a chosen template. Keep that loaded action mounted.
-    const [used, setUsed] = useState(props.open);
-    useEffect(() => {
-      if (props.open) setUsed(true);
-    }, [props.open]);
-    const opener = useMemo(
-      () =>
-        props.open &&
-        typeof document !== 'undefined' &&
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null,
-      [props.open],
+    // Code that is there already opens with no loading state.
+    const [View, setView] = useState<ComponentType<Props> | typeof Content>();
+    if (props.open && View === undefined) setView(() => loaded ?? Content);
+    const [place] = useState(newDialogPlace);
+    const frame = useMemo(
+      () => ({
+        opener:
+          props.open &&
+          typeof document !== 'undefined' &&
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null,
+        place,
+      }),
+      [props.open, place],
     );
     const typed = useRef('');
     const hold = useCallback((typing: HeldTyping) => {
@@ -65,14 +76,14 @@ export function deferredDialog<
         typed.current = typing.end();
       };
     }, []);
-    if (!props.open && !used) return null;
+    if (View === undefined) return null;
     return (
-      <DeferredDialogOpener.Provider value={opener}>
+      <DialogFrameContext value={frame}>
         <Suspense
           fallback={
             props.open ? (
               <DialogLoading
-                title={title}
+                title={typeof title === 'string' ? title : title(props)}
                 width={width}
                 onClose={props.onClose}
                 onHold={hold}
@@ -80,10 +91,10 @@ export function deferredDialog<
             ) : null
           }
         >
-          <Content {...props} />
+          <View {...props} />
           <HeldText text={typed} open={props.open} />
         </Suspense>
-      </DeferredDialogOpener.Provider>
+      </DialogFrameContext>
     );
   }
   return Object.assign(DeferredDialog, { preload });

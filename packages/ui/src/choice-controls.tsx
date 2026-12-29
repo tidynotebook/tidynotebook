@@ -79,15 +79,16 @@ export function Switch({
   readonly contentEdge?: boolean;
   readonly label: string;
   readonly hint?: string;
-  readonly checked: boolean;
+  /** Without a known value, the row keeps its place and shows no switch. */
+  readonly checked: boolean | null;
   readonly disabled?: boolean;
   readonly onChange: (checked: boolean) => void;
 }): ReactNode {
   const hintId = useId(),
-    classes = switchClassNames(checked);
+    classes = switchClassNames(checked === true);
   const settingsRow = useSettingsRowActions();
   const change = (): void => {
-    if (!disabled) onChange(!checked);
+    if (!disabled && checked !== null) onChange(!checked);
   };
   if (hideLabel)
     return (
@@ -96,7 +97,7 @@ export function Switch({
           type="button"
           role="switch"
           aria-label={label}
-          aria-checked={checked}
+          aria-checked={checked === true}
           aria-disabled={disabled}
           className={`${classes.compact} ${settingsRow ? 'justify-end' : 'justify-center'}`}
           onClick={change}
@@ -116,10 +117,9 @@ export function Switch({
       help={hint ? <WrapText>{hint}</WrapText> : undefined}
       helpId={hintId}
       trailing={{ kind: 'switch', checked }}
-      role="switch"
-      aria-checked={checked}
+      {...(checked === null ? {} : { role: 'switch', 'aria-checked': checked })}
       aria-describedby={hint ? hintId : undefined}
-      aria-disabled={disabled}
+      aria-disabled={disabled || checked === null}
       className="aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent"
       onClick={change}
     />

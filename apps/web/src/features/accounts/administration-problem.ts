@@ -15,7 +15,7 @@ const sentences: Readonly<Record<string, string>> = {
 };
 
 /** The sentence of a refused change of the installation. */
-export function administrationProblem(error: unknown): string {
+export function changeProblem(error: unknown): string {
   const message = problemMessage(error);
   return sentences[problemCode(error) ?? ''] ?? message;
 }

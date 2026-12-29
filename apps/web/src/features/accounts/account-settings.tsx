@@ -116,7 +116,6 @@ import { useWorkspaceExport } from '../export/use-workspace-export.ts';
 import { DailyNoteSettingsFields } from '../daily-notes/daily-note-settings.tsx';
 import { TemplateSettingsFields } from '../templates/template-settings.tsx';
 import {
-  hiddenSectionTitles,
   settingsPageGroups,
   settingsPageOf,
   visibleSettingsPages,
@@ -125,7 +124,7 @@ import {
 import { useSettingsListFocus } from './settings-list-focus.ts';
 import { SettingActionRow, SettingsSection } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
-import { SettingsTopicContext } from './settings-topic-context.ts';
+import { SettingsTopic } from './settings-topic.tsx';
 import {
   NotificationSettings,
   NotificationPrivacy,
@@ -774,7 +773,6 @@ export function SettingsModal({
     ),
   };
 
-  const hiddenTitles = hiddenSectionTitles(activePage);
   const sectionForm = activePage?.path === 'mail';
   const scope =
     activePage?.group === 'Workspace'
@@ -1066,9 +1064,7 @@ export function SettingsModal({
                           hidden={activeAction !== null}
                           inert={activeAction !== null}
                         >
-                          <SettingsTopicContext.Provider
-                            value={{ hiddenTitles, helpSection: null }}
-                          >
+                          <SettingsTopic page={activePage}>
                             {activePage?.path === 'export-import' ? (
                               <Stack gap={2}>
                                 <SectionHeading
@@ -1095,7 +1091,7 @@ export function SettingsModal({
                                 </Stack>
                               ))
                             )}
-                          </SettingsTopicContext.Provider>
+                          </SettingsTopic>
                         </Stack>
                       </ScrollCueRegion>
                       {activePage?.path === 'members' &&

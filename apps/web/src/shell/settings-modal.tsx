@@ -24,9 +24,17 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Dialog, DialogBody, DialogClose, Inline } from '@tidynotebook/ui';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogSequence,
+  Inline,
+} from '@tidynotebook/ui';
 import { useLocation, useNavigate } from 'react-router';
 import {
   isSettingsRoute,
@@ -37,7 +45,11 @@ import {
 } from '../lib/settings-address.ts';
 import { initialOf } from '../lib/initial.ts';
 import { useSession } from '../app/session.ts';
-import { loadSettingsLoading, preloadSettings } from './settings-modules.ts';
+import {
+  loadedSettings,
+  loadSettingsLoading,
+  preloadSettings,
+} from './settings-modules.ts';
 import {
   returnFocus,
   forgetOpener,
@@ -55,6 +67,12 @@ const SettingsModal = lazy(() =>
     () => ({ default: SettingsLoadError }),
   ),
 );
+
+/** Code that is there already opens with no loading state. */
+function SettingsView(props: ComponentProps<typeof SettingsModal>): ReactNode {
+  const [View] = useState(() => loadedSettings() ?? SettingsModal);
+  return <View {...props} />;
+}
 
 function SettingsLoadStatus({
   onClose,
@@ -182,26 +200,28 @@ export function SettingsModalHost({
 
   if (value === null) return null;
   return (
-    <Suspense
-      fallback={
-        <Suspense fallback={<SettingsLoadStatus onClose={closeLoading} />}>
-          <SettingsLoading
-            listLevel={value === ''}
-            onBack={() => show('')}
-            onClose={closeLoading}
-          />
-        </Suspense>
-      }
-    >
-      <SettingsModal
-        workspaceId={workspaceId}
-        initial={initialOf(account?.name ?? account?.email ?? '')}
-        value={value}
-        onChoose={show}
-        onClose={close}
-        returnFocus={settingsOpenerFocus()}
-        onImport={onImport}
-      />
-    </Suspense>
+    <DialogSequence>
+      <Suspense
+        fallback={
+          <Suspense fallback={<SettingsLoadStatus onClose={closeLoading} />}>
+            <SettingsLoading
+              listLevel={value === ''}
+              onBack={() => show('')}
+              onClose={closeLoading}
+            />
+          </Suspense>
+        }
+      >
+        <SettingsView
+          workspaceId={workspaceId}
+          initial={initialOf(account?.name ?? account?.email ?? '')}
+          value={value}
+          onChoose={show}
+          onClose={close}
+          returnFocus={settingsOpenerFocus()}
+          onImport={onImport}
+        />
+      </Suspense>
+    </DialogSequence>
   );
 }

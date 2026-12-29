@@ -37,7 +37,7 @@ import {
   type MailSettings,
 } from '@tidynotebook/api-client';
 
-import { administrationProblem } from './administration-problem.ts';
+import { changeProblem } from './administration-problem.ts';
 import { allWordsSaved } from '../../pwa/input-hold.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
@@ -85,7 +85,7 @@ async function testOutcome(): Promise<Outcome> {
     message:
       problemCode(result.error) === 'mail_failed'
         ? mailFailureText(mailFailureReasonOf(result.error))
-        : administrationProblem(result.error),
+        : changeProblem(result.error),
   };
 }
 
@@ -243,7 +243,7 @@ function MailSettingsForm({
       if (result.error !== undefined)
         return {
           tone: 'problem',
-          message: administrationProblem(result.error),
+          message: changeProblem(result.error),
         };
       // The server has the password now, and an empty field keeps it there.
       setForm((current) => ({ ...current, password: '' }));
@@ -262,7 +262,7 @@ function MailSettingsForm({
       if (result.error !== undefined)
         return {
           tone: 'problem',
-          message: administrationProblem(result.error),
+          message: changeProblem(result.error),
         };
       onSaved();
       return {
@@ -608,7 +608,7 @@ function LegalDocumentEditor({
       (result) => {
         if (cancelled) return;
         if (result.data === undefined) {
-          setLoadFailure(administrationProblem(result.error));
+          setLoadFailure(changeProblem(result.error));
           return;
         }
         const stored = result.data.document;
@@ -681,7 +681,7 @@ function LegalDocumentEditor({
         setFailure(
           problemCode(result.error) === 'legal_document_unfinished'
             ? unfinishedText(blanksOf(result.error))
-            : administrationProblem(result.error),
+            : changeProblem(result.error),
         );
         return;
       }
@@ -809,7 +809,7 @@ function LegalDocumentEditor({
               (result) => {
                 setBusy(false);
                 if (result.error !== undefined) {
-                  setFailure(administrationProblem(result.error));
+                  setFailure(changeProblem(result.error));
                   return;
                 }
                 onSaved(legalRemovedText(title.toLowerCase()));

@@ -8,7 +8,6 @@ import {
   DialogBody,
   DialogFooter,
   MetaFacts,
-  LoadingState,
   Notice,
   FormProblem,
   PlusIcon,
@@ -20,7 +19,7 @@ import {
 
 import { SettingsDialog } from './settings-dialog.tsx';
 /** Personal API keys are account controls, shared by every API client. */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   createApiKey,
   listApiKeys,
@@ -36,12 +35,53 @@ import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
+import { useWaitsForLists } from './settings-lists-context.ts';
 import {
+  SettingListLoading,
   SettingMessage,
-  SettingRow,
+  SettingRetryRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
+
+function ApiKeyRow({
+  apiKey,
+  buttonRef,
+  onRevoke,
+}: {
+  readonly apiKey: ApiKey;
+  readonly buttonRef: Ref<HTMLButtonElement> | undefined;
+  readonly onRevoke: () => void;
+}): ReactNode {
+  const now = useNow();
+  return (
+    <ListRow
+      label={apiKey.name}
+      help={
+        <MetaFacts
+          as="span"
+          facts={[
+            `Created ${relativeTime(apiKey.createdAt, now)}`,
+            apiKey.lastUsedAt === null
+              ? 'Not used yet'
+              : `Last used ${relativeTime(apiKey.lastUsedAt, now)}`,
+          ]}
+        />
+      }
+      control={
+        <Button
+          variant="secondary"
+          tone="danger"
+          label={`Revoke ${apiKey.name}`}
+          buttonRef={buttonRef}
+          onClick={onRevoke}
+        >
+          Revoke
+        </Button>
+      }
+    />
+  );
+}
 
 export function ApiKeySettings(): ReactNode {
   const phone = usePhoneSettings();
@@ -60,7 +100,6 @@ export function ApiKeySettings(): ReactNode {
         : firstRevokeButton.current;
     target?.focus();
   };
-  const now = useNow();
   useEffect(() => {
     let cancelled = false;
     setError('');
@@ -77,17 +116,35 @@ export function ApiKeySettings(): ReactNode {
       cancelled = true;
     };
   }, [load]);
+  const isFull = (keys?.length ?? maxApiKeys) >= maxApiKeys;
+  const waits = useWaitsForLists('api-keys', keys !== null || error !== '');
+  const shown = waits ? null : keys;
+  // The row keeps its place while the keys load, so it pushes nothing down.
+  const createRow = phone ? (
+    <ListRow
+      as="button"
+      density="setting"
+      buttonRef={createButton}
+      aria-label="Create API key"
+      className={`text-left ${shown === null ? 'invisible' : ''}`}
+      labelTone="accent"
+      label="Create API key"
+      leading={<PlusIcon />}
+      disabled={isFull}
+      onClick={() => setCreating(true)}
+    />
+  ) : null;
   return (
     <SettingsSection
       section={sectionOf(settingsSections, 'api-keys')}
       description="Let a program read and change your account and notes. Each key has your current access, but cannot change a read-only folder. Keep it as safe as your password."
       action={
-        phone || keys === null ? undefined : (
+        phone ? undefined : (
           <Inline className="grow" justify="end">
             <SectionAddAction
               label="Create API key"
               buttonRef={createButton}
-              disabled={keys.length >= maxApiKeys}
+              disabled={waits || isFull}
               onClick={() => setCreating(true)}
             >
               Create API key
@@ -106,75 +163,39 @@ export function ApiKeySettings(): ReactNode {
           }}
         />
       )}
-      {error === '' ? null : <Notice tone="problem" message={error} />}
-      {keys === null ? (
-        error === '' ? (
-          <LoadingState label="Loading API keys" />
+      {error === '' || waits ? null : <Notice tone="problem" message={error} />}
+      {shown === null ? (
+        error === '' || waits ? (
+          <>
+            <SettingListLoading label="Loading API keys" />
+            {createRow}
+          </>
         ) : (
-          <SettingRow label={null}>
-            <Button variant="secondary" onClick={() => setLoad(load + 1)}>
-              Try again
-            </Button>
-          </SettingRow>
+          <SettingRetryRow onRetry={() => setLoad(load + 1)} />
         )
       ) : (
         <>
-          {keys.length === 0 ? (
+          {shown.length === 0 ? (
             <SettingMessage>No API keys yet.</SettingMessage>
           ) : (
             <Stack gap={0} pad={0} as="ul">
-              {keys.map((key) => (
-                <ListRow
+              {shown.map((key) => (
+                <ApiKeyRow
                   key={key.keyId}
-                  label={key.name}
-                  help={
-                    <MetaFacts
-                      as="span"
-                      facts={[
-                        `Created ${relativeTime(key.createdAt, now)}`,
-                        key.lastUsedAt === null
-                          ? 'Not used yet'
-                          : `Last used ${relativeTime(key.lastUsedAt, now)}`,
-                      ]}
-                    />
-                  }
-                  control={
-                    <Button
-                      variant="secondary"
-                      tone="danger"
-                      label={`Revoke ${key.name}`}
-                      buttonRef={
-                        key === keys[0] ? firstRevokeButton : undefined
-                      }
-                      onClick={() => setRevoking(key)}
-                    >
-                      Revoke
-                    </Button>
-                  }
+                  apiKey={key}
+                  buttonRef={key === shown[0] ? firstRevokeButton : undefined}
+                  onRevoke={() => setRevoking(key)}
                 />
               ))}
             </Stack>
           )}
-          {keys.length >= maxApiKeys ? (
+          {isFull ? (
             <SettingMessage>
               Your account has 25 API keys. Revoke a key before you create
               another.
             </SettingMessage>
           ) : null}
-          {phone ? (
-            <ListRow
-              as="button"
-              density="setting"
-              buttonRef={createButton}
-              aria-label="Create API key"
-              className="text-left"
-              labelTone="accent"
-              label="Create API key"
-              leading={<PlusIcon />}
-              disabled={keys.length >= maxApiKeys}
-              onClick={() => setCreating(true)}
-            />
-          ) : null}
+          {createRow}
         </>
       )}
       {creating ? (
