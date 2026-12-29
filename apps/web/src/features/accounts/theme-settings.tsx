@@ -413,7 +413,7 @@ export function ThemeSettings(): ReactNode {
               <SettingActionRow
                 label="Import theme file…"
                 actionLabel="Import theme file"
-                disabled={busy}
+                busyText={busy && 'Importing the theme'}
                 onClick={() => fileInput.current?.click()}
               />
               <SettingActionRow

@@ -402,7 +402,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
-      "size": 240
+      "size": 226
     },
     {
       "rule": "max-lines-per-function",

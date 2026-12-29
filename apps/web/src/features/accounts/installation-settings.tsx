@@ -111,7 +111,7 @@ function EnvironmentMail(): ReactNode {
       <SettingActionRow
         label="Send a test message"
         actionLabel="Send a test message"
-        disabled={busy}
+        busyText={busy && 'Sending a test message'}
         onClick={() => {
           setBusy(true);
           setOutcome(noOutcome);
@@ -167,6 +167,43 @@ const passwordLost: Outcome = {
     'The server can no longer read the saved password. Enter it again and save.',
 };
 
+/** The actions of a saved mail server. */
+function MailServerActions({
+  working,
+  changed,
+  onTest,
+  onRemove,
+}: {
+  readonly working: MailWork | null;
+  /** The form has words that no save has, so a test would not try them. */
+  readonly changed: boolean;
+  readonly onTest: () => void;
+  readonly onRemove: () => void;
+}): ReactNode {
+  const busy = working !== null;
+  return (
+    <Card responsive>
+      <SettingActionRow
+        label="Send a test message"
+        actionLabel="Send a test message"
+        disabled={busy || changed}
+        busyText={working === 'test' && 'Sending a test message'}
+        onClick={onTest}
+      />
+      <SettingActionRow
+        label="Remove mail server…"
+        actionLabel="Remove mail server"
+        danger
+        disabled={busy}
+        busyText={working === 'remove' && 'Removing the mail server'}
+        onClick={onRemove}
+      />
+    </Card>
+  );
+}
+
+type MailWork = 'save' | 'test' | 'remove';
+
 /** Fill the fixed Mail section so only its body scrolls above the actions. */
 function MailSettingsForm({
   mail,
@@ -180,9 +217,7 @@ function MailSettingsForm({
   const [fieldErrors, setFieldErrors] = useState<MailFormErrors>({});
   const focusInvalid = useValidationFocus();
   const [outcome, setOutcome] = useState<Outcome>(noOutcome);
-  const [working, setWorking] = useState<'save' | 'test' | 'remove' | null>(
-    null,
-  );
+  const [working, setWorking] = useState<MailWork | null>(null);
   const [confirming, setConfirming] = useState(false);
   const busy = working !== null;
   // A stored server that changes is what the fields show next. A read of the
@@ -206,10 +241,7 @@ function MailSettingsForm({
     setOutcome(noOutcome);
   };
 
-  const run = (
-    kind: 'save' | 'test' | 'remove',
-    action: () => Promise<Outcome>,
-  ): void => {
+  const run = (kind: MailWork, action: () => Promise<Outcome>): void => {
     if (busy) return;
     setWorking(kind);
     setOutcome(noOutcome);
@@ -378,21 +410,12 @@ function MailSettingsForm({
           />
         </Stack>
         {stored ? (
-          <Card responsive>
-            <SettingActionRow
-              label="Send a test message"
-              actionLabel="Send a test message"
-              disabled={busy || changed}
-              onClick={() => run('test', testOutcome)}
-            />
-            <SettingActionRow
-              label="Remove mail server…"
-              actionLabel="Remove mail server"
-              danger
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-            />
-          </Card>
+          <MailServerActions
+            working={working}
+            changed={changed}
+            onTest={() => run('test', testOutcome)}
+            onRemove={() => setConfirming(true)}
+          />
         ) : null}
       </DialogBody>
       <MailFooter
@@ -651,7 +674,7 @@ function LegalDocumentEditor({
   const update = (change: Partial<LegalForm>): void => {
     setForm({ ...form, ...change });
     setFailure('');
-    setAddressError(undefined);
+    if (change.url !== undefined) setAddressError(undefined);
     onTyped();
   };
 
@@ -779,7 +802,7 @@ function LegalDocumentEditor({
               label={`Remove ${title.toLowerCase()}…`}
               actionLabel={`Remove ${title.toLowerCase()}`}
               danger
-              disabled={busy}
+              busyText={busy && `Remove ${title.toLowerCase()}`}
               onClick={() => setConfirming(true)}
             />
           ) : null}

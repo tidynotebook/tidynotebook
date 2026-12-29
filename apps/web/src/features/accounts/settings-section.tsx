@@ -30,6 +30,7 @@ export function SettingActionRow({
   actionLabel,
   onClick,
   disabled,
+  busyText,
   danger = false,
   icon,
 }: {
@@ -39,6 +40,8 @@ export function SettingActionRow({
   readonly actionLabel: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
+  /** Names the work that runs. The row ignores a press but keeps the focus. */
+  readonly busyText?: string | false;
   readonly danger?: boolean;
   readonly icon?: ReactNode;
 }): ReactNode {
@@ -52,6 +55,7 @@ export function SettingActionRow({
           tone={danger ? 'danger' : undefined}
           icon={icon}
           disabled={disabled}
+          busyText={busyText}
           onClick={onClick}
         >
           {actionLabel}
@@ -66,8 +70,9 @@ export function SettingActionRow({
       label={label}
       labelTone={danger ? 'danger' : 'accent'}
       help={help?.trim() ? <WrapText>{help}</WrapText> : undefined}
-      onClick={onClick}
-      disabled={disabled}
+      {...(busyText
+        ? { 'aria-disabled': true, 'aria-label': busyText, onClick: () => {} }
+        : { disabled, onClick })}
       className="ui-settings-action-link text-left"
     />
   );

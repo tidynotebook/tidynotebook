@@ -642,7 +642,7 @@ export function SettingsModal({
   const session = useSession();
   const store = useLocalStore();
   const {
-    isExporting,
+    busyText: exportWork,
     help: exportHelp,
     problems: exportProblems,
     part: workspaceExport,
@@ -862,7 +862,7 @@ export function SettingsModal({
             workspaceExport === null ? 'Export' : 'Download this part again'
           }
           help={exportHelp}
-          disabled={isExporting}
+          busyText={exportWork}
           onClick={() => {
             const useParts = session.account?.controls.planLimits !== undefined;
             void startExport(
@@ -875,14 +875,14 @@ export function SettingsModal({
             label="Next part"
             actionLabel="Download next part"
             help="Download the next part after the current file saves."
-            disabled={isExporting}
+            busyText={exportWork}
             onClick={() => void startExport(nextExportPart)}
           />
         ) : workspaceExport !== null && workspaceExport.current !== 'start' ? (
           <SettingActionRow
             label="New export"
             actionLabel="Start a new export"
-            disabled={isExporting}
+            busyText={exportWork}
             onClick={() => void startExport('start')}
           />
         ) : null}
@@ -961,7 +961,7 @@ export function SettingsModal({
             actionLabel="Open billing"
             help="Opens the billing portal."
             icon={<ExternalLinkIcon />}
-            disabled={portal.busy}
+            busyText={portal.busyText}
             onClick={() => {
               void portal.open(portalHome, true);
             }}
