@@ -330,6 +330,8 @@ export {
 export {
   ChevronDownIcon,
   ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
   FlagIcon,
   MinusIcon,
   PaletteIcon,

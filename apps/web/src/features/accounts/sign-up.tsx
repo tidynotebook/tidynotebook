@@ -3,13 +3,11 @@ import { useAuthValidationFocus } from './auth-validation-focus.ts';
 import { normalizeEmail } from '@tidynotebook/core';
 import {
   ActionGroup,
-  CheckboxStack,
   Form,
   Inset,
   Stack,
   Button,
   buttonClassName,
-  Checkbox,
   FormProblem,
   Notice,
   ReadOnlyField,
@@ -522,7 +520,6 @@ function PasswordForm({
   const { refresh } = useSession();
   const focusInvalid = useAuthValidationFocus();
   const [password, setPassword] = useState('');
-  const [reveal, setReveal] = useState(false);
   const { documents, accepted, setAccepted, renew } =
     useRegistrationConsent(shown);
   const [fieldError, setFieldError] = useState('');
@@ -599,7 +596,7 @@ function PasswordForm({
           id="verify-password"
           label="Password"
           value={password}
-          inputType={reveal ? 'text' : 'password'}
+          inputType="password"
           autoComplete="new-password"
           hint={passwordRule}
           required
@@ -610,28 +607,18 @@ function PasswordForm({
             setFieldError('');
           }}
         />
-        <CheckboxStack>
-          <Inset as="div">
-            <Checkbox
-              id="verify-reveal"
-              label="Show the password"
-              checked={reveal}
-              onChange={setReveal}
-            />
-          </Inset>
-          {documents === null ? null : (
-            <ConsentBox
-              id="verify-consent"
-              documents={documents}
-              checked={accepted}
-              error={consentError}
-              onChange={(next) => {
-                setAccepted(next);
-                setConsentError('');
-              }}
-            />
-          )}
-        </CheckboxStack>
+        {documents === null ? null : (
+          <ConsentBox
+            id="verify-consent"
+            documents={documents}
+            checked={accepted}
+            error={consentError}
+            onChange={(next) => {
+              setAccepted(next);
+              setConsentError('');
+            }}
+          />
+        )}
       </Stack>
       <ActionGroup>
         <Button

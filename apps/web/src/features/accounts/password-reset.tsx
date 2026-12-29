@@ -1,11 +1,9 @@
 import {
   Form,
-  Inset,
   ActionGroup,
   Stack,
   Button,
   buttonClassName,
-  Checkbox,
   FormProblem,
   Notice,
   TextField,
@@ -200,7 +198,6 @@ export function ResetPasswordPage(): ReactNode {
   const token = resetTokenOf(location.hash);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [reveal, setReveal] = useState(false);
   const [fieldError, setFieldError] = useState<{
     readonly field: 'password' | 'confirmation';
     readonly message: string;
@@ -296,7 +293,7 @@ export function ResetPasswordPage(): ReactNode {
             id="reset-password"
             label="New password"
             value={password}
-            inputType={reveal ? 'text' : 'password'}
+            inputType="password"
             autoComplete="new-password"
             hint={passwordRule}
             required
@@ -310,7 +307,7 @@ export function ResetPasswordPage(): ReactNode {
             id="reset-password-again"
             label="New password again"
             value={confirmation}
-            inputType={reveal ? 'text' : 'password'}
+            inputType="password"
             autoComplete="new-password"
             required
             error={
@@ -320,14 +317,6 @@ export function ResetPasswordPage(): ReactNode {
             }
             onChange={setConfirmation}
           />
-          <Inset as="div">
-            <Checkbox
-              id="reset-reveal"
-              label="Show the password"
-              checked={reveal}
-              onChange={setReveal}
-            />
-          </Inset>
         </Stack>
         <ActionGroup>
           <Button

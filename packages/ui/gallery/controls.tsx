@@ -164,6 +164,20 @@ export const controls: readonly Story[] = [
           )}
         </Held>
       ),
+      Password: () => (
+        <Held initial="correct horse battery">
+          {(value, set) => (
+            <TextField
+              id="gallery-password"
+              label="Password"
+              hint="Use at least 15 characters."
+              inputType="password"
+              value={value}
+              onChange={set}
+            />
+          )}
+        </Held>
+      ),
       'Text area': () => (
         <Held initial={'Two lines\nof text'}>
           {(value, set) => (

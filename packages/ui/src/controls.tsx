@@ -1,5 +1,8 @@
 import {
   useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
   type ReactNode,
   type Ref,
   type ComponentProps,
@@ -27,6 +30,7 @@ import {
   buttonIconClassName,
   compactButtonVisualClassName,
   fieldClassName,
+  labelInSentence,
   requiredFieldMessage,
   type ButtonSize,
   type IconSize,
@@ -36,6 +40,7 @@ import {
   fieldLabelClassName,
 } from './control-classes.ts';
 import { DisclosureIcon, SearchIcon } from './icons.tsx';
+import { EyeIcon, EyeOffIcon } from './page-icons.tsx';
 
 type ButtonProps = Omit<
   ComponentProps<'button'>,
@@ -273,6 +278,49 @@ export function Badge({
   return <Pill>{children}</Pill>;
 }
 
+/** The eye at the end of a password field. */
+function RevealButton({
+  fieldId,
+  label,
+  shown,
+  onChange,
+}: {
+  readonly fieldId: string;
+  readonly label: string;
+  readonly shown: boolean;
+  readonly onChange: (shown: boolean) => void;
+}): ReactNode {
+  const place = useRef<readonly [number | null, number | null] | null>(null);
+  // A browser can move the cursor to the start when the type changes.
+  useLayoutEffect(() => {
+    const field = document.getElementById(fieldId);
+    if (place.current !== null && field instanceof HTMLInputElement)
+      field.setSelectionRange(...place.current);
+    place.current = null;
+  }, [fieldId, shown]);
+  const action = `${shown ? 'Hide' : 'Show'} the ${labelInSentence(label)}`;
+  return (
+    <Button
+      variant="ghost"
+      icon={shown ? <EyeOffIcon /> : <EyeIcon />}
+      iconSize="toolbar"
+      label={action}
+      tooltip={action}
+      className="absolute end-1.5 top-1/2 -translate-y-1/2 coarse:end-0"
+      onMouseDown={(event) => {
+        // The field keeps the focus, so the keyboard of a phone stays open.
+        event.preventDefault();
+      }}
+      onClick={() => {
+        const field = document.getElementById(fieldId);
+        if (field instanceof HTMLInputElement)
+          place.current = [field.selectionStart, field.selectionEnd];
+        onChange(!shown);
+      }}
+    />
+  );
+}
+
 /**
  * A labeled text input with an optional rule and an optional field error.
  *
@@ -285,6 +333,9 @@ export function Badge({
  * answers with its own bubble in its own words, which would compete with
  * the hint and the error of the screen. The screen checks the length and
  * reports it here.
+ *
+ * A password has an eye at its end, which shows and hides the value. The eye
+ * is there from the start, also in an empty field, so nothing moves.
  */
 export function TextField({
   listSearch = false,
@@ -334,6 +385,8 @@ export function TextField({
     (submitted && required && value.trim() === ''
       ? requiredFieldMessage(label)
       : '');
+  const [shown, setShown] = useState(false);
+  const password = inputType === 'password';
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const hasError = error !== undefined && error !== '';
@@ -352,11 +405,16 @@ export function TextField({
       id={id}
       className={fieldClassName({
         invalid: hasError,
-        className: inputType === 'search' ? 'ps-8' : undefined,
+        className:
+          inputType === 'search'
+            ? 'ps-8'
+            : password
+              ? 'pe-10 coarse:pe-touch-target [&::-ms-reveal]:hidden'
+              : undefined,
       })}
       value={value}
       autoComplete={autoComplete}
-      {...inputSettings(inputType)}
+      {...inputSettings(password && shown ? 'shown-password' : inputType)}
       placeholder={placeholder}
       required={required ?? false}
       aria-required={required ?? false}
@@ -387,6 +445,16 @@ export function TextField({
               <SearchIcon />
             </span>
             {input}
+          </div>
+        ) : password ? (
+          <div className="relative">
+            {input}
+            <RevealButton
+              fieldId={id}
+              label={label}
+              shown={shown}
+              onChange={setShown}
+            />
           </div>
         ) : (
           input

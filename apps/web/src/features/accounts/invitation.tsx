@@ -2,12 +2,10 @@ import { joinedWorkspaceState } from '../../shell/workspace-invites.ts';
 import {
   Form,
   ActionGroup,
-  CheckboxStack,
   Stack,
   Inset,
   Button,
   buttonClassName,
-  Checkbox,
   FormProblem,
   Notice,
   ReadOnlyField,
@@ -213,7 +211,6 @@ export function AcceptForm({
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [reveal, setReveal] = useState(false);
   const [fieldError, setFieldError] = useState('');
   const [consentError, setConsentError] = useState('');
   const [error, setError] = useState('');
@@ -303,7 +300,7 @@ export function AcceptForm({
             id="invite-password"
             label="Password"
             value={password}
-            inputType={reveal ? 'text' : 'password'}
+            inputType="password"
             autoComplete="new-password"
             hint={passwordRule}
             required
@@ -314,30 +311,20 @@ export function AcceptForm({
             id="invite-password-again"
             label="Password again"
             value={confirmation}
-            inputType={reveal ? 'text' : 'password'}
+            inputType="password"
             autoComplete="new-password"
             required
             onChange={setConfirmation}
           />
-          <CheckboxStack>
-            <Inset as="div">
-              <Checkbox
-                id="invite-reveal"
-                label="Show the password"
-                checked={reveal}
-                onChange={setReveal}
-              />
-            </Inset>
-            {documents === null ? null : (
-              <ConsentBox
-                id="invite-consent"
-                documents={documents}
-                checked={accepted}
-                error={consentError}
-                onChange={setAccepted}
-              />
-            )}
-          </CheckboxStack>
+          {documents === null ? null : (
+            <ConsentBox
+              id="invite-consent"
+              documents={documents}
+              checked={accepted}
+              error={consentError}
+              onChange={setAccepted}
+            />
+          )}
         </Stack>
         <ActionGroup>
           <Button
