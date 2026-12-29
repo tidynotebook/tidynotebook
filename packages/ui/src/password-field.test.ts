@@ -92,16 +92,19 @@ await test('the eye of a second field has its own name', (t) => {
   assert.equal(eye?.getAttribute('aria-label'), 'Show the second password');
 });
 
-await test('the eye keeps each scroll position when the browser moves the field', (t) => {
-  const { field, eye } = open(t, { inputType: 'password' });
-  const page = document.body;
-  page.scrollTop = 40;
-  const setAttribute = field.setAttribute.bind(field);
-  field.setAttribute = (name, value) => {
-    setAttribute(name, value);
-    page.scrollTop = 90;
-  };
-  act(() => eye?.click());
-  assert.equal(field.type, 'text');
-  assert.equal(page.scrollTop, 40);
-});
+for (const way of ['the eye', 'a sent form'] as const)
+  await test(`${way} keeps each scroll position when the browser moves the field`, (t) => {
+    const { field, eye, send } = open(t, { inputType: 'password' });
+    if (way === 'a sent form') act(() => eye?.click());
+    const page = document.body;
+    page.scrollTop = 40;
+    const setAttribute = field.setAttribute.bind(field);
+    field.setAttribute = (name, value) => {
+      setAttribute(name, value);
+      page.scrollTop = 90;
+    };
+    if (way === 'a sent form') send();
+    else act(() => eye?.click());
+    assert.equal(field.type, way === 'a sent form' ? 'password' : 'text');
+    assert.equal(page.scrollTop, 40);
+  });

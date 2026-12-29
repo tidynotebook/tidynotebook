@@ -294,14 +294,20 @@ function PasswordInput({
 }: ComponentProps<'input'> & { readonly label: string }): ReactNode {
   const [shown, setShown] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const show = (next: boolean): void => {
+    const restore = box.current ? holdScroll(box.current) : undefined;
+    flushSync(() => setShown(next));
+    restore?.();
+  };
   // A password manager offers to save a password field only, and a shown
   // password does not stay on the screen after a failure.
   useEffect(() => {
+    if (!shown) return;
     const form = box.current?.closest('form');
-    const hide = () => setShown(false);
+    const hide = () => show(false);
     form?.addEventListener('submit', hide);
     return () => form?.removeEventListener('submit', hide);
-  }, []);
+  }, [shown]);
   // "Show the password again" would sound like one more time.
   const name = labelInSentence(label).replace(/^(.*) again$/, 'second $1');
   const action = `${shown ? 'Hide' : 'Show'} the ${name}`;
@@ -322,11 +328,7 @@ function PasswordInput({
           // The input keeps the focus, so the keyboard of a phone stays open.
           event.preventDefault();
         }}
-        onClick={() => {
-          const restore = box.current ? holdScroll(box.current) : undefined;
-          flushSync(() => setShown(!shown));
-          restore?.();
-        }}
+        onClick={() => show(!shown)}
       />
     </div>
   );

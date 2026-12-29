@@ -491,9 +491,12 @@ export function FixedDialogLayout({
 export function DialogBody({
   children,
   className,
+  steady = false,
 }: {
   readonly children: ReactNode;
   readonly className?: string;
+  /** The body keeps its height, such as a description above the form. */
+  readonly steady?: boolean;
 }): ReactNode {
   const fixed = useContext(FixedDialogContext);
   const phone = useContext(PhoneSheetContext);
@@ -508,7 +511,7 @@ export function DialogBody({
       padX={inSection ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
       padY={inSection ? { fine: 'edge', coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={`${fixed || phone ? 'flex-1' : ''} shrink-9999 ${className ?? ''}`}
+      className={`${steady ? 'shrink-0' : `${fixed || phone ? 'flex-1' : ''} shrink-9999`} ${className ?? ''}`}
     >
       <div
         data-form-column=""
