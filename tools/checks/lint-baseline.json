@@ -331,7 +331,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SessionsSettings`",
-      "size": 155
+      "size": 154
     },
     {
       "rule": "max-lines-per-function",

@@ -298,7 +298,7 @@ export function AcceptForm({
             id="invite-address"
             label="Email address"
             value={email}
-            plain={workspace !== undefined}
+            plain
           />
           <TextField
             id="invite-name"

@@ -105,6 +105,7 @@ import { storageLine } from '../../lib/byte-words.ts';
 import { monthNotices, transferUsage } from '../../lib/monthly-limits.ts';
 import { EndOtherSessionsDialog } from './end-other-sessions-dialog.tsx';
 import { LegalLinks } from './legal-links.tsx';
+import { useDeviceFocus } from './use-device-focus.ts';
 import { useLegalDocuments } from './use-legal-documents.ts';
 import {
   deviceName,
@@ -222,6 +223,7 @@ function SessionsSettings(): ReactNode {
     state.kind === 'ready'
       ? state.sessions.filter((session) => !session.current)
       : [];
+  const { list, leaveRow } = useDeviceFocus(others.length);
 
   return (
     <SettingsSection
@@ -270,7 +272,7 @@ function SessionsSettings(): ReactNode {
                 </>
               }
             />
-            <Card as="ul" responsive>
+            <Card as="ul" ref={list} responsive>
               {others.length === 0 ? (
                 <ListRow>
                   <p className="m-0 text-secondary text-muted">
@@ -278,7 +280,7 @@ function SessionsSettings(): ReactNode {
                   </p>
                 </ListRow>
               ) : null}
-              {others.map((session) => {
+              {others.map((session, at) => {
                 const name = deviceName(session.userAgent);
                 return (
                   <ListRow
@@ -295,14 +297,12 @@ function SessionsSettings(): ReactNode {
                         busy={busy}
                         label={`Sign out ${name}`}
                         onClick={() => {
-                          change(async () => ({
-                            error: (
-                              await revokeSession({
-                                path: { sessionId: session.sessionId },
-                              })
-                            ).error,
-                            done: `${name} is signed out.`,
-                          }));
+                          leaveRow(at);
+                          change(async () => {
+                            const path = { sessionId: session.sessionId };
+                            const { error } = await revokeSession({ path });
+                            return { error, done: `${name} is signed out.` };
+                          });
                         }}
                       >
                         Sign out

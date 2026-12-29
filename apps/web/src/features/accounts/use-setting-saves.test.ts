@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { forgetLostSetting, lostSettings } from '../../lib/lost-setting.ts';
+import {
+  forgetLostSetting,
+  loseSetting,
+  lostSettings,
+} from '../../lib/lost-setting.ts';
 import { useSettingSaves } from './use-setting-saves.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
@@ -66,4 +70,25 @@ await test('a choice that fails after its page closed goes to the app', async (t
   await close();
   await answer('Try again.');
   assert.equal(lostSettings(null), 'Folder "Work"');
+});
+
+await test('a later good save takes back the message of its own setting only', async (t) => {
+  const { choose, answer, close } = await openPage(t);
+  await choose('Folder', 'AA');
+  await choose('Template', 'Day');
+  await choose('Folder', 'BB');
+  await close();
+  await answer('Try again.');
+  await answer('Try again.');
+  assert.equal(lostSettings(null), 'Folder "AA", Template "Day"');
+  await answer(null);
+  assert.equal(lostSettings(null), 'Template "Day"');
+});
+
+await test('a new choice in a page takes back the message of its setting only', async (t) => {
+  const { choose } = await openPage(t);
+  loseSetting(null, 'Folder', 'Work');
+  loseSetting(null, 'Template', 'Day');
+  await choose('Folder', 'Home');
+  assert.equal(lostSettings(null), 'Template "Day"');
 });

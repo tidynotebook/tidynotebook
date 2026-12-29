@@ -165,3 +165,99 @@ await test('a request starts from the settings that the server confirmed last', 
     { folder: 'Two', format: 'DD' },
   ]);
 });
+
+/** A page that can go to another workspace, whose server waits for the test. */
+async function openWorkspaces(t: TestContext) {
+  page.localStorage.clear();
+  const reads: ((settings: string) => void)[] = [];
+  const writes: ((answer: SettingsAnswer<string>) => void)[] = [];
+  const source: MemberSettingsSource<string> = {
+    name: 'templates',
+    read: () =>
+      new Promise((resolve) =>
+        reads.push((settings) => resolve({ kind: 'stored', settings })),
+      ),
+    write: () => new Promise((resolve) => writes.push(resolve)),
+    encode: (settings) => settings,
+    decode: (text) => text,
+    refusal: () => 'refused',
+  };
+  const shown: { value: MemberSettings<string> | null } = { value: null };
+  function Page({ workspace }: { readonly workspace: string }): null {
+    shown.value = useMemberSettings(source, 'a', workspace);
+    return null;
+  }
+  const holder = page.document.createElement('div');
+  // @ts-expect-error The document of the test is no document of the browser.
+  const root = createRoot(holder);
+  const go = (workspace: string) =>
+    act(async () => root.render(createElement(Page, { workspace })));
+  t.after(() => act(async () => root.unmount()));
+  await go('one');
+  return {
+    go,
+    read: (settings: string) => act(async () => reads.shift()?.(settings)),
+    write: (answer: SettingsAnswer<string>) =>
+      act(async () => writes.shift()?.(answer)),
+    save: async (settings: string) => {
+      const saved: { problem?: string | null } = {};
+      await act(async () => {
+        void shown.value
+          ?.save(() => settings)
+          .then((problem) => (saved.problem = problem));
+      });
+      return saved;
+    },
+    settings: () =>
+      shown.value?.settings.status === 'ready'
+        ? shown.value.settings.settings
+        : shown.value?.settings.status,
+  };
+}
+
+await test('a slow save keeps its choice when the person leaves the workspace and comes back', async (t) => {
+  const { go, read, write, save, settings } = await openWorkspaces(t);
+  await read('Old');
+  await save('New');
+  await go('two');
+  await read('Two');
+  await go('one');
+  assert.equal(settings(), 'New');
+  await read('Old');
+  assert.equal(settings(), 'New');
+  await write({ kind: 'stored', settings: 'New' });
+  assert.equal(settings(), 'New');
+});
+
+await test('a slow save that fails shows the stored choice again after two changes of workspace', async (t) => {
+  const { go, read, write, save, settings } = await openWorkspaces(t);
+  await read('Old');
+  await save('New');
+  await go('two');
+  await read('Two');
+  await go('one');
+  await write({ kind: 'refused', status: 500, error: null });
+  assert.equal(settings(), 'Old');
+});
+
+await test('a read that is slower than a save does not bring the old choice back', async (t) => {
+  const { go, read, write, save, settings } = await openWorkspaces(t);
+  await read('Old');
+  await go('two');
+  await go('one');
+  await save('New');
+  await write({ kind: 'stored', settings: 'New' });
+  await read('Two');
+  await read('Old');
+  assert.equal(settings(), 'New');
+});
+
+await test('a choice before the first read is not sent, and says so', async (t) => {
+  const { read, write, save, settings } = await openWorkspaces(t);
+  const saved = await save('New');
+  assert.match(saved.problem ?? '', /did not reach the server/);
+  await write({ kind: 'stored', settings: 'New' });
+  assert.equal(settings(), 'loading');
+  await read('Old');
+  assert.equal(settings(), 'Old');
+});

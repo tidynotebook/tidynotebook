@@ -73,6 +73,9 @@ export function useImageUpload({
   const requestSync = useRequestSync();
   const live = useRef(requestSync);
   live.current = requestSync;
+  // The role can change while an image waits for a composition.
+  const onlyReads = useRef(readOnly);
+  onlyReads.current = readOnly;
   const note = useMemo(
     () => ({ accountId, workspaceId, fileId }),
     [accountId, workspaceId, fileId],
@@ -91,9 +94,10 @@ export function useImageUpload({
       image,
       { place, replaces },
     ) => {
-      if (readOnly) return { problem: readOnlyProblem, canRetry: true };
       if (viewRef.current !== null)
         await composed(viewRef.current, closed.promise);
+      if (onlyReads.current)
+        return { problem: readOnlyProblem, canRetry: true };
       const view = viewRef.current;
       if (view === null || view.state.readOnly) return null;
       const { state } = view;
