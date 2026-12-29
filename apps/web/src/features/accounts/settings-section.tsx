@@ -87,9 +87,12 @@ export function SettingsSection({
   danger = false,
   description,
   warning,
+  isHeld = false,
   children,
 }: {
   readonly section: PageSection;
+  /** Keeps its place but does not show, while a list above it can grow. */
+  readonly isHeld?: boolean;
   readonly grouped?: boolean;
   /** The group label in the modal, when it is not the section title. */
   readonly heading?: string | undefined;
@@ -105,7 +108,12 @@ export function SettingsSection({
   if (Children.toArray(children).length === 0) return null;
   const hidden = topic !== null && topic.hiddenTitles.includes(section.id);
   return (
-    <Stack as="section" gap={2} aria-label={section.title}>
+    <Stack
+      as="section"
+      gap={2}
+      aria-label={section.title}
+      className={isHeld ? 'invisible' : undefined}
+    >
       {hidden ? (
         action
       ) : topic !== null ? (
@@ -170,6 +178,40 @@ export function SettingMessage({
       >
         {children}
       </p>
+    </ListRow>
+  );
+}
+
+/** Reads a list again after a failure. */
+export function SettingRetryRow({
+  onRetry,
+}: {
+  readonly onRetry: () => void;
+}): ReactNode {
+  return (
+    <SettingRow label={null}>
+      <Button variant="secondary" onClick={onRetry}>
+        Try again
+      </Button>
+    </SettingRow>
+  );
+}
+
+/** The place of a list that loads: one row, as the message of an empty list. */
+export function SettingListLoading({
+  label,
+}: {
+  readonly label: string;
+}): ReactNode {
+  return (
+    <ListRow as="div" density="setting">
+      <div role="status" aria-busy="true" className="w-full text-secondary">
+        <span className="sr-only">{label}</span>
+        <span
+          aria-hidden="true"
+          className="block h-lh w-1/2 rounded-md bg-hover motion-safe:animate-pulse"
+        />
+      </div>
     </ListRow>
   );
 }

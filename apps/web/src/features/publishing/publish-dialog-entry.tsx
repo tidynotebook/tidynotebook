@@ -3,5 +3,5 @@ export const PublishDialog = deferredDialog(
   async () => ({
     default: (await import('./publish-dialog.tsx')).PublishDialog,
   }),
-  'Publish',
+  ({ scope }) => `Publish this ${scope.kind}`,
 );

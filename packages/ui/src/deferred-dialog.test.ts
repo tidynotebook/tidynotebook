@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement, type ComponentType, type ReactNode } from 'react';
+
+const page = new Window({ url: 'https://notes.example.test/' });
+for (const name of Object.getOwnPropertyNames(page))
+  if (!(name in globalThis))
+    Object.defineProperty(globalThis, name, {
+      get: () => Reflect.get(page, name),
+      configurable: true,
+    });
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { createRoot } = await import('react-dom/client');
+const { deferredDialog } = await import('./deferred-dialog.tsx');
+const { Dialog } = await import('./dialog.tsx');
+
+type Props = { readonly open: boolean; readonly onClose: () => void };
+const close = (): void => {};
+
+function Form({ open, onClose }: Props): ReactNode {
+  return createElement(Dialog, {
+    open,
+    onClose,
+    title: 'New folder',
+    titleId: 'form',
+    children: 'Form',
+  });
+}
+
+/** A dialog whose code comes when the test says. */
+function lateDialog(t: TestContext) {
+  const code = Promise.withResolvers<{ default: ComponentType<Props> }>();
+  const Late = deferredDialog(() => code.promise, 'New folder');
+  const place = document.createElement('div');
+  document.body.append(place);
+  const root = createRoot(place);
+  t.after(() => {
+    act(() => root.unmount());
+    place.remove();
+  });
+  return {
+    Late,
+    show: (open: boolean) =>
+      act(() => root.render(createElement(Late, { open, onClose: close }))),
+    load: () =>
+      act(async () => {
+        code.resolve({ default: Form });
+        await code.promise;
+      }),
+  };
+}
+
+const panel = () => document.querySelector('[role="dialog"]');
+const fades = () => panel()?.className.includes('starting:opacity-0');
+
+await test('a dialog opens with no loading state when its code is there', async (t) => {
+  const { Late, show, load } = lateDialog(t);
+  show(false);
+  void Late.preload();
+  await load();
+  show(true);
+  assert.match(panel()?.textContent ?? '', /Form/);
+  assert.ok(fades());
+});
+
+await test('a dialog takes the place of its loading state and does not open again', async (t) => {
+  const { show, load } = lateDialog(t);
+  show(true);
+  assert.match(panel()?.textContent ?? '', /Loading new folder/);
+  assert.ok(fades());
+  await load();
+  assert.equal(document.querySelectorAll('[role="dialog"]').length, 1);
+  assert.match(panel()?.textContent ?? '', /Form/);
+  assert.ok(!fades());
+  show(false);
+  assert.equal(panel(), null);
+  show(true);
+  assert.ok(fades());
+});
+
+await test('a loading state has the title that its dialog gets from its props', (t) => {
+  const place = document.createElement('div');
+  document.body.append(place);
+  const root = createRoot(place);
+  t.after(() => {
+    act(() => root.unmount());
+    place.remove();
+  });
+  const Late = deferredDialog<Props & { readonly folder: string }>(
+    () => new Promise(() => {}),
+    ({ folder }) => `Access to ${folder}`,
+  );
+  act(() =>
+    root.render(
+      createElement(Late, { open: true, onClose: close, folder: 'Work' }),
+    ),
+  );
+  assert.equal(panel()?.querySelector('h2')?.textContent, 'Access to Work');
+});

@@ -5,7 +5,6 @@ import {
   DialogBody,
   DialogFooter,
   ListRow,
-  LoadingState,
   Notice,
   focusOutline,
   FormProblem,
@@ -31,9 +30,11 @@ import {
 import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
+import { useWaitsForLists } from './settings-lists-context.ts';
 import {
+  SettingListLoading,
   SettingMessage,
-  SettingRow,
+  SettingRetryRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
@@ -66,8 +67,13 @@ export function ConnectedAppSettings(): ReactNode {
       cancelled = true;
     };
   }, [load]);
+  const waits = useWaitsForLists(
+    'connected-apps',
+    apps !== null || error !== '',
+  );
   return (
     <SettingsSection
+      isHeld={waits}
       section={sectionOf(settingsSections, 'connected-apps')}
       description="These apps have the access that you allow. Revoke ends an app's access at once."
     >
@@ -80,13 +86,9 @@ export function ConnectedAppSettings(): ReactNode {
         {error === '' ? null : <Notice tone="problem" message={error} />}
         {apps === null ? (
           error === '' ? (
-            <LoadingState label="Loading connected apps" />
+            <SettingListLoading label="Loading connected apps" />
           ) : (
-            <SettingRow label={null}>
-              <Button variant="secondary" onClick={() => setLoad(load + 1)}>
-                Try again
-              </Button>
-            </SettingRow>
+            <SettingRetryRow onRetry={() => setLoad(load + 1)} />
           )
         ) : apps.length === 0 ? (
           <SettingMessage>

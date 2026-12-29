@@ -38,13 +38,13 @@ Object.assign(globalThis, {
 });
 
 /** A scrim of 800 px with a padding of 24 px, and a panel of 200 px. */
-function openDialog() {
+function openDialog(before?: number) {
   const root = document.createElement('div');
   const panel = document.createElement('div');
   height = 200;
   Object.defineProperty(root, 'clientHeight', { value: 800 });
   observed.clear();
-  const stop = holdDialogTop(root, panel);
+  const stop = holdDialogTop(root, panel, before);
   return {
     root,
     panel,
@@ -83,6 +83,15 @@ await test('a dialog is centred until a person uses it, and then holds its top',
   press(root, 'keydown');
   press(root, 'pointerdown');
   resized();
+  assert.equal(panel.style.marginTop, '');
+});
+
+await test('a dialog keeps the top of the one that it takes the place of', () => {
+  const { panel, grow } = openDialog(320);
+  assert.equal(panel.style.marginTop, '296px');
+  grow(500);
+  assert.equal(panel.style.marginTop, '252px');
+  page.dispatchEvent(new page.Event('resize'));
   assert.equal(panel.style.marginTop, '');
 });
 

@@ -27,7 +27,13 @@ const visualViewport = Object.assign(document.createElement('i'), { scale: 1 });
 Object.assign(page, { matchMedia, visualViewport });
 
 /** An open sheet of 400 px, with movements that end only when the test says. */
-function openSheet({ leaves = false } = {}) {
+function openSheet({
+  leaves = false,
+  before,
+}: {
+  leaves?: boolean;
+  before?: { readonly top: number; readonly shade: number };
+} = {}) {
   const root = document.createElement('div');
   root.dataset.notesDialogRoot = '';
   root.innerHTML =
@@ -37,7 +43,9 @@ function openSheet({ leaves = false } = {}) {
   assert.ok(scrim && panel);
   let cancelled = 0;
   const ends: (() => void)[] = [];
-  const animate = () => {
+  const starts: unknown[] = [];
+  const animate = ([start]: Keyframe[]) => {
+    starts.push(start);
     const { promise, resolve, reject } = Promise.withResolvers<void>();
     ends.push(resolve);
     return {
@@ -56,10 +64,15 @@ function openSheet({ leaves = false } = {}) {
   });
   Object.defineProperty(panel, 'offsetHeight', { value: 400 });
   let closed = 0;
-  const stop = followPhoneSheetDrag(root, panel, () => {
-    closed += 1;
-    if (leaves) stop();
-  });
+  const stop = followPhoneSheetDrag(
+    root,
+    panel,
+    () => {
+      closed += 1;
+      if (leaves) stop();
+    },
+    before,
+  );
   const handle = panel.querySelector('p');
   let time = 0;
   /** Drags the handle by steps of 200 ms, so the speed closes nothing. */
@@ -87,12 +100,31 @@ function openSheet({ leaves = false } = {}) {
   };
   return {
     panel,
+    starts,
     drag,
     end,
     closed: () => closed,
     cancelled: () => cancelled,
   };
 }
+
+await test('a sheet starts at the top edge of the one that it takes the place of', () => {
+  assert.deepEqual(openSheet().starts, [
+    { transform: 'translateY(400px)' },
+    { opacity: 0 },
+  ]);
+  assert.deepEqual(openSheet({ before: { top: 120, shade: 1 } }).starts, [
+    { transform: 'translateY(120px)' },
+    { opacity: 1 },
+  ]);
+});
+
+await test('a lower sheet keeps the top edge of the higher one and covers the page below it', () => {
+  assert.deepEqual(openSheet({ before: { top: -80, shade: 1 } }).starts, [
+    { paddingBottom: '80px', maxHeight: '480px' },
+    { opacity: 1 },
+  ]);
+});
 
 await test('a drag takes a sheet that moves from the place where it is', async () => {
   const sheet = openSheet();

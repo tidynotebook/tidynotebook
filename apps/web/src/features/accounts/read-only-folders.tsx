@@ -5,7 +5,6 @@ import {
   DialogBody,
   DialogFooter,
   ListRow,
-  LoadingState,
   Notice,
   Stack,
   focusOutline,
@@ -15,9 +14,11 @@ import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { removeMarkText } from '../../lib/read-only-folders.ts';
 import { useReadOnlyFolders } from '../folders/use-read-only-folders.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { useWaitsForLists } from './settings-lists-context.ts';
 import {
+  SettingListLoading,
   SettingMessage,
-  SettingRow,
+  SettingRetryRow,
   SettingsSection,
 } from './settings-section.tsx';
 
@@ -38,8 +39,15 @@ export function ReadOnlyFolderSettings(): ReactNode {
     )?.focus();
   };
 
+  const waits = useWaitsForLists(
+    'read-only-folders',
+    folders !== null || problem !== '',
+  );
   return (
-    <SettingsSection section={sectionOf(settingsSections, 'read-only-folders')}>
+    <SettingsSection
+      section={sectionOf(settingsSections, 'read-only-folders')}
+      isHeld={waits}
+    >
       <div
         ref={content}
         tabIndex={-1}
@@ -53,13 +61,9 @@ export function ReadOnlyFolderSettings(): ReactNode {
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
         {folders === null ? (
           problem === '' ? (
-            <LoadingState label="Loading read-only folders" />
+            <SettingListLoading label="Loading read-only folders" />
           ) : !canReload ? null : (
-            <SettingRow label={null}>
-              <Button variant="secondary" onClick={reload}>
-                Try again
-              </Button>
-            </SettingRow>
+            <SettingRetryRow onRetry={reload} />
           )
         ) : folders.length === 0 ? (
           <SettingMessage>
