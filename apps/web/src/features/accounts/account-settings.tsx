@@ -856,9 +856,9 @@ export function SettingsModal({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-title-header text-strong">
-                        {profileName ?? account.email ?? ''}
+                        {profileName ?? 'Profile'}
                       </span>
-                      {!profileName || !account.email ? null : (
+                      {!account.email ? null : (
                         <span className="block truncate text-secondary text-muted">
                           {account.email}
                         </span>
