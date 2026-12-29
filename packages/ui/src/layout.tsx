@@ -192,6 +192,23 @@ export function Card<T extends ElementType = 'div'>({
   );
 }
 
+/** The mark of a switch. A value that is not known keeps the place only. */
+function SwitchTrack({
+  checked,
+}: {
+  readonly checked: boolean | null;
+}): ReactNode {
+  const classes = switchClassNames(checked === true);
+  return (
+    <span
+      className={`${classes.track} ${checked === null ? 'invisible' : ''}`}
+      aria-hidden="true"
+    >
+      <span className={classes.thumb} />
+    </span>
+  );
+}
+
 /**
  * The state of a screen that holds nothing yet.
  *
@@ -243,7 +260,7 @@ export function EmptyState({
 export type RowTrailing =
   | { readonly kind: 'chevron' }
   | { readonly kind: 'value' }
-  | { readonly kind: 'switch'; readonly checked: boolean }
+  | { readonly kind: 'switch'; readonly checked: boolean | null }
   | {
       readonly kind: 'action';
       readonly label: string;
@@ -322,12 +339,7 @@ export function ListRow({
     ) : trailing?.kind === 'value' && !setting ? (
       <span className="inline-block w-4 shrink-0" aria-hidden="true" />
     ) : trailing?.kind === 'switch' ? (
-      <span
-        className={switchClassNames(trailing.checked).track}
-        aria-hidden="true"
-      >
-        <span className={switchClassNames(trailing.checked).thumb} />
-      </span>
+      <SwitchTrack checked={trailing.checked} />
     ) : trailing?.kind === 'action' ? (
       <button
         type="button"

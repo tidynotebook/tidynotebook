@@ -17,6 +17,10 @@ export const SettingsListsContext = createContext<SettingsLists | null>(null);
 export function useWaitsForLists(id: string, isRead: boolean): boolean {
   const lists = useContext(SettingsListsContext);
   const report = lists?.report;
-  useLayoutEffect(() => report?.(id, isRead), [report, id, isRead]);
+  useLayoutEffect(() => {
+    report?.(id, isRead);
+    // The others do not wait for a list that goes away.
+    return () => report?.(id, true);
+  }, [report, id, isRead]);
   return lists !== null && !lists.isShown;
 }

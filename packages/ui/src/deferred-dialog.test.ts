@@ -83,3 +83,23 @@ await test('a dialog takes the place of its loading state and does not open agai
   show(true);
   assert.ok(fades());
 });
+
+await test('a loading state has the title that its dialog gets from its props', (t) => {
+  const place = document.createElement('div');
+  document.body.append(place);
+  const root = createRoot(place);
+  t.after(() => {
+    act(() => root.unmount());
+    place.remove();
+  });
+  const Late = deferredDialog<Props & { readonly folder: string }>(
+    () => new Promise(() => {}),
+    ({ folder }) => `Access to ${folder}`,
+  );
+  act(() =>
+    root.render(
+      createElement(Late, { open: true, onClose: close, folder: 'Work' }),
+    ),
+  );
+  assert.equal(panel()?.querySelector('h2')?.textContent, 'Access to Work');
+});

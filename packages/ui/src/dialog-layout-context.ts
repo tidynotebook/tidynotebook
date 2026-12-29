@@ -7,6 +7,8 @@ export const SectionFormContext = createContext(false);
 /** The panel that is open in a frame, or where the last one was. */
 export type DialogPanelPlace = {
   open: boolean;
+  /** Whether a person saw the last panel. */
+  shown: boolean;
   /** The top edge of the panel on the screen. */
   top: number;
   /** The opacity of the scrim of a phone sheet. */
@@ -27,6 +29,7 @@ export const DialogFrameContext = createContext<DialogFrame | null>(null);
 
 export const newDialogPlace = (): DialogPanelPlace => ({
   open: false,
+  shown: false,
   top: 0,
   shade: 0,
 });

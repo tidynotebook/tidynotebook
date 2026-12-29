@@ -44,7 +44,22 @@ function startOf(
 ): SheetStart {
   if (before === undefined) return { y: panel.offsetHeight, shade: 0 };
   const { top } = panel.getBoundingClientRect();
-  return { y: Math.max(0, before.top - top), shade: before.shade };
+  return { y: before.top - top, shade: before.shade };
+}
+
+const sliding = (from: number, to: number): Keyframe[] =>
+  [from, to].map((way) => ({ transform: `translateY(${way}px)` }));
+
+/**
+ * The movement of a sheet that takes the place of a higher one. Space below its
+ * content keeps the top edge there, so the page does not show below the sheet.
+ */
+function shrinking(panel: HTMLElement, from: number): Keyframe[] {
+  const height = panel.offsetHeight;
+  return [-from, 0].map((space) => ({
+    paddingBottom: `${space}px`,
+    maxHeight: `${height + space}px`,
+  }));
 }
 
 /** How far a finger moves to bring the sheet to the place where it is. */
@@ -146,10 +161,7 @@ export function followPhoneSheetDrag(
     const timing = panelMotion(panel);
     animations.push(
       panel.animate(
-        [
-          { transform: `translateY(${from.y}px)` },
-          { transform: `translateY(${to}px)` },
-        ],
+        start && from.y < 0 ? shrinking(panel, from.y) : sliding(from.y, to),
         timing,
       ),
       scrim.animate(

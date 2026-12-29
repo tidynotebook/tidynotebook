@@ -1,4 +1,6 @@
 import { deferredDialog } from '@tidynotebook/ui';
+import { baseNameOf } from '../../lib/note-name.ts';
+
 export const NewFolderDialog = deferredDialog(
   async () => ({
     default: (await import('./folder-dialogs.tsx')).NewFolderDialog,
@@ -17,5 +19,5 @@ export const ReadOnlyFolderDialog = deferredDialog(
     default: (await import('./read-only-folder-dialog.tsx'))
       .ReadOnlyFolderDialog,
   }),
-  'Access for AI apps',
+  ({ folder }) => `AI app access to ${baseNameOf(folder)}`,
 );

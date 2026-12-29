@@ -25,14 +25,16 @@ function openPage(t: TestContext) {
   }
   const root = createRoot(document.createElement('div'));
   t.after(() => act(() => root.unmount()));
-  const show = (keys: boolean, apps: boolean) =>
+  const show = (keys: boolean, apps: boolean | null) =>
     act(() =>
       root.render(
         createElement(SettingsTopic, {
           page: undefined,
           children: [
             createElement(List, { key: 'keys', id: 'keys', isRead: keys }),
-            createElement(List, { key: 'apps', id: 'apps', isRead: apps }),
+            apps === null
+              ? null
+              : createElement(List, { key: 'apps', id: 'apps', isRead: apps }),
           ],
         }),
       ),
@@ -60,4 +62,12 @@ await test('a list with no answer holds the others for a short time only', (t) =
   assert.deepEqual([...waiting], ['keys', 'apps']);
   act(() => t.mock.timers.tick(1));
   assert.deepEqual([...waiting], []);
+});
+
+await test('a list that goes away before its answer does not hold the others', (t) => {
+  const { waiting, show } = openPage(t);
+  show(true, false);
+  assert.ok(waiting.has('keys'));
+  show(true, null);
+  assert.ok(!waiting.has('keys'));
 });

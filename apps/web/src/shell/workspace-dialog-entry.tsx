@@ -15,7 +15,7 @@ export const DeleteWorkspaceDialog = deferredDialog(
   async () => ({
     default: (await import('./workspace-dialogs.tsx')).DeleteWorkspaceDialog,
   }),
-  'Delete workspace',
+  'Delete workspace permanently',
 );
 
 export const LeaveWorkspaceDialog = deferredDialog(

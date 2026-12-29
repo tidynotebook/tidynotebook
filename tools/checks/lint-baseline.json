@@ -367,19 +367,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `AccountsPage`",
-      "size": 570
+      "size": 569
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `ControlsDialog`",
       "size": 153
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/api-keys.tsx",
-      "match": "function `ApiKeySettings`",
-      "size": 159
     },
     {
       "rule": "exhaustive-deps",
@@ -1069,7 +1063,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/layout.tsx",
       "match": "function `ListRow`",
-      "size": 225
+      "size": 220
     },
     {
       "rule": "max-lines-per-function",
@@ -1104,7 +1098,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/phone-sheet-drag.ts",
       "match": "function `followPhoneSheetDrag`",
-      "size": 175
+      "size": 172
     },
     {
       "rule": "complexity",

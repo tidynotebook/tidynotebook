@@ -58,8 +58,8 @@ export function ReadOnlyFolderDialog({
           contentEdge
           label="AI apps can only read"
           hint="Connected apps and API keys can still read these notes. They cannot change, move or delete them."
-          checked={wanted ?? (access !== null && access.kind !== 'write')}
-          disabled={access === null || access.kind === 'marked-above'}
+          checked={wanted ?? (access && access.kind !== 'write')}
+          disabled={access?.kind === 'marked-above'}
           onChange={(readOnly) => void change(readOnly)}
         />
         {access === null && problem === '' ? (

@@ -3,25 +3,48 @@ import type { DialogWidth } from './dialog-classes.ts';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 import type { OpenDialogFrame } from './use-dialog-frame.ts';
 
+/** A module that an open dialog needs. It stays here, so its effect can start before the paint. */
+type Helper<Module> = {
+  loaded?: Module;
+  readonly load: () => Promise<Module>;
+};
+
+const sheetDrag: Helper<typeof import('./phone-sheet-drag.ts')> = {
+  load: async () => (sheetDrag.loaded = await import('./phone-sheet-drag.ts')),
+};
+const dialogTop: Helper<typeof import('./dialog-top.ts')> = {
+  load: async () => (dialogTop.loaded = await import('./dialog-top.ts')),
+};
+
+/** Loads the helpers with the code of a dialog, which opens without them too. */
+export async function loadDialogHelpers(): Promise<void> {
+  await Promise.allSettled([sheetDrag.load(), dialogTop.load()]);
+}
+
 /**
- * Starts an effect when its module is there, unless the dialog closed. When the
- * module does not load, `instead` starts, and the error goes on to the error
- * reporter.
+ * Starts an effect now when its module is there. In the other case it starts
+ * later, unless the dialog closed. When the module does not load, `instead`
+ * starts, and the error goes on to the error reporter. With `meanwhile`, it
+ * starts before that, because the person sees the dialog already.
  */
 function whenLoaded<Module>(
-  loading: Promise<Module>,
-  start: (module: Module) => (() => void) | undefined,
+  helper: Helper<Module>,
+  start: (module: Module) => () => void,
   instead?: () => () => void,
+  meanwhile = false,
 ): () => void {
+  if (helper.loaded) return start(helper.loaded);
   let disposed = false;
-  let stop: (() => void) | undefined;
-  void loading.then(
+  let stop = meanwhile ? instead?.() : undefined;
+  void helper.load().then(
     (module) => {
-      if (!disposed) stop = start(module);
+      if (disposed) return;
+      stop?.();
+      stop = start(module);
     },
     (error: unknown) => {
-      if (!disposed) stop = instead?.();
-      throw error;
+      if (!disposed) stop ??= instead?.();
+      if (instead) throw error;
     },
   );
   return () => {
@@ -73,6 +96,8 @@ export function useDialogPlace({
     return () => {
       const scrim = root.querySelector('[data-sheet-scrim]');
       place.open = false;
+      // A sheet whose drag code did not come yet was never visible.
+      place.shown = !scrim || panel.dataset.sheetReady !== undefined;
       place.top = panel.getBoundingClientRect().top;
       place.shade = scrim ? Number(getComputedStyle(scrim).opacity) : 0;
     };
@@ -89,9 +114,9 @@ export function useDialogPlace({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!sheet || !root || !panel) return;
-    const before = follows ? place : undefined;
+    const before = follows && place?.shown ? place : undefined;
     return whenLoaded(
-      import('./phone-sheet-drag.ts'),
+      sheetDrag,
       (module) =>
         module.followPhoneSheetDrag(
           root,
@@ -99,7 +124,14 @@ export function useDialogPlace({
           () => closeRef.current(),
           before,
         ),
-      () => showPhoneSheet(root, panel),
+      () => {
+        if (before) {
+          before.top = panel.getBoundingClientRect().top;
+          before.shade = 1;
+        }
+        return showPhoneSheet(root, panel);
+      },
+      before !== undefined,
     );
   }, [sheet, width, rootRef, panelRef, closeRef, place, follows]);
 
@@ -108,9 +140,8 @@ export function useDialogPlace({
     const panel = panelRef.current;
     if (!centred || !root || !panel) return;
     // The held top is a comfort, so a dialog works without this module.
-    const top = import('./dialog-top.ts').catch(() => null);
-    return whenLoaded(top, (module) =>
-      module?.holdDialogTop(root, panel, follows ? place?.top : undefined),
+    return whenLoaded(dialogTop, (module) =>
+      module.holdDialogTop(root, panel, follows ? place?.top : undefined),
     );
   }, [centred, rootRef, panelRef, place, follows]);
 }

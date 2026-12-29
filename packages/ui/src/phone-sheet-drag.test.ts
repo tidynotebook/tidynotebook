@@ -119,6 +119,13 @@ await test('a sheet starts at the top edge of the one that it takes the place of
   ]);
 });
 
+await test('a lower sheet keeps the top edge of the higher one and covers the page below it', () => {
+  assert.deepEqual(openSheet({ before: { top: -80, shade: 1 } }).starts, [
+    { paddingBottom: '80px', maxHeight: '480px' },
+    { opacity: 1 },
+  ]);
+});
+
 await test('a drag takes a sheet that moves from the place where it is', async () => {
   const sheet = openSheet();
   shown = 60;
