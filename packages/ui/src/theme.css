@@ -466,7 +466,8 @@
   --spacing-dialog-text: max(10dvh, 30dvh - 72px);
   --spacing-dialog-problem: 15dvh;
   /* The new name of a tag with its usual preview, which comes later. */
-  --spacing-tag-preview: 22rem;
+  --spacing-tag-preview: 24rem;
+  --spacing-tag-preview-touch: 25.5rem;
   /* A long description in large text scrolls, so the form keeps its room. */
   --spacing-sheet-description: 20dvh;
   /* A size, not a distance: the tallest an inline diagram grows under touch. */

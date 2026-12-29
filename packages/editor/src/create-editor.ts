@@ -9,6 +9,7 @@
  * the document, so undo history, IME composition, selection, and clipboard
  * content survive them.
  */
+import { readerKeys } from './reader-keys.ts';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { withinParseLimits } from '@tidynotebook/markdown';
 import { noteScrollClassName } from '@tidynotebook/ui/static';
@@ -191,12 +192,9 @@ export const emptyNoteHint =
 
 function noteAccessExtensions(readOnly: boolean): Extension {
   return [
-    readOnly ? [] : placeholder(emptyNoteHint),
+    readOnly ? Prec.highest(readerKeys) : placeholder(emptyNoteHint),
     EditorState.readOnly.of(readOnly),
     EditorView.editable.of(!readOnly),
-    EditorView.contentAttributes.of(
-      readOnly ? { 'aria-readonly': 'true' } : {},
-    ),
   ];
 }
 
@@ -267,6 +265,7 @@ export function createEditor(
     {
       key: 'Mod-Enter',
       run: (view): boolean => {
+        if (view.state.readOnly) return false;
         const spec = toggleTaskSpec(view.state);
         if (spec === null) return false;
         view.dispatch(view.state.update(editingTransaction(spec)));
@@ -289,6 +288,8 @@ export function createEditor(
   const opened = EditorState.create({
     doc: initialText,
     extensions: [
+      // The keys of a reader come before the keys that edit.
+      readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       imageRemovalTarget,
       // A bound editor takes its undo from Yjs, so the two histories never
       // both answer the same key.
@@ -379,7 +380,6 @@ export function createEditor(
       // The content element carries the accessible name. The wrapper around
       // it must not declare a second text box (UI-26, MD-19).
       EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
-      readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       spellCheckCompartment.of(spellCheck(options.spellCheck ?? false)),
       focusModeCompartment.of(focusMode(options.focusMode ?? false)),
     ],

@@ -21,6 +21,7 @@ import {
   useContext,
   useLayoutEffect,
   useRef,
+  useState,
   type ComponentPropsWithRef,
   type ReactNode,
 } from 'react';
@@ -32,6 +33,40 @@ import { transitionRaise } from './motion.ts';
 import { followToastPosition } from './toast-position.ts';
 import { ToastStackContext } from './toast-stack-context.ts';
 
+let layer: HTMLElement | null = null;
+let layerUsers = 0;
+let stopFollowing: (() => void) | null = null;
+
+/**
+ * The one layer of the page that holds each toast. A new toast stands above
+ * the ones that are there, so none covers another one and none moves.
+ */
+function toastLayer(): HTMLElement {
+  if (layer?.ownerDocument === document) return layer;
+  layer = document.createElement('div');
+  layer.dataset['toastLayer'] = '';
+  layer.className = `pointer-events-none fixed inset-x-0 bottom-0 z-60 flex flex-col-reverse gap-2 pb-4 ${pageGutter}`;
+  return layer;
+}
+
+function useToastLayer(): HTMLElement {
+  const [host] = useState(toastLayer);
+  useLayoutEffect(() => {
+    layerUsers += 1;
+    if (layerUsers === 1) {
+      document.body.append(host);
+      stopFollowing = followToastPosition(host);
+    }
+    return () => {
+      layerUsers -= 1;
+      if (layerUsers > 0) return;
+      stopFollowing?.();
+      host.remove();
+    };
+  }, [host]);
+  return host;
+}
+
 function ToastLayer({
   children,
   align,
@@ -39,19 +74,13 @@ function ToastLayer({
   readonly children: ReactNode;
   readonly align?: 'end' | undefined;
 }): ReactNode {
-  const layer = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (layer.current !== null) return followToastPosition(layer.current);
-  }, []);
   return createPortal(
     <div
-      ref={layer}
-      data-toast-layer=""
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-60 flex flex-col ${align === 'end' ? 'items-end' : 'items-center'} gap-2 pb-4 ${pageGutter}`}
+      className={`flex flex-col ${align === 'end' ? 'items-end' : 'items-center'} gap-2 empty:hidden`}
     >
       {children}
     </div>,
-    document.body,
+    useToastLayer(),
   );
 }
 

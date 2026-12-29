@@ -9,9 +9,6 @@ import {
   NoteToolRow,
   Notice,
   Popover,
-  noteNoticeColumn,
-  noticeStack,
-  Inset,
   Stack,
 } from '@tidynotebook/ui';
 import { workspacePresenceColor } from '@tidynotebook/core';
@@ -114,17 +111,22 @@ export function NotePresence({
   );
 }
 
+/** The notice takes the place of the format toolbar for a reader. */
 export function ViewerNotice(): ReactNode {
   return (
-    <Inset
-      padY={{ fine: 0, coarse: 2 }}
-      className={`shrink-0 ${noteNoticeColumn}`}
-      data-viewer-notice=""
-    >
-      <div className={noticeStack}>
-        <Notice message="View only. You can read this note and its history." />
-      </div>
-    </Inset>
+    <NoteToolRow>
+      <Notice
+        compact
+        message={
+          <>
+            <span className="max-md:hidden">
+              View only. You can read this note and its history.
+            </span>
+            <span className="md:hidden">You can only read this note.</span>
+          </>
+        }
+      />
+    </NoteToolRow>
   );
 }
 
