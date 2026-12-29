@@ -17,7 +17,7 @@ export function DialogLoading({
   width = 'small',
   onClose,
   onHold,
-  returnFocus = () => {},
+  returnFocus,
 }: {
   readonly title: string;
   readonly width?: DialogWidth;
