@@ -86,3 +86,22 @@ await test('a shown password hides when the form is sent', (t) => {
   send();
   assert.equal(field.type, 'password');
 });
+
+await test('the eye of a second field has its own name', (t) => {
+  const { eye } = open(t, { inputType: 'password', label: 'Password again' });
+  assert.equal(eye?.getAttribute('aria-label'), 'Show the second password');
+});
+
+await test('the eye keeps each scroll position when the browser moves the field', (t) => {
+  const { field, eye } = open(t, { inputType: 'password' });
+  const page = document.body;
+  page.scrollTop = 40;
+  const setAttribute = field.setAttribute.bind(field);
+  field.setAttribute = (name, value) => {
+    setAttribute(name, value);
+    page.scrollTop = 90;
+  };
+  act(() => eye?.click());
+  assert.equal(field.type, 'text');
+  assert.equal(page.scrollTop, 40);
+});

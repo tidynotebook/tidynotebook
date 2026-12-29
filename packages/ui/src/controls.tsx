@@ -8,6 +8,7 @@ import {
   type ComponentProps,
   type MouseEventHandler,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { FormSubmittedContext } from './form-context.ts';
 import { Stack, Inline, Inset, FieldValue } from './primitives.tsx';
 import { ListRow } from './layout.tsx';
@@ -23,6 +24,7 @@ import { FieldNote } from './field-note.tsx';
  * control. No control here writes a class of its own except the distances
  * inside itself.
  */
+import { holdScroll } from './hold-scroll.ts';
 import { inputSettings, isTouchInput } from './input-focus.ts';
 
 import {
@@ -300,7 +302,9 @@ function PasswordInput({
     form?.addEventListener('submit', hide);
     return () => form?.removeEventListener('submit', hide);
   }, []);
-  const action = `${shown ? 'Hide' : 'Show'} the ${labelInSentence(label)}`;
+  // "Show the password again" would sound like one more time.
+  const name = labelInSentence(label).replace(/^(.*) again$/, 'second $1');
+  const action = `${shown ? 'Hide' : 'Show'} the ${name}`;
   return (
     <div ref={box} className="relative">
       <input
@@ -319,7 +323,9 @@ function PasswordInput({
           event.preventDefault();
         }}
         onClick={() => {
-          setShown(!shown);
+          const restore = box.current ? holdScroll(box.current) : undefined;
+          flushSync(() => setShown(!shown));
+          restore?.();
         }}
       />
     </div>

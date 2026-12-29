@@ -195,3 +195,28 @@ await test('an invitation that does not work says the same for each cause', asyn
   );
   assert.match(form.text(), /This invitation is not valid\. Ask for a new one/);
 });
+
+await test('one press shows the error of each field that is wrong', async (t) => {
+  const sent: string[] = [];
+  const form = await open(t, (path) => {
+    sent.push(path);
+    return path === '/api/registrations/invitation'
+      ? Response.json({ email: 'ann@example.com' })
+      : Response.json({
+          newAccountTrialSeconds: null,
+          legalDocuments: documentsOf('1'),
+        });
+  });
+  const errors = () =>
+    [...document.querySelectorAll('[role=alert]')].map(
+      (error) => error.textContent,
+    );
+  await form.write('invite-password', 'short');
+  await form.press('button[type=submit]');
+  assert.deepEqual(errors(), [
+    'Too short. Use at least 15 characters.',
+    'Enter the password again.',
+    'Accept the terms and the privacy notice.',
+  ]);
+  assert.equal(sent.includes('/api/registrations'), false);
+});
