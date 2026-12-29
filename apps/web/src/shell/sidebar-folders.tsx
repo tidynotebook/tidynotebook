@@ -161,9 +161,11 @@ function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;
   const favourites = useFavourites();
-  // The favourites take the names of their rows from the files.
   if (favourites.reading === true) return null;
-  if (favourites.waits === true && !files.shown) return null;
+  // The favourites take the names of their rows from the files. With no list
+  // of the server, the names come from the notes of this device.
+  const hasNames = files.shown && (files.complete || !files.listUnavailable);
+  if (favourites.waits === true && !hasNames) return null;
   return (
     <>
       <Stack gap={3}>
