@@ -205,7 +205,7 @@ export function SettingListLoading({
 }): ReactNode {
   return (
     <ListRow as="div" density="setting">
-      <div role="status" aria-busy="true" className="text-secondary">
+      <div role="status" aria-busy="true" className="w-full text-secondary">
         <span className="sr-only">{label}</span>
         <span
           aria-hidden="true"
