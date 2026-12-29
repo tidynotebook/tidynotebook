@@ -72,9 +72,96 @@ for (const [name, signOut] of [
       const { shown, answer } = await openPage(t);
       if (kind === 'write')
         await act(async () => {
-          void shown.value?.save('Secret');
+          void shown.value?.save(() => 'Secret');
         });
       await signOut();
       await answer(kind);
       assert.equal(page.localStorage.getItem(key), null);
     });
+
+type Layout = { readonly folder: string; readonly format: string };
+
+/** A page with a folder and a format, whose server answers in order. */
+async function openLayout(t: TestContext) {
+  page.localStorage.clear();
+  const written: Layout[] = [];
+  const answers: ((ok: boolean) => void)[] = [];
+  const stored = { folder: 'Old', format: 'YYYY' };
+  const source: MemberSettingsSource<Layout> = {
+    name: 'daily-notes',
+    read: () => Promise.resolve({ kind: 'stored', settings: stored }),
+    write: (_, settings) => {
+      written.push(settings);
+      return new Promise((resolve) =>
+        answers.push((ok) =>
+          resolve(
+            ok
+              ? { kind: 'stored', settings }
+              : { kind: 'refused', status: 500, error: null },
+          ),
+        ),
+      );
+    },
+    encode: () => '',
+    decode: () => null,
+    refusal: () => 'refused',
+  };
+  const shown: { value: MemberSettings<Layout> | null } = { value: null };
+  function Page(): null {
+    shown.value = useMemberSettings(source, 'a', 'one');
+    return null;
+  }
+  const holder = page.document.createElement('div');
+  // @ts-expect-error The document of the test is no document of the browser.
+  const root = createRoot(holder);
+  await act(async () => root.render(createElement(Page)));
+  t.after(() => act(async () => root.unmount()));
+  const problems: (string | null)[] = [];
+  const change = (part: Partial<Layout>) =>
+    act(async () => {
+      void shown.value
+        ?.save((now) => ({ ...now, ...part }))
+        .then((problem) => problems.push(problem));
+    });
+  const answer = (ok: boolean) => act(async () => answers.shift()?.(ok));
+  const settings = () =>
+    shown.value?.settings.status === 'ready'
+      ? shown.value.settings.settings
+      : null;
+  return { change, answer, settings, written, problems };
+}
+
+await test('two changes that cross each other each state their own failure', async (t) => {
+  const { change, answer, settings, problems } = await openLayout(t);
+  await change({ format: 'DD' });
+  await change({ folder: 'New' });
+  assert.deepEqual(settings(), { folder: 'New', format: 'DD' });
+  await answer(false);
+  assert.deepEqual(settings(), { folder: 'New', format: 'YYYY' });
+  await answer(false);
+  assert.deepEqual(settings(), { folder: 'Old', format: 'YYYY' });
+  assert.deepEqual(problems, ['refused', 'refused']);
+});
+
+await test('a request does not carry an earlier change that failed', async (t) => {
+  const { change, answer, settings, written } = await openLayout(t);
+  await change({ format: 'DD' });
+  await change({ folder: 'New' });
+  await answer(false);
+  await answer(true);
+  assert.deepEqual(written.at(-1), { folder: 'New', format: 'YYYY' });
+  assert.deepEqual(settings(), { folder: 'New', format: 'YYYY' });
+});
+
+await test('a request starts from the settings that the server confirmed last', async (t) => {
+  const { change, answer, written } = await openLayout(t);
+  await change({ folder: 'One' });
+  await change({ folder: 'Two' });
+  await change({ format: 'DD' });
+  for (let i = 0; i < 3; i += 1) await answer(true);
+  assert.deepEqual(written, [
+    { folder: 'One', format: 'YYYY' },
+    { folder: 'Two', format: 'YYYY' },
+    { folder: 'Two', format: 'DD' },
+  ]);
+});

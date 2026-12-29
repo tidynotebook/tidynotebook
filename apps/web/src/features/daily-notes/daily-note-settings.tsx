@@ -45,18 +45,19 @@ import { useWorkspaceRole } from '../../app/workspace.ts';
 import { today, useAccountZone } from './account-day.ts';
 import { useSession } from '../../app/session.ts';
 import { forgetLostSetting, loseSetting } from '../../lib/lost-setting.ts';
+import { useSettingSaves } from '../accounts/use-setting-saves.ts';
 import { useDailyNotes } from './daily-notes-context.ts';
 
 /** The folder, which applies with Done, and the name format. */
 function LayoutFields({
   settings,
   readOnly,
-  onSave,
+  onSaveFolder,
   onSaveFormat,
 }: {
   readonly settings: DailyNoteSettings;
   readonly readOnly: boolean;
-  readonly onSave: (next: DailyNoteSettings) => void;
+  readonly onSaveFolder: (folder: string) => void;
   /** Answers with the failure, or with an empty text. */
   readonly onSaveFormat: (format: string) => Promise<string>;
 }): ReactNode {
@@ -77,7 +78,7 @@ function LayoutFields({
   };
   const save = (): void => {
     const next = layoutToStore(layout, settings);
-    if (next !== null) onSave({ ...settings, ...next });
+    if (next !== null) onSaveFolder(next.folder);
     setChoosing(false);
   };
   return (
@@ -163,8 +164,7 @@ export function DailyNoteSettingsFields(): ReactNode {
   const { workspaceId = '' } = useParams();
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const daily = useDailyNotes();
-  // The field of the name format shows its own failure.
-  const [formatFailed, setFormatFailed] = useState(false);
+  const { choose, problem } = useSettingSaves(daily.save);
   const state = daily.settings;
 
   if (state.status === 'loading')
@@ -179,14 +179,9 @@ export function DailyNoteSettingsFields(): ReactNode {
       />
     );
   const settings = state.settings;
-  const save = (next: DailyNoteSettings): void => {
-    setFormatFailed(false);
-    void daily.save(next);
-  };
   const saveFormat = async (format: string): Promise<string> => {
     forgetLostSetting('Name format');
-    const failure = await daily.save({ ...settings, format });
-    setFormatFailed(failure !== null);
+    const failure = await daily.save((now) => ({ ...now, format }));
     if (failure === memberSettingsUnsent) return formFailure(null);
     return failure ?? '';
   };
@@ -196,17 +191,22 @@ export function DailyNoteSettingsFields(): ReactNode {
       <LayoutFields
         settings={settings}
         readOnly={readOnly}
-        onSave={save}
+        onSaveFolder={(folder) =>
+          void choose('Folder', folder || 'All notes', (now) => ({
+            ...now,
+            folder,
+          }))
+        }
         onSaveFormat={saveFormat}
       />
       <DailyTemplatePicker
         settings={settings}
         readOnly={readOnly}
-        onSave={save}
+        onSave={(templateFileId, name) =>
+          void choose('Template', name, (now) => ({ ...now, templateFileId }))
+        }
       />
-      {daily.saveProblem === null || formatFailed ? null : (
-        <Notice tone="problem" message={daily.saveProblem} />
-      )}
+      {problem === null ? null : <Notice tone="problem" message={problem} />}
     </>
   );
 }

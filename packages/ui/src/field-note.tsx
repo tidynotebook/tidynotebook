@@ -18,6 +18,7 @@ export function FieldNote({
   canFail = false,
   longestError,
   oneLine = false,
+  takesFocus = true,
 }: {
   readonly id: string;
   readonly hint?: string | undefined;
@@ -27,13 +28,15 @@ export function FieldNote({
   readonly longestError?: string | undefined;
   /** Cuts a help that changes while the person types, so it adds no line. */
   readonly oneLine?: boolean;
+  /** Off for a field that also saves when the person leaves it. */
+  readonly takesFocus?: boolean;
 }): ReactNode {
   // The button that is off while a request runs drops the focus. The person
   // then goes on at the field that the answer is about.
   useEffect(() => {
-    if (error && document.activeElement === document.body)
+    if (takesFocus && error && document.activeElement === document.body)
       document.getElementById(id)?.focus();
-  }, [error, id]);
+  }, [error, id, takesFocus]);
   const shown = canFail || Boolean(hint) || Boolean(error);
   return (
     <div

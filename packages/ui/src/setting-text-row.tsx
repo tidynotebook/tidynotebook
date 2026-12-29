@@ -42,6 +42,8 @@ function useDraft({
   const typed = useRef<string | null>(null);
   /** The typed text that is on its way to the server. */
   const sent = useRef<string | null>(null);
+  /** The last text that the server took, until `value` moves again. */
+  const taken = useRef<string | null>(null);
   /** Whether the person asked to save the later text during a save. */
   const again = useRef(false);
   /** Whether the last save failed. `value` can show its text a moment longer. */
@@ -64,7 +66,7 @@ function useDraft({
       return;
     }
     const next = text.trim();
-    if (next === value && !failed.current) {
+    if (next === (taken.current ?? value) && !failed.current) {
       type(null);
       return;
     }
@@ -78,6 +80,8 @@ function useDraft({
     setWork('Saving');
     const failure = await onSave(next);
     sent.current = null;
+    if (failure === '') taken.current = next;
+    failed.current = failure !== '';
     setWork('');
     if (typed.current !== text) {
       // The person typed on while the text was on its way.
@@ -86,13 +90,15 @@ function useDraft({
     }
     if (failure === '') type(null);
     else if (gone.current) onLost(next);
-    failed.current = failure !== '';
     setError(failure);
     setWork(failure === '' ? 'Saved' : '');
   };
 
   const latest = useRef(save);
   latest.current = save;
+  useEffect(() => {
+    taken.current = null;
+  }, [value]);
   // A page that closes, for example with Back on a phone, takes the focus from
   // the field with no event.
   useEffect(() => {
@@ -193,7 +199,14 @@ export function SettingTextRow({
             onChange={(event) => type(event.target.value)}
             onBlur={leave}
           />
-          <FieldNote id={id} hint={hint} error={error} canFail oneLine />
+          <FieldNote
+            id={id}
+            hint={hint}
+            error={error}
+            canFail
+            oneLine
+            takesFocus={false}
+          />
           <span role="status" className="sr-only">
             {work}
           </span>

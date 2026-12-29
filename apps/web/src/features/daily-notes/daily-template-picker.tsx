@@ -56,22 +56,23 @@ export function DailyTemplatePicker({
 }: {
   readonly settings: DailyNoteSettings;
   readonly readOnly: boolean;
-  readonly onSave: (settings: DailyNoteSettings) => void;
+  readonly onSave: (id: string | null, name: string) => void;
 }): ReactNode {
   const files = useFiles();
   const current = effectiveTemplateId(settings, files.notes);
-  const note = files.notes.find((note) => note.fileId === current);
+  const nameOf = (id: string | null): string => {
+    const note = files.notes.find((note) => note.fileId === id);
+    return note === undefined
+      ? 'No template'
+      : displayNoteName(note.path.split('/').at(-1) ?? note.path);
+  };
   const [open, setOpen] = useState(false);
   return (
     <>
       <SettingChoiceRow
         label="Template"
         help="Fills each new daily note."
-        value={
-          note === undefined
-            ? 'No template'
-            : displayNoteName(note.path.split('/').at(-1) ?? note.path)
-        }
+        value={nameOf(current)}
         disabled={files.loading}
         stackValueOnPhone
         onClick={readOnly ? undefined : () => setOpen(true)}
@@ -82,7 +83,7 @@ export function DailyTemplatePicker({
           selected={current}
           onClose={() => setOpen(false)}
           onSave={(templateFileId) => {
-            onSave({ ...settings, templateFileId });
+            onSave(templateFileId, nameOf(templateFileId));
             setOpen(false);
           }}
         />

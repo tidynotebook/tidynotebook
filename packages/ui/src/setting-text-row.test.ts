@@ -135,6 +135,49 @@ await test('a wrong text stays with its error, and Escape brings the value back'
   assert.equal(row.form.hasAttribute('data-dialog-escape'), false);
 });
 
+for (const [text, failure, error] of [
+  ['', '', 'Enter a name.'],
+  ['Grace', 'The server had a problem.', 'The server had a problem.'],
+] as const)
+  await test(`an error after the field lost the focus does not take it back: ${error}`, async (t) => {
+    const row = await open(t);
+    row.field.focus();
+    await row.type(text);
+    await act(async () => {
+      row.field.blur();
+      await settled();
+    });
+    await row.answer(failure);
+    assert.equal(row.error(), error);
+    assert.ok(document.activeElement === document.body);
+  });
+
+await test('Enter on a phone takes the keyboard away, and a wrong text keeps it', async (t) => {
+  t.mock.method(window, 'matchMedia', () => ({ matches: true }));
+  const row = await open(t);
+  row.field.focus();
+  await row.type('wrong');
+  await row.enter();
+  assert.ok(document.activeElement === row.field);
+  await row.type('Grace');
+  await row.enter();
+  assert.ok(document.activeElement !== row.field);
+  assert.deepEqual(row.sent, ['Grace']);
+});
+
+await test('"Saved" goes away after 4 seconds', async (t) => {
+  const row = await open(t);
+  await row.type('Grace');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await row.enter();
+  await row.show('Grace');
+  await row.answer();
+  act(() => t.mock.timers.tick(3999));
+  assert.equal(row.note(), 'Saved');
+  act(() => t.mock.timers.tick(1));
+  assert.equal(row.note(), '');
+});
+
 await test('a failure keeps the text, and the next Enter sends it again', async (t) => {
   const row = await open(t);
   await row.type('Grace');
@@ -157,6 +200,32 @@ for (const way of ['enter', 'blur'] as const)
     await row.answer();
     assert.deepEqual(row.sent, ['Grace', 'Grace Hopper']);
   });
+
+for (const way of ['enter', 'leave'] as const)
+  await test(`the old value goes to the server when it follows another text with ${way}`, async (t) => {
+    const row = await open(t);
+    await row.type('Grace');
+    await row.enter();
+    await row.type('Ada');
+    await row[way]();
+    await row.answer();
+    assert.deepEqual(row.sent, ['Grace', 'Ada']);
+    await row.answer();
+    assert.deepEqual(row.sent, ['Grace', 'Ada']);
+    assert.deepEqual(row.lost, []);
+  });
+
+await test('a value from another place is the one that a text is compared with', async (t) => {
+  const row = await open(t);
+  await row.type('Grace');
+  await row.enter();
+  await row.answer();
+  await row.show('Grace');
+  await row.show('Ada');
+  await row.type('Grace');
+  await row.enter();
+  assert.deepEqual(row.sent, ['Grace', 'Grace']);
+});
 
 await test('a text that changes during a save waits while the person types', async (t) => {
   const row = await open(t);
@@ -205,6 +274,14 @@ await test('a wrong text goes to the app when its page closes', async (t) => {
   await row.leave();
   assert.deepEqual(row.sent, []);
   assert.deepEqual(row.lost, ['wrong']);
+});
+
+await test('an empty text goes away with its page', async (t) => {
+  const row = await open(t);
+  await row.type(' ');
+  await row.leave();
+  assert.deepEqual(row.sent, []);
+  assert.deepEqual(row.lost, []);
 });
 
 await test('Escape during a save goes back to the text on its way', async (t) => {

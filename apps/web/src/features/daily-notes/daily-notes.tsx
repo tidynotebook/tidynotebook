@@ -133,7 +133,7 @@ export function DailyNotesProvider({
   const accountId = session.account?.accountId ?? null;
   const startView = session.account?.preferences.startView;
   const zone = session.account?.preferences.tasks?.timeZone ?? null;
-  const { settings, save, saveProblem } = useMemberSettings(
+  const { settings, save } = useMemberSettings(
     dailyNoteSettingsSource,
     accountId,
     workspaceId,
@@ -273,8 +273,8 @@ export function DailyNotesProvider({
   }, [location.key, waiting, settings, openDate, startView, zone]);
 
   const value = useMemo<DailyNotesValue>(
-    () => ({ settings, save, saveProblem, open, cancel, waiting, openProblem }),
-    [settings, save, saveProblem, open, cancel, waiting, openProblem],
+    () => ({ settings, save, open, cancel, waiting, openProblem }),
+    [settings, save, open, cancel, waiting, openProblem],
   );
   return (
     <DailyNotesContext.Provider value={value}>
