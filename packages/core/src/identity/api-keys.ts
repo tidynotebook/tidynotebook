@@ -35,7 +35,7 @@ export function apiKeyNameProblem(name: string): string | null {
     !name.isWellFormed() ||
     name !== withoutHiddenCharacters(name)
   )
-    return 'Use a name with no space at either end or hidden characters.';
+    return 'Remove outer spaces and hidden characters.';
   return null;
 }
 

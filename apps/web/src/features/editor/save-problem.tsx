@@ -15,7 +15,7 @@ import {
   Dialog,
   DialogBody,
   DialogFooter,
-  Notice,
+  FormProblem,
   buttonClassName,
 } from '@tidynotebook/ui';
 import { useSyncState } from '../../app/sync.ts';
@@ -72,11 +72,8 @@ export function SaveProblemControl({
       >
         <DialogBody>
           <p className="m-0 text-secondary text-muted">{problem.detail}</p>
-          {retryProblem === '' ? null : (
-            <Notice tone="problem" message={retryProblem} />
-          )}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={retryProblem} />}>
           {failed ? (
             <>
               <Button onClick={onCopyText}>Copy text</Button>

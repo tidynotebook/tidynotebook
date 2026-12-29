@@ -849,6 +849,8 @@ await test('a button whose words change while it works or is done fails', () => 
     "'Added' : 'Add this browser'",
     "'Sent' : 'Send'",
     "'Adding' : 'Add'",
+    "'Copied!' : 'Copy'",
+    "'Copied to clipboard' : 'Copy'",
     "'Opening Google' : 'Continue'",
   ])
     assert.ok(breaks(`<Button>{done ? ${words}}</Button>`), words);
@@ -857,6 +859,9 @@ await test('a button whose words change while it works or is done fails', () => 
     "'Meeting notes' : 'Notes'",
     "'Nothing' : 'Everything'",
     "'Bring back' : 'Bring here'",
+    "'Saved searches' : 'Saved notes'",
+    "'Copied notes' : 'Notes'",
+    "'Billing' : 'Plan'",
   ])
     assert.ok(!breaks(`<Button>{open ? ${words}}</Button>`), words);
   assert.ok(!breaks("<Button busyText={busy && 'Saving'}>Save</Button>"));
@@ -864,11 +869,45 @@ await test('a button whose words change while it works or is done fails', () => 
   assert.ok(!breaks("<p>{busy ? 'Saving' : 'Saved'}</p>"));
 });
 
-await test('the disabled colours of the interface also dim a busy button', () => {
-  assert.match(
-    readFileSync(join(root, 'packages/ui/src/theme.css'), 'utf8'),
-    /^@custom-variant disabled \(&:is\(:disabled, \[data-busy\]\)\);$/m,
+await test('a problem that moves the buttons of a dialog fails', () => {
+  const breaks = (/** @type {string} */ body, footer = '<DialogFooter />') =>
+    rulesOf(
+      `<><DialogBody><p>x</p>${body}\n</DialogBody>${footer}</>`,
+    ).includes('dialog-problem');
+  const notice = '<Notice tone="problem" message={text} />';
+  assert.ok(breaks(`{text === '' ? null : ${notice}}`));
+  assert.ok(breaks(`{text && (${notice})}`));
+  assert.ok(breaks(`{text && (more ? ${notice} : null)}`));
+  assert.ok(breaks("{text && <Notice tone={'problem'} message={text} />}"));
+  assert.ok(breaks(`{text && ${notice}}{/* a comment */}`));
+  assert.ok(!breaks(notice));
+  assert.ok(!breaks(`{text && ${notice}}`, ''));
+  assert.ok(breaks(`{text && ${notice}}<p>y</p>`));
+  assert.ok(!breaks('{text && <Notice message={text} />}'));
+  assert.ok(breaks(`<Stack>{text && ${notice}}</Stack>`));
+  assert.ok(breaks(`{text && <Stack><p>y</p>${notice}</Stack>}`));
+  assert.ok(breaks(`<>{text === '' ? null : ${notice}}</>`));
+  assert.ok(!breaks(`{failed ? ${notice} : <List />}`));
+  assert.ok(
+    !breaks(`{list === null ? failed ? ${notice} : <Loading /> : <List />}`),
   );
+  for (const between of [
+    notice,
+    `{text && ${notice}}`,
+    `<Stack>${notice}</Stack>`,
+    `<>{text && ${notice}}</>`,
+  ])
+    assert.ok(breaks('', `${between}<DialogFooter />`), between);
+  assert.ok(!breaks('', `<p>y</p><DialogFooter />${notice}`));
+});
+
+await test('the stylesheet has the colours of a busy button', () => {
+  const css = readFileSync(join(root, 'packages/ui/src/theme.css'), 'utf8');
+  for (const line of [
+    '@custom-variant disabled (&:is(:disabled, [data-busy]));',
+    '  --color-system-gray: GrayText;',
+  ])
+    assert.ok(css.split('\n').includes(line), line);
 });
 
 /** @param {string} source @returns {string[]} */

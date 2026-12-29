@@ -56,6 +56,9 @@
  * - `hidden-control`: `aria-hidden` on a button, a link or a
  *   select. A control that a screen reader cannot reach is out of reach on a
  *   touch screen, so a control that leaves the tab order keeps its name.
+ * - `dialog-problem`: a problem Notice that can come between a DialogBody and
+ *   its footer. It moves the buttons. `problem` of DialogFooter shows
+ *   it where the buttons keep their place.
  * - `changing-button`: a Button whose words change while it works or when it
  *   is done. The button changes its width then and moves its neighbours.
  * - `trash-label`: a Delete label, title or button text in the web
@@ -80,6 +83,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { parseSync } from 'oxc-parser';
 import { hasLongDash } from './check-docs.mjs';
+import { readElement } from './design-elements.mjs';
 import { readSpacingCss, spacingReader } from './design-spacing.mjs';
 import {
   attributeName,
@@ -627,65 +631,6 @@ function lineReader(text) {
   };
 }
 
-/**
- * Words that say what a button does now or did, such as Saving or Copied. The
- * form with -ing leaves out Bring, Nothing and the nouns of a notebook.
- */
-const changingWords =
-  /^(?!(?:meeting|heading|setting|morning|evening|building|during)\b)[a-z]*[aeiouy][a-z]*(?<!th)ing\b|^(?:copied|saved|added|sent)$/i;
-
-/**
- * If a condition in the content of a button gives such words.
- *
- * @param {unknown} value
- * @returns {boolean}
- */
-function hasChangingWords(value) {
-  const node = record(value);
-  if (node.type === 'Literal')
-    return typeof node.value === 'string' && changingWords.test(node.value);
-  if (node.type === 'ParenthesizedExpression')
-    return hasChangingWords(node.expression);
-  return (
-    node.type === 'ConditionalExpression' &&
-    (hasChangingWords(node.consequent) || hasChangingWords(node.alternate))
-  );
-}
-
-/**
- * The rules that read one element with its content.
- *
- * @param {string} path
- * @param {Record<string, unknown>} node
- * @param {boolean} inDialog
- * @param {(rule: string, message: string, offset: unknown) => void} report
- */
-function readElement(path, node, inDialog, report) {
-  const opening = record(node.openingElement);
-  if (
-    attributeName(opening) === 'Button' &&
-    Array.isArray(node.children) &&
-    node.children.some((child) => hasChangingWords(record(child).expression))
-  )
-    report(
-      'changing-button',
-      'The words of a Button do not change. Name the work in busyText and the result in doneText, which keep its width.',
-      node.start,
-    );
-  if (!inDialog || path === 'packages/ui/src/dialog.tsx') return;
-  const attributes = Array.isArray(opening.attributes)
-    ? opening.attributes.map(record)
-    : [];
-  const footer =
-    attributeName(opening) === 'footer' ||
-    attributes.some(
-      (attr) =>
-        attributeName(attr) === 'as' && record(attr.value).value === 'footer',
-    );
-  if (footer)
-    report('dialog-footer', 'Use DialogFooter for dialog actions.', node.start);
-}
-
 /** @param {string} path @param {string} text @param {RuleContext} [context] */
 export function scanFile(path, text, context) {
   /** @type {import('./design-tree.mjs').DesignProblem[]} */
@@ -751,7 +696,7 @@ export function scanFile(path, text, context) {
           );
       }
     }
-    if (type === 'JSXElement') readElement(path, node, inDialog, report);
+    readElement(path, node, inDialog, report);
     if (type === 'JSXAttribute') {
       const name = attributeName(node);
       const element = parent === null ? '' : attributeName(parent);

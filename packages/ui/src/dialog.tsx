@@ -87,6 +87,23 @@ function focusablesOf(panel: HTMLElement): HTMLElement[] {
   ).filter(shown);
 }
 
+/**
+ * Whether Tab leaves the panel from here. A message below the last button can
+ * hold the focus, and it is no control.
+ */
+function endsAt(
+  last: HTMLElement | undefined,
+  active: Element | null,
+): boolean {
+  if (last === undefined || active === null) return false;
+  return (
+    active === last ||
+    (last.compareDocumentPosition(active) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0
+  );
+}
+
 /** Marks the page behind the dialog inert where the browser supports it. */
 function makeDialogBackgroundInert(root: Element | null): () => void {
   const changed: HTMLElement[] = [];
@@ -291,7 +308,7 @@ export function Dialog({
           ? (toastTargets[index - 1] ?? last ?? panel)
           : (toastTargets[index + 1] ?? first ?? panel)
         ).focus();
-      } else if (!event.shiftKey && active === last) {
+      } else if (!event.shiftKey && endsAt(last, active)) {
         event.preventDefault();
         (toastTargets[0] ?? first ?? panel).focus();
       } else if (event.shiftKey && active === first) {
@@ -500,13 +517,13 @@ export function DialogBody({
       padX={sectionForm ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
       padY={sectionForm ? { fine: 6, coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={`${fixed || phone ? 'flex-1' : ''} ${className ?? ''}`}
+      className={`${fixed || phone ? 'flex-1' : ''} ${phone ? 'shrink-9999' : ''} ${className ?? ''}`}
     >
       <div
         data-form-column=""
         className={
           sectionForm
-            ? 'flex w-full flex-col gap-6 fine:max-w-lg'
+            ? 'flex w-full flex-col gap-12 fine:max-w-lg'
             : 'flex w-full flex-col gap-3 fine:max-w-lg'
         }
       >
@@ -536,8 +553,15 @@ export function DialogFooter({
   column,
   preserveSecondary = false,
   fullSecondary = false,
+  problem,
 }: {
   readonly children: ReactNode;
+  /**
+   * The `FormProblem` of the dialog. It stands below the buttons of a panel,
+   * which grows down, and above the button of a phone sheet, which grows up,
+   * so the buttons keep their place.
+   */
+  readonly problem?: ReactNode;
   readonly preserveSecondary?: boolean;
   /** On a phone, each other action is as wide as the main one. */
   readonly fullSecondary?: boolean;
@@ -594,8 +618,9 @@ export function DialogFooter({
           gap={2}
           data-dialog-footer=""
           data-phone-sheet-footer=""
-          className="ui-dialog-footer bg-card before:top-footer-rule"
+          className="ui-dialog-footer bg-card before:top-footer-rule has-data-form-problem:min-h-0 has-data-form-problem:shrink"
         >
+          {problem}
           {extra.length === 0 ? null : (
             <Inline gap={2} justify="end" wrap>
               {fullSecondary
@@ -613,28 +638,25 @@ export function DialogFooter({
       </>
     );
   }
+  const pad = !ownsInset && settings ? 6 : 0;
   return (
     <Region
       scroll="none"
       edge="top"
-      pad={!ownsInset && settings ? 6 : 0}
+      pad={pad}
       data-dialog-footer=""
       className="ui-dialog-footer"
     >
-      <Inline
-        gap={2}
-        justify="end"
-        wrap
-        className={
-          (column ?? (sectionForm || ownsInset))
-            ? 'w-full fine:max-w-lg'
-            : column === false
-              ? 'w-full'
-              : undefined
-        }
+      <div
+        className={`flex w-full flex-col gap-3 ${pad === 0 ? 'has-data-above:pt-3' : ''} ${
+          (column ?? (sectionForm || ownsInset)) ? 'fine:max-w-lg' : ''
+        }`}
       >
-        {children}
-      </Inline>
+        <Inline gap={2} justify="end" wrap>
+          {children}
+        </Inline>
+        {problem}
+      </div>
     </Region>
   );
 }

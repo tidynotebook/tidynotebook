@@ -10,17 +10,19 @@ const markup = (props: ComponentProps<typeof Button>): string =>
 
 await test('a busy button is off, keeps its words and names its work', () => {
   const html = markup({ busyText: 'Saving' });
-  assert.match(html, / disabled=""/);
+  assert.match(html, / aria-disabled="true"/);
   assert.match(html, / data-busy=""/);
   assert.match(html, / aria-label="Saving"/);
   assert.match(html, />Save</);
   assert.doesNotMatch(html, />Saving</);
 });
 
-await test('a busy button with aria-disabled keeps the focus', () => {
-  const html = markup({ busyText: 'Saving', 'aria-disabled': true });
-  assert.doesNotMatch(html, / disabled=""/);
-  assert.match(html, / data-busy=""/);
+await test('a busy button can keep the focus, also when its form turns it off', () => {
+  for (const disabled of [false, true])
+    assert.doesNotMatch(
+      markup({ busyText: 'Saving', disabled }),
+      / disabled=""/,
+    );
 });
 
 await test('a busy button has the dim colours, also while it keeps the focus', () => {
@@ -32,6 +34,17 @@ await test('a busy button has the dim colours, also while it keeps the focus', (
     'data-busy:cursor-progress',
   ])
     assert.ok(classes?.split(' ').includes(name), name);
+});
+
+await test('a busy compact button has the dim colours on the part that shows', () => {
+  const html = markup({ busyText: 'Saving', compact: true });
+  const classes = /<span class="([^"]*)"/.exec(html)?.[1]?.split(' ');
+  for (const name of [
+    'group-disabled:text-muted',
+    'group-disabled:row-hover-text',
+    'forced-colors:group-data-busy:text-system-gray',
+  ])
+    assert.ok(classes?.includes(name), name);
 });
 
 await test('a button at rest has no trace of the work', () => {

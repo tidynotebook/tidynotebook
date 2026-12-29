@@ -32,7 +32,7 @@ export function SettingsDialog({
           .filter(Boolean)
           .join(' ')}
       >
-        <DialogBody>
+        <DialogBody className="shrink-0">
           <p id={descriptionId} className="text-body text-muted">
             {description}
           </p>

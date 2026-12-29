@@ -31,11 +31,12 @@ export function useRenamePreview(
   workspaceId: string,
   from: string,
   to: string | null,
+  online: boolean,
 ): RenamePreview {
   const [preview, setPreview] = useState(empty);
+  useEffect(() => setPreview(empty), [workspaceId, from, to]);
   useEffect(() => {
-    setPreview(empty);
-    if (to === null) return;
+    if (to === null || !online) return;
     let ended = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = async (): Promise<void> => {
@@ -73,6 +74,6 @@ export function useRenamePreview(
       ended = true;
       clearTimeout(timer);
     };
-  }, [workspaceId, from, to]);
+  }, [workspaceId, from, to, online]);
   return preview;
 }

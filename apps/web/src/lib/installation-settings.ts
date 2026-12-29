@@ -128,31 +128,47 @@ export function mailFormErrors(
     ...(form.host.trim() === ''
       ? { host: 'Enter the mail server name.' }
       : mailHost(form.host) === null
-        ? { host: 'Enter only the server name, such as smtp.example.com.' }
+        ? { host: 'Enter only the server name.' }
         : {}),
-    ...(mailPortOf(form.port) === null
-      ? { port: 'Enter a port from 1 to 65535.' }
-      : {}),
+    ...(mailPortOf(form.port) === null ? { port: 'Use 1 to 65535.' } : {}),
     // A new user name needs its password. A saved one is kept when the field
     // stays empty.
     ...(form.username.trim() !== '' && form.password === '' && !keepsPassword
-      ? { password: 'Enter the password of the user name.' }
+      ? { password: 'Enter the password, or leave both fields empty.' }
       : {}),
     ...(form.sender.trim() === ''
       ? { sender: 'Enter the sender address.' }
       : mailSender(form.sender) === null
         ? {
-            sender:
-              'Enter an email address, or a name and an address, such as Notes <no-reply@example.com>.',
+            sender: 'Enter an address the server can send from.',
           }
         : {}),
   };
 }
 
+/** The errors that stay after a person changes some values of the form. */
+export function mailErrorsAfter(
+  errors: MailFormErrors,
+  form: MailForm,
+  change: Partial<MailForm>,
+): MailFormErrors {
+  const before = new Map(Object.entries(form));
+  const changed = new Set(
+    Object.entries(change)
+      .filter(([field, value]) => value !== before.get(field))
+      .map(([field]) => field),
+  );
+  // The password is necessary only with a user name.
+  if (changed.has('username')) changed.add('password');
+  return Object.fromEntries(
+    Object.entries(errors).filter(([field]) => !changed.has(field)),
+  );
+}
+
 /** What is wrong with the address of a legal document, or nothing. */
 export function legalAddressError(url: string): string | undefined {
   return documentAddress(url) === null
-    ? 'Enter the full address, such as https://example.com/terms.'
+    ? 'Enter the full address, with https://.'
     : undefined;
 }
 

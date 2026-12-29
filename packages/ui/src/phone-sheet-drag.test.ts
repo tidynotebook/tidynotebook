@@ -17,8 +17,8 @@ Object.assign(globalThis, {
     m41 = shown;
     m42 = shown;
   },
-  getComputedStyle: () => ({
-    overflowY: 'visible',
+  getComputedStyle: (element: HTMLElement) => ({
+    overflowY: element.style.overflowY || 'visible',
     transform: '',
     getPropertyValue: () => '',
   }),
@@ -31,7 +31,7 @@ function openSheet({ leaves = false } = {}) {
   const root = document.createElement('div');
   root.dataset.notesDialogRoot = '';
   root.innerHTML =
-    '<div data-sheet-scrim></div><div><p data-sheet-drag></p></div>';
+    '<div data-sheet-scrim></div><div><header data-sheet-drag><p></p></header></div>';
   document.body.replaceChildren(root);
   const [scrim, panel] = root.querySelectorAll<HTMLElement>(':scope > div');
   assert.ok(scrim && panel);
@@ -170,7 +170,7 @@ await test('a sheet that leaves the page when it closes does not move again', as
 
 await test('a sheet leaves one finger to the browser on a zoomed page', () => {
   const sheet = openSheet();
-  const handle = sheet.panel.querySelector('p');
+  const handle = sheet.panel.querySelector('header');
   shown = 0;
   visualViewport.scale = 2;
   visualViewport.dispatchEvent(new Event('resize'));
@@ -183,3 +183,29 @@ await test('a sheet leaves one finger to the browser on a zoomed page', () => {
   sheet.drag(10, 40);
   assert.equal(sheet.panel.style.transform, 'translateY(40px)');
 });
+
+for (const [name, height, moved] of [
+  ['long', 200, ''],
+  ['short', 40, 'translateY(80px)'],
+] as const)
+  await test(`a finger on a ${name} description ${moved ? 'moves the sheet' : 'scrolls the description'}`, () => {
+    const sheet = openSheet();
+    const text = sheet.panel.querySelector('p');
+    assert.ok(text);
+    text.style.overflowY = 'auto';
+    text.scrollTop = 10;
+    Object.defineProperties(text, {
+      clientHeight: { value: 40 },
+      clientWidth: { value: 40 },
+      scrollHeight: { value: height },
+    });
+    shown = 0;
+    sheet.panel.style.transform = '';
+    visualViewport.dispatchEvent(new Event('resize'));
+    assert.equal(
+      text.style.touchAction,
+      moved ? 'pan-x pinch-zoom' : 'pan-y pinch-zoom',
+    );
+    sheet.drag(80);
+    assert.equal(sheet.panel.style.transform, moved);
+  });

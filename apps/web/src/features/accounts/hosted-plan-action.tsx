@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   ExternalLinkIcon,
+  FormProblem,
   Inline,
   Notice,
   SectionHeading,
@@ -29,7 +30,7 @@ export function HostedPlanActionButton({
       <Button
         variant={variant}
         icon={<ExternalLinkIcon />}
-        disabled={portal.busy}
+        busyText={portal.busyText}
         onClick={() => {
           void portal.open(planActionPath(action), true);
         }}
@@ -52,6 +53,21 @@ export function HostedPlanUpgrade(): ReactNode {
       label="Upgrade"
       variant="secondary"
     />
+  );
+}
+
+/** The failure of a form, with the upgrade when the plan is the cause. */
+export function PlanProblem({
+  message,
+  upgrade,
+}: {
+  readonly message: string;
+  readonly upgrade: boolean;
+}): ReactNode {
+  return (
+    <FormProblem message={message}>
+      {upgrade ? <HostedPlanUpgrade /> : null}
+    </FormProblem>
   );
 }
 

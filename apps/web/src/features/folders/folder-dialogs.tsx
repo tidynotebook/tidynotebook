@@ -5,8 +5,8 @@ import {
   DialogBody,
   WrapText,
   DialogFooter,
-  Notice,
   TextField,
+  FormProblem,
 } from '@tidynotebook/ui';
 /**
  * The folder dialogs: new folder and move to folder.
@@ -126,7 +126,7 @@ export function NewFolderDialog({
       return;
     }
     if (folders.some((one) => one.toLowerCase() === folder.toLowerCase())) {
-      reject(`A folder named ${folder} already exists.`);
+      reject('This folder exists already.');
       return;
     }
     onClose();
@@ -153,7 +153,7 @@ export function NewFolderDialog({
             id="new-folder-name"
             label="Name"
             value={name}
-            error={error ?? undefined}
+            error={error ?? ''}
             autoFocus
             onChange={(value) => {
               nameRef.current = value;
@@ -365,11 +365,8 @@ export function MoveItemsDialog({
             autoFocus
             onSelect={choose}
           />
-          {message === null ? null : (
-            <Notice tone="problem" message={message} />
-          )}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={message ?? ''} />}>
           <Button variant="ghost" type="button" onClick={onClose}>
             Cancel
           </Button>
@@ -377,7 +374,8 @@ export function MoveItemsDialog({
             variant="primary"
             type="submit"
             buttonRef={moveButton}
-            disabled={busy || outcome.plan === null || outcome.problem !== null}
+            disabled={outcome.plan === null || outcome.problem !== null}
+            busyText={busy && 'Moving'}
           >
             Move
           </Button>

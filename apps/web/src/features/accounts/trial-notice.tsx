@@ -22,7 +22,7 @@ export function TrialNotice(): ReactNode {
     <Button
       variant="secondary"
       size="compact"
-      disabled={portal.busy}
+      busyText={portal.busyText}
       onClick={() => {
         void portal.open(portalHome, true);
       }}

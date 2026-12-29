@@ -60,7 +60,8 @@ export function useWorkspaceExport(workspaceId: string) {
   const own = started?.workspaceId === workspaceId ? started : null;
   const ownPart = part?.workspaceId === workspaceId ? part : null;
   return {
-    isExporting,
+    /** Names the export that runs, or is an empty text. */
+    busyText: isExporting ? 'Exporting' : '',
     help: exportHelp(own !== null, ownPart !== null),
     problems: [
       missingPicturesMessage(own?.missingPictures ?? 0, own?.isPart === true),

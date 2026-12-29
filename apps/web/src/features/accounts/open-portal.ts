@@ -14,6 +14,8 @@ export type OpenPortal = {
   readonly open: (path: string, newTab?: boolean) => Promise<void>;
   /** True from the request until the browser leaves or the request fails. */
   readonly busy: boolean;
+  /** Names the work while `busy` is true, for a button that keeps the focus. */
+  readonly busyText: string;
   /** The message of a request that failed, or an empty text. */
   readonly error: string;
   /** Clears the message, when the person starts another action. */
@@ -59,5 +61,6 @@ export function useOpenPortal(): OpenPortal {
   const reset = useCallback((): void => {
     setError('');
   }, []);
-  return { open, busy, error, reset };
+  const busyText = busy ? 'Opening billing' : '';
+  return { open, busy, busyText, error, reset };
 }

@@ -11,6 +11,7 @@
     "tools/checks/check-lint-baseline.mjs",
     "tools/checks/check-markdown-files.mjs",
     "tools/checks/check-versions.mjs",
+    "tools/checks/design-elements.mjs",
     "tools/checks/design-spacing.mjs",
     "tools/checks/design-tree.mjs",
     "tools/local/format.mjs",

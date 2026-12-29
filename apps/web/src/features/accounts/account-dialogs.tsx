@@ -3,8 +3,8 @@ import {
   DialogBody,
   DialogFooter,
   Form,
-  Notice,
   SelectField,
+  FormProblem,
 } from '@tidynotebook/ui';
 import type { AccountSummary } from '@tidynotebook/api-client';
 import { useState, type ReactNode } from 'react';
@@ -40,16 +40,15 @@ export function AccountQuestion({
     >
       <DialogBody>
         <p className="m-0 text-body text-strong">{message}</p>
-        {failure === '' ? null : <Notice tone="problem" message={failure} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={failure} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
         <Button
           variant={permanent ? 'danger' : 'primary'}
           tone={permanent ? undefined : 'danger'}
-          disabled={busy}
+          busyText={busy && 'Saving'}
           onClick={onAnswer}
         >
           {answer}
@@ -118,15 +117,15 @@ export function RoleDialog({
               setRole(value === 'administrator' ? 'administrator' : 'member')
             }
           />
-          {failure === '' ? null : <Notice tone="problem" message={failure} />}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={failure} />}>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button
             type="submit"
-            disabled={busy || role === account.installationRole}
+            disabled={role === account.installationRole}
+            busyText={busy && 'Saving'}
           >
             Save
           </Button>

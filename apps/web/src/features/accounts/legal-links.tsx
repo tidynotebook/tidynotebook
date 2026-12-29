@@ -1,4 +1,4 @@
-import { Inline } from '@tidynotebook/ui';
+import { Checkbox, FieldNote, Inline, Inset, Stack } from '@tidynotebook/ui';
 /**
  * The links to the terms and the privacy notice of the installation, and the
  * one read of them that a screen makes.
@@ -49,7 +49,7 @@ export function LegalLinks({
  *
  * Each link opens in a new tab, and a click on it does not change the box.
  */
-export function ConsentLabel({
+function ConsentLabel({
   documents,
 }: {
   readonly documents: LegalDocuments;
@@ -72,5 +72,36 @@ export function ConsentLabel({
         ),
       )}
     </>
+  );
+}
+
+/** The box that accepts the documents, with the line of its error. */
+export function ConsentBox({
+  id,
+  documents,
+  checked,
+  error,
+  onChange,
+}: {
+  readonly id: string;
+  readonly documents: LegalDocuments;
+  readonly checked: boolean;
+  readonly error: string;
+  readonly onChange: (checked: boolean) => void;
+}): ReactNode {
+  return (
+    <Inset as="div">
+      <Stack gap={2}>
+        <Checkbox
+          id={id}
+          label={<ConsentLabel documents={documents} />}
+          checked={checked}
+          onChange={onChange}
+          invalid={error !== ''}
+          describedBy={error === '' ? undefined : `${id}-error`}
+        />
+        <FieldNote id={id} canFail error={error} />
+      </Stack>
+    </Inset>
   );
 }

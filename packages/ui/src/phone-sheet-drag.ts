@@ -46,7 +46,18 @@ function touchOf(panel: HTMLElement) {
         e.clientWidth > 0 &&
         /auto|scroll/.test(getComputedStyle(e).overflowY),
     );
+  const overflows = (e: HTMLElement) => e.scrollHeight > e.clientHeight;
   const atTop = () => scrollers().every((e) => e.scrollTop <= 0);
+  /** Whether a finger here moves the sheet. A long description scrolls. */
+  const grips = (target: Element) => {
+    const grip = target.closest('[data-sheet-drag]');
+    return (
+      grip !== null &&
+      !scrollers().some(
+        (e) => grip.contains(e) && e.contains(target) && overflows(e),
+      )
+    );
+  };
   const act = (e: HTMLElement, action: string) => {
     if (!prior.has(e)) prior.set(e, e.style.touchAction);
     e.style.touchAction = action;
@@ -55,14 +66,19 @@ function touchOf(panel: HTMLElement) {
     const zoomed = isZoomed();
     const free = !typesIn(panel) && atTop();
     const action = free ? 'pan-x pan-down pinch-zoom' : 'pan-y pinch-zoom';
-    for (const e of scrollers()) act(e, zoomed ? 'auto' : action);
+    for (const e of scrollers()) {
+      // The browser reads `touch-action` only up to the nearest box that can
+      // scroll, so a box in the grip with nothing to scroll repeats the grip.
+      const grip = overflows(e) ? null : e.closest('[data-sheet-drag]');
+      act(e, zoomed ? 'auto' : grip ? 'pan-x pinch-zoom' : action);
+    }
     for (const e of panel.querySelectorAll<HTMLElement>('[data-sheet-drag]'))
       act(e, zoomed ? 'auto' : '');
   };
   const restore = () => {
     for (const [e, action] of prior) e.style.touchAction = action;
   };
-  return { atTop, share, restore };
+  return { atTop, grips, share, restore };
 }
 
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
@@ -142,7 +158,7 @@ export function followPhoneSheetDrag(
     )
       return;
     if (event.target.closest('[data-notes-dialog-root]') !== root) return;
-    const header = event.target.closest('[data-sheet-drag]') !== null;
+    const header = touch.grips(event.target);
     if (
       !header &&
       (focused() || !touch.atTop() || event.target.closest(fields))

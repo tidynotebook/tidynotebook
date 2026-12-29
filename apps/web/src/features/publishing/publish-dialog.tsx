@@ -1,4 +1,4 @@
-import { HostedPlanUpgrade } from '../accounts/hosted-plan-action.tsx';
+import { PlanProblem } from '../accounts/hosted-plan-action.tsx';
 import { useSession } from '../../app/session.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import {
@@ -14,6 +14,7 @@ import {
   ReadOnlyField,
   SelectField,
   TextField,
+  FormProblem,
 } from '@tidynotebook/ui';
 /**
  * The dialog that publishes one note or one folder.
@@ -131,12 +132,6 @@ function ClosedLink({
   return sentence === null ? null : <Notice message={sentence} />;
 }
 
-function ConnectionNotice(): ReactNode {
-  return useOnline() ? null : (
-    <Notice message="You need a connection to publish." />
-  );
-}
-
 /** Makes the link, or says why there is none. */
 async function makeLink(
   workspaceId: string,
@@ -164,13 +159,28 @@ async function makeLink(
 function PublishFooter({
   busy,
   onCancel,
+  failure,
+  upgrade,
 }: {
   readonly busy: boolean;
   readonly onCancel: () => void;
+  readonly failure: string;
+  readonly upgrade: boolean;
 }): ReactNode {
   const online = useOnline();
   return (
-    <DialogFooter>
+    <DialogFooter
+      problem={
+        failure === '' ? (
+          <FormProblem
+            tone="info"
+            message={online ? '' : 'You need a connection to publish.'}
+          />
+        ) : (
+          <PlanProblem message={failure} upgrade={upgrade} />
+        )
+      }
+    >
       <Button variant="secondary" size="compact" onClick={onCancel}>
         Cancel
       </Button>
@@ -259,9 +269,9 @@ export function PublishDialog({
     if (busy) return;
     const problem = linkPasswordProblem(password);
     setPasswordError(problem ?? '');
+    setFailure('');
     if (problem !== null) return;
     setBusy(true);
-    setFailure('');
     const request = {};
     asked.current = request;
     void (async (): Promise<void> => {
@@ -277,7 +287,7 @@ export function PublishDialog({
         setAddress(made.address);
         return;
       }
-      setPlanLimit(made.blockedByPlan);
+      setPlanLimit(made.blockedByPlan && role === 'owner');
       setFailure(
         made.blockedByPlan && hosted && role !== 'owner'
           ? 'Ask the workspace owner to manage publishing.'
@@ -320,21 +330,20 @@ export function PublishDialog({
                 value={password}
                 inputType="exact"
                 hint={linkPasswordRule}
-                error={passwordError === '' ? undefined : passwordError}
+                error={passwordError}
                 onChange={(value) => {
                   setPassword(value);
                   setPasswordError('');
                 }}
               />
             </Stack>
-            <ConnectionNotice />
-            {failure === '' ? null : (
-              <Notice tone="problem" message={failure}>
-                {planLimit && role === 'owner' ? <HostedPlanUpgrade /> : null}
-              </Notice>
-            )}
           </DialogBody>
-          <PublishFooter busy={busy} onCancel={requestClose} />
+          <PublishFooter
+            busy={busy}
+            onCancel={requestClose}
+            failure={failure}
+            upgrade={planLimit}
+          />
         </Form>
       ) : (
         <>
@@ -363,9 +372,10 @@ export function PublishDialog({
                 {noClipboard}
               </Inset>
             ) : null}
-            {asking ? <Notice tone="problem" message={notCopied} /> : null}
           </DialogBody>
-          <DialogFooter>
+          <DialogFooter
+            problem={<FormProblem message={asking ? notCopied : ''} />}
+          >
             {/*
               The pair is fixed. Copy link is the second action of this state
               and Done is the one that confirms it, whether or not the dialog

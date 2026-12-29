@@ -269,7 +269,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 70
+      "size": 69
     },
     {
       "rule": "exhaustive-deps",
@@ -325,13 +325,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1268
+      "size": 1267
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `ProfileSettings`",
-      "size": 195
+      "size": 194
     },
     {
       "rule": "max-lines-per-function",
@@ -343,19 +343,19 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 725
+      "size": 723
     },
     {
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 37
+      "size": 36
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 257
+      "size": 252
     },
     {
       "rule": "complexity",
@@ -367,7 +367,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "File",
-      "size": 1050
+      "size": 1043
     },
     {
       "rule": "max-lines-per-function",
@@ -379,7 +379,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `ControlsDialog`",
-      "size": 161
+      "size": 153
     },
     {
       "rule": "max-lines-per-function",
@@ -396,19 +396,19 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `LegalDocumentEditor`",
-      "size": 233
+      "size": 232
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
-      "size": 249
+      "size": 226
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/invitation.tsx",
       "match": "function `AcceptForm`",
-      "size": 169
+      "size": 162
     },
     {
       "rule": "max-lines-per-function",
@@ -438,7 +438,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/service-channel-settings.tsx",
       "match": "function `ServiceChannelSettings`",
-      "size": 283
+      "size": 282
     },
     {
       "rule": "exhaustive-deps",
@@ -455,31 +455,31 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 30
+      "size": 29
     },
     {
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `WorkspaceMembers`",
-      "size": 44
+      "size": 41
     },
     {
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "File",
-      "size": 934
+      "size": 887
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 220
+      "size": 219
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `WorkspaceMembers`",
-      "size": 345
+      "size": 300
     },
     {
       "rule": "max-lines-per-function",
@@ -572,7 +572,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/folders/folder-tree-view.tsx",
       "match": "function `FolderTreeView`",
-      "size": 458
+      "size": 450
     },
     {
       "rule": "max-lines",
@@ -1045,12 +1045,6 @@
       "rule": "complexity",
       "file": "packages/ui/src/controls.tsx",
       "match": "function `Button`",
-      "size": 29
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/ui/src/controls.tsx",
-      "match": "function `TextField`",
       "size": 28
     },
     {
@@ -1128,7 +1122,7 @@
       "rule": "complexity",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function",
-      "size": 55
+      "size": 54
     },
     {
       "rule": "max-lines-per-function",

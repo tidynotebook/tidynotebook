@@ -65,7 +65,7 @@ export function RenameSearchDialog({
             inputRef={field}
             label="Name"
             value={name}
-            error={error ?? undefined}
+            error={error ?? ''}
             autoFocus
             onChange={(value) => {
               setName(value);

@@ -401,6 +401,7 @@ export { fixedRegionClasses } from './scroll-classes.ts';
 export { observeScrollEdges } from './observe-scroll-edges.ts';
 
 export { SettingsSurface, SettingsRowActions } from './settings-layout.tsx';
+export { SettingsDescription } from './settings-description.tsx';
 export {
   settingsContentClassName,
   useSettingsSurface,
@@ -472,6 +473,8 @@ export { Stepper } from './stepper.tsx';
 export { FieldGroup } from './fields.tsx';
 export { fieldLabelClassName } from './control-classes.ts';
 export { Form } from './form.tsx';
+export { FieldNote } from './field-note.tsx';
+export { FormProblem } from './form-problem.tsx';
 export { useValidationFocus } from './validation-focus.ts';
 export { SettingEditRow } from './setting-edit-row.tsx';
 

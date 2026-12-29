@@ -8,9 +8,9 @@ import {
   DialogFooter,
   fieldLabelClassName,
   Inline,
-  Notice,
   Stack,
   TextField,
+  FormProblem,
 } from '@tidynotebook/ui';
 import {
   createWorkspace,
@@ -29,8 +29,8 @@ import {
   type WorkspaceIcon,
 } from '@tidynotebook/core';
 import { WorkspaceMark } from './workspace-mark.tsx';
-import { problemMessage } from '../app/problem-message.ts';
-import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';
+import { formFailure, problemMessage } from '../app/problem-message.ts';
+import { PlanProblem } from '../features/accounts/hosted-plan-action.tsx';
 import { problemCode, problemStatus } from '../lib/problem-text.ts';
 import { workspaceIconDraft } from '../lib/workspace-icon-draft.ts';
 import { noteLeaving } from '../lib/workspace-recovery.ts';
@@ -41,7 +41,7 @@ function nameProblem(name: string, taken: readonly string[]): string | null {
   if (name.length > nameLimit)
     return `A workspace name can have up to ${String(nameLimit)} characters.`;
   if (taken.some((one) => one.toLowerCase() === name.toLowerCase()))
-    return `A workspace named ${name} already exists.`;
+    return 'This workspace exists already.';
   return null;
 }
 
@@ -65,19 +65,19 @@ export function NewWorkspaceDialog({
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [planLimit, setPlanLimit] = useState(false);
+  const [planLimit, setPlanLimit] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setName('');
     setError(null);
     setSaving(false);
-    setPlanLimit(false);
+    setPlanLimit('');
   }, [open]);
 
   const create = (): void => {
     if (saving) return;
-    setPlanLimit(false);
+    setPlanLimit('');
     const wanted = name.trim();
     const problem = nameProblem(
       wanted,
@@ -88,12 +88,14 @@ export function NewWorkspaceDialog({
       return;
     }
     setSaving(true);
+    setError(null);
     void (async (): Promise<void> => {
       const result = await createWorkspace({ body: { name: wanted } });
       setSaving(false);
       if (result.error !== undefined || result.data === undefined) {
-        setPlanLimit(problemCode(result.error) === 'workspace_limit');
-        setError(problemMessage(result.error));
+        if (problemCode(result.error) === 'workspace_limit')
+          setPlanLimit(problemMessage(result.error));
+        else setError(formFailure(result.error));
         return;
       }
       onCreated(result.data);
@@ -122,20 +124,23 @@ export function NewWorkspaceDialog({
             label="Workspace name"
             hint="The workspace starts empty and keeps its notes apart from every other workspace."
             value={name}
-            error={error ?? undefined}
+            error={error ?? ''}
             autoComplete="off"
             onChange={(value) => {
               setName(value);
               setError(null);
             }}
           />
-          {planLimit && error !== null ? <HostedPlanUpgrade /> : null}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<PlanProblem message={planLimit} upgrade />}>
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit" disabled={saving}>
+          <Button
+            variant="primary"
+            type="submit"
+            busyText={saving && 'Making the workspace'}
+          >
             Make workspace
           </Button>
         </DialogFooter>
@@ -269,7 +274,7 @@ export function EditWorkspaceDialog({
         if (!live()) return;
         if (renamed.error !== undefined) {
           setSaving(false);
-          setError(problemMessage(renamed.error));
+          setError(formFailure(renamed.error));
           return;
         }
         stored = { ...stored, name: renamed.data.name };
@@ -290,7 +295,7 @@ export function EditWorkspaceDialog({
         setLettersError(
           problemStatus(marked.error) === 400
             ? 'Use one or two letters or digits, or one emoji.'
-            : problemMessage(marked.error),
+            : formFailure(marked.error),
         );
         return;
       }
@@ -315,13 +320,13 @@ export function EditWorkspaceDialog({
         }}
       >
         <DialogBody>
-          <Stack gap={4}>
+          <Stack gap={3}>
             <TextField
               id="edit-workspace-name"
               label="Workspace name"
               hint="The notes of the workspace do not change."
               value={name}
-              error={error ?? undefined}
+              error={error ?? ''}
               autoComplete="off"
               onChange={(value) => {
                 setName(value);
@@ -334,7 +339,7 @@ export function EditWorkspaceDialog({
               hint={`One or two letters or digits, or one emoji. Leave it empty to use ${monogram}.`}
               placeholder={monogram}
               value={letters}
-              error={lettersError ?? undefined}
+              error={lettersError ?? ''}
               autoComplete="off"
               onChange={(value) => {
                 setLetters(value);
@@ -379,7 +384,7 @@ export function EditWorkspaceDialog({
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit" disabled={saving}>
+          <Button variant="primary" type="submit" busyText={saving && 'Saving'}>
             Save
           </Button>
         </DialogFooter>
@@ -417,7 +422,7 @@ export function DeleteWorkspaceDialog({
     void listWorkspaceMembers({ path: { workspaceId: workspace.workspaceId } })
       .then((result) => {
         if (!active) return;
-        if (result.data === undefined) setError(problemMessage(result.error));
+        if (result.data === undefined) setError(formFailure(result.error));
         else setOtherMembers(result.data.memberCount - 1);
       })
       .catch(() => {
@@ -441,13 +446,14 @@ export function DeleteWorkspaceDialog({
   const remove = (): void => {
     if (deleting || !matches) return;
     setDeleting(true);
+    setError(null);
     void (async (): Promise<void> => {
       const result = await deleteWorkspace({
         path: { workspaceId: workspace.workspaceId },
       });
       setDeleting(false);
       if (result.error !== undefined) {
-        setError(problemMessage(result.error));
+        setError(formFailure(result.error));
         return;
       }
       onDeleted();
@@ -484,7 +490,7 @@ export function DeleteWorkspaceDialog({
             id="delete-workspace-name"
             label={`Type ${workspace.name} to confirm`}
             value={confirmation}
-            error={error ?? undefined}
+            error={error ?? ''}
             autoComplete="off"
             onChange={(value) => {
               setConfirmation(value);
@@ -499,7 +505,8 @@ export function DeleteWorkspaceDialog({
           <Button
             variant="danger"
             type="submit"
-            disabled={deleting || !matches}
+            disabled={!matches}
+            busyText={deleting && 'Deleting the workspace'}
           >
             Delete permanently
           </Button>
@@ -534,15 +541,14 @@ export function LeaveWorkspaceDialog({
         <p className="text-body text-strong">
           You will lose access to {workspace.name}.
         </p>
-        {failure === null ? null : <Notice tone="problem" message={failure} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={failure ?? ''} />}>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button
           variant="danger"
-          disabled={busy}
+          busyText={busy && 'Leaving the workspace'}
           onClick={() => {
             setBusy(true);
             setFailure(null);

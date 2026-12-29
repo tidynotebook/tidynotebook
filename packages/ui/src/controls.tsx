@@ -10,7 +10,7 @@ import { Stack, Inline, Inset, FieldValue } from './primitives.tsx';
 import { ListRow } from './layout.tsx';
 import { Pill } from './section-heading.tsx';
 import { useSettingsRowActions } from './settings-surface.ts';
-import { WrapText } from './inline-text.tsx';
+import { FieldNote } from './field-note.tsx';
 /**
  * Accessible application controls.
  *
@@ -32,6 +32,7 @@ import {
   type IconSize,
   type ButtonTone,
   type ButtonVariant,
+  fieldGroupClassName,
   fieldLabelClassName,
 } from './control-classes.ts';
 import { DisclosureIcon, SearchIcon } from './icons.tsx';
@@ -58,8 +59,8 @@ type ButtonProps = Omit<
   /**
    * What the button does now, such as Saving. The words on the button and its
    * width do not change, because a button that grows moves its neighbours. The
-   * button is off then, and assistive software reads this name. A button with
-   * `aria-disabled` keeps the focus.
+   * button does nothing then, and assistive software reads this name. It keeps
+   * the focus, so a person who used the keyboard goes on from the same button.
    */
   readonly busyText?: string | false | undefined;
   /**
@@ -87,6 +88,15 @@ type ButtonProps = Omit<
   readonly hideTextOnPhone?: boolean;
   readonly truncateLabel?: boolean;
   readonly textEdge?: 'start' | 'end' | undefined;
+};
+
+/** A disabled button would drop the focus, so this one only ignores a press. */
+const busyProps: ComponentProps<'button'> = {
+  'aria-disabled': true,
+  onClick: (event) => {
+    // This also stops the submit that the Enter key starts in a field.
+    event.preventDefault();
+  },
 };
 
 function ButtonContent({
@@ -176,7 +186,6 @@ export function Button({
 }: ButtonProps): ReactNode {
   const settingsRow = useSettingsRowActions();
   const hasChildren = children !== undefined && children !== null;
-  const isBusy = Boolean(busyText) && nativeProps['aria-disabled'] !== true;
   const classes = buttonClassName({
     variant,
     settingsRow,
@@ -213,8 +222,7 @@ export function Button({
       }
       type={type ?? 'button'}
       className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
-      disabled={disabled || isBusy}
-      onClick={onClick}
+      {...(busyText ? busyProps : { disabled, onClick })}
       aria-label={busyText || label}
       data-busy={busyText ? '' : undefined}
       aria-controls={ariaControls}
@@ -295,6 +303,7 @@ export function TextField({
   value,
   onChange,
   error: suppliedError,
+  longestError,
   hint,
   inputType,
   autoComplete,
@@ -311,7 +320,10 @@ export function TextField({
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
+  /** An empty text says that the field can show an error, so it holds a line. */
   readonly error?: string | undefined;
+  /** Holds the lines of this error in place of one of the usual length. */
+  readonly longestError?: string | undefined;
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
   readonly inputType?:
@@ -327,7 +339,7 @@ export function TextField({
   const error =
     suppliedError ||
     (submitted && required && value.trim() === ''
-      ? requiredFieldMessage(typeof label === 'string' ? label : 'value')
+      ? requiredFieldMessage(label)
       : '');
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -365,7 +377,7 @@ export function TextField({
     />
   );
   return (
-    <div className="ui-field-group flex flex-col gap-2">
+    <div className={fieldGroupClassName}>
       <label
         className={hideLabel ? 'sr-only' : fieldLabelClassName}
         htmlFor={id}
@@ -386,21 +398,13 @@ export function TextField({
         ) : (
           input
         )}
-        {hasHint ? (
-          <p className="m-0 text-secondary text-muted" id={hintId}>
-            <WrapText>{hint}</WrapText>
-          </p>
-        ) : null}
-        {hasError ? (
-          <p
-            className="m-0 text-secondary text-danger"
-            id={errorId}
-            role={hasError ? 'alert' : undefined}
-            aria-hidden={hasError ? undefined : true}
-          >
-            {hasError ? error : null}
-          </p>
-        ) : null}
+        <FieldNote
+          id={id}
+          hint={hint}
+          error={error}
+          canFail={suppliedError !== undefined || required === true}
+          longestError={longestError}
+        />
       </div>
     </div>
   );

@@ -295,7 +295,7 @@ export function compactButtonVisualClassName(options: {
             : 'h-7 px-2';
   return [
     `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md ${transitionSurface}`,
-    'group-focus-visible:focus-outline',
+    'group-focus-visible:focus-outline forced-colors:group-data-busy:text-system-gray',
     buttonVariantClassName(variant, options.tone, 'group'),
     sizeClass,
   ].join(' ');
@@ -742,8 +742,11 @@ export function fieldClassName(
     .join(' ');
 }
 
-/** The box, the fill and the focus ring that every field shares. */
-export const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
+/**
+ * The box, the fill and the focus ring that every field shares. The scroll
+ * margin keeps the error below a focused field above the buttons of a dialog.
+ */
+export const fieldSurface = `scroll-mb-12 rounded-md border bg-app px-3 text-strong outline-none focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
 
 /** The edge of a field at rest and in its error state. */
 export function fieldEdge(invalid: boolean): string {
@@ -801,6 +804,10 @@ export function switchClassNames(checked: boolean): {
 export function requiredFieldMessage(label: string): string {
   return `Enter the ${label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase())}.`;
 }
+
+/** The label, the box and the text of one field. */
+export const fieldGroupClassName =
+  'ui-field-group flex flex-col gap-2 after-field-line:-mt-1';
 
 /** The label above a field, and the label beside a checkbox. */
 export const fieldLabelClassName = 'block text-label text-strong';

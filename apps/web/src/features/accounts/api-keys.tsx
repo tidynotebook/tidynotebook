@@ -10,12 +10,12 @@ import {
   MetaFacts,
   LoadingState,
   Notice,
+  FormProblem,
   PlusIcon,
   ReadOnlyField,
   SelectField,
   TextField,
   SectionAddAction,
-  useValidationFocus,
 } from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -217,14 +217,15 @@ function CreateKeyDialog({
   const [name, setName] = useState('');
   const [days, setDays] = useState('90');
   const [error, setError] = useState('');
+  const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const focusInvalid = useValidationFocus();
   const close = (): void => {
     if (!pending.current) onClose();
   };
-  async function submit(form: HTMLFormElement): Promise<void> {
+  async function submit(): Promise<void> {
     if (pending.current) return;
+    setFailure('');
     const problem = apiKeyNameProblem(name);
     if (problem !== null) {
       setError(problem);
@@ -237,15 +238,10 @@ function CreateKeyDialog({
       const result = await createApiKey({
         body: { name, expiresInDays: Number(days) },
       });
-      if (result.data === undefined) {
-        setError(problemMessage(result.error));
-        focusInvalid(form);
-      } else {
-        onCreated(result.data);
-      }
+      if (result.data === undefined) setFailure(problemMessage(result.error));
+      else onCreated(result.data);
     } catch {
-      setError('The key could not be created. Try again.');
-      focusInvalid(form);
+      setFailure('The key could not be created. Try again.');
     } finally {
       pending.current = false;
       setBusy(false);
@@ -267,7 +263,7 @@ function CreateKeyDialog({
         className="flex overflow-hidden flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(event.currentTarget);
+          void submit();
         }}
       >
         <DialogBody>
@@ -296,7 +292,7 @@ function CreateKeyDialog({
             hint="The program loses access when the key expires."
           />
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={failure} />}>
           <Button variant="ghost" onClick={close} disabled={busy}>
             Cancel
           </Button>
@@ -351,7 +347,6 @@ function CreatedKey({
         value={created.token}
         describedBy="api-key-secret-help"
       />
-      {error === '' ? null : <Notice tone="problem" message={error} />}
       <Inline gap={2} justify="end" as="div">
         <Button
           variant="secondary"
@@ -364,6 +359,7 @@ function CreatedKey({
         </Button>
         <Button onClick={onClose}>Done</Button>
       </Inline>
+      <FormProblem message={error} />
     </Stack>
   );
 }
@@ -415,9 +411,8 @@ function RevokeKeyDialog({
         <p className="m-0 text-body text-strong">
           {apiKeyRevokeText(apiKey.name)}
         </p>
-        {error === '' ? null : <Notice tone="problem" message={error} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={error} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>

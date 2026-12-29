@@ -7,10 +7,11 @@ import {
 } from 'react';
 import { FormSubmittedContext } from './form-context.ts';
 import { Stack, Inset } from './primitives.tsx';
-import { WrapText } from './inline-text.tsx';
+import { FieldNote } from './field-note.tsx';
 import {
   fieldClassName,
   requiredFieldMessage,
+  fieldGroupClassName,
   fieldLabelClassName,
 } from './control-classes.ts';
 import { selectClassName, textAreaClassName } from './form-field-classes.ts';
@@ -40,6 +41,7 @@ export function TextAreaField({
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
+  /** An empty text says that the field can show an error, so it holds a line. */
   readonly error?: string | undefined;
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
@@ -50,7 +52,7 @@ export function TextAreaField({
   const error =
     suppliedError ||
     (submitted && required && value.trim() === ''
-      ? requiredFieldMessage(typeof label === 'string' ? label : 'value')
+      ? requiredFieldMessage(label)
       : '');
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -60,7 +62,7 @@ export function TextAreaField({
     .filter(Boolean)
     .join(' ');
   return (
-    <div className="ui-field-group flex flex-col gap-2">
+    <div className={fieldGroupClassName}>
       <label className={fieldLabelClassName} htmlFor={id}>
         {label}
       </label>
@@ -93,20 +95,12 @@ export function TextAreaField({
             onChange(event.target.value);
           }}
         />
-        {hasHint ? (
-          <p className="m-0 text-secondary text-muted" id={hintId}>
-            <WrapText>{hint}</WrapText>
-          </p>
-        ) : null}
-        {hasError ? (
-          <p
-            className="m-0 whitespace-pre-line text-secondary text-danger"
-            id={errorId}
-            role="alert"
-          >
-            {error}
-          </p>
-        ) : null}
+        <FieldNote
+          id={id}
+          hint={hint}
+          error={error}
+          canFail={suppliedError !== undefined || required === true}
+        />
       </div>
     </div>
   );
@@ -158,7 +152,7 @@ export function ReadOnlyField({
     inputRef.current?.focus();
   }, [takeFocus]);
   return (
-    <div className="ui-field-group flex flex-col gap-2">
+    <div className={fieldGroupClassName}>
       <label className={fieldLabelClassName} htmlFor={id}>
         {label}
       </label>
@@ -178,6 +172,7 @@ export function ReadOnlyField({
             event.currentTarget.select();
           }}
         />
+        <FieldNote id={id} />
       </div>
     </div>
   );
@@ -221,7 +216,7 @@ export function SelectField({
 }): ReactNode {
   const hintId = `${id}-hint`;
   return (
-    <div className="ui-field-group flex flex-col gap-2">
+    <div className={fieldGroupClassName}>
       <label className={fieldLabelClassName} htmlFor={id}>
         {label}
       </label>
@@ -247,11 +242,7 @@ export function SelectField({
           </select>
           <ChevronDownIcon className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-muted" />
         </div>
-        {hint === undefined || hint.trim() === '' ? null : (
-          <p className="m-0 text-secondary text-muted" id={hintId}>
-            <WrapText>{hint}</WrapText>
-          </p>
-        )}
+        <FieldNote id={id} hint={hint?.trim()} />
       </div>
     </div>
   );
@@ -310,7 +301,7 @@ export function FieldGroup({
     <Stack
       {...props}
       gap={2}
-      className={`ui-field-group ${props.className ?? ''}`}
+      className={`ui-field-group after-field-line:-mt-1 ${props.className ?? ''}`}
     >
       <label id={`${id}-label`} htmlFor={id} className={fieldLabelClassName}>
         {label}

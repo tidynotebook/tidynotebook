@@ -1,4 +1,5 @@
 import {
+  FormProblem,
   Form,
   Card,
   Inline,
@@ -16,7 +17,8 @@ import {
   useValidationFocus,
 } from '@tidynotebook/ui';
 
-import { FormResult, ListResult } from './result-notice.tsx';
+import { MailServerActions, type MailWork } from './mail-server-actions.tsx';
+import { ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingChoiceRow, SettingActionRow } from './settings-section.tsx';
 /** Administration settings use rows and draft forms in the Settings frame.
@@ -48,6 +50,7 @@ import {
   mailFailureReasonOf,
   mailFailureText,
   mailFormChanged,
+  mailErrorsAfter,
   mailFormErrors,
   mailPortOf,
   mailSecurityOf,
@@ -109,7 +112,7 @@ function EnvironmentMail(): ReactNode {
       <SettingActionRow
         label="Send a test message"
         actionLabel="Send a test message"
-        disabled={busy}
+        busyText={busy && 'Sending a test message'}
         onClick={() => {
           setBusy(true);
           setOutcome(noOutcome);
@@ -139,14 +142,16 @@ function formOf(mail: MailSettings): MailForm {
 function MailFooter({
   canSave,
   saving,
+  result,
   onCancel,
 }: {
   readonly canSave: boolean;
   readonly saving: boolean;
+  readonly result: Outcome;
   readonly onCancel: () => void;
 }): ReactNode {
   return (
-    <DialogFooter>
+    <DialogFooter problem={<FormProblem {...result} />}>
       <Button variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
@@ -156,6 +161,12 @@ function MailFooter({
     </DialogFooter>
   );
 }
+
+const passwordLost: Outcome = {
+  tone: 'problem',
+  message:
+    'The server can no longer read the saved password. Enter it again and save.',
+};
 
 /** Fill the fixed Mail section so only its body scrolls above the actions. */
 function MailSettingsForm({
@@ -170,9 +181,7 @@ function MailSettingsForm({
   const [fieldErrors, setFieldErrors] = useState<MailFormErrors>({});
   const focusInvalid = useValidationFocus();
   const [outcome, setOutcome] = useState<Outcome>(noOutcome);
-  const [working, setWorking] = useState<'save' | 'test' | 'remove' | null>(
-    null,
-  );
+  const [working, setWorking] = useState<MailWork | null>(null);
   const [confirming, setConfirming] = useState(false);
   const busy = working !== null;
   // A stored server that changes is what the fields show next. A read of the
@@ -192,13 +201,11 @@ function MailSettingsForm({
 
   const update = (change: Partial<MailForm>): void => {
     setForm((current) => ({ ...current, ...change }));
+    setFieldErrors((current) => mailErrorsAfter(current, form, change));
     setOutcome(noOutcome);
   };
 
-  const run = (
-    kind: 'save' | 'test' | 'remove',
-    action: () => Promise<Outcome>,
-  ): void => {
+  const run = (kind: MailWork, action: () => Promise<Outcome>): void => {
     if (busy) return;
     setWorking(kind);
     setOutcome(noOutcome);
@@ -271,18 +278,13 @@ function MailSettingsForm({
       }}
     >
       <DialogBody>
-        {lostPassword ? (
-          <Notice
-            tone="problem"
-            message="The server can no longer read the saved password. Enter it again and save."
-          />
-        ) : null}
         <Stack as="section" aria-labelledby="mail-connection" gap={3}>
           <SectionHeading id="mail-connection" label="Connection" />
-          <Inline gap={3} align="start" className="w-full" data-field-pair="">
+          <Inline gap={3} align="start" className="w-full" data-field-set="">
             <div className="min-w-0 flex-1">
               <TextField
                 id="mail-host"
+                longestError="Enter only the server name."
                 label="Server"
                 error={fieldErrors.host}
                 value={form.host}
@@ -297,6 +299,7 @@ function MailSettingsForm({
             <div className="w-28 shrink-0" data-short-field="">
               <TextField
                 id="mail-port"
+                longestError="Use 1 to 65535."
                 label="Port"
                 value={form.port}
                 required
@@ -330,34 +333,28 @@ function MailSettingsForm({
               <TextField
                 id="mail-username"
                 label="User name"
-                describedBy="mail-signin-hint"
+                describedBy="mail-password-hint"
                 value={form.username}
                 autoComplete="off"
-                onChange={(username) => {
-                  update({ username });
-                }}
+                onChange={(username) => update({ username })}
               />
               <TextField
                 id="mail-password"
                 label="Password"
-                describedBy="mail-signin-hint"
+                hint={
+                  keepsPassword
+                    ? 'Leave the password empty to keep the saved one. Leave both fields empty if the server does not need an account.'
+                    : 'Leave both fields empty if the server does not need an account.'
+                }
                 value={form.password}
                 inputType="password"
                 autoComplete="new-password"
-                error={fieldErrors.password}
+                error={fieldErrors.password ?? ''}
                 onChange={(password) => {
                   update({ password });
                 }}
               />
             </Stack>
-            <p
-              id="mail-signin-hint"
-              className="ui-field-help text-secondary text-muted"
-            >
-              {keepsPassword
-                ? 'Leave the password empty to keep the saved one. Leave both fields empty if the server does not need an account.'
-                : 'Leave both fields empty if the server does not need an account.'}
-            </p>
           </Stack>
         </Stack>
         <Stack as="section" aria-labelledby="mail-sending" gap={3}>
@@ -377,25 +374,16 @@ function MailSettingsForm({
           />
         </Stack>
         {stored ? (
-          <Card responsive>
-            <SettingActionRow
-              label="Send a test message"
-              actionLabel="Send a test message"
-              disabled={busy || changed}
-              onClick={() => run('test', testOutcome)}
-            />
-            <SettingActionRow
-              label="Remove mail server…"
-              actionLabel="Remove mail server"
-              danger
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-            />
-          </Card>
+          <MailServerActions
+            working={working}
+            changed={changed}
+            onTest={() => run('test', testOutcome)}
+            onRemove={() => setConfirming(true)}
+          />
         ) : null}
       </DialogBody>
-      <FormResult {...outcome} />
       <MailFooter
+        result={outcome.message === '' && lostPassword ? passwordLost : outcome}
         canSave={!busy && changed}
         saving={working === 'save'}
         onCancel={() => {
@@ -650,7 +638,7 @@ function LegalDocumentEditor({
   const update = (change: Partial<LegalForm>): void => {
     setForm({ ...form, ...change });
     setFailure('');
-    setAddressError(undefined);
+    if (change.url !== undefined) setAddressError(undefined);
     onTyped();
   };
 
@@ -729,7 +717,7 @@ function LegalDocumentEditor({
             }}
           />
         ) : (
-          <>
+          <Stack gap={12} data-field-set="">
             <BlankFields
               fields={fields}
               values={values}
@@ -752,7 +740,7 @@ function LegalDocumentEditor({
                 setValues({});
               }}
             />
-          </>
+          </Stack>
         )}
         <TextField
           id="legal-version"
@@ -778,14 +766,13 @@ function LegalDocumentEditor({
               label={`Remove ${title.toLowerCase()}…`}
               actionLabel={`Remove ${title.toLowerCase()}`}
               danger
-              disabled={busy}
+              busyText={busy && `Remove ${title.toLowerCase()}`}
               onClick={() => setConfirming(true)}
             />
           ) : null}
         </Card>
       </DialogBody>
-      <FormResult tone="problem" message={failure} />
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={failure} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>

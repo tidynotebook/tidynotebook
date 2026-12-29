@@ -11,6 +11,7 @@ import {
   mailDescription,
   mailFacts,
   mailFormChanged,
+  mailErrorsAfter,
   mailFormErrors,
   mailFailureReasonOf,
   mailFailureText,
@@ -242,6 +243,23 @@ await test('the mail form names each wrong field with the rules of the server', 
     'password',
     'sender',
   ]);
+});
+
+await test('an error of the mail form goes away when its value changes', () => {
+  const errors = { host: 'a', port: 'b', password: 'c', sender: 'd' };
+  const form = {
+    host: '',
+    security: 'starttls',
+    port: '0',
+    username: 'notes',
+    password: '',
+    sender: '',
+  } as const;
+  const left = (change: Parameters<typeof mailErrorsAfter>[2]) =>
+    Object.keys(mailErrorsAfter(errors, form, change));
+  assert.deepEqual(left({ host: 'x' }), ['port', 'password', 'sender']);
+  assert.deepEqual(left({ username: '' }), ['host', 'port', 'sender']);
+  assert.deepEqual(left({ security: 'tls', port: '0' }), Object.keys(errors));
 });
 
 await test('the address of a legal document is a full address', () => {

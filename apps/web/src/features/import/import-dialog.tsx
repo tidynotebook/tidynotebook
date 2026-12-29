@@ -23,6 +23,7 @@ import {
   TextField,
   Toast,
   WrapText,
+  FormProblem,
 } from '@tidynotebook/ui';
 import type { LocalStore } from '@tidynotebook/sync';
 import { notesAndImages } from '../../lib/import-result.ts';
@@ -159,7 +160,7 @@ function FolderChoice({
           onChange={(name) => onChoose({ ...choices, name })}
           error={
             isNamed
-              ? undefined
+              ? ''
               : choices.name.trim() === ''
                 ? 'Write a name for the new folder.'
                 : 'Use a different name.'
@@ -221,7 +222,6 @@ function PreviewStep({
   return (
     <>
       <DialogBody>
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong" role="status">
           {comesIn(notes, pictures, withTasks ? newTasks : 0) ||
             (tasks === undefined
@@ -286,7 +286,10 @@ function PreviewStep({
           <LeftFiles left={plan.left} />
         )}
       </DialogBody>
-      <DialogFooter preserveSecondary>
+      <DialogFooter
+        preserveSecondary
+        problem={<FormProblem message={problem} />}
+      >
         <Button variant="secondary" onClick={onOther}>
           Choose other files
         </Button>
@@ -386,7 +389,6 @@ function ChooseStep({
         }}
       />
       <DialogBody>
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong">
           Choose Markdown, text, Word, HTML and image files, or a ZIP file of
           them. A folder of Obsidian and the exports of Notion, Evernote, Bear
@@ -400,7 +402,10 @@ function ChooseStep({
           </span>
         </p>
       </DialogBody>
-      <DialogFooter preserveSecondary>
+      <DialogFooter
+        preserveSecondary
+        problem={<FormProblem message={problem} />}
+      >
         {'webkitdirectory' in HTMLInputElement.prototype ? (
           <Button
             variant="secondary"

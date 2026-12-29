@@ -8,6 +8,7 @@ import {
   LoadingState,
   Notice,
   focusOutline,
+  FormProblem,
 } from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -222,9 +223,8 @@ function RevokeAppDialog({
         <p className="m-0 text-body text-strong">
           {connectedAppRevokeText(connectedAppName(app))}
         </p>
-        {error === '' ? null : <Notice tone="problem" message={error} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={error} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>

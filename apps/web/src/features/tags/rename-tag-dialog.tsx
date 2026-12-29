@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { readTag } from '@tidynotebook/markdown';
 import {
+  FormProblem,
   Button,
   Dialog,
   DialogBody,
   DialogFooter,
   Form,
   LoadingState,
-  Notice,
   SectionHeading,
   Stack,
   TextField,
@@ -104,7 +104,7 @@ function PreviewText({
 }
 
 /** What keeps the rename from its start. */
-function RenameNotices({
+function RenameProblem({
   renames: { online, open },
   hasRoom,
   failures,
@@ -113,24 +113,20 @@ function RenameNotices({
   readonly hasRoom: boolean;
   readonly failures: readonly string[];
 }): ReactNode {
+  const failure =
+    failures.find((text) => text !== '') ?? (hasRoom ? '' : noRoomText);
+  if (failure !== '') return <FormProblem message={failure} />;
   return (
-    <>
-      {online ? null : (
-        <Notice tone="info" message="Connect to rename a tag." />
-      )}
-      {open === undefined ? null : (
-        <Notice
-          tone="info"
-          message={`#${open.from} is renamed now. Wait until that is complete.`}
-        />
-      )}
-      {failures.map((failure) =>
-        failure === '' ? null : (
-          <Notice key={failure} tone="problem" message={failure} />
-        ),
-      )}
-      {hasRoom ? null : <Notice tone="problem" message={noRoomText} />}
-    </>
+    <FormProblem
+      tone="info"
+      message={
+        !online
+          ? 'Connect to rename a tag.'
+          : open === undefined
+            ? ''
+            : `#${open.from} is renamed now. Wait until that is complete.`
+      }
+    />
   );
 }
 
@@ -155,7 +151,7 @@ export function RenameTagDialog({
   const renameId = useRef(crypto.randomUUID());
   const problem = newNameProblem(from, text);
   const to = problem === null ? (readTag(text)?.name ?? null) : null;
-  const preview = useRenamePreview(workspaceId, from, online ? to : null);
+  const preview = useRenamePreview(workspaceId, from, to, online);
   const showsProblem = text !== from && text === checked;
   const hasRoom = preview.sum?.enoughStorage ?? true;
   const nothing = preview.sum?.complete === true && preview.sum.notes === 0;
@@ -199,7 +195,7 @@ export function RenameTagDialog({
               label="New name"
               hint={`The tag changes in all notes of this workspace. Tags below #${from} move along.`}
               value={text}
-              error={showsProblem ? (problem ?? undefined) : undefined}
+              error={showsProblem ? (problem ?? '') : ''}
               autoComplete="off"
               autoFocus
               onChange={(value) => {
@@ -208,13 +204,8 @@ export function RenameTagDialog({
                 renameId.current = crypto.randomUUID();
               }}
             />
-            <RenameNotices
-              renames={renames}
-              hasRoom={hasRoom}
-              failures={[...new Set([failure, preview.failure])]}
-            />
-            {to === null || !online ? null : preview.sum === null ? (
-              preview.failure === '' ? (
+            {to === null ? null : preview.sum === null ? (
+              online && preview.failure === '' ? (
                 <LoadingState shape="list" rows={2} label="Loading preview" />
               ) : null
             ) : (
@@ -227,7 +218,15 @@ export function RenameTagDialog({
             )}
           </Stack>
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter
+          problem={
+            <RenameProblem
+              renames={renames}
+              hasRoom={hasRoom}
+              failures={[failure, preview.failure]}
+            />
+          }
+        >
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
@@ -235,7 +234,6 @@ export function RenameTagDialog({
             variant="primary"
             type="submit"
             disabled={
-              starting ||
               !online ||
               to === null ||
               open !== undefined ||
@@ -244,6 +242,7 @@ export function RenameTagDialog({
               preview.sum === null ||
               preview.sum.notesToRead > 0
             }
+            busyText={starting && 'Renaming'}
           >
             Rename
           </Button>

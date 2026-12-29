@@ -6,6 +6,7 @@ import {
   Button,
   buttonClassName,
   Checkbox,
+  FormProblem,
   Notice,
   TextField,
 } from '@tidynotebook/ui';
@@ -21,6 +22,7 @@ import {
  * password. The server then ends every session of the account, so the person
  * signs in again with the new password.
  */
+import { clearingError } from './clearing-error.ts';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
@@ -35,7 +37,11 @@ import { resetTokenOf } from '../../lib/accounts.ts';
 import { forgotPasswordRoute } from '../../lib/account-routes.ts';
 import { emailError } from '../../lib/email-problem.ts';
 import { problemCode } from '../../lib/problem-text.ts';
-import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
+import {
+  differentPasswords,
+  passwordProblem,
+  passwordRule,
+} from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';
 import { AccountFeature } from './account-feature.tsx';
@@ -121,9 +127,11 @@ function ForgotPasswordForm({
       <Form
         noValidate
         gap={{ fine: 6, coarse: 4 }}
+        onChange={() => setAddressError('')}
         onSubmit={(event): void => {
           event.preventDefault();
           const problem = emailError(email);
+          setError('');
           setAddressError(problem);
           if (problem === '') void submit();
           else focusInvalid(event.currentTarget);
@@ -141,7 +149,6 @@ function ForgotPasswordForm({
             autoFocus
             onChange={setEmail}
           />
-          {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
           <Button
@@ -158,6 +165,7 @@ function ForgotPasswordForm({
             Back to sign in
           </Link>
         </ActionGroup>
+        <FormProblem message={error} />
       </Form>
     </AuthFrame>
   );
@@ -208,6 +216,7 @@ export function ResetPasswordPage(): ReactNode {
   const submit = async (form: HTMLFormElement): Promise<void> => {
     if (token === null) return;
     setFieldError(null);
+    setError('');
     const problem = passwordProblem(password);
     if (problem !== null) {
       setFieldError({ field: 'password', message: problem });
@@ -217,7 +226,7 @@ export function ResetPasswordPage(): ReactNode {
     if (confirmation !== password) {
       setFieldError({
         field: 'confirmation',
-        message: 'The two passwords are not the same.',
+        message: differentPasswords,
       });
       focusInvalid(form);
       return;
@@ -295,7 +304,7 @@ export function ResetPasswordPage(): ReactNode {
             error={
               fieldError?.field === 'password' ? fieldError.message : undefined
             }
-            onChange={setPassword}
+            onChange={clearingError(setPassword, () => setFieldError(null))}
           />
           <TextField
             id="reset-password-again"
@@ -309,7 +318,11 @@ export function ResetPasswordPage(): ReactNode {
                 ? fieldError.message
                 : undefined
             }
-            onChange={setConfirmation}
+            onChange={clearingError(setConfirmation, () =>
+              setFieldError((current) =>
+                current?.field === 'confirmation' ? null : current,
+              ),
+            )}
           />
           <Inset as="div">
             <Checkbox
@@ -319,7 +332,6 @@ export function ResetPasswordPage(): ReactNode {
               onChange={setReveal}
             />
           </Inset>
-          {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
           <Button
@@ -330,6 +342,7 @@ export function ResetPasswordPage(): ReactNode {
             Save password
           </Button>
         </ActionGroup>
+        <FormProblem message={error} />
       </Form>
     </AuthFrame>
   );
