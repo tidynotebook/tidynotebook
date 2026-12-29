@@ -18,6 +18,7 @@ export const accountRecords = [
   'favourites',
   'first-note-dismissed',
   'folder-moves',
+  // No code writes it now. A device can still hold it from an older version.
   'has-tags',
   'note-places',
   'note-words',

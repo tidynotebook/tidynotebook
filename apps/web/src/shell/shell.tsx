@@ -33,7 +33,6 @@ import { PaletteStepContext } from './palette-step-context.ts';
 import { SidePanel } from './side-panel-view.tsx';
 import { Sidebar } from './sidebar.tsx';
 import { skipToContent } from './skip-to-content.ts';
-import { useTagLook } from './tag-knowledge.ts';
 import { useShellFrame } from './use-shell-frame.ts';
 import { useViewportFit } from './viewport-fit.ts';
 import { WorkspaceToasts } from './workspace-toasts.tsx';
@@ -124,7 +123,6 @@ function ShellFrame({
   useViewportFit();
   const frame = useShellFrame(workspaceId);
   const sync = useWorkspaceSync(frame.store, frame.accountId, workspaceId);
-  useTagLook(frame.store, frame.accountId, workspaceId);
   // The notes of the device stay in the worker of the search only while the
   // frame lives for one account, so a sign out or a switch of account leaves
   // no text of a note behind.

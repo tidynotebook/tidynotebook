@@ -41,6 +41,15 @@
       type="font/woff2"
       crossorigin
     />
+    <!-- The key hint of Search is in the first screen, but not on touch. -->
+    <link
+      rel="preload"
+      href="/fonts/geist-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      media="(pointer: fine)"
+      crossorigin
+    />
     <!-- The build gives each icon a URL based on its bytes so a browser
          cannot reuse a cached icon after the image changes. -->
     __TIDYNOTEBOOK_ICON_LINKS__

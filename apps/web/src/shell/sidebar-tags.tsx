@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { HashIcon, IconSlot, Inline, ListRow } from '@tidynotebook/ui';
-import { useSession } from '../app/session.ts';
 import { tagsTitle, tagsAddress } from '../lib/tags-title.ts';
 import {
   rowSpacerClassName,
@@ -9,9 +8,11 @@ import {
   treeRowClassName,
   treeRowNameClassName,
 } from '../lib/tree-row.ts';
-import { useHasTags } from './tag-knowledge.ts';
 
-/** The way to the tags, in a workspace that has some. */
+/**
+ * The way to the tags. It also shows in a workspace with no tags, so a first
+ * tag does not move the tree, and the page then says how to make one.
+ */
 export function SidebarTags({
   workspaceId,
   onNavigate,
@@ -20,11 +21,8 @@ export function SidebarTags({
   readonly onNavigate: () => void;
 }): ReactNode {
   const { pathname } = useLocation();
-  const accountId = useSession().account?.accountId ?? null;
-  const hasTags = useHasTags(accountId, workspaceId);
   const address = tagsAddress(workspaceId);
   const open = pathname === address;
-  if (!hasTags && !open) return null;
   return (
     <ListRow
       as="div"

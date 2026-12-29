@@ -26,13 +26,16 @@ import type { PanelSize } from './frame-size.ts';
  * `open` is the overlay that the header button controls.
  * `size.collapsed` is the choice a person made for the wide frame, which the
  * overlay ignores: a phone reaches the tree through the overlay alone.
+ * `settled` is false until the frame has its measured size. Before that, the
+ * drawer takes its place without a slide.
  */
 export function drawerClassName(
   open: boolean,
   size: PanelSize,
   narrowFrame = false,
+  settled = true,
 ): string {
-  const base = `fixed bottom-0 left-0 top-0 z-50 flex ${frameSidebarClass} ui-phone-drawer coarse:max-md:w-full flex-row border-r border-edge-subtle coarse:max-md:border-r-0 bg-surface text-strong md:top-frame-header ${transitionPanel}`;
+  const base = `fixed bottom-0 left-0 top-0 z-50 flex ${frameSidebarClass} ui-phone-drawer coarse:max-md:w-full flex-row border-r border-edge-subtle coarse:max-md:border-r-0 bg-surface text-strong md:top-frame-header ${settled ? transitionPanel : ''}`;
   // The shell makes the closing drawer inert while visibility follows the slide.
   const overlay = open ? 'translate-x-0' : '-translate-x-full max-md:invisible';
   if (narrowFrame)
