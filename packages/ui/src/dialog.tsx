@@ -58,7 +58,7 @@ import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
 import { lockPageScroll } from './page-scroll-lock.ts';
 import { useDialogFrame } from './use-dialog-frame.ts';
-import { useDialogPlace } from './use-dialog-place.ts';
+import { phoneSheetQuery, useDialogPlace } from './use-dialog-place.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
 import { useSettingsSurface } from './settings-surface.ts';
@@ -186,9 +186,7 @@ export function Dialog({
   readonly returnFocus?: (() => void) | undefined;
 }): ReactNode {
   const settings = useSettingsSurface();
-  const sheetQuery = narrowSheet
-    ? '(max-width: 1023px)'
-    : '(max-width: 1023px) and (pointer: coarse)';
+  const sheetQuery = narrowSheet ? '(max-width: 1023px)' : phoneSheetQuery;
   const [phone, setPhone] = useState(
     () =>
       typeof window !== 'undefined' && window.matchMedia(sheetQuery).matches,
