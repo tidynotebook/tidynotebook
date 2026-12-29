@@ -3,7 +3,6 @@ import { WorkspaceMark } from '../../shell/workspace-mark.tsx';
 import { SpellCheckSettings } from './spell-check-settings.tsx';
 import { HostedPlanSettings } from './hosted-plan-settings.tsx';
 import {
-  SettingTextRow,
   NavigationHeading,
   SectionHeading,
   IconButton,
@@ -96,17 +95,12 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  revokeOtherSessions,
-  revokeSession,
-  updateProfile,
-} from '@tidynotebook/api-client';
+import { revokeOtherSessions, revokeSession } from '@tidynotebook/api-client';
 
-import { formFailure, problemMessage } from '../../app/problem-message.ts';
+import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
-import { profileNameProblem } from '../../lib/accounts.ts';
 import { storageLine } from '../../lib/byte-words.ts';
 import { monthNotices, transferUsage } from '../../lib/monthly-limits.ts';
 import { EndOtherSessionsDialog } from './end-other-sessions-dialog.tsx';
@@ -128,11 +122,7 @@ import {
   type SettingsPagePath,
 } from '../../lib/settings-routes.ts';
 import { useSettingsListFocus } from './settings-list-focus.ts';
-import {
-  SettingRow,
-  SettingActionRow,
-  SettingsSection,
-} from './settings-section.tsx';
+import { SettingActionRow, SettingsSection } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { SettingsTopicContext } from './settings-topic-context.ts';
 import {
@@ -152,6 +142,7 @@ import { useNow } from '../../shell/now.ts';
 import { settingsTitle } from '../../lib/settings-address.ts';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 import { useOpenPortal } from './open-portal.ts';
+import { ProfileSettings } from './profile-settings.tsx';
 import { portalHome } from '../../lib/portal.ts';
 
 const AdministrationSettings = lazy(async () => ({
@@ -348,49 +339,6 @@ function SessionsSettings(): ReactNode {
           />
         </Stack>
       )}
-    </SettingsSection>
-  );
-}
-
-/**
- * The name a person can change and the sign-in address they can read, as
- * two rows.
- */
-function ProfileSettings({
-  name,
-  email,
-}: {
-  readonly name: string | null | undefined;
-  readonly email: string | null | undefined;
-}): ReactNode {
-  const session = useSession();
-  /** Saves the name, then updates the account and its avatar together. */
-  const save = async (text: string): Promise<string> => {
-    const next = text.trim();
-    const result = await updateProfile({ body: { name: next } });
-    if (result.data === undefined) return formFailure(result.error);
-    session.adoptProfileName(next);
-    return '';
-  };
-  return (
-    <SettingsSection
-      section={settingsSection('profile')}
-      description="Your name appears with your account. Use your email address to sign in."
-    >
-      <SettingTextRow
-        id="profile-name"
-        label="Name"
-        value={name ?? ''}
-        autoComplete="name"
-        problemOf={(text) => profileNameProblem(text) ?? ''}
-        onSave={save}
-      />
-      <SettingRow
-        label="Email"
-        help="Use this address to sign in."
-        value={email ?? 'No address linked'}
-        stackValueOnPhone
-      />
     </SettingsSection>
   );
 }
@@ -725,7 +673,7 @@ export function SettingsModal({
     import: <ImportSettings onImport={onImport} />,
     profile: (
       <>
-        <ProfileSettings name={account.name} email={account.email} />
+        <ProfileSettings section={settingsSection('profile')} />
         {documents === null ? null : (
           <Inset padX={{ fine: 0, coarse: 4 }}>
             <LegalLinks documents={documents} />

@@ -26,6 +26,7 @@ async function open(t: TestContext) {
   document.body.append(place);
   const root = createRoot(place);
   const sent: string[] = [];
+  const lost: string[] = [];
   const answers: ((failure: string) => void)[] = [];
   const show = (value: string) =>
     act(async () => {
@@ -34,13 +35,15 @@ async function open(t: TestContext) {
           id: 'name',
           label: 'Name',
           value,
-          problemOf: (text) => (text === '' ? 'Enter a name.' : ''),
+          problemOf: (text) =>
+            ({ '': 'Enter a name.', wrong: 'Wrong.' })[text] ?? '',
           onSave: (text) => {
             sent.push(text);
             const { promise, resolve } = Promise.withResolvers<string>();
             answers.push(resolve);
             return promise;
           },
+          onLost: (text) => lost.push(text),
         }),
       );
       await settled();
@@ -67,6 +70,7 @@ async function open(t: TestContext) {
     field,
     form,
     sent,
+    lost,
     show,
     leave,
     type: (text: string) => {
@@ -142,15 +146,26 @@ await test('a failure keeps the text, and the next Enter sends it again', async 
   assert.deepEqual(row.sent, ['Grace', 'Grace']);
 });
 
-await test('a text that changes during a save goes after it', async (t) => {
+for (const way of ['enter', 'blur'] as const)
+  await test(`a text that changes during a save goes after it with ${way}`, async (t) => {
+    const row = await open(t);
+    await row.type('Grace');
+    await row.enter();
+    await row.type('Grace Hopper');
+    await row[way]();
+    assert.deepEqual(row.sent, ['Grace']);
+    await row.answer();
+    assert.deepEqual(row.sent, ['Grace', 'Grace Hopper']);
+  });
+
+await test('a text that changes during a save waits while the person types', async (t) => {
   const row = await open(t);
   await row.type('Grace');
   await row.enter();
-  await row.type('Grace Hopper');
-  await row.blur();
-  assert.deepEqual(row.sent, ['Grace']);
+  await row.type('Grace H');
   await row.answer();
-  assert.deepEqual(row.sent, ['Grace', 'Grace Hopper']);
+  assert.deepEqual(row.sent, ['Grace']);
+  assert.equal(row.field.value, 'Grace H');
 });
 
 await test('a page that closes saves the text', async (t) => {
@@ -158,4 +173,62 @@ await test('a page that closes saves the text', async (t) => {
   await row.type('Grace');
   await row.leave();
   assert.deepEqual(row.sent, ['Grace']);
+});
+
+await test('a change of the window keeps the draft, and the way back saves it', async (t) => {
+  const row = await open(t);
+  row.field.focus();
+  await row.type('Gra');
+  await row.blur();
+  assert.deepEqual(row.sent, []);
+  assert.equal(row.field.value, 'Gra');
+  const hasFocus = t.mock.method(document, 'hasFocus', () => false);
+  row.field.blur();
+  assert.deepEqual(row.sent, []);
+  hasFocus.mock.mockImplementation(() => true);
+  await row.blur();
+  assert.deepEqual(row.sent, ['Gra']);
+});
+
+await test('a text that is not saved after its page closed goes to the app', async (t) => {
+  const row = await open(t);
+  await row.type(' Grace ');
+  await row.leave();
+  assert.deepEqual(row.lost, []);
+  await row.answer('The server could not be reached.');
+  assert.deepEqual(row.lost, ['Grace']);
+});
+
+await test('a wrong text goes to the app when its page closes', async (t) => {
+  const row = await open(t);
+  await row.type('wrong');
+  await row.leave();
+  assert.deepEqual(row.sent, []);
+  assert.deepEqual(row.lost, ['wrong']);
+});
+
+await test('Escape during a save goes back to the text on its way', async (t) => {
+  const row = await open(t);
+  await row.type('Grace');
+  await row.enter();
+  await row.type('Grace Hopper');
+  await row.escape();
+  assert.equal(row.field.value, 'Grace');
+  await row.show('Grace');
+  await row.answer();
+  assert.deepEqual(row.sent, ['Grace']);
+  assert.equal(row.note(), 'Saved');
+  assert.equal(row.field.value, 'Grace');
+});
+
+await test('a page that closes right after a failure sends the text again', async (t) => {
+  const row = await open(t);
+  await row.type('Grace');
+  await row.enter();
+  await row.show('Grace');
+  await row.answer('The server could not be reached.');
+  await row.leave();
+  assert.deepEqual(row.sent, ['Grace', 'Grace']);
+  await row.answer('The server could not be reached.');
+  assert.deepEqual(row.lost, ['Grace']);
 });

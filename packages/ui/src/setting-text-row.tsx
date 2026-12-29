@@ -21,6 +21,8 @@ export type SettingTextRowProps = {
   readonly problemOf: (text: string) => string;
   /** Saves the text and answers with its failure, or an empty text. */
   readonly onSave: (text: string) => Promise<string>;
+  /** Receives a text that is not saved when its field is no longer there. */
+  readonly onLost: (text: string) => void;
   /** `exact` is for a text that the device must not correct. */
   readonly inputType?: 'text' | 'exact' | undefined;
   readonly autoComplete?: string | undefined;
@@ -31,15 +33,24 @@ function useDraft({
   value,
   problemOf,
   onSave,
-}: Pick<SettingTextRowProps, 'value' | 'problemOf' | 'onSave'>) {
+  onLost,
+}: Pick<SettingTextRowProps, 'value' | 'problemOf' | 'onSave' | 'onLost'>) {
   const field = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [work, setWork] = useState<'' | 'Saving' | 'Saved'>('');
   const typed = useRef<string | null>(null);
-  const saving = useRef(false);
+  /** The typed text that is on its way to the server. */
+  const sent = useRef<string | null>(null);
+  /** Whether the person asked to save the later text during a save. */
+  const again = useRef(false);
+  /** Whether the last save failed. `value` can show its text a moment longer. */
+  const failed = useRef(false);
+  const gone = useRef(false);
   const type = (text: string | null): void => {
     typed.current = text;
+    again.current = false;
+    failed.current = false;
     setDraft(text);
     setError('');
     setWork((now) => (now === 'Saved' ? '' : now));
@@ -47,26 +58,35 @@ function useDraft({
 
   const save = async (): Promise<void> => {
     const text = typed.current;
-    if (text === null || saving.current) return;
+    if (text === null) return;
+    if (sent.current !== null) {
+      again.current = true;
+      return;
+    }
     const next = text.trim();
-    if (next === value) {
+    if (next === value && !failed.current) {
       type(null);
       return;
     }
     const problem = problemOf(next);
     setError(problem);
-    if (problem !== '') return;
-    saving.current = true;
+    if (problem !== '') {
+      if (gone.current && next !== '') onLost(next);
+      return;
+    }
+    sent.current = text;
     setWork('Saving');
     const failure = await onSave(next);
-    saving.current = false;
+    sent.current = null;
     setWork('');
     if (typed.current !== text) {
       // The person typed on while the text was on its way.
-      if (document.activeElement !== field.current) void latest.current();
+      if (again.current) void latest.current();
       return;
     }
     if (failure === '') type(null);
+    else if (gone.current) onLost(next);
+    failed.current = failure !== '';
     setError(failure);
     setWork(failure === '' ? 'Saved' : '');
   };
@@ -75,13 +95,27 @@ function useDraft({
   latest.current = save;
   // A page that closes, for example with Back on a phone, takes the focus from
   // the field with no event.
-  useEffect(() => () => void latest.current(), []);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      void latest.current();
+    };
+  }, []);
   useEffect(() => {
     if (work !== 'Saved') return;
     const timer = setTimeout(setWork, savedTime, '');
     return () => clearTimeout(timer);
   }, [work]);
-  return { field, draft, error, work, type, save };
+  const leave = (): void => {
+    // Another window or tab took the focus, and the person comes back.
+    if (document.activeElement === field.current || !document.hasFocus())
+      return;
+    void save();
+  };
+  // A text on its way cannot come back, so only the later changes go.
+  const undo = (): void => type(sent.current);
+  return { field, draft, error, work, type, save, leave, undo };
 }
 
 /**
@@ -101,7 +135,7 @@ export function SettingTextRow({
   autoComplete,
   ...rest
 }: SettingTextRowProps): ReactNode {
-  const { field, draft, error, work, type, save } = useDraft(rest);
+  const { field, draft, error, work, type, save, leave, undo } = useDraft(rest);
   const text = draft ?? rest.value;
   const hint = work || hintOf?.(text) || '';
   const described = [
@@ -128,11 +162,11 @@ export function SettingTextRow({
         if (event.key !== 'Escape' || draft === null) return;
         event.preventDefault();
         event.stopPropagation();
-        type(null);
+        undo();
       }}
     >
       <div className="flex w-full min-w-0 items-start gap-4 narrow-coarse:flex-col narrow-coarse:gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <label
             htmlFor={id}
             className="text-body text-strong fine:flex fine:h-control fine:items-center"
@@ -157,7 +191,7 @@ export function SettingTextRow({
             aria-invalid={error !== ''}
             aria-describedby={described.join(' ') || undefined}
             onChange={(event) => type(event.target.value)}
-            onBlur={() => void save()}
+            onBlur={leave}
           />
           <FieldNote id={id} hint={hint} error={error} canFail oneLine />
           <span role="status" className="sr-only">

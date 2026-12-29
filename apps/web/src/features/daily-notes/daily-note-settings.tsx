@@ -43,6 +43,8 @@ import { memberSettingsUnsent } from '../../lib/member-settings.ts';
 import { formFailure } from '../../app/problem-message.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { today, useAccountZone } from './account-day.ts';
+import { useSession } from '../../app/session.ts';
+import { forgetLostSetting, loseSetting } from '../../lib/lost-setting.ts';
 import { useDailyNotes } from './daily-notes-context.ts';
 
 /** The folder, which applies with Done, and the name format. */
@@ -59,6 +61,7 @@ function LayoutFields({
   readonly onSaveFormat: (format: string) => Promise<string>;
 }): ReactNode {
   const zone = useAccountZone();
+  const accountId = useSession().account?.accountId ?? null;
   const [folder, setFolder] = useState(settings.folder);
   const [choosing, setChoosing] = useState(false);
   const files = useFiles();
@@ -108,6 +111,7 @@ function LayoutFields({
             return problem === null ? '' : layoutProblemSentences[problem];
           }}
           onSave={onSaveFormat}
+          onLost={(text) => loseSetting(accountId, 'Name format', text)}
         />
       )}
       <SettingsDialog
@@ -180,6 +184,7 @@ export function DailyNoteSettingsFields(): ReactNode {
     void daily.save(next);
   };
   const saveFormat = async (format: string): Promise<string> => {
+    forgetLostSetting('Name format');
     const failure = await daily.save({ ...settings, format });
     setFormatFailed(failure !== null);
     if (failure === memberSettingsUnsent) return formFailure(null);

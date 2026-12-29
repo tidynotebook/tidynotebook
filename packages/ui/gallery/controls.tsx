@@ -349,6 +349,7 @@ export const controls: readonly Story[] = [
                 label="Name"
                 value={value}
                 problemOf={(text) => (text === '' ? 'Enter a name.' : '')}
+                onLost={() => {}}
                 onSave={(text) => {
                   set(text);
                   return Promise.resolve('');
@@ -363,6 +364,7 @@ export const controls: readonly Story[] = [
             value="YYYY-MM-DD"
             hintOf={(text) => `Today: ${text}`}
             problemOf={() => ''}
+            onLost={() => {}}
             onSave={() =>
               Promise.resolve('The server could not be reached. Try again.')
             }
