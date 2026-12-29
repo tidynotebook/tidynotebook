@@ -44,6 +44,9 @@ import {
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 
+const fullText =
+  'Your account has 25 API keys. Revoke a key before you create another.';
+
 function ApiKeyRow({
   apiKey,
   buttonRef,
@@ -189,12 +192,7 @@ export function ApiKeySettings(): ReactNode {
               ))}
             </Stack>
           )}
-          {isFull ? (
-            <SettingMessage>
-              Your account has 25 API keys. Revoke a key before you create
-              another.
-            </SettingMessage>
-          ) : null}
+          {isFull ? <SettingMessage>{fullText}</SettingMessage> : null}
           {createRow}
         </>
       )}
@@ -259,7 +257,12 @@ function CreateKeyDialog({
       const result = await createApiKey({
         body: { name, expiresInDays: Number(days) },
       });
-      if (result.data === undefined) setFailure(problemMessage(result.error));
+      if (result.data === undefined)
+        setFailure(
+          problemCode(result.error) === 'api_key_limit'
+            ? fullText
+            : problemMessage(result.error),
+        );
       else onCreated(result.data);
     } catch {
       setFailure('The key could not be created. Try again.');

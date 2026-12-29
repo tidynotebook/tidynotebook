@@ -103,3 +103,27 @@ await test('a loading state has the title that its dialog gets from its props', 
   );
   assert.equal(panel()?.querySelector('h2')?.textContent, 'Access to Work');
 });
+
+await test('a dialog that closes while its code loads gives the focus back', (t) => {
+  const { show } = lateDialog(t);
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  t.after(() => opener.remove());
+  show(false);
+  opener.focus();
+  show(true);
+  assert.notEqual(document.activeElement, opener);
+  show(false);
+  assert.equal(document.activeElement, opener);
+});
+
+await test('a loading state does not take the focus from the content of its dialog', async (t) => {
+  const { show, load } = lateDialog(t);
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  t.after(() => opener.remove());
+  opener.focus();
+  show(true);
+  await load();
+  assert.ok(panel()?.contains(document.activeElement));
+});
