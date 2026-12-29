@@ -28,10 +28,6 @@ const NoteTree = lazy(async () => ({
   default: (await import('./tree.tsx')).NoteTree,
 }));
 
-const SidebarFavourites = lazy(async () => ({
-  default: (await import('./sidebar-favourites.tsx')).SidebarFavourites,
-}));
-
 /**
  * The root of the tree.
  *
@@ -149,11 +145,8 @@ type SidebarFoldersProps = {
 };
 
 /**
- * The folders and the notes of the workspace, below the row of all notes.
- *
- * The boundary is around the favourites and the tree together: one around the
- * favourites would move the tree a second time, and with none the late code
- * of the favourites could hide the whole page.
+ * The folders and the notes of the workspace, below the row of all notes. With
+ * this boundary, late code in the tree cannot hide the page around it.
  */
 export function SidebarFolders(props: SidebarFoldersProps): ReactNode {
   return (
@@ -168,12 +161,14 @@ function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;
   const favourites = useFavourites();
+  // The favourites take the names of their rows from the files.
   if (favourites.reading === true) return null;
+  if (favourites.waits === true && !files.shown) return null;
   return (
     <>
       <Stack gap={3}>
-        {favourites.list.length > 0 && (
-          <SidebarFavourites frame={frame} drag={drag} />
+        {favourites.list.length > 0 && favourites.List !== undefined && (
+          <favourites.List frame={frame} drag={drag} />
         )}
         <Stack
           as="section"

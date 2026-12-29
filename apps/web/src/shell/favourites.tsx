@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSession } from '../app/session.ts';
 import { readStored } from '../app/stored-value.ts';
 import { memberSettingsKey } from '../lib/member-settings.ts';
@@ -18,36 +18,40 @@ function firstValue(accountId: string, workspaceId: string): FavouritesValue {
     : noFavouritesYet;
 }
 
+const loadFavouriteList = async (): Promise<FavouritesValue['List']> =>
+  (await import('./sidebar-favourites.tsx')).SidebarFavourites;
+
 /** Holds the favourites of the member in the open workspace for the frame. */
 export function FavouritesProvider({
   workspaceId,
+  loadList = loadFavouriteList,
   children,
 }: {
   readonly workspaceId: string;
+  /** Loads the code of the list, which a test can hold back. */
+  readonly loadList?: typeof loadFavouriteList;
   readonly children: ReactNode;
 }): ReactNode {
   const accountId = useSession().account?.accountId ?? '';
-  const [value, setValue] = useState(() => firstValue(accountId, workspaceId));
+  const [stored, setStored] = useState(() =>
+    firstValue(accountId, workspaceId),
+  );
+  const [List, setList] = useState<FavouritesValue['List']>();
+  const [waits, setWaits] = useState(stored.reading === true);
   useEffect(() => {
     if (accountId === '') return;
     let close: (() => void) | null = null;
     let ended = false;
-    setValue(firstValue(accountId, workspaceId));
-    const timer = setTimeout(
-      () => setValue((now) => (now.reading === true ? noFavouritesYet : now)),
-      favouritesWaitMs,
-    );
-    // The code of the list loads with the first favourite. A transition keeps
-    // the page as it is until then. A usual update would show the fallback of
-    // the nearest boundary in its place.
-    const show = (next: FavouritesValue): void =>
-      startTransition(() => setValue(next));
+    const first = firstValue(accountId, workspaceId);
+    setStored(first);
+    setWaits(first.reading === true);
+    const timer = setTimeout(() => setWaits(false), favouritesWaitMs);
     void import('./favourites-device.ts').then(
       ({ openFavourites }) => {
-        if (!ended) close = openFavourites(accountId, workspaceId, show);
+        if (!ended) close = openFavourites(accountId, workspaceId, setStored);
       },
       () => {
-        if (!ended) setValue(noFavouritesYet);
+        if (!ended) setStored(noFavouritesYet);
       },
     );
     return () => {
@@ -56,6 +60,34 @@ export function FavouritesProvider({
       close?.();
     };
   }, [accountId, workspaceId]);
+  // The list is no lazy component. Each first render of one hides what is
+  // around it until its code comes.
+  useEffect(() => {
+    if (List !== undefined) return;
+    if (stored.reading !== true && stored.list.length === 0) return;
+    let ended = false;
+    void loadList().then(
+      (loaded) => {
+        if (!ended) setList(() => loaded);
+      },
+      () => {},
+    );
+    return () => {
+      ended = true;
+    };
+  }, [List, loadList, stored]);
+  const value = useMemo(
+    () => ({
+      ...stored,
+      List,
+      waits,
+      reading:
+        waits &&
+        (stored.reading === true ||
+          (stored.list.length > 0 && List === undefined)),
+    }),
+    [stored, List, waits],
+  );
   return (
     <FavouritesContext.Provider value={value}>
       {children}
