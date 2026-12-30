@@ -395,7 +395,7 @@ export function ThemeSettings(): ReactNode {
                       size="compact"
                       tone="danger"
                       icon={actionIcon(deleteGlyph)}
-                      disabled={busy}
+                      busy={busy}
                       label={`${deleteForGoodLabel} ${option.name}`}
                       onClick={() => {
                         run(() => removeTheme(option));

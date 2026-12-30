@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { previewTagRename } from '@tidynotebook/api-client';
 import { addPreview, type PreviewSum } from '../../lib/tag-rename.ts';
-import { problemOf } from './tag-rename-runs.ts';
+import { problemOf } from './tag-rename-problem.ts';
 
 /** The rest after the last key press, before the server reads the notes. */
 const typingMs = 500;

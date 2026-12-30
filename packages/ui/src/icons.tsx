@@ -28,8 +28,10 @@ export function IconFrame({
   className,
   children,
 }: IconProps & { readonly children: ReactNode }): ReactNode {
+  // The size of the text of the person scales an icon too.
+  const side = `${size / 16}rem`;
   return (
-    <svg width={size} height={size} className={className} {...iconAttributes}>
+    <svg width={side} height={side} className={className} {...iconAttributes}>
       {children}
     </svg>
   );

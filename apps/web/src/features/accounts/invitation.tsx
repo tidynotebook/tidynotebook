@@ -5,7 +5,6 @@ import {
   Form,
   ActionGroup,
   Stack,
-  Inset,
   Button,
   buttonClassName,
   FormProblem,
@@ -146,7 +145,14 @@ export function InvitationPage(): ReactNode {
 
   if (state.kind === 'loading') return <StartupScreen />;
   return (
-    <AuthFrame title="Make your account">
+    <AuthFrame
+      title="Make your account"
+      description={
+        state.kind === 'ready'
+          ? 'You have an invitation to this installation. Choose a password, and your account and its own notes are ready.'
+          : undefined
+      }
+    >
       {state.kind === 'invalid' ? (
         <Stack gap={3} as="div">
           <Notice tone="problem" message={state.message} />
@@ -182,7 +188,7 @@ export function InvitationPage(): ReactNode {
   );
 }
 
-/** What the invitation gives, and the trial of a new account. */
+/** The workspace that the account joins, and the trial of a new account. */
 function AcceptIntroduction({
   workspace,
   trialSeconds,
@@ -193,11 +199,11 @@ function AcceptIntroduction({
   const offer = trialOffer(trialSeconds);
   return (
     <>
-      <Inset as="p" className="text-secondary text-muted">
-        {workspace === undefined
-          ? 'You have an invitation to this installation. Choose a password, and your account and its own notes are ready.'
-          : `Create an account to join ${workspace}.`}
-      </Inset>
+      {workspace === undefined ? null : (
+        <p className="text-secondary text-muted">
+          {`Create an account to join ${workspace}.`}
+        </p>
+      )}
       {offer === null ? null : <Notice message={offer} />}
     </>
   );
@@ -298,7 +304,7 @@ export function AcceptForm({
             id="invite-address"
             label="Email address"
             value={email}
-            plain={workspace !== undefined}
+            plain
           />
           <TextField
             id="invite-name"

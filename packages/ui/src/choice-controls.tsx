@@ -75,15 +75,19 @@ export function Switch({
   disabled = false,
   onChange,
 }: {
-  readonly hideLabel?: boolean;
   readonly contentEdge?: boolean;
   readonly label: string;
   readonly hint?: string;
-  /** Without a known value, the row keeps its place and shows no switch. */
-  readonly checked: boolean | null;
   readonly disabled?: boolean;
   readonly onChange: (checked: boolean) => void;
-}): ReactNode {
+} & (
+  | { readonly hideLabel: true; readonly checked: boolean }
+  | {
+      readonly hideLabel?: false;
+      /** Without a known value, the row keeps its place and shows no switch. */
+      readonly checked: boolean | null;
+    }
+)): ReactNode {
   const hintId = useId(),
     classes = switchClassNames(checked === true);
   const settingsRow = useSettingsRowActions();

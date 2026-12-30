@@ -9,7 +9,6 @@ import {
 
 /** Every code that a server answer can carry today. */
 const codes = [
-  'api_key_limit',
   'account_locked',
   'account_unavailable',
   'controls_changed',

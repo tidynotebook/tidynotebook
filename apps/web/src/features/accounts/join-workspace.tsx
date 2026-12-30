@@ -225,19 +225,16 @@ export function JoinWorkspacePage(): ReactNode {
         <Inline gap={2}>
           <Button
             variant="primary"
-            disabled={busy || invite.acceptanceMessage !== null}
-            onClick={() => {
-              void respond(invite, true);
-            }}
+            busy={busy}
+            disabled={invite.acceptanceMessage !== null}
+            onClick={() => void respond(invite, true)}
           >
             Accept and open
           </Button>
           <Button
             variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              void respond(invite, false);
-            }}
+            busy={busy}
+            onClick={() => void respond(invite, false)}
           >
             Decline
           </Button>

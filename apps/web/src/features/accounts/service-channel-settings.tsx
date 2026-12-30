@@ -41,7 +41,7 @@ function TestButton({
     <Button
       variant="secondary"
       full={full}
-      disabled={working === 'save'}
+      busy={working === 'save'}
       busyText={working === 'test' && 'Sending a test'}
       onClick={(event) => onPress(event.currentTarget.form)}
     >
@@ -326,7 +326,7 @@ export function ServiceChannelSettings({
           {!phone && testButton}
           <Button
             type="submit"
-            disabled={working === 'test'}
+            busy={working === 'test'}
             busyText={working === 'save' && 'Saving'}
           >
             {channel ? 'Save changes' : 'Add channel'}

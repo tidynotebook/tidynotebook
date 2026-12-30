@@ -64,6 +64,13 @@ type ButtonProps = Omit<
   readonly children?: ReactNode | undefined;
   readonly label?: string | undefined;
   /**
+   * The page works, so the button is off for a moment. It looks disabled and
+   * does nothing, but it keeps the focus, and assistive software reads that it
+   * is busy. Use `busyText` in its place on the one button that did the press.
+   * A button whose children are not plain words needs a `label` for this.
+   */
+  readonly busy?: boolean | undefined;
+  /**
    * What the button does now, such as Saving. The words on the button and its
    * width do not change, because a button that grows moves its neighbours. The
    * button does nothing then, and assistive software reads this name. It keeps
@@ -98,12 +105,30 @@ type ButtonProps = Omit<
 };
 
 /** A disabled button would drop the focus, so this one only ignores a press. */
-const busyProps: ComponentProps<'button'> = {
+const busyProps = {
   'aria-disabled': true,
-  onClick: (event) => {
+  'data-busy': '',
+  onClick: (event: { preventDefault: () => void }) => {
     // This also stops the submit that the Enter key starts in a field.
     event.preventDefault();
   },
+};
+
+/** What a press does, and the name that says why it does nothing. */
+const workProps = ({
+  busy,
+  busyText,
+  label,
+  disabled,
+  onClick,
+  children,
+}: ButtonProps) => {
+  if (!busy && !busyText) return { disabled, onClick, 'aria-label': label };
+  const name = label ?? (typeof children === 'string' ? children : '');
+  return {
+    ...busyProps,
+    'aria-label': busyText || (name && `${name}, busy`) || undefined,
+  };
 };
 
 function ButtonContent({
@@ -170,6 +195,7 @@ export function Button({
   onClick,
   children,
   label,
+  busy,
   busyText,
   doneText,
   icon,
@@ -229,9 +255,7 @@ export function Button({
       }
       type={type ?? 'button'}
       className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
-      {...(busyText ? busyProps : { disabled, onClick })}
-      aria-label={busyText || label}
-      data-busy={busyText ? '' : undefined}
+      {...workProps({ busy, busyText, label, disabled, onClick, children })}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}

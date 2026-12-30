@@ -4,6 +4,7 @@ import {
   Inline,
   focusOutline,
   noteNameReadOnlyClassName,
+  phonePageNameClassName,
   transitionSurface,
 } from '@tidynotebook/ui';
 import { breadcrumbKey, type BreadcrumbPart } from '../lib/breadcrumb.ts';
@@ -87,7 +88,7 @@ export function Breadcrumb({
                 </span>
               )}
               <Link
-                className={`${index === parts.length - 1 ? 'max-w-full' : 'max-w-32'} inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target rounded-md text-muted no-underline hover:text-strong ${transitionSurface} ${focusOutline}`}
+                className={`${index === parts.length - 1 ? `max-w-full ${phonePageNameClassName}` : 'max-w-32'} inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target rounded-md text-muted no-underline hover:text-strong ${transitionSurface} ${focusOutline}`}
                 to={part.to}
                 onClick={() => {
                   if (part.folder !== null) onSelectFolder(part.folder);

@@ -432,7 +432,7 @@ function AccountsPage({
                             variant="secondary"
                             size="compact"
                             label={`Revoke the invitation of ${invitation.email}`}
-                            disabled={busy}
+                            busy={busy}
                             onClick={() =>
                               change(
                                 () =>
@@ -603,7 +603,7 @@ function AccountsPage({
                             <Button
                               variant="secondary"
                               tone="danger"
-                              disabled={busy}
+                              busy={busy}
                               onClick={() =>
                                 change(
                                   () =>
@@ -619,7 +619,7 @@ function AccountsPage({
                           ) : null}
                           <Button
                             variant="secondary"
-                            disabled={busy}
+                            busy={busy}
                             onClick={() =>
                               change(
                                 () =>

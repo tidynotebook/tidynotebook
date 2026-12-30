@@ -67,9 +67,7 @@ export function RenameStatus({
   const mine = working === renameId;
   const { done, all } = progressOf(rename);
   const undoable = state === 'renaming' || state === 'renamed';
-  const busy =
-    !online ||
-    (renames.open !== undefined && renames.open.renameId !== renameId);
+  const busy = renames.open !== undefined && renames.open.renameId !== renameId;
   return (
     <Stack
       gap={3}
@@ -93,7 +91,8 @@ export function RenameStatus({
           <Button
             variant="secondary"
             size="compact"
-            disabled={busy}
+            busy={busy}
+            disabled={!online}
             onClick={() => go(actionOf(rename))}
           >
             Continue
@@ -103,7 +102,8 @@ export function RenameStatus({
           <Button
             variant="secondary"
             size="compact"
-            disabled={busy}
+            busy={busy}
+            disabled={!online}
             label={`Undo the rename of #${from} to #${to}`}
             onClick={() => go('undo')}
           >

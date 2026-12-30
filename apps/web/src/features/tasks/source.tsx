@@ -141,7 +141,7 @@ export function TaskSource({
                   variant="ghost"
                   size="compact"
                   tone="danger"
-                  disabled={busy}
+                  busy={busy}
                   onClick={() => void remove()}
                 >
                   Remove
@@ -150,16 +150,12 @@ export function TaskSource({
               <Button
                 variant="ghost"
                 size="compact"
-                disabled={busy}
+                busy={busy}
                 onClick={() => stop()}
               >
                 Cancel
               </Button>
-              <Button
-                size="compact"
-                disabled={busy}
-                onClick={() => void commit()}
-              >
+              <Button size="compact" busy={busy} onClick={() => void commit()}>
                 Save
               </Button>
             </Inline>

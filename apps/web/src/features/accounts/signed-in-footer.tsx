@@ -12,11 +12,11 @@ import { signedInSentence } from '../../lib/locked-words.ts';
  */
 export function SignedInFooter({
   email,
-  disabled,
+  busy,
   onSignOut,
 }: {
   readonly email: string | null | undefined;
-  readonly disabled: boolean;
+  readonly busy: boolean;
   readonly onSignOut: () => void;
 }): ReactNode {
   const sentence = signedInSentence(email);
@@ -32,7 +32,7 @@ export function SignedInFooter({
         variant="secondary"
         size="compact"
         icon={<SignOutIcon />}
-        disabled={disabled}
+        busy={busy}
         onClick={onSignOut}
       >
         Sign out

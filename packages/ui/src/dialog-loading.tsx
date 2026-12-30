@@ -17,6 +17,7 @@ export function DialogLoading({
   width = 'small',
   onClose,
   onHold,
+  returnFocus,
 }: {
   readonly title: string;
   readonly width?: DialogWidth;
@@ -26,6 +27,8 @@ export function DialogLoading({
    * the close control has the focus, and a space closes the dialog.
    */
   readonly onHold?: ((typing: HeldTyping) => () => void) | undefined;
+  /** Runs when this state goes away, also when the dialog takes its place. */
+  readonly returnFocus?: (() => void) | undefined;
 }): ReactNode {
   const id = useId();
   const closeRef = useRef(onClose);
@@ -44,7 +47,7 @@ export function DialogLoading({
       titleId={id}
       width={width}
       onClose={onClose}
-      returnFocus={() => {}}
+      returnFocus={returnFocus}
     >
       <DialogBody>
         <div ref={place} />

@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -66,6 +67,13 @@ export function deferredDialog<
       }),
       [props.open, place],
     );
+    const isOpen = useRef(false);
+    useLayoutEffect(() => {
+      isOpen.current = props.open;
+      return () => {
+        isOpen.current = false;
+      };
+    }, [props.open]);
     const typed = useRef('');
     const hold = useCallback((typing: HeldTyping) => {
       held = typing;
@@ -85,6 +93,10 @@ export function deferredDialog<
                 width={width}
                 onClose={props.onClose}
                 onHold={hold}
+                returnFocus={() => {
+                  // The content of an open dialog takes the focus itself.
+                  if (!isOpen.current) frame.opener?.focus();
+                }}
               />
             ) : null
           }

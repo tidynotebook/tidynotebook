@@ -327,7 +327,8 @@ function AddReminder({
           </Button>
           <Button
             size="compact"
-            disabled={!fields || !!problem || busy}
+            busy={busy}
+            disabled={!fields || !!problem}
             onClick={() => void add()}
           >
             Add reminder

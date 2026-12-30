@@ -205,7 +205,7 @@ export function StaleDraftRecovery({
         </Button>
         <Button
           variant="secondary"
-          disabled={pending}
+          busy={pending}
           onClick={() => void pick(false)}
         >
           Use saved version

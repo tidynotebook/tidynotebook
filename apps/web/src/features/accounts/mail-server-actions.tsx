@@ -35,7 +35,8 @@ export function MailServerActions({
       <SettingActionRow
         label="Send a test message"
         actionLabel="Send a test message"
-        disabled={busy || changed}
+        busy={busy}
+        disabled={changed}
         busyText={working === 'test' && 'Sending a test message'}
         onClick={onTest}
       />
@@ -43,7 +44,7 @@ export function MailServerActions({
         label="Remove mail server…"
         actionLabel="Remove mail server"
         danger
-        disabled={busy}
+        busy={busy}
         busyText={working === 'remove' && 'Removing the mail server'}
         onClick={onRemove}
       />

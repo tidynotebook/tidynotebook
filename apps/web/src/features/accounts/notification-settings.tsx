@@ -51,6 +51,19 @@ const serviceChoices = notificationServices.toSorted((left, right) =>
   left.name.localeCompare(right.name),
 );
 
+/** Sends a test, and gives the message for the person. */
+async function testChannel({
+  id,
+  kind,
+}: Pick<NotificationChannel, 'id' | 'kind'>): Promise<string> {
+  const reply = await testNotificationChannel({ body: { channelId: id } });
+  if (reply.data?.result !== 'sent')
+    throw new Error('The test notification did not reach the service.');
+  return kind === 'webpush'
+    ? 'Test notification sent. If you do not see it, check notification settings in the browser and operating system on that device.'
+    : serviceTestSent;
+}
+
 export function NotificationSettings() {
   const account = useSession().account;
   const accountId = account?.accountId;
@@ -173,23 +186,11 @@ export function NotificationSettings() {
             <Inline as="span" align="center" gap={2}>
               <Button
                 variant="ghost"
-                disabled={busy || !c.enabled}
+                busy={busy}
+                disabled={!c.enabled}
                 onClick={(e) => {
                   e.stopPropagation();
-                  void act(async () => {
-                    const reply = await testNotificationChannel({
-                      body: { channelId: c.id },
-                    });
-                    if (reply.data?.result !== 'sent')
-                      throw new Error(
-                        'The test notification did not reach the service.',
-                      );
-                    setMessage(
-                      c.kind === 'webpush'
-                        ? 'Test notification sent. If you do not see it, check notification settings in the browser and operating system on that device.'
-                        : serviceTestSent,
-                    );
-                  });
+                  void act(async () => setMessage(await testChannel(c)));
                 }}
               >
                 Test
@@ -246,7 +247,7 @@ export function NotificationSettings() {
               />
               <Button
                 variant="ghost"
-                disabled={busy}
+                busy={busy}
                 onClick={() =>
                   void act(async () => {
                     if (c.id === currentId) await forgetPushChannel();
@@ -313,7 +314,8 @@ export function NotificationSettings() {
                 control={
                   <Button
                     variant="secondary"
-                    disabled={busy || !canSubscribe || !!currentId}
+                    busy={busy}
+                    disabled={!canSubscribe || !!currentId}
                     doneText={!!currentId && 'Added'}
                     onClick={() =>
                       void act(async () => {

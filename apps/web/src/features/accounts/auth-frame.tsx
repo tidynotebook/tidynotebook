@@ -55,12 +55,12 @@ export function AuthFrame({
   }, []);
   const signIn = footerSignInAddress(useLocation().search);
   const columns = installationFooterColumns(
-    documents === null
-      ? []
-      : [
+    documents
+      ? [
           { label: 'Terms', href: documents.terms.url },
           { label: 'Privacy', href: documents.privacy.url },
-        ],
+        ]
+      : [],
     { signIn: showSignInLink ? signIn : null },
   );
   return (
@@ -109,7 +109,10 @@ export function AuthFrame({
           {footer}
         </Inset>
       )}
-      <div className="w-full max-w-5xl narrow-coarse:max-w-sm">
+      {/* The links are centred, so a late link would move the others. */}
+      <div
+        className={`w-full max-w-5xl narrow-coarse:max-w-sm ${documents === undefined ? 'invisible' : ''}`}
+      >
         <PublicFooter home="/" columns={columns} compactOnPhone />
       </div>
     </Viewport>

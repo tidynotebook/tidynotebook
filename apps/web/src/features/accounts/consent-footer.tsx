@@ -49,11 +49,11 @@ export function UnsavedTextNotice(): ReactNode {
 /** The account and Sign out, which asks first when it loses text. */
 export function ConsentFooter({
   email,
-  disabled,
+  busy,
   onSignOut,
 }: {
   readonly email: string | null | undefined;
-  readonly disabled: boolean;
+  readonly busy: boolean;
   readonly onSignOut: () => void;
 }): ReactNode {
   const unsaved = useUnsavedText();
@@ -65,7 +65,7 @@ export function ConsentFooter({
     <>
       <SignedInFooter
         email={email}
-        disabled={disabled}
+        busy={busy}
         onSignOut={() => {
           if (unsaved) setAsks(true);
           else onSignOut();

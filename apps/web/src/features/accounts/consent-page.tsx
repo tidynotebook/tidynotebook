@@ -69,7 +69,7 @@ function LeaveChoices({
           className="grow basis-0"
           variant="secondary"
           icon={<DownloadIcon />}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             void exportNotes();
           }}
@@ -81,7 +81,7 @@ function LeaveChoices({
           variant="secondary"
           tone="danger"
           icon={actionIcon(deleteGlyph)}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setRemoving(true);
           }}
@@ -201,7 +201,7 @@ export default function ConsentPage({
       footer={
         <ConsentFooter
           email={account.email}
-          disabled={busy}
+          busy={busy}
           onSignOut={() => {
             void session.signOut();
           }}
@@ -233,7 +233,8 @@ export default function ConsentPage({
           {error === '' ? null : <Notice tone="problem" message={error} />}
           <Button
             className="w-full"
-            disabled={busy || accepted || documents === null}
+            busy={busy}
+            disabled={accepted || documents === null}
             busyText={
               accepted
                 ? connects
