@@ -34,9 +34,8 @@ export function useSettingSaves<T>(save: SaveMemberSettings<T>) {
     forgetLostSetting(label);
     state(label, null);
     const failure = await save(change);
-    if (!gone.current) state(label, failure);
-    else if (failure === null) forgetLostSetting(label);
-    else loseSetting(accountId, label, choice);
+    if (failure !== null && gone.current) loseSetting(accountId, label, choice);
+    else state(label, failure);
   };
   const problem =
     failures.size === 0

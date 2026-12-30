@@ -30,7 +30,11 @@ await test('a button of a page that works keeps the focus, and its name says why
   assert.doesNotMatch(html, / disabled=""/);
   assert.match(html, / aria-disabled="true"/);
   assert.match(html, / data-busy=""/);
-  assert.match(html, />Save<span class="sr-only">, busy<\/span></);
+  assert.match(html, /aria-label="Save, busy"/);
+  assert.match(
+    markup({ busy: true, size: 'field' }),
+    / aria-label="Save, busy"/,
+  );
   assert.match(
     markup({ busy: true, label: 'Save the name' }),
     / aria-label="Save the name, busy"/,

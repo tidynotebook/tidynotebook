@@ -4,8 +4,8 @@ import { problemCode } from '../../lib/problem-text.ts';
 
 /**
  * The terms and the privacy notice of the installation. It is `undefined`
- * while they load, and `null` when the installation names none or gives no
- * answer.
+ * while they load, and `null` when the installation names none, or gives no
+ * answer in a short time.
  */
 export function useLegalDocuments(
   supplied?: LegalDocuments | null,
@@ -17,12 +17,16 @@ export function useLegalDocuments(
     const show = (answer: LegalDocuments | null = null) => {
       if (!cancelled) setDocuments(answer);
     };
-    getSetupStatus().then(
-      (result) => show(result.data?.legalDocuments),
-      () => show(),
-    );
+    const late = setTimeout(show, 1000);
+    void getSetupStatus()
+      .then(
+        (result) => show(result.data?.legalDocuments),
+        () => show(),
+      )
+      .finally(() => clearTimeout(late));
     return () => {
       cancelled = true;
+      clearTimeout(late);
     };
   }, [supplied]);
   return supplied === undefined ? documents : supplied;

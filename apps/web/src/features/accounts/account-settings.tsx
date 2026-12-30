@@ -222,7 +222,7 @@ function SessionsSettings(): ReactNode {
     state.kind === 'ready'
       ? state.sessions.filter((session) => !session.current)
       : [];
-  const { list, leaveRow } = useDeviceFocus(others.length);
+  const { list, leaveRow } = useDeviceFocus(others.map((one) => one.sessionId));
 
   return (
     <SettingsSection
@@ -279,7 +279,7 @@ function SessionsSettings(): ReactNode {
                   </p>
                 </ListRow>
               ) : null}
-              {others.map((session, at) => {
+              {others.map((session) => {
                 const name = deviceName(session.userAgent);
                 return (
                   <ListRow
@@ -296,7 +296,7 @@ function SessionsSettings(): ReactNode {
                         busy={busy}
                         label={`Sign out ${name}`}
                         onClick={() => {
-                          leaveRow(at);
+                          leaveRow(session.sessionId);
                           change(async () => {
                             const path = { sessionId: session.sessionId };
                             const { error } = await revokeSession({ path });

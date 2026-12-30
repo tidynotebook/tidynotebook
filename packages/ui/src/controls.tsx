@@ -67,6 +67,7 @@ type ButtonProps = Omit<
    * The page works, so the button is off for a moment. It looks disabled and
    * does nothing, but it keeps the focus, and assistive software reads that it
    * is busy. Use `busyText` in its place on the one button that did the press.
+   * A button whose children are not plain words needs a `label` for this.
    */
   readonly busy?: boolean | undefined;
   /**
@@ -120,13 +121,15 @@ const workProps = ({
   label,
   disabled,
   onClick,
-}: ButtonProps) =>
-  busy || busyText
-    ? {
-        ...busyProps,
-        'aria-label': busyText || (label && `${label}, busy`),
-      }
-    : { disabled, onClick, 'aria-label': label };
+  children,
+}: ButtonProps) => {
+  if (!busy && !busyText) return { disabled, onClick, 'aria-label': label };
+  const name = label ?? (typeof children === 'string' ? children : '');
+  return {
+    ...busyProps,
+    'aria-label': busyText || (name && `${name}, busy`) || undefined,
+  };
+};
 
 function ButtonContent({
   size,
@@ -135,7 +138,6 @@ function ButtonContent({
   doneText,
   hideTextOnPhone,
   truncateLabel,
-  busy,
   children,
 }: ButtonProps): ReactNode {
   if (size === 'field') return <FieldValue icon={icon}>{children}</FieldValue>;
@@ -171,7 +173,6 @@ function ButtonContent({
           ) : (
             children
           )}
-          {busy ? <span className="sr-only">, busy</span> : null}
         </span>
       ) : null}
     </>
@@ -238,7 +239,6 @@ export function Button({
       doneText={doneText}
       hideTextOnPhone={hideTextOnPhone}
       truncateLabel={truncateLabel}
-      busy={busy}
     >
       {children}
     </ButtonContent>
@@ -255,7 +255,7 @@ export function Button({
       }
       type={type ?? 'button'}
       className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
-      {...workProps({ busy, busyText, label, disabled, onClick })}
+      {...workProps({ busy, busyText, label, disabled, onClick, children })}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}

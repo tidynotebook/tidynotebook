@@ -47,12 +47,6 @@ const nothingHeld = <T>(confirmed: T | null): Held<T> => ({
   changed: false,
 });
 
-/** The confirmed settings with each change that waits, or `null` with none. */
-const shownOf = <T>({ confirmed, waiting }: Held<T>): T | null =>
-  confirmed === null
-    ? null
-    : waiting.reduce<T>((now, next) => next(now), confirmed);
-
 /** What a provider of a member setting reads from this hook. */
 export type MemberSettings<T> = {
   readonly settings: MemberSettingsState<T>;
@@ -81,8 +75,6 @@ export function useMemberSettings<T>(
   // A new account, workspace or attempt has settings of its own, so a late
   // answer never reaches the ones that follow.
   const held = useRef<Held<T>>(nothingHeld<T>(null));
-  // The person can come back to a workspace before its change has an answer.
-  const unanswered = useRef(new Map<string, Held<T>>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [attempt, setAttempt] = useState(0);
   const unavailable = settings.status === 'unavailable';
@@ -113,15 +105,14 @@ export function useMemberSettings<T>(
     }
     const key = memberSettingsKey(source.name, accountId, workspaceId);
     const cached = source.decode(readKeptSetting(key));
-    const own = unanswered.current.get(key) ?? nothingHeld(cached);
+    const own = nothingHeld(cached);
     held.current = own;
-    const start = shownOf(own);
     /** Whether the answer of this read is still the one to show. */
     const fresh = (): boolean => held.current === own && !own.changed;
     setSettings(
-      start === null
+      cached === null
         ? { status: 'loading' }
-        : { status: 'ready', settings: start },
+        : { status: 'ready', settings: cached },
     );
     void source
       .read(workspaceId)
@@ -147,15 +138,16 @@ export function useMemberSettings<T>(
       if (accountId === null || own.confirmed === null)
         return Promise.resolve(memberSettingsUnsent);
       const first = own.confirmed;
-      const key = memberSettingsKey(source.name, accountId, workspaceId);
       const show = (): void => {
-        const settings = shownOf(own);
-        if (held.current === own && settings !== null)
-          setSettings({ status: 'ready', settings });
+        if (held.current !== own) return;
+        const settings = own.waiting.reduce<T>(
+          (now, next) => next(now),
+          own.confirmed ?? first,
+        );
+        setSettings({ status: 'ready', settings });
       };
       own.changed = true;
       own.waiting.push(change);
-      unanswered.current.set(key, own);
       show();
       // One change at a time, in the order the person made them, so the
       // server ends on the last choice and never on an earlier one.
@@ -164,6 +156,7 @@ export function useMemberSettings<T>(
         const answer = await source.write(workspaceId, next);
         if (answer.kind === 'refused') return refusalSentence(source, answer);
         // The copy of this device is the copy of the scope of the change.
+        const key = memberSettingsKey(source.name, accountId, workspaceId);
         writeRecord(accountId, key, source.encode(answer.settings));
         own.confirmed = answer.settings;
         return null;
@@ -174,7 +167,6 @@ export function useMemberSettings<T>(
         .catch(() => memberSettingsUnsent)
         .then((problem) => {
           own.waiting.splice(own.waiting.indexOf(change), 1);
-          if (own.waiting.length === 0) unanswered.current.delete(key);
           show();
           return problem;
         });

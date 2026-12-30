@@ -98,7 +98,7 @@ export function PresenceAvatar({
       className={`${presenceAvatarShape} relative inline-flex ${ring ? 'size-6' : compact ? 'size-4' : 'size-5'} ${pending ? 'bg-surface text-muted' : calm ? 'bg-live-extra/30 text-live-tint-ink' : 'bg-live-extra text-live-ink'} ${ring ? `border border-overlay ring-1 ${idle ? 'ring-live-extra/60' : 'ring-live-extra'}` : ''}`}
     >
       {pending ? (
-        <IconFrame size={20} className="absolute inset-0">
+        <IconFrame className="absolute inset-0 size-full">
           <circle cx="12" cy="12" r="11" strokeDasharray="2 2" />
         </IconFrame>
       ) : null}

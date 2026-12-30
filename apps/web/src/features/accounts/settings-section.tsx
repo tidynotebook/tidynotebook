@@ -77,7 +77,7 @@ export function SettingActionRow({
       {...(busy || busyText
         ? {
             'aria-disabled': true,
-            'aria-label': busyText || undefined,
+            'aria-label': busyText || `${label}, busy`,
             onClick: () => {},
           }
         : { disabled, onClick })}

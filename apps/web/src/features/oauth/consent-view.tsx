@@ -120,6 +120,7 @@ export function OAuthConsentView({
                   <Button
                     key={value}
                     size="segment"
+                    label={label}
                     variant={access[area] === value ? 'primary' : 'ghost'}
                     ariaPressed={access[area] === value}
                     busy={busy}
