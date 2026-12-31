@@ -70,6 +70,12 @@ await test('the scroller scrolls the note at each width and holds the gutter', (
   );
   // A preview in a box has no gutter to hold.
   assert.equal(rule('.cm-scroller').marginInline, undefined);
+  assert.equal(
+    rule(`&:not(.${gutterClassName}) .cm-np-heading-mark .cm-np-hang-source`)[
+      'visibility'
+    ],
+    'hidden',
+  );
   assert.equal(marginInline, 'calc(var(--spacing) * -6)');
   assert.equal(paddingInline, 'calc(var(--spacing) * 6)');
 });

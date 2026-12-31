@@ -54,6 +54,10 @@ export const hangingSourceStyle = {
     lineHeight: 'inherit',
     wordSpacing: '-0.125em',
   },
+  // A preview in a box has no margin for them, and nobody edits its headings.
+  [`&:not(.${gutterClassName}) .cm-np-heading-mark .cm-np-hang-source`]: {
+    visibility: 'hidden',
+  },
   '.cm-np-heading-mark .cm-np-marker': {
     fontSize: 'var(--text-note-hanging)',
   },
