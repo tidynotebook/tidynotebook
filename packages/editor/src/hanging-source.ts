@@ -23,20 +23,31 @@ function clickedPlace(view: EditorView, event: MouseEvent): number | null {
   return range && view.posAtDOM(range.startContainer, range.startOffset);
 }
 
+const composesSource = 'data-composes-source';
+
 /** Shows a source in the line while a person composes text in it. */
-const composedSource = EditorView.domEventHandlers({
-  compositionstart(_event, view) {
-    const { node } = view.domAtPos(view.state.selection.main.head);
-    const parent = node instanceof Element ? node : node.parentElement;
-    view.dom.toggleAttribute(
-      'data-composes-source',
-      parent?.closest('.cm-np-hang-source') != null,
-    );
-  },
-  compositionend(_event, view) {
-    view.dom.removeAttribute('data-composes-source');
-  },
-});
+const composedSource = [
+  EditorView.domEventHandlers({
+    compositionstart(_event, view) {
+      const { node } = view.domAtPos(view.state.selection.main.head);
+      const parent = node instanceof Element ? node : node.parentElement;
+      view.dom.toggleAttribute(
+        composesSource,
+        parent?.closest('.cm-np-hang-source') != null,
+      );
+    },
+    compositionend(_event, view) {
+      view.dom.removeAttribute(composesSource);
+    },
+    blur(_event, view) {
+      view.dom.removeAttribute(composesSource);
+    },
+  }),
+  // A composition can also end without the event of the browser.
+  EditorView.updateListener.of(({ view }) => {
+    if (!view.compositionStarted) view.dom.removeAttribute(composesSource);
+  }),
+];
 
 const sourceClicks = EditorView.mouseSelectionStyle.of((view, event) => {
   if (event.button !== 0 || event.detail !== 1) return null;

@@ -10,6 +10,7 @@ import {
   selectionShowsMarker,
   type ListMarker,
 } from '../list-marker.ts';
+import { revealCaret } from '../reveal.ts';
 import type { NodeDrawers, PreviewCanvas } from './canvas.ts';
 import { cellMark } from './cells.ts';
 import { TaskCheckboxWidget } from './task-box.ts';
@@ -60,7 +61,8 @@ class OrderedMarkerWidget extends WidgetType {
 
 /**
  * Blank source lines separate loose Markdown items. Keep them editable
- * while the caret is there and use the regular task gap in the preview.
+ * while the caret is there, also when a range grows from it, and use the
+ * regular task gap in the preview.
  */
 function compactTaskSeparator(
   draw: PreviewCanvas,
@@ -72,7 +74,8 @@ function compactTaskSeparator(
   if (before === 0 || before === lineNumber - 1) return;
   const firstBlank = draw.doc.line(before + 1).from;
   const lastBlank = draw.doc.line(lineNumber - 1).to;
-  if (draw.holdsCaret(firstBlank, lastBlank)) return;
+  const caret = revealCaret(draw.selection);
+  if (caret !== null && caret >= firstBlank && caret <= lastBlank) return;
   const previous = draw.doc.line(before);
   let previousItem: SyntaxNode | null = syntaxTree(draw.state).resolveInner(
     previous.from + previous.text.trimEnd().length,

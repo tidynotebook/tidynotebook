@@ -78,7 +78,9 @@ export function alertMarkerAt(
  * the text, and how many list markers stand before it on its line.
  */
 function markPlace(line: Line, from: number, to: number): string {
-  const after = /^(?:[ \t]*>)*/.exec(line.text.slice(to - line.from))?.[0];
+  const after = /^(?:[ \t]*(?:>|(?:[-*+]|\d+[.)])(?=[ \t])))*/.exec(
+    line.text.slice(to - line.from),
+  )?.[0];
   const before = line.text.slice(0, from - line.from);
   const items = before.match(/(?:[-*+]|\d+[.)])[ \t]/g)?.length ?? 0;
   return [

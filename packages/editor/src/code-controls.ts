@@ -53,7 +53,7 @@ import {
   type CopyState,
 } from '@tidynotebook/ui';
 import { codeBlockDrawn, lineSelected } from './code-block-shape.ts';
-import { revealSelection, showsSource } from './reveal.ts';
+import { revealMoved, revealSelection, showsSource } from './reveal.ts';
 import {
   blockAfter,
   codeLanguageChoice,
@@ -290,7 +290,8 @@ class CodeControls {
       update.docChanged ||
       update.selectionSet ||
       update.geometryChanged ||
-      update.viewportChanged
+      update.viewportChanged ||
+      revealMoved(update)
     )
       this.schedule();
   }

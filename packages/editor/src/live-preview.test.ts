@@ -105,7 +105,7 @@ type Described = {
  */
 function describe(
   doc: string,
-  selection: { from: number; to: number } = {
+  selection: { from: number; to: number; caret?: number } = {
     from: doc.length,
     to: doc.length,
   },
@@ -716,13 +716,41 @@ await test('only the marker line of an item is a row', () => {
 await test('loose tasks use the regular gap within the same list', () => {
   const doc = '- [x] Parent\n  - [x] Child\n\n- [ ] Next\n\n* [ ] New list\n';
   const between = doc.indexOf('\n\n') + 1;
-  const separators = (selection?: { from: number; to: number }) =>
+  const separators = (selection?: {
+    from: number;
+    to: number;
+    caret?: number;
+  }) =>
     describe(doc, selection)
       .filter((item) => item.value === 'cm-np-task-separator')
       .map((item) => item.from);
   assert.deepEqual(separators(), [between]);
   assert.deepEqual(separators({ from: between, to: between }), []);
   assert.deepEqual(separators({ from: 0, to: doc.length }), [between]);
+  // A line that the caret opened stays open while a range grows from it.
+  const grown = { from: between, to: between + 1, caret: between };
+  assert.deepEqual(separators(grown), []);
+});
+
+await test('each quote mark of a line hangs in a place of its own', () => {
+  const placesOf = (doc: string): readonly string[] => {
+    const state = stateOf(doc);
+    const { decorations } = buildPreview(state, [{ from: 0, to: doc.length }], {
+      from: doc.length,
+      to: doc.length,
+    });
+    const places: string[] = [];
+    decorations.between(0, doc.length, (_from, _to, { spec }) => {
+      const style: unknown = spec.attributes?.style;
+      if (typeof style === 'string' && style.includes('--cm-np-quote-after'))
+        places.push(style.replaceAll(/[^\d;]/g, ''));
+    });
+    return places;
+  };
+  assert.deepEqual(placesOf('> > a'), ['1;0', '0;0']);
+  assert.deepEqual(placesOf('> - > a'), ['1;0', '0;1']);
+  assert.deepEqual(placesOf('> 1. > > a'), ['2;0', '1;1', '0;1']);
+  assert.deepEqual(placesOf('> - a > b'), ['0;0']);
 });
 
 await test('sibling nested task lists keep their separator', () => {

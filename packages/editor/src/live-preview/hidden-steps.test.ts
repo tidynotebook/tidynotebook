@@ -19,6 +19,8 @@ Object.assign(globalThis, {
   MutationObserver: page.MutationObserver,
   ResizeObserver: page.ResizeObserver,
   KeyboardEvent: page.KeyboardEvent,
+  CompositionEvent: page.CompositionEvent,
+  FocusEvent: page.FocusEvent,
   getComputedStyle: page.getComputedStyle.bind(page),
   requestAnimationFrame: page.requestAnimationFrame.bind(page),
   cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
@@ -151,6 +153,33 @@ await test('a key ends the wait after a click, so it meets the open source', () 
     assert.equal(view.state.doc.toString(), expected);
     view.destroy();
   }
+});
+
+await test('a composition that stops without its event leaves no source in the line', () => {
+  const view = openNote('## One');
+  view.dispatch({ selection: { anchor: 2 } });
+  const composes = () => view.dom.hasAttribute('data-composes-source');
+  const start = () => {
+    view.contentDOM.dispatchEvent(
+      new CompositionEvent('compositionstart', { bubbles: true }),
+    );
+  };
+  start();
+  assert.equal(composes(), true);
+  view.dispatch({ selection: { anchor: 1 } });
+  assert.equal(composes(), true);
+  view.contentDOM.dispatchEvent(new FocusEvent('blur'));
+  assert.equal(composes(), false);
+
+  start();
+  assert.equal(composes(), true);
+  // CodeMirror ends the composition itself at a key that is no part of it.
+  view.contentDOM.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'F2', keyCode: 113, bubbles: true }),
+  );
+  view.dispatch({ selection: { anchor: 0 } });
+  assert.equal(composes(), false);
+  view.destroy();
 });
 
 /** Each place of the head while a person presses one key again and again. */
