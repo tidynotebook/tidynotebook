@@ -1,5 +1,5 @@
 import type { SyntaxNode } from '@lezer/common';
-import { codeBlockDrawn, codeSelected } from '../code-block-shape.ts';
+import { codeBlockDrawn } from '../code-block-shape.ts';
 import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
 
 /**
@@ -16,7 +16,7 @@ import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
  * as it is. A fence line, `cm-np-code-fence`, is smaller than the code. It is
  * also dim, `cm-np-code-fence-quiet`, except while the caret is on it. The
  * caret changes the colour alone, because a change of the size would move the
- * text below the block. While the selection is in the block,
+ * text below the block. While the selection starts or ends in the block,
  * every line takes `cm-np-code-block-active`, so the focus ring goes round
  * the whole card and never round one line. An indented block has no fence
  * to carry its copy action, so its first line keeps the room of the bar,
@@ -35,7 +35,7 @@ function codeBlockLines(draw: PreviewCanvas, code: SyntaxNode): void {
       ? code.to - 1
       : code.to;
   draw.lineClass(last, last, 'cm-np-code-block-close');
-  if (codeSelected(code, draw.selection))
+  if (draw.showsSource(code.from, code.to))
     draw.lineClass(code.from, last, 'cm-np-code-block-active');
   if (code.name === 'CodeBlock') {
     draw.lineClass(code.from, code.from, 'cm-np-code-block-bar');
@@ -47,7 +47,7 @@ function codeBlockLines(draw: PreviewCanvas, code: SyntaxNode): void {
     if (fence !== undefined) fences.add(draw.doc.lineAt(fence.from).from);
   for (const start of fences) {
     draw.lineClass(start, start, 'cm-np-code-fence');
-    if (!draw.touches(start, draw.doc.lineAt(start).to))
+    if (!draw.showsSource(start, draw.doc.lineAt(start).to))
       draw.lineClass(start, start, 'cm-np-code-fence-quiet');
   }
 }
@@ -81,7 +81,7 @@ export const codeNodes = (draw: PreviewCanvas): NodeDrawers => {
         node.from,
         node.to,
         parent !== 'InlineCode' ||
-          (owner !== null && draw.touches(owner.from, owner.to)),
+          (owner !== null && draw.showsSource(owner.from, owner.to)),
       );
       return false;
     },

@@ -1,4 +1,4 @@
-import type { Text } from '@codemirror/state';
+import type { Line, Text } from '@codemirror/state';
 import { Decoration, WidgetType } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 import {
@@ -73,6 +73,20 @@ export function alertMarkerAt(
   return null;
 }
 
+/**
+ * Where the source of one quote mark stands: how many marks follow it before
+ * the text, and how many list markers stand before it on its line.
+ */
+function markPlace(line: Line, from: number, to: number): string {
+  const after = /^(?:[ \t]*>)*/.exec(line.text.slice(to - line.from))?.[0];
+  const before = line.text.slice(0, from - line.from);
+  const items = before.match(/(?:[-*+]|\d+[.)])[ \t]/g)?.length ?? 0;
+  return [
+    `--cm-np-quote-after: ${String(after?.match(/>/g)?.length ?? 0)}`,
+    `--cm-np-quote-items: ${String(items)}`,
+  ].join('; ');
+}
+
 function drawQuote(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
   // The node is pushed on the stack only after this returns, so the
   // depth of the node itself is one more than the stack reports.
@@ -93,7 +107,7 @@ function drawQuote(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
     );
     // The marker follows the reveal rule of every other block marker: it
     // is the title of the alert until the selection reaches its line.
-    if (draw.touchesLines(marker.from, marker.to))
+    if (draw.showsLines(marker.from, marker.to))
       draw.dim(marker.from, marker.to);
     else
       draw.add(
@@ -108,13 +122,15 @@ function drawQuote(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
 export const quoteNodes = (draw: PreviewCanvas): NodeDrawers => ({
   Blockquote: (node) => drawQuote(draw, node),
   QuoteMark: (node) => {
-    if (draw.touchesLines(node.from, node.to)) draw.dim(node.from, node.to);
-    else {
-      let end = node.to;
-      const line = draw.doc.lineAt(node.from);
-      if (end < line.to && draw.doc.sliceString(end, end + 1) === ' ') end += 1;
-      draw.hide(node.from, end);
-    }
+    const line = draw.doc.lineAt(node.from);
+    let end = node.to;
+    if (end < line.to && draw.doc.sliceString(end, end + 1) === ' ') end += 1;
+    if (draw.showsLines(node.from, node.to)) {
+      draw.hang(node.from, end, 'cm-np-quote-mark', {
+        style: markPlace(line, node.from, end),
+      });
+      draw.dim(node.from, node.to);
+    } else draw.hide(node.from, end);
     return false;
   },
 });

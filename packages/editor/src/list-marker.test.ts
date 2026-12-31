@@ -183,7 +183,7 @@ await test('a change that is not a move keeps its caret', () => {
   );
 });
 
-await test('only a range over the marker shows the marker', () => {
+await test('only a range that ends inside the marker shows the marker', () => {
   const state = stateOf('a\n- [ ] one\n', 0);
   const marker = listMarkerOnLine(state, 8);
   assert.ok(marker !== null);
@@ -196,7 +196,10 @@ await test('only a range over the marker shows the marker', () => {
   // A selection of the line above with its line break stops at the marker.
   assert.equal(selectionShowsMarker(marker, { from: 0, to: 2 }), false);
   assert.equal(selectionShowsMarker(marker, { from: 7, to: 11 }), true);
-  assert.equal(selectionShowsMarker(marker, { from: 0, to: 11 }), true);
+  assert.equal(selectionShowsMarker(marker, { from: 0, to: 4 }), true);
+  // A selection that covers the marker keeps the box.
+  assert.equal(selectionShowsMarker(marker, { from: 0, to: 11 }), false);
+  assert.equal(selectionShowsMarker(marker, { from: 2, to: 8 }), false);
 });
 
 await test('a lone bullet is the character typed until its space', () => {

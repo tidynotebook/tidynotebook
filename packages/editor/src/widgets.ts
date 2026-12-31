@@ -12,8 +12,8 @@
  *   expression over the document.
  * - A widget covers whole lines and is a `Decoration.replace({ block: true })`,
  *   so CodeMirror can measure it.
- * - A widget disappears while the selection touches its range, so the source
- *   is always reachable and always editable.
+ * - A widget disappears while the selection shows its source (`./reveal.ts`),
+ *   so the source is always reachable and always editable.
  * - The remaining widgets are declared as atomic ranges, so an arrow key
  *   steps over a widget instead of walking into hidden text.
  * - A click inside a widget puts the cursor at the start of its source. A
@@ -50,6 +50,7 @@ import {
 } from './image-view.ts';
 import { linkTarget, targetText } from './link-target.ts';
 import { isVideo, videoCardElement, videoOpenClassName } from './video-card.ts';
+import { revealSelection, showsSource } from './reveal.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
   Prec,
@@ -297,7 +298,7 @@ type SourceRange = { readonly from: number; readonly to: number };
 type Region = {
   readonly from: number;
   readonly to: number;
-  /** The range that the selection touches to show the source again. */
+  /** The range whose source the selection shows (`./reveal.ts`). */
   readonly revealFrom: number;
   readonly revealTo: number;
   readonly widget: RichWidget | null;
@@ -1132,15 +1133,15 @@ export function nextRegionIndex(
 /**
  * The decorations of one index under the selection of a state.
  *
- * A region whose range the selection touches is left out, so its source
- * shows and stays editable.
+ * A region whose source the selection shows is left out, so it stays
+ * editable.
  */
 function decorate(
   index: RegionIndex,
   state: EditorState,
   resolvers: RichWidgetResolvers,
 ): RichWidgetSet {
-  const selection = state.selection.main;
+  const selection = revealSelection(state);
   const widgetItems: Range<Decoration>[] = [];
   const items: Range<Decoration>[] = [];
   const atomicItems: Range<Decoration>[] = [];
@@ -1153,8 +1154,7 @@ function decorate(
       widgets += 1;
     }
     if (region.to <= region.from) continue;
-    if (selection.from <= region.revealTo && selection.to >= region.revealFrom)
-      continue;
+    if (showsSource(selection, region.revealFrom, region.revealTo)) continue;
     if (region.widget !== null) {
       const decoration = Decoration.replace({
         widget: new RichWidgetType(region.widget, resolvers),
@@ -1178,8 +1178,8 @@ function decorate(
 /**
  * Builds the widgets and the hidden source of one state.
  *
- * A region whose range the selection touches is left out, so its source
- * shows and stays editable. The setext heading underline is hidden here as
+ * A region whose source the selection shows is left out, so it stays
+ * editable. The setext heading underline is hidden here as
  * well, because that decoration replaces a line break.
  */
 export function buildRichWidgets(
@@ -1202,7 +1202,7 @@ const indexFields = new WeakMap<object, StateField<RichWidgetField>>();
  * block decorations from a view plugin. The regions move with each edit and
  * only the blocks that the edit changed are read again. The decorations are
  * built again when the regions change and when the selection moves, so the
- * source of a region shows while the selection touches it.
+ * source of a region shows as `./reveal.ts` states.
  */
 export function richWidgets(resolvers: RichWidgetResolvers = {}): Extension {
   const field = StateField.define<RichWidgetField>({
@@ -1212,7 +1212,12 @@ export function richWidgets(resolvers: RichWidgetResolvers = {}): Extension {
     },
     update: (current, transaction) => {
       const index = nextRegionIndex(current.index, transaction);
-      if (index === current.index && transaction.selection === undefined)
+      if (
+        index === current.index &&
+        transaction.selection === undefined &&
+        revealSelection(transaction.startState) ===
+          revealSelection(transaction.state)
+      )
         return current;
       return { ...decorate(index, transaction.state, resolvers), index };
     },

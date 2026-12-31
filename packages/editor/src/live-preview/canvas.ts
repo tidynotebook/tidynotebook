@@ -1,6 +1,7 @@
 import type { EditorState, Range, Text } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
+import { showsSource } from '../reveal.ts';
 import type { PreviewNode } from './structure.ts';
 
 /** One half-open document range. */
@@ -24,6 +25,8 @@ export class PreviewCanvas {
   readonly doc: Text;
   /** Decides which constructs show their source. */
   readonly selection: PreviewRange;
+  /** The selection that the person sees now, also during a drag. */
+  readonly selected: PreviewRange;
   readonly items: Range<Decoration>[] = [];
   /** The cells of the lines, which the view draws outside every mark. */
   readonly cells: Range<Decoration>[] = [];
@@ -38,10 +41,15 @@ export class PreviewCanvas {
   readonly #targets: PreviewNode[][] = [this.structure];
   readonly #lineClasses = new Set<string>();
 
-  constructor(state: EditorState, selection: PreviewRange) {
+  constructor(
+    state: EditorState,
+    selection: PreviewRange,
+    selected = selection,
+  ) {
     this.state = state;
     this.doc = state.doc;
     this.selection = selection;
+    this.selected = selected;
   }
 
   get parent(): string {
@@ -77,14 +85,21 @@ export class PreviewCanvas {
     this.#targets.pop();
   }
 
-  /** Whether the selection touches a range, edges included. */
-  touches(from: number, to: number): boolean {
-    return this.selection.from <= to && this.selection.to >= from;
+  /** Whether the selection shows the source of a construct (`../reveal.ts`). */
+  showsSource(from: number, to: number): boolean {
+    return showsSource(this.selection, from, to);
   }
 
-  /** Whether the selection touches the lines a range covers. */
-  touchesLines(from: number, to: number): boolean {
-    return this.touches(this.doc.lineAt(from).from, this.doc.lineAt(to).to);
+  /** Whether the selection shows the source of the lines a range covers. */
+  showsLines(from: number, to: number): boolean {
+    return this.showsSource(this.doc.lineAt(from).from, this.doc.lineAt(to).to);
+  }
+
+  /** Whether a caret, and not a range, stands in a range, edges included. */
+  holdsCaret(from: number, to: number): boolean {
+    return (
+      this.selection.from === this.selection.to && this.showsSource(from, to)
+    );
   }
 
   add(item: Range<Decoration>): void {
@@ -106,6 +121,30 @@ export class PreviewCanvas {
 
   dim(from: number, to: number): void {
     this.mark(from, to, 'cm-np-marker');
+  }
+
+  /**
+   * Shows the source of a marker beside its place and not in it, so the text
+   * after it stays where it is. `className` states the box that the drawn
+   * marker has, and `label` the drawn text that gives this box its width.
+   */
+  hang(
+    from: number,
+    to: number,
+    className: string,
+    attributes: Record<string, string> = {},
+  ): void {
+    if (to <= from) return;
+    this.add(
+      Decoration.mark({
+        class: `cm-np-hang ${className}`,
+        attributes,
+        // Two marks of one range open in the order of their sides, and this
+        // one holds the other.
+        inclusiveStart: true,
+      }).range(from, to),
+    );
+    this.mark(from, to, 'cm-np-hang-source');
   }
 
   /** Dims a marker while its source shows, and hides it otherwise. */

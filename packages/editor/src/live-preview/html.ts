@@ -56,7 +56,7 @@ function inlineHtml(
     }
     drawnClosingTags.add(next.from);
     draw.mark(open.to, next.from, `cm-np-html-${tag.name}`);
-    if (draw.touches(open.from, next.to)) {
+    if (draw.showsSource(open.from, next.to)) {
       draw.mark(open.from, open.to, 'cm-np-html');
       draw.mark(next.from, next.to, 'cm-np-html');
     } else {

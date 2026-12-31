@@ -18,7 +18,7 @@ function linkMark(draw: PreviewCanvas, from: number, to: number): void {
   draw.mark(
     from,
     to,
-    draw.touches(from, to) ? 'cm-np-link cm-np-link-open' : 'cm-np-link',
+    draw.showsSource(from, to) ? 'cm-np-link cm-np-link-open' : 'cm-np-link',
   );
 }
 
@@ -28,7 +28,7 @@ function addressMark(draw: PreviewCanvas, node: SyntaxNodeRef): void {
 }
 
 function drawWikiLink(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
-  if (draw.touches(node.from, node.to)) {
+  if (draw.showsSource(node.from, node.to)) {
     linkMark(draw, node.from, node.to);
   } else {
     const link = readWikiLink(draw.doc.sliceString(node.from, node.to), 0);
@@ -68,7 +68,7 @@ function drawLinkTarget(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
     draw.marker(
       joined ? before : node.from,
       node.to,
-      owner !== null && draw.touches(owner.from, owner.to),
+      owner !== null && draw.showsSource(owner.from, owner.to),
     );
     return false;
   }
@@ -107,7 +107,7 @@ export const linkNodes = (draw: PreviewCanvas): NodeDrawers => {
       draw.marker(
         node.from,
         node.to,
-        !hidesItsMarkers(owner) || draw.touches(owner.from, owner.to),
+        !hidesItsMarkers(owner) || draw.showsSource(owner.from, owner.to),
       );
       return false;
     },

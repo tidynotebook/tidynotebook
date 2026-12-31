@@ -171,8 +171,20 @@ export function startEdge(
   const box = view.coordsAtPos(position, 1);
   if (box === null) return null;
   const { top, bottom } = box;
+  const { node: shown } = view.domAtPos(position, 1);
+  const sources = Array.from(
+    (shown instanceof Element ? shown : shown.parentElement)
+      ?.closest('.cm-line')
+      ?.querySelectorAll('.cm-np-hang-source') ?? [],
+    (source) => source.getBoundingClientRect(),
+  );
   if (view.textDirectionAt(position) === Direction.LTR)
-    return { top, bottom, x: box.left, isRightToLeft: false };
+    return {
+      top,
+      bottom,
+      x: Math.min(box.left, ...sources.map(({ left }) => left)),
+      isRightToLeft: false,
+    };
   // CodeMirror gives the left edge of a drawn marker in both directions.
   const { node, offset } = view.domAtPos(position, 1);
   const marker = node.childNodes[offset];
@@ -180,7 +192,12 @@ export function startEdge(
     marker instanceof Element
       ? marker.getBoundingClientRect().right
       : box.right;
-  return { top, bottom, x, isRightToLeft: true };
+  return {
+    top,
+    bottom,
+    x: Math.max(x, ...sources.map(({ right }) => right)),
+    isRightToLeft: true,
+  };
 }
 
 /** The left edge of a control that stands before the start of a line. */

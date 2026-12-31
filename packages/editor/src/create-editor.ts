@@ -52,6 +52,7 @@ import {
 } from './fold-memory.ts';
 import { openingPlace, placeMemory } from './place-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
+import { revealSelection, showsSource } from './reveal.ts';
 import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
@@ -351,8 +352,8 @@ export function createEditor(
         // A link opens on a plain click, which is what the pointer over it
         // states, and one tap opens it on a touch screen for the same reason.
         //
-        // A link the selection already touches shows its source, so the
-        // person is editing that link and the click places the caret instead.
+        // A link that already shows its source is one that the
+        // person edits, and the click places the caret instead.
         // The caret reaches a link with an arrow key or with a click beside
         // it, so every link stays editable with no modifier to learn.
         //
@@ -368,8 +369,7 @@ export function createEditor(
           if (isHidden(view.state, position)) return false;
           const link = linkSpanAt(view.state, position);
           if (link === null) return false;
-          const selection = view.state.selection.main;
-          if (selection.from <= link.to && selection.to >= link.from)
+          if (showsSource(revealSelection(view.state), link.from, link.to))
             return false;
           navigation.onOpenLink?.(link.target);
           event.preventDefault();

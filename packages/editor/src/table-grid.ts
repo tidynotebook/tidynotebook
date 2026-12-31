@@ -49,6 +49,7 @@ import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
+import { revealSelection, type RevealRange } from './reveal.ts';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
 import { delimiterRow, lastDash } from './table-dashes.ts';
@@ -2165,7 +2166,7 @@ const gridView = ViewPlugin.fromClass(
     };
     private readonly measure: TableMeasure;
     /** The selection whose open sources the columns make room for. */
-    private opened: SelectionRange;
+    private opened: RevealRange;
     private openedInTable = true;
     private readonly fonts: FontFaceSet | undefined;
     private alive = true;
@@ -2179,7 +2180,7 @@ const gridView = ViewPlugin.fromClass(
     constructor(view: EditorView) {
       this.view = view;
       this.measure = new TableMeasure(view);
-      this.opened = view.state.selection.main;
+      this.opened = revealSelection(view.state);
       this.fonts = pageFonts();
       this.parts = gridParts(
         view.state,
@@ -2288,21 +2289,15 @@ const gridView = ViewPlugin.fromClass(
      *
      * The columns take the whole range, as the live preview does, so a range
      * that grows by the keyboard never closes a column that it opened. A range
-     * that a person drags is not followed, so no column moves under the
-     * pointer.
+     * that a person drags is followed at its end (`./reveal.ts`), so no column
+     * moves under the pointer.
      */
     private followSelection(update: ViewUpdate): boolean {
-      const { state, transactions, view } = update;
-      const { main } = state.selection;
+      const { state, view } = update;
       const before = this.opened;
-      const dragged =
-        !main.empty &&
-        transactions.some((transaction) =>
-          transaction.isUserEvent('select.pointer'),
-        );
-      this.opened =
-        update.selectionSet && !dragged ? main : before.map(update.changes);
-      if (this.opened.eq(before)) return false;
+      this.opened = revealSelection(state);
+      if (this.opened.from === before.from && this.opened.to === before.to)
+        return false;
       const from = Math.max(this.opened.from, view.viewport.from);
       const to = Math.min(this.opened.to, view.viewport.to);
       const wasInTable = this.openedInTable;

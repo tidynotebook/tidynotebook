@@ -13,7 +13,7 @@ export const emphasisNodes = (draw: PreviewCanvas): NodeDrawers => {
     draw.marker(
       node.from,
       node.to,
-      owner !== null && draw.touches(owner.from, owner.to),
+      owner !== null && draw.showsSource(owner.from, owner.to),
     );
     return false;
   };

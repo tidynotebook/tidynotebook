@@ -52,11 +52,8 @@ import {
   glyph,
   type CopyState,
 } from '@tidynotebook/ui';
-import {
-  codeBlockDrawn,
-  codeSelected,
-  lineSelected,
-} from './code-block-shape.ts';
+import { codeBlockDrawn, lineSelected } from './code-block-shape.ts';
+import { revealSelection, showsSource } from './reveal.ts';
 import {
   blockAfter,
   codeLanguageChoice,
@@ -97,7 +94,7 @@ export function codeBlockBars(
   to = state.doc.length,
 ): readonly CodeBlockBar[] {
   const found: CodeBlockBar[] = [];
-  const selection = state.selection.main;
+  const selection = revealSelection(state);
   syntaxTree(state).iterate({
     from,
     to,
@@ -513,7 +510,7 @@ class CodeControls {
           bar.element.classList.toggle(
             'cm-np-code-bar-active',
             this.menu?.pos === block.from ||
-              codeSelected(block, state.selection.main),
+              showsSource(revealSelection(state), block.from, block.to),
           );
           bar.element.hidden = false;
           // A place on the screen is a measured number, which no class can

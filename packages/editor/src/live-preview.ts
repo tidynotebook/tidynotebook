@@ -60,6 +60,7 @@ import { listNodes } from './live-preview/lists.ts';
 import { quoteNodes } from './live-preview/quotes.ts';
 import type { PreviewNode } from './live-preview/structure.ts';
 import { tableNodes } from './live-preview/tables.ts';
+import { revealHold, revealSelection } from './reveal.ts';
 
 /** The result of one preview build. */
 export type PreviewBuild = {
@@ -124,17 +125,18 @@ function mergeRanges(ranges: readonly PreviewRange[]): PreviewRange[] {
  *
  * `ranges` are document ranges, normally the visible ranges of a view. They
  * are expanded to whole lines and merged. `selection` decides which
- * constructs show their source. `tree` can reach further than the tree of
- * the state.
+ * constructs show their source, and `selected` which task boxes take the
+ * colour of a selection. `tree` can reach further than the tree of the state.
  */
 export function buildPreview(
   state: EditorState,
   ranges: readonly PreviewRange[],
   selection: PreviewRange,
   tree = syntaxTree(state),
+  selected = selection,
 ): PreviewBuild {
   const { doc } = state;
-  const draw = new PreviewCanvas(state, selection);
+  const draw = new PreviewCanvas(state, selection, selected);
   const drawers = nodeDrawers(draw);
   for (const range of mergeRanges(
     ranges.map((item) => ({
@@ -256,6 +258,8 @@ export function livePreview(): Extension {
         const build = buildPreview(
           view.state,
           view.visibleRanges,
+          revealSelection(view.state),
+          syntaxTree(view.state),
           view.state.selection.main,
         );
         this.decorations = build.decorations;
@@ -266,7 +270,10 @@ export function livePreview(): Extension {
       update(update: ViewUpdate): void {
         const rebuild = previewNeedsRebuild({
           docChanged: update.docChanged,
-          selectionSet: update.selectionSet,
+          selectionSet:
+            update.selectionSet ||
+            revealSelection(update.startState) !==
+              revealSelection(update.state),
           viewportChanged: update.viewportChanged,
           treeChanged:
             syntaxTree(update.startState) !== syntaxTree(update.state),
@@ -276,6 +283,8 @@ export function livePreview(): Extension {
         const build = buildPreview(
           update.view.state,
           update.view.visibleRanges,
+          revealSelection(update.view.state),
+          syntaxTree(update.view.state),
           update.view.state.selection.main,
         );
         this.decorations = build.decorations;
@@ -286,6 +295,7 @@ export function livePreview(): Extension {
     {
       provide: (self) => [
         typedLine,
+        revealHold,
         Prec.lowest(
           EditorView.decorations.of(
             (view) => view.plugin(self)?.decorations ?? Decoration.none,

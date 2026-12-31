@@ -903,8 +903,8 @@ await test('a cell is measured with the text and the marks that it draws', () =>
   const link = source.indexOf('d]');
   assert.equal(body(link)?.[1]?.text, '[d](https://e.example)');
   assert.deepEqual(
-    body(source.indexOf('a  '), link)?.map(({ text }) => text),
-    ['a  **b** `c`', '[d](https://e.example)'],
+    body(source.indexOf('a  '), link + 1)?.map(({ text }) => text),
+    ['a  b c', '[d](https://e.example)'],
   );
 });
 

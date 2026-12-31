@@ -60,7 +60,7 @@ class OrderedMarkerWidget extends WidgetType {
 
 /**
  * Blank source lines separate loose Markdown items. Keep them editable
- * while the selection is there and use the regular task gap in the preview.
+ * while the caret is there and use the regular task gap in the preview.
  */
 function compactTaskSeparator(
   draw: PreviewCanvas,
@@ -72,7 +72,7 @@ function compactTaskSeparator(
   if (before === 0 || before === lineNumber - 1) return;
   const firstBlank = draw.doc.line(before + 1).from;
   const lastBlank = draw.doc.line(lineNumber - 1).to;
-  if (draw.touches(firstBlank, lastBlank)) return;
+  if (draw.holdsCaret(firstBlank, lastBlank)) return;
   const previous = draw.doc.line(before);
   let previousItem: SyntaxNode | null = syntaxTree(draw.state).resolveInner(
     previous.from + previous.text.trimEnd().length,
@@ -105,6 +105,9 @@ function compactTaskSeparator(
  * item already holds its own indentation in the source, and a table row
  * inside an item keeps the leading cell that `tableLeadMark` gives it.
  *
+ * The indentation and the gap after the marker stay hidden while the marker
+ * shows its source, so neither the marker nor the text moves.
+ *
  * An item with no text has only the gap after its marker to make a body
  * from, because a mark may not be empty. Without a body the caret of the
  * item has no place but the lead, and the browser draws it on the edge of
@@ -121,15 +124,9 @@ function hangingIndent(
   const content = marker.contentFrom;
   draw.lineClass(line.from, line.from, 'cm-np-list-line');
   if (marker.task !== null) compactTaskSeparator(draw, item, line.number);
-  const showsSource =
-    selectionShowsMarker(marker, draw.selection) ||
-    (marker.task === null &&
-      marker.ordered &&
-      draw.touches(marker.markFrom, marker.markTo));
-  const useListIndent =
-    !showsSource &&
-    !(draw.selection.from < marker.markFrom && draw.selection.to > line.from) &&
-    /^[ \t]*$/.test(draw.doc.sliceString(line.from, marker.markFrom));
+  const useListIndent = /^[ \t]*$/.test(
+    draw.doc.sliceString(line.from, marker.markFrom),
+  );
   if (useListIndent) draw.hide(line.from, marker.markFrom);
   if (useListIndent && depth > 1)
     draw.add(
@@ -138,10 +135,9 @@ function hangingIndent(
         attributes: { style: `--cm-np-list-depth: ${String(depth - 1)}` },
       }).range(line.from),
     );
-  if (!showsSource) {
-    if (marker.task !== null) draw.hide(marker.markTo, marker.task.from);
-    draw.hide(marker.task?.to ?? marker.markTo, content);
-  }
+  if (marker.task !== null && !selectionShowsMarker(marker, draw.selection))
+    draw.hide(marker.markTo, marker.task.from);
+  draw.hide(marker.task?.to ?? marker.markTo, content);
   // Both cells are inclusive (`cellMark`): the drawn marker at the start
   // of the line stays in the lead, and a formula that opens the text or
   // the hidden marks of a bold word that ends it stay in the body.
@@ -216,11 +212,9 @@ function drawListMark(
   const item = node.node.parent;
   const marker = item === null ? null : listMarkerOf(draw.state, item);
   if (marker !== null && marker.task !== null) {
-    draw.marker(
-      node.from,
-      node.to,
-      selectionShowsMarker(marker, draw.selection),
-    );
+    const source = selectionShowsMarker(marker, draw.selection);
+    if (source) draw.hang(node.from, marker.task.to, 'cm-np-task-source');
+    draw.marker(node.from, node.to, source);
     return false;
   }
   if (/^\d+[.)]$/.test(text)) {
@@ -229,7 +223,7 @@ function drawListMark(
     // so it stays directly editable without making the hierarchy change
     // during ordinary typing. The stack holds the list of this item, so the
     // ordered lists around it are one fewer than the stack counts.
-    if (item === null || draw.touches(node.from, node.to)) {
+    if (item === null) {
       draw.mark(node.from, node.to, 'cm-np-list-number');
       return false;
     }
@@ -237,6 +231,15 @@ function drawListMark(
       valueOf(item),
       draw.depthOf('OrderedList') - 1,
     );
+    if (
+      draw.holdsCaret(node.from, node.to) ||
+      (marker !== null && selectionShowsMarker(marker, draw.selection))
+    ) {
+      draw.hang(node.from, node.to, 'cm-np-list-number', {
+        'data-label': label,
+      });
+      return false;
+    }
     draw.add(
       Decoration.replace({
         widget: new OrderedMarkerWidget(label),
@@ -249,6 +252,7 @@ function drawListMark(
   // arrives it is the `-` the person typed.
   if (marker === null || !drawnAtEveryCaret(marker)) return false;
   if (selectionShowsMarker(marker, draw.selection)) {
+    draw.hang(node.from, node.to, 'cm-np-bullet');
     draw.dim(node.from, node.to);
     return false;
   }
@@ -271,6 +275,14 @@ function drawTaskMarker(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
     draw.dim(node.from, node.to);
     return false;
   }
+  if (draw.selected.from <= node.from && draw.selected.to >= node.to)
+    draw.add(
+      // The mark holds the box only when it is inclusive (`cellMark`).
+      Decoration.mark({
+        class: 'cm-np-task-selected',
+        inclusive: true,
+      }).range(node.from, node.to),
+    );
   const text = contentText(
     draw.state,
     node.to,

@@ -43,14 +43,6 @@ export function codeBlockDrawn(
   return !(selection.from >= opener.from && selection.to <= opener.to);
 }
 
-/** Whether the selection touches a block, edges included. */
-export function codeSelected(
-  block: { readonly from: number; readonly to: number },
-  selection: SelectionRange,
-): boolean {
-  return selection.from <= block.to && selection.to >= block.from;
-}
-
 /** Whether the selection touches the line that holds `at`. */
 export function lineSelected(
   doc: Text,
