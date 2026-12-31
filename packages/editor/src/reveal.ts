@@ -182,6 +182,9 @@ function waits(state: EditorState): boolean {
  */
 const restMs = 250;
 
+/** The code of a key that goes to an input method. */
+const composingKey = 229;
+
 const releaseAtEnd = ViewPlugin.fromClass(
   class {
     private readonly view: EditorView;
@@ -230,6 +233,10 @@ const releaseAtEnd = ViewPlugin.fromClass(
     private readonly key = (event: KeyboardEvent): void => {
       if (event.shiftKey || event.ctrlKey || event.metaKey)
         this.setTouch(false);
+      // A key acts on what the person sees after the wait. Without this, a
+      // delete key beside a formula takes the drawn formula as one character.
+      const isModifier = /^(Shift|Control|Alt|Meta)$/.test(event.key);
+      if (!isModifier && event.keyCode !== composingKey) this.settleNow();
     };
 
     private readonly press = (): void => {
@@ -245,10 +252,13 @@ const releaseAtEnd = ViewPlugin.fromClass(
     private settle(delay: number): void {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => {
-        const { state } = this.view;
-        if (waits(state))
-          this.view.dispatch({ effects: releaseReveal.of(null) });
+        this.settleNow();
       }, delay);
+    }
+
+    private settleNow(): void {
+      if (waits(this.view.state))
+        this.view.dispatch({ effects: releaseReveal.of(null) });
     }
   },
 );

@@ -7,11 +7,8 @@ export const selectionFill =
 /** The class of an editor whose page has a gutter (`pageGutter`). */
 export const gutterClassName = 'cm-np-page-gutter';
 
-/** The gutter inside the scroller. */
-const gutterInside = (step: number) => ({
-  marginInline: `calc(var(--spacing) * ${String(-step)})`,
-  paddingInline: `calc(var(--spacing) * ${String(step)})`,
-});
+/** The gutter inside the scroller. A phone has a smaller one. */
+const gutter = 'var(--cm-np-gutter, calc(var(--spacing) * 6))';
 
 /**
  * The source of a marker, which hangs beside the text and never pushes it.
@@ -93,8 +90,12 @@ export const hangingSourceStyle = {
   },
   // The scroller clips what stands outside it, so it holds the page gutter. The
   // text keeps its place, because the margin takes back what the padding adds.
-  [`&.${gutterClassName} .cm-scroller`]: gutterInside(6),
+  [`&.${gutterClassName} .cm-scroller`]: {
+    marginInline: `calc(${gutter} * -1)`,
+    paddingInline: gutter,
+  },
+  // No `&` in here: CodeMirror would put the line of the query in its place.
   '@media (pointer: coarse) and (width < 48rem)': {
-    [`&.${gutterClassName} .cm-scroller`]: gutterInside(4),
+    '.cm-scroller': { '--cm-np-gutter': 'calc(var(--spacing) * 4)' },
   },
 };

@@ -10,6 +10,7 @@ import {
 import { EditorView, runScopeHandlers, type Command } from '@codemirror/view';
 import { Window } from 'happy-dom';
 import { createEditor } from '../create-editor.ts';
+import { deleteWithMarks } from '../hanging-source.ts';
 
 const page = new Window({ url: 'https://notes.test/' });
 Object.assign(globalThis, {
@@ -70,20 +71,23 @@ function textAfter(view: EditorView, command: Command): string {
   return text;
 }
 
-/** A page without layout has no rows, so each line is one row. */
-function withoutRows(view: EditorView): EditorView {
+/**
+ * A page without layout has no rows, so each line is one row. It starts at its
+ * text, after the `marks` that hang beside it.
+ */
+function withRows(view: EditorView, marks = 0): EditorView {
   return Object.assign(view, {
     moveToLineBoundary: ({ head }: SelectionRange, forward: boolean) => {
       const { from, to } = view.state.doc.lineAt(head);
-      return EditorSelection.cursor(forward ? to : from);
+      return EditorSelection.cursor(forward ? to : from + marks);
     },
   });
 }
 
 await test('each delete key changes the same Markdown as in a plain editor', () => {
   for (const doc of notes) {
-    const note = withoutRows(openNote(doc));
-    const plain = withoutRows(new EditorView({ doc, parent: parentBox() }));
+    const note = withRows(openNote(doc));
+    const plain = withRows(new EditorView({ doc, parent: parentBox() }));
     for (let anchor = 0; anchor <= doc.length; anchor += 1)
       for (const head of [anchor, anchor + 2, anchor + 7]) {
         if (head > doc.length) continue;
@@ -99,6 +103,51 @@ await test('each delete key changes the same Markdown as in a plain editor', () 
       }
     note.destroy();
     plain.destroy();
+  }
+});
+
+await test('a delete to the start of a row takes the marks that hang before it', () => {
+  for (const [doc, marks] of [
+    ['## Buy milk today', 3],
+    ['> quoted text', 2],
+    ['> > ## Both', 7],
+  ] as const) {
+    const note = withRows(openNote(doc), marks);
+    const plain = withRows(new EditorView({ doc, parent: parentBox() }));
+    for (let at = 0; at <= doc.length; at += 1) {
+      note.dispatch({ selection: { anchor: at } });
+      plain.dispatch({ selection: { anchor: at } });
+      const expected = textAfter(plain, commands.deleteLineBoundaryBackward);
+      const isDone = { value: false };
+      const text = textAfter(note, (view) => {
+        isDone.value = deleteWithMarks(view);
+        return isDone.value;
+      });
+      assert.equal(isDone.value, true);
+      assert.equal(text, expected, `${doc} at ${String(at)}`);
+    }
+    note.destroy();
+    plain.destroy();
+  }
+  const list = withRows(openNote('- # item'));
+  assert.equal(deleteWithMarks(list), false);
+  list.destroy();
+});
+
+await test('a key ends the wait after a click, so it meets the open source', () => {
+  const doc = 'The area is $a^2$ here';
+  const after = doc.indexOf('$ here') + 1;
+  for (const [key, keyCode, at, expected] of [
+    ['Backspace', 8, after, 'The area is $a^2 here'],
+    ['Delete', 46, after - 5, 'The area is a^2$ here'],
+  ] as const) {
+    const view = openNote(doc);
+    view.dispatch({ selection: { anchor: at }, userEvent: 'select.pointer' });
+    view.contentDOM.dispatchEvent(
+      new KeyboardEvent('keydown', { key, keyCode, bubbles: true }),
+    );
+    assert.equal(view.state.doc.toString(), expected);
+    view.destroy();
   }
 });
 

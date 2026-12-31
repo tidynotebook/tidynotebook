@@ -15,6 +15,8 @@ import {
   gripPointerQuery,
   noteSurfaceStyle,
 } from './editor-theme.ts';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { gutterClassName } from './hanging-source-theme.ts';
 import { layoutClasses } from './live-preview/cells.ts';
 
@@ -76,8 +78,26 @@ await test('the scroller scrolls the note at each width and holds the gutter', (
     ],
     'hidden',
   );
-  assert.equal(marginInline, 'calc(var(--spacing) * -6)');
-  assert.equal(paddingInline, 'calc(var(--spacing) * 6)');
+  const gutter = 'var(--cm-np-gutter, calc(var(--spacing) * 6))';
+  assert.equal(marginInline, `calc(${gutter} * -1)`);
+  assert.equal(paddingInline, gutter);
+});
+
+await test('the browser gets each rule of the theme with a valid selector', () => {
+  // The defect this covers: `&` inside a media query became the line of the
+  // query, so the browser dropped the smaller gutter of a phone.
+  const rules = EditorState.create({ extensions: editorTheme('light') })
+    .facet(EditorView.styleModule)
+    .flatMap((module) => module.getRules().split('\n'));
+  for (const text of rules)
+    assert.ok(text.lastIndexOf('@') <= 0, `an at-rule in a selector: ${text}`);
+  const phone = rules.find((text) =>
+    text.startsWith('@media (pointer: coarse) and (width < 48rem)'),
+  );
+  assert.match(
+    phone ?? '',
+    /\{\.\S+ \.cm-scroller \{--cm-np-gutter: calc\(var\(--spacing\) \* 4\);\}\}$/,
+  );
 });
 
 await test('the space above the first line scrolls with the text', () => {
