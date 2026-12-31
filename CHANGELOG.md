@@ -66,6 +66,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- Choose any colour for a workspace. **Edit workspace** has a colour area, a slider for the hue and a field for a hex value, in place of a row of fixed colours. **Automatic** goes back to the colour that the app chooses. The API accepts a colour as `#rrggbb`. See [Workspaces](docs/guide/workspaces.md). ([PR 1534](https://github.com/tidynotebook/tidynotebook/pull/1534))
 - An import has a limit of sends for each account, and the page says how long to wait. ([PR 1505](https://github.com/tidynotebook/tidynotebook/pull/1505))
 - **Fold this section**, **Fold all sections** and **Open all sections** are in the search only when they change something. ([PR 1449](https://github.com/tidynotebook/tidynotebook/pull/1449))
 - A published folder link follows its folder when you rename or move it. If all notes leave the folder and you put another note in it, the link closes and the app tells you. ([PR 1405](https://github.com/tidynotebook/tidynotebook/pull/1405))
@@ -109,6 +110,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- The edge of a dialog no longer cuts the focus ring of a field or a button. ([PR 1534](https://github.com/tidynotebook/tidynotebook/pull/1534))
 - When you leave a note page in Safari and come back, the words that you type next are saved again. Before, they could stay in the page only and be lost when the browser ended it. ([PR 1510](https://github.com/tidynotebook/tidynotebook/pull/1510))
 - A note that another device restored from Trash no longer stays in Trash on this device. A device that has such a note corrects it at the next start with a connection. ([PR 1512](https://github.com/tidynotebook/tidynotebook/pull/1512))
 - When you reload at the moment you save a task, the change is kept, or a message says that it was not saved. In Trash, an old message goes away when a later restore works. ([PR 1500](https://github.com/tidynotebook/tidynotebook/pull/1500))
