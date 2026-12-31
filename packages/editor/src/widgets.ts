@@ -50,7 +50,7 @@ import {
 } from './image-view.ts';
 import { linkTarget, targetText } from './link-target.ts';
 import { isVideo, videoCardElement, videoOpenClassName } from './video-card.ts';
-import { revealSelection, showsSource } from './reveal.ts';
+import { revealMoved, revealSelection, showsSource } from './reveal.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
   Prec,
@@ -1212,13 +1212,7 @@ export function richWidgets(resolvers: RichWidgetResolvers = {}): Extension {
     },
     update: (current, transaction) => {
       const index = nextRegionIndex(current.index, transaction);
-      if (
-        index === current.index &&
-        transaction.selection === undefined &&
-        revealSelection(transaction.startState) ===
-          revealSelection(transaction.state)
-      )
-        return current;
+      if (index === current.index && !revealMoved(transaction)) return current;
       return { ...decorate(index, transaction.state, resolvers), index };
     },
     provide: (self) => [

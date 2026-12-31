@@ -5,7 +5,12 @@ import {
   EditorState,
   type TransactionSpec,
 } from '@codemirror/state';
-import { revealHold, revealSelection, showsSource } from './reveal.ts';
+import {
+  revealHold,
+  revealSelection,
+  setTouchInput,
+  showsSource,
+} from './reveal.ts';
 
 await test('a caret in a construct or at its edge shows the source', () => {
   for (const at of [2, 4, 6])
@@ -53,4 +58,21 @@ await test('the drawing stands still during a drag', () => {
     after({ selection: EditorSelection.range(1, 6), userEvent: 'select' }),
     [1, 6],
   );
+});
+
+await test('the drawing stands still while a finger moves a handle', () => {
+  const touched = EditorState.create({
+    doc: 'one two',
+    selection: { anchor: 1 },
+    extensions: revealHold,
+  }).update({ effects: setTouchInput.of(true) }).state;
+  const handle = {
+    selection: { anchor: 1, head: 5 },
+    userEvent: 'select',
+  };
+  const held = revealSelection(touched.update(handle).state);
+  assert.deepEqual([held.from, held.to], [1, 1]);
+  const typed = touched.update({ effects: setTouchInput.of(false) }).state;
+  const shown = revealSelection(typed.update(handle).state);
+  assert.deepEqual([shown.from, shown.to], [1, 5]);
 });

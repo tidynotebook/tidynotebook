@@ -26,6 +26,7 @@
  * unit test asserts that the built stylesheet declares all of them, which is
  * how a variable that Tailwind never emits gets caught before a release.
  */
+import { hangingSourceStyle, selectionFill } from './hanging-source-theme.ts';
 import { completionRules } from './completion-theme.ts';
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -328,71 +329,7 @@ const steadyLineStyle = {
   // and made it taller. The text below then moved when the caret showed the
   // marks.
   '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
-};
-
-const selectionFill = 'color-mix(in srgb, var(--notes-focus) 22%, transparent)';
-
-/**
- * The source of a marker, which hangs beside the text and never pushes it.
- *
- * The outer mark is the box of the drawn marker: the label of a number, the
- * square of a task box, or no width at all for a marker that the drawn line
- * hides. The source stands in it with its end on the end of the box, so a wider
- * source grows into the margin.
- */
-const hangingSourceStyle = {
-  '.cm-np-hang': { position: 'relative' },
-  // The empty text gives the box the line that its source stands on.
-  '.cm-np-hang::before': { content: '"\\200b"', visibility: 'hidden' },
-  '.cm-np-hang[data-label]::before': { content: 'attr(data-label)' },
-  '.cm-np-hang-source': {
-    position: 'absolute',
-    insetInlineEnd: '0',
-    insetBlockStart: '0',
-    whiteSpace: 'pre',
-  },
-  '.cm-np-task-source': {
-    display: 'inline-block',
-    width: 'var(--spacing-note-list-marker)',
-  },
-  '.cm-np-task-source .cm-np-marker': { fontSize: 'var(--text-note-hanging)' },
-  // These boxes are plain text, whose height is the one of the font and not
-  // the one of the line.
-  '.cm-np-quote-mark .cm-np-hang-source, .cm-np-footnote-mark .cm-np-hang-source':
-    { lineHeight: 'normal' },
-  // The marks stand before the whole line and not only before the text, so they
-  // never cover the bar of a quote or the marker of an item.
-  '.cm-np-hang.cm-np-heading-mark': { position: 'static' },
-  '.cm-np-heading-mark .cm-np-hang-source': {
-    insetInlineEnd: '100%',
-    insetBlockStart: 'auto',
-    lineHeight: 'inherit',
-    wordSpacing: '-0.125em',
-  },
-  '.cm-np-heading-mark .cm-np-marker': {
-    fontSize: 'var(--text-note-hanging)',
-  },
-  // A narrow note has no room for more than three marks beside its text.
-  '@container (width < 46rem)': {
-    '.cm-np-heading-mark-long .cm-np-marker': {
-      display: 'inline-block',
-      width: '1.85em',
-      lineHeight: '1',
-      textAlign: 'end',
-      verticalAlign: 'middle',
-      whiteSpace: 'normal',
-      overflowWrap: 'anywhere',
-    },
-    '.cm-np-h4 .cm-np-heading-mark-long .cm-np-marker': { width: '1.25em' },
-  },
-  '.cm-np-quote-mark .cm-np-hang-source': {
-    insetInlineEnd: `calc(var(--spacing) * ${String(quoteBarStep)} * var(--cm-np-quote-after) + var(--spacing-note-list-indent) * var(--cm-np-quote-items))`,
-  },
-  '.cm-np-footnote-mark::before': {
-    fontSize: 'var(--text-note-reference)',
-    verticalAlign: 'super',
-  },
-  '.cm-np-footnote-mark .cm-np-footnote': { verticalAlign: 'baseline' },
+  ...hangingSourceStyle,
 };
 
 /** CodeMirror keeps mounted style modules for the life of the document. */
@@ -512,9 +449,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // from outside the palette, so the adapter has to turn it off by name.
     '.cm-activeLine': { backgroundColor: 'transparent' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection':
-      {
-        backgroundColor: selectionFill,
-      },
+      { backgroundColor: selectionFill },
 
     ...headingRules(),
     // A heading needs more space above than below, so it separates from the
@@ -590,7 +525,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingBlockStart: codeBarHeight,
     },
     ...steadyLineStyle,
-    ...hangingSourceStyle,
     // While the text has the focus and the selection is in a block, the edges
     // of the whole card take the component edge, which marks the place of the
     // caret. One edge goes round the card, never round one line of it, and it
@@ -721,15 +655,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // input can hold no child and a generated `::before` does not render on
     // an input in every browser. The mark appears through the sibling
     // selector below, so nothing has to write it a second time.
-    // The browser paints no selection on a control.
-    '.cm-np-task-selected .cm-np-task-box::after': {
-      content: '""',
-      gridArea: '1 / 1',
-      zIndex: '2',
-      pointerEvents: 'none',
-      borderRadius: 'var(--radius-sm)',
-      backgroundColor: selectionFill,
-    },
     '.cm-np-task-box': {
       position: 'relative',
       display: 'inline-grid',
@@ -996,11 +921,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       { visibility: 'visible' },
     '.cm-np-table-controls-shown .cm-np-table-drop.cm-np-table-control-off, .cm-np-table-controls-shown .cm-np-table-marked.cm-np-table-control-off':
       { visibility: 'hidden' },
-    // On a phone the page scrolls and not the note, so a source that hangs
-    // beside the text can use the margin of the page.
-    '@media (pointer: coarse) and (width < 64rem)': {
-      '.cm-scroller': { overflow: 'visible' },
-    },
     '@media (pointer: coarse)': {
       '.cm-np-task-hit': {
         insetBlock: 'calc((100% - var(--spacing-touch-target)) / 2) auto',

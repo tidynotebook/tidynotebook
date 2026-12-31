@@ -60,6 +60,7 @@ import { listNodes } from './live-preview/lists.ts';
 import { quoteNodes } from './live-preview/quotes.ts';
 import type { PreviewNode } from './live-preview/structure.ts';
 import { tableNodes } from './live-preview/tables.ts';
+import { hangingSourceClicks } from './hanging-source.ts';
 import { revealHold, revealSelection } from './reveal.ts';
 
 /** The result of one preview build. */
@@ -296,6 +297,7 @@ export function livePreview(): Extension {
       provide: (self) => [
         typedLine,
         revealHold,
+        hangingSourceClicks,
         Prec.lowest(
           EditorView.decorations.of(
             (view) => view.plugin(self)?.decorations ?? Decoration.none,

@@ -537,6 +537,22 @@ await test('a range that covers the note draws it as a range outside of it does'
   assert.deepEqual(drawn(0, doc.length), drawn(-1, -1));
 });
 
+await test('a copy of a drawn task takes its Markdown', () => {
+  const doc = '- [ ] text\n\nEnd\n';
+  const state = EditorState.create({
+    doc,
+    extensions: [noteMarkdown({ headless: true }), livePreview()],
+  }).update({
+    selection: { anchor: 0, head: 10 },
+  }).state;
+  const { from, to } = state.selection.main;
+  const copied = state
+    .facet(EditorView.clipboardOutputFilter)
+    .reduce((text, filter) => filter(text, state), state.sliceDoc(from, to));
+  assert.equal(copied, '- [ ] text');
+  assert.equal(visibleText(doc, { from, to }).slice(0, 4), 'text');
+});
+
 await test('the source of a block marker hangs beside the text', () => {
   for (const [doc, from, to, className] of [
     ['## One', 0, 3, 'cm-np-heading-mark'],
