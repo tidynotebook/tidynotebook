@@ -48,6 +48,7 @@ import {
   verificationRoute,
 } from './lib/account-routes.ts';
 import { portalRoute } from './lib/portal-route.ts';
+import { tasksStartRoute } from './features/tasks/tasks-start-route.tsx';
 import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-routes.ts';
 import { loadSignIn } from './sign-in-module.ts';
 const loadShell = () => import('./shell/shell.tsx');
@@ -281,6 +282,7 @@ const routes: RouteObject[] = [
                   element: deferred(<LegacyFolderRedirect />),
                   handle: page('notes'),
                 },
+                tasksStartRoute,
                 startsEarly(
                   {
                     path: 'tasks/:list/:taskId?',

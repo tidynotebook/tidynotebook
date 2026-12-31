@@ -140,5 +140,17 @@ await test('the reason that a reminder cannot be added comes into view', async (
     });
   await press('Add reminder');
   await press('At a time');
+  assert.deepEqual(seen, []);
+  const field = document.querySelector('input');
+  assert.ok(field);
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(field),
+      'value',
+    )?.set?.call(field, '20:00');
+    const typed = document.createEvent('Event');
+    typed.initEvent('input', true, false);
+    field.dispatchEvent(typed);
+  });
   assert.deepEqual(seen, ['The task has this reminder already.']);
 });

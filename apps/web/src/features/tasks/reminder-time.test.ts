@@ -10,6 +10,7 @@ import {
   absoluteReminderTime,
   clockTime,
   firstBefore,
+  firstMoment,
   remindersByTime,
   reminderProblem,
   timeBeforeDeadline,
@@ -197,5 +198,37 @@ await test('the reminders are in the order of their time', () => {
       0,
     ).map(({ id }) => id),
     ['a', 'b'],
+  );
+});
+
+await test('a new reminder at a time starts with a time that is not over', () => {
+  const zone = 'Asia/Kolkata';
+  const start = (
+    local: string,
+    due?: { date: string; time?: string },
+    reminders: readonly TaskReminder[] = [],
+  ) =>
+    Object.values(
+      firstMoment(
+        { due: due ?? null, reminders, repeat: null },
+        zone,
+        Date.parse(`${local}:00+05:30`),
+      ),
+    ).join(' ');
+  assert.equal(start('2026-12-30T07:15'), '2026-12-30 09:00');
+  assert.equal(start('2026-12-30T09:00'), '2026-12-30 10:00');
+  assert.equal(start('2026-12-30T21:50'), '2026-12-30 22:00');
+  assert.equal(start('2026-12-31T23:10'), '2027-01-01 09:00');
+  const due = { date: '2026-12-30', time: '18:30' };
+  assert.equal(start('2026-12-29T21:50', due), '2026-12-30 18:30');
+  assert.equal(start('2026-12-30T18:30', due), '2026-12-30 19:00');
+  assert.equal(start('2027-01-05T12:20', due), '2027-01-05 13:00');
+  assert.equal(
+    start('2026-12-29T21:50', { date: '2026-12-30' }),
+    '2026-12-30 09:00',
+  );
+  assert.equal(
+    start('2026-12-29T21:50', due, [at('2026-12-30', '18:30')]),
+    '2026-12-30 19:00',
   );
 });
