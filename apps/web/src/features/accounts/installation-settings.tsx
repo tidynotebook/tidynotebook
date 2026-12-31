@@ -571,6 +571,29 @@ function BlankFields({
   );
 }
 
+/** The editor before it has the document, or when it did not load. */
+function LegalDocumentState({
+  message,
+  onBack,
+}: {
+  readonly message: string;
+  readonly onBack: () => void;
+}): ReactNode {
+  return (
+    <DialogBody>
+      {message === '' ? (
+        <LoadingState shape="list" rows={3} label="Loading document" />
+      ) : (
+        <Notice tone="problem" message={message} actionsBelow>
+          <Button variant="secondary" onClick={onBack}>
+            Back
+          </Button>
+        </Notice>
+      )}
+    </DialogBody>
+  );
+}
+
 /** The editor of one legal document, in place of the list of the section. */
 function LegalDocumentEditor({
   name,
@@ -624,15 +647,7 @@ function LegalDocumentEditor({
   }, [name]);
 
   if (form === null)
-    return loadFailure === '' ? (
-      <LoadingState shape="list" rows={3} label="Loading document" />
-    ) : (
-      <Notice tone="problem" message={loadFailure}>
-        <Button variant="secondary" size="compact" onClick={onClose}>
-          Back
-        </Button>
-      </Notice>
-    );
+    return <LegalDocumentState message={loadFailure} onBack={onClose} />;
 
   const version = form.version.trim();
   const fields = blankFields(form.text);

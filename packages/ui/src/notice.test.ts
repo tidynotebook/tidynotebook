@@ -18,7 +18,9 @@ await test('a dismissible notice has a named button and calls its dismiss action
     markup,
     /<button[^>]*type="button"[^>]*><span>Dismiss<\/span><\/button>/,
   );
-  const notice = Notice(props);
+  const row = Notice(props);
+  assert.ok(isValidElement<{ children: unknown }>(row));
+  const notice = row.props.children;
   assert.ok(isValidElement<{ children: unknown[] }>(notice));
   const button = notice.props.children.at(-1);
   assert.ok(isValidElement<{ onClick: () => void }>(button));

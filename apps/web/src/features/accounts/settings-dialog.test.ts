@@ -24,8 +24,9 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 const { createRoot } = await import('react-dom/client');
-const { DialogBody } = await import('@tidynotebook/ui');
+const { Card, DialogBody, Notice } = await import('@tidynotebook/ui');
 const { SettingsDialog } = await import('./settings-dialog.tsx');
+const { SettingsActionContext } = await import('./settings-action-context.ts');
 
 await test('the description of a dialog keeps its height, and the form gives way', (t) => {
   const root = createRoot(document.createElement('div'));
@@ -48,4 +49,37 @@ await test('the description of a dialog keeps its height, and the form gives way
   assert.ok(!text.classList.contains('shrink-9999'));
   assert.equal(form?.textContent, 'The form');
   assert.ok(form.classList.contains('shrink-9999'));
+});
+
+await test('a message in a dialog that a card opens has no inset of a card row', async (t) => {
+  const target = document.createElement('div');
+  const root = createRoot(document.createElement('div'));
+  t.after(() => act(() => root.unmount()));
+  await act(async () => {
+    root.render(
+      createElement(
+        SettingsActionContext,
+        { value: { target, setActive: () => {} } },
+        createElement(Card, {
+          responsive: true,
+          children: createElement(SettingsDialog, {
+            open: true,
+            level: true,
+            onClose: () => {},
+            title: 'Choose template',
+            titleId: 'template',
+            children: createElement(DialogBody, {
+              children: createElement(Notice, {
+                tone: 'problem',
+                message: 'It did not load.',
+              }),
+            }),
+          }),
+        }),
+      ),
+    );
+    await import('./settings-action.tsx');
+  });
+  assert.match(target.textContent, /It did not load/);
+  assert.equal(target.querySelectorAll('.ui-settings-row').length, 0);
 });

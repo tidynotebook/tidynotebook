@@ -14,11 +14,11 @@ import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { removeMarkText } from '../../lib/read-only-folders.ts';
 import { useReadOnlyFolders } from '../folders/use-read-only-folders.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { LoadProblem } from './load-problem.tsx';
 import { useWaitsForLists } from './settings-lists-context.ts';
 import {
   SettingListLoading,
   SettingMessage,
-  SettingRetryRow,
   SettingsSection,
 } from './settings-section.tsx';
 
@@ -58,13 +58,18 @@ export function ReadOnlyFolderSettings(): ReactNode {
           Connected apps and API keys can read these folders of the open
           workspace. They cannot change, move or delete the notes in them.
         </SettingMessage>
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
+        {problem === '' || canReload ? null : (
+          <Notice tone="problem" message={problem} />
+        )}
+        <LoadProblem
+          message={canReload ? problem : ''}
+          waits={folders === null && problem === ''}
+          onRetry={reload}
+        />
         {folders === null ? (
           problem === '' ? (
             <SettingListLoading label="Loading read-only folders" />
-          ) : !canReload ? null : (
-            <SettingRetryRow onRetry={reload} />
-          )
+          ) : null
         ) : folders.length === 0 ? (
           <SettingMessage>
             No read-only folders. To add one, open the menu of a folder and

@@ -110,6 +110,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - The text of a note stays in place when you put the cursor in a list item, a task, a quote or a heading, or select it. A selected list keeps its numbers, bullets and check boxes, and a copy still takes the Markdown. ([PR 1535](https://github.com/tidynotebook/tidynotebook/pull/1535))
+- In **Settings**, each message, hint and loading state has the same space around it as the rows next to it. A list that did not load shows **Try again** in its message. On a phone, a long value no longer breaks the name of a limit, and the buttons of a message stay at the right when they need two lines. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533))
 - When you leave a note page in Safari and come back, the words that you type next are saved again. Before, they could stay in the page only and be lost when the browser ended it. ([PR 1510](https://github.com/tidynotebook/tidynotebook/pull/1510))
 - A note that another device restored from Trash no longer stays in Trash on this device. A device that has such a note corrects it at the next start with a connection. ([PR 1512](https://github.com/tidynotebook/tidynotebook/pull/1512))
 - When you reload at the moment you save a task, the change is kept, or a message says that it was not saved. In Trash, an old message goes away when a later restore works. ([PR 1500](https://github.com/tidynotebook/tidynotebook/pull/1500))

@@ -1,4 +1,5 @@
 import {
+  CardPart,
   Form,
   ListRow,
   Inset,
@@ -8,7 +9,6 @@ import {
   DialogBody,
   DialogFooter,
   MetaFacts,
-  Notice,
   FormProblem,
   PlusIcon,
   ReadOnlyField,
@@ -35,11 +35,11 @@ import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
+import { LoadProblem } from './load-problem.tsx';
 import { useWaitsForLists } from './settings-lists-context.ts';
 import {
   SettingListLoading,
   SettingMessage,
-  SettingRetryRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
@@ -166,35 +166,35 @@ export function ApiKeySettings(): ReactNode {
           }}
         />
       )}
-      {error === '' || waits ? null : <Notice tone="problem" message={error} />}
+      <LoadProblem
+        message={waits ? '' : error}
+        waits={keys === null && error === ''}
+        onRetry={() => setLoad((count) => count + 1)}
+      />
       {shown === null ? (
         error === '' || waits ? (
           <>
             <SettingListLoading label="Loading API keys" />
             {createRow}
           </>
-        ) : (
-          <SettingRetryRow onRetry={() => setLoad(load + 1)} />
-        )
+        ) : null
       ) : (
-        <>
+        <Stack gap={0} pad={0} as="ul">
           {shown.length === 0 ? (
-            <SettingMessage>No API keys yet.</SettingMessage>
+            <SettingMessage as="li">No API keys yet.</SettingMessage>
           ) : (
-            <Stack gap={0} pad={0} as="ul">
-              {shown.map((key) => (
-                <ApiKeyRow
-                  key={key.keyId}
-                  apiKey={key}
-                  buttonRef={key === shown[0] ? firstRevokeButton : undefined}
-                  onRevoke={() => setRevoking(key)}
-                />
-              ))}
-            </Stack>
+            shown.map((key) => (
+              <ApiKeyRow
+                key={key.keyId}
+                apiKey={key}
+                buttonRef={key === shown[0] ? firstRevokeButton : undefined}
+                onRevoke={() => setRevoking(key)}
+              />
+            ))
           )}
-          {isFull ? <SettingMessage>{fullText}</SettingMessage> : null}
-          {createRow}
-        </>
+          {isFull ? <SettingMessage as="li">{fullText}</SettingMessage> : null}
+          {createRow === null ? null : <li>{createRow}</li>}
+        </Stack>
       )}
       {creating ? (
         <CreateKeyDialog
@@ -351,40 +351,40 @@ function CreatedKey({
   }
 
   return (
-    <Stack
-      aria-label="Copy your API key"
-      pad={3}
-      gap={3}
-      as="section"
-      className="rounded-lg border border-edge-subtle"
-    >
-      <Inset as="h3" className="text-title-header text-strong">
-        Copy your API key
-      </Inset>
-      <Inset id="api-key-secret-help" as="p" className="text-body text-strong">
-        Copy this key now. You cannot read it again after you leave this
-        section. Store it in a safe place. Do not put it in a web address.
-      </Inset>
-      <ReadOnlyField
-        id="api-key-secret"
-        label="API key"
-        value={created.token}
-        describedBy="api-key-secret-help"
-      />
-      <Inline gap={2} justify="end" as="div">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            void copy();
-          }}
-          doneText={copied && 'Copied'}
+    <CardPart as="section" aria-label="Copy your API key">
+      <Stack gap={3}>
+        <Inset as="h3" className="text-title-header text-strong">
+          Copy your API key
+        </Inset>
+        <Inset
+          id="api-key-secret-help"
+          as="p"
+          className="text-body text-strong"
         >
-          Copy key
-        </Button>
-        <Button onClick={onClose}>Done</Button>
-      </Inline>
-      <FormProblem message={error} />
-    </Stack>
+          Copy this key now. You cannot read it again after you leave this
+          section. Store it in a safe place. Do not put it in a web address.
+        </Inset>
+        <ReadOnlyField
+          id="api-key-secret"
+          label="API key"
+          value={created.token}
+          describedBy="api-key-secret-help"
+        />
+        <Inline gap={2} justify="end" as="div">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void copy();
+            }}
+            doneText={copied && 'Copied'}
+          >
+            Copy key
+          </Button>
+          <Button onClick={onClose}>Done</Button>
+        </Inline>
+        <FormProblem message={error} />
+      </Stack>
+    </CardPart>
   );
 }
 

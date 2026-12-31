@@ -11,6 +11,7 @@ import {
 import {
   Button,
   Card,
+  CardPart,
   Inline,
   ListRow,
   LoadingState,
@@ -105,58 +106,53 @@ function CurrentPlan({
     <Stack as="section" gap={2} aria-label="Current plan">
       <SectionHeading label="Current plan" divider />
       <Card responsive>
-        <Inline
-          align="start"
-          justify="between"
-          wrap
-          gap={3}
-          padX={{ fine: 0, coarse: 4 }}
-          padY={{ fine: 1, coarse: 3 }}
-        >
-          <Stack gap={1} className="min-w-0 flex-1 basis-56">
-            <p className="text-title-page tracking-heading text-strong">
-              {planNames[plan.id]}
-            </p>
-            {price === '' ? null : (
-              <p className="text-body text-muted">{price}</p>
-            )}
-            {plan.id === 'pro_seat' ? (
-              <p className="text-secondary text-muted">
-                A workspace owner covers your Pro seat. You can edit with others
-                in the workspace that covers it.
+        <CardPart>
+          <Inline align="start" justify="between" wrap gap={3}>
+            <Stack gap={1} className="min-w-0 flex-1 basis-56">
+              <p className="text-title-page tracking-heading text-strong">
+                {planNames[plan.id]}
               </p>
-            ) : null}
-            {status === '' ? null : (
-              <p
-                className={`text-secondary ${plan.state === 'payment_due' ? 'text-danger' : 'text-muted'}`}
-              >
-                {status}
-              </p>
-            )}
-            {full && plan.state === 'ended' ? (
-              <p className="text-secondary text-muted">
-                Free up storage to save more.
-              </p>
-            ) : null}
-          </Stack>
-          {action === null && pro === null ? null : (
-            <Inline wrap gap={2}>
-              {action === null ? null : (
-                <HostedPlanActionButton
-                  action={action.action}
-                  label={action.label}
-                />
+              {price === '' ? null : (
+                <p className="text-body text-muted">{price}</p>
               )}
-              {pro === null ? null : (
-                <HostedPlanActionButton
-                  action={pro}
-                  label="See Pro plan"
-                  variant="ghost"
-                />
+              {plan.id === 'pro_seat' ? (
+                <p className="text-secondary text-muted">
+                  A workspace owner covers your Pro seat. You can edit with
+                  others in the workspace that covers it.
+                </p>
+              ) : null}
+              {status === '' ? null : (
+                <p
+                  className={`text-secondary ${plan.state === 'payment_due' ? 'text-danger' : 'text-muted'}`}
+                >
+                  {status}
+                </p>
               )}
-            </Inline>
-          )}
-        </Inline>
+              {full && plan.state === 'ended' ? (
+                <p className="text-secondary text-muted">
+                  Free up storage to save more.
+                </p>
+              ) : null}
+            </Stack>
+            {action === null && pro === null ? null : (
+              <Inline wrap gap={2}>
+                {action === null ? null : (
+                  <HostedPlanActionButton
+                    action={action.action}
+                    label={action.label}
+                  />
+                )}
+                {pro === null ? null : (
+                  <HostedPlanActionButton
+                    action={pro}
+                    label="See Pro plan"
+                    variant="ghost"
+                  />
+                )}
+              </Inline>
+            )}
+          </Inline>
+        </CardPart>
       </Card>
     </Stack>
   );

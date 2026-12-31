@@ -175,6 +175,7 @@ export function ParkedSaveRow({
             action="upgrade"
             label="Upgrade"
             variant="secondary"
+            align="start"
           />
         ) : null}
         {save.noteIsGone ? null : (

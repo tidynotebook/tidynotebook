@@ -1,5 +1,6 @@
 /** Settings components opt into one density and spacing contract. */
 import { type ReactNode } from 'react';
+import { CardRowsContext } from './card-rows-context.ts';
 import { Surface, Row } from './settings-surface.ts';
 export function SettingsSurface({
   children,
@@ -13,5 +14,9 @@ export function SettingsRowActions({
 }: {
   readonly children: ReactNode;
 }): ReactNode {
-  return <Row.Provider value>{children}</Row.Provider>;
+  return (
+    <Row.Provider value>
+      <CardRowsContext value={false}>{children}</CardRowsContext>
+    </Row.Provider>
+  );
 }
