@@ -9,6 +9,7 @@ const window = new Window();
 Object.assign(globalThis, {
   window,
   document: window.document,
+  DOMRect: window.DOMRect,
   Event: window.Event,
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
@@ -129,6 +130,22 @@ await test('a drag changes the colour, also from outside the area', async (t) =>
   assert.equal(picker.field.value, '#804040');
   await picker.drag(picker.shade, [200, 150], [0, 900]);
   assert.equal(picker.colour(), '#000000');
+});
+
+await test('the bar takes a press past each end of the hue', async (t) => {
+  const picker = await open(t, '#00ff00');
+  const bar = picker.slider('Hue').parentElement;
+  const track = bar?.querySelector<HTMLElement>(':scope > div');
+  assert.ok(bar && track);
+  assert.ok(bar.matches('[data-own-drag]'));
+  track.getBoundingClientRect = () => new DOMRect(108, 100, 184, 20);
+  await picker.drag(bar, [102, 110]);
+  assert.equal(picker.colour(), '#ff0000');
+  assert.equal(picker.slider('Hue').value, '0');
+  await picker.drag(bar, [298, 110]);
+  assert.equal(picker.slider('Hue').value, '360');
+  await picker.drag(bar, [200, 110]);
+  assert.equal(picker.slider('Hue').value, '180');
 });
 
 await test('the hue survives a drag through white, grey and black', async (t) => {

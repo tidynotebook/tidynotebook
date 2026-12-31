@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react';
+import type { PointerEvent, RefObject } from 'react';
 
 const share = (from: number, size: number): number =>
   size === 0 ? 0 : Math.min(1, Math.max(0, from / size));
@@ -8,13 +8,15 @@ const share = (from: number, size: number): number =>
  *
  * The area takes the pointer, so a drag goes on outside of it. `data-own-drag`
  * tells a phone sheet to stay in its place, and `touch-none` stops the scroll.
+ * `track` is the part that the value covers, when the area is larger than it.
  */
 export function colourDrag(
   onMove: (x: number, y: number) => void,
   onStart: () => void,
+  track?: RefObject<HTMLElement | null>,
 ) {
   const move = (event: PointerEvent<HTMLElement>): void => {
-    const box = event.currentTarget.getBoundingClientRect();
+    const box = (track?.current ?? event.currentTarget).getBoundingClientRect();
     onMove(
       share(event.clientX - box.left, box.width),
       share(event.clientY - box.top, box.height),

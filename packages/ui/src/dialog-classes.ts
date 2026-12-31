@@ -67,9 +67,10 @@ export const dialogPanelSpacing = 'gap-dialog-gap px-6 py-dialog-edge';
  *
  * The body scrolls, so it clips what a control draws around itself. It reaches
  * into the inset of the panel by this much, and the same padding keeps the
- * content in its place.
+ * content in its place. `[data-ring-room]` in `theme.css` stops each box around
+ * it from a clip of its own.
  */
-export const dialogRingRoom = '-mx-3 -my-1 px-3 py-1';
+export const dialogRingRoom = '-mx-3 -my-1 scroll-py-1 px-3 py-1';
 
 /** The panel of a dialog, as classes. */
 export function dialogPanelClassName(

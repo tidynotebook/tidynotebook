@@ -812,6 +812,16 @@
 }
 
 /*
+ * The body of a dialog scrolls, and it reaches into the inset of the panel. A
+ * form or a stack around it still shrinks with the panel, but a clip there
+ * would cut the scroll bar and the focus rings.
+ */
+[data-dialog-inset] :has([data-ring-room]):not(.ui-scroll-region) {
+  min-height: 0;
+  overflow: visible;
+}
+
+/*
  * The one focus ring of the product. One and a half pixels of the focus
  * colour, which `theme.test.ts` holds to the 3 to 1 non-text minimum on every
  * surface, one pixel outside the control so it never covers the label. The

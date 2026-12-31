@@ -219,6 +219,7 @@ export {
 export { commandLayoutClasses } from './command-layout-classes.ts';
 export { useCommandSheet } from './use-command-sheet.ts';
 export type { DialogWidth } from './dialog.tsx';
+export { DialogBodyHead } from './dialog-body-head.tsx';
 export {
   dialogFooterClassName,
   dialogPanelClassName,

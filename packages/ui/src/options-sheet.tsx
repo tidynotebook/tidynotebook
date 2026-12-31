@@ -50,13 +50,12 @@ export function openOptionsSheet(
           {options.map((option) => (
             // The row of a switch, as `Switch` draws it, with its own side
             // inset at a fine pointer. A Settings row reaches its fill past
-            // the content into the padding of its region, and this dialog,
-            // whose panel owns the inset, clips that fill at the row.
+            // the content. This one ends its fill at the content.
             <ListRow
               key={option.label}
               as="button"
               density="setting"
-              className="fine:px-2"
+              className="fine:px-2 fine:before:inset-x-0!"
               label={option.label}
               trailing={{ kind: 'switch', checked: option.read() }}
               role="switch"

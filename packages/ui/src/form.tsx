@@ -37,16 +37,13 @@ export function Form({
   const focusInvalid = useValidationFocus();
   const dialogInset = useContext(DialogInsetContext);
   const settings = useSettingsSurface();
-  // The body of the dialog scrolls and clips. A clip here would cut the focus
-  // rings that the body has room for.
-  const openEdge = regions && dialogInset && fill === undefined;
   const bounded = column ?? (settings || dialogInset);
   return (
     <SectionFormContext.Provider value={section}>
       <FormSubmittedContext.Provider value={submitted}>
         <Stack
           {...props}
-          className={`${openEdge ? 'min-h-0 flex-1' : ''} ${bounded && !section ? 'w-full fine:max-w-lg fine:self-start' : ''} ${section && fill !== true ? 'fine:flex-none' : ''} ${className}`}
+          className={`${bounded && !section ? 'w-full fine:max-w-lg fine:self-start' : ''} ${section && fill !== true ? 'fine:flex-none' : ''} ${className}`}
           as="form"
           noValidate
           onReset={(event) => {
@@ -66,7 +63,7 @@ export function Form({
             if (regions && event.defaultPrevented) focusInvalid(form);
           }}
           gap={regions && dialogInset ? 'edge' : gap}
-          fill={fill ?? (regions && !openEdge)}
+          fill={fill ?? regions}
         >
           {children}
         </Stack>

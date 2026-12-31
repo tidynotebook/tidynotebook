@@ -199,6 +199,9 @@ type EditSession = {
   readonly stored: { readonly name: string; readonly icon?: WorkspaceIcon };
 };
 
+/** Why the mark was not saved: its letters, or the save itself. */
+type MarkError = { readonly letters?: string; readonly form?: string };
+
 /**
  * Renames the open workspace and sets its mark.
  *
@@ -240,7 +243,7 @@ export function EditWorkspaceDialog({
     workspace.icon?.color ?? null,
   );
   const [error, setError] = useState<string | null>(null);
-  const [lettersError, setLettersError] = useState<string | null>(null);
+  const [markError, setMarkError] = useState<MarkError>({});
   const [saving, setSaving] = useState(false);
   const activeSession = useRef(session);
   useEffect(() => {
@@ -253,7 +256,7 @@ export function EditWorkspaceDialog({
     setLetters(workspace.icon?.text ?? '');
     setColor(workspace.icon?.color ?? null);
     setError(null);
-    setLettersError(null);
+    setMarkError({});
     setSaving(false);
   }
 
@@ -282,7 +285,7 @@ export function EditWorkspaceDialog({
               .map((one) => one.name),
           );
     setError(problem);
-    setLettersError(null);
+    setMarkError({});
     if (problem !== null) return;
     const renames = wanted !== current.stored.name;
     const draft = workspaceIconDraft(current.stored.icon, letters, color);
@@ -320,10 +323,10 @@ export function EditWorkspaceDialog({
       setSaving(false);
       if (marked?.error !== undefined) {
         if (renames) onSaved();
-        setLettersError(
+        setMarkError(
           problemStatus(marked.error) === 400
-            ? 'Use one or two letters or digits, or one emoji.'
-            : formFailure(marked.error),
+            ? { letters: 'Use one or two letters or digits, or one emoji.' }
+            : { form: formFailure(marked.error) },
         );
         return;
       }
@@ -367,11 +370,11 @@ export function EditWorkspaceDialog({
               hint={`One or two letters or digits, or one emoji. Leave it empty to use ${monogram}.`}
               placeholder={monogram}
               value={letters}
-              error={lettersError ?? ''}
+              error={markError.letters ?? ''}
               autoComplete="off"
               onChange={(value) => {
                 setLetters(value);
-                setLettersError(null);
+                setMarkError({});
               }}
             />
             <IconColour
@@ -382,7 +385,7 @@ export function EditWorkspaceDialog({
             />
           </Stack>
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={markError.form ?? ''} />}>
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>

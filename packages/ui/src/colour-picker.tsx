@@ -53,7 +53,7 @@ function Thumb({
     <span
       ref={paint}
       aria-hidden="true"
-      className="pointer-events-none absolute size-5 -translate-1/2 rounded-full border-2 border-picker-light bg-picker-own ring-1 ring-picker-dark/40 forced-colors:forced-color-adjust-none coarse:size-6"
+      className="absolute size-5 -translate-1/2 rounded-full border-2 border-picker-light bg-picker-own ring-1 ring-picker-dark/40 forced-colors:forced-color-adjust-none coarse:size-6"
     />
   );
 }
@@ -200,6 +200,7 @@ function HueSlider({
   readonly onChange: (next: Hsv) => void;
 }): ReactNode {
   const input = useRef<HTMLInputElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const press = (event: KeyboardEvent): void => {
     const step =
       stepOf(event, 'ArrowLeft', 'ArrowRight') ??
@@ -215,7 +216,14 @@ function HueSlider({
     onChange({ ...hsv, hue: within(Math.round(hsv.hue) + by, 360) });
   };
   return (
-    <div className="relative flex h-5 touch-none items-center rounded-full has-focus-visible:focus-outline coarse:h-touch-target">
+    <div
+      className="relative flex h-5 cursor-pointer touch-none items-center rounded-full has-focus-visible:focus-outline coarse:h-touch-target"
+      {...colourDrag(
+        (x) => onChange({ ...hsv, hue: x * 360 }),
+        () => input.current?.focus({ preventScroll: true }),
+        track,
+      )}
+    >
       <span
         aria-hidden="true"
         className="h-3 w-full rounded-full bg-hue-spectrum forced-colors:forced-color-adjust-none"
@@ -230,11 +238,8 @@ function HueSlider({
         onKeyDown={press}
       />
       <div
-        className="absolute inset-x-2 inset-y-0 cursor-pointer touch-none coarse:inset-x-3"
-        {...colourDrag(
-          (x) => onChange({ ...hsv, hue: x * 360 }),
-          () => input.current?.focus({ preventScroll: true }),
-        )}
+        ref={track}
+        className="absolute inset-x-2 inset-y-0 coarse:inset-x-3"
       >
         <Thumb
           colour={hsvToColour({ ...hsv, saturation: 100, brightness: 100 })}

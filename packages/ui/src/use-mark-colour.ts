@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 import { hsvToColour, readColour } from './colour-value.ts';
 import type { MarkTone } from './identity-classes.ts';
 import { markToneVariable } from './mark-tone-variable.ts';
@@ -26,17 +26,21 @@ export function useMarkColour(
   tone: MarkTone | `#${string}`,
   place: RefObject<HTMLElement | null>,
 ): string {
-  const read = useCallback((): string => {
-    const own = readColour(tone);
-    if (own !== null) return own;
-    const named = Object.entries(markToneVariable).find(
+  const own = readColour(tone);
+  const [themed, setThemed] = useState(middleGrey);
+  // Before the first paint, so no other colour shows for a moment.
+  useLayoutEffect(() => {
+    const variable = Object.entries(markToneVariable).find(
       ([name]) => name === tone,
-    );
-    const value =
-      place.current === null || named === undefined
-        ? ''
-        : getComputedStyle(place.current).getPropertyValue(named[1]);
-    return readColour(value) ?? middleGrey;
+    )?.[1];
+    if (variable === undefined) return;
+    const read = (): void => {
+      if (place.current === null) return;
+      const value = getComputedStyle(place.current).getPropertyValue(variable);
+      setThemed(readColour(value) ?? middleGrey);
+    };
+    read();
+    return followTheme(read);
   }, [tone, place]);
-  return useSyncExternalStore(followTheme, read);
+  return own ?? themed;
 }

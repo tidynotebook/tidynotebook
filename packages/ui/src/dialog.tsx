@@ -496,13 +496,15 @@ export function DialogBody({
   const sectionForm = useContext(SectionFormContext);
   const compact = phone && !settings && !sectionForm && !ownsInset;
   const inSection = sectionForm || (settings && !ownsInset);
+  const ringRoom = ownsInset && !inSection;
   return (
     <Region
+      data-ring-room={ringRoom ? '' : undefined}
       pad={inSection || compact ? undefined : phone && !ownsInset ? 4 : 0}
       padX={inSection ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
       padY={inSection ? { fine: 'edge', coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={`${ownsInset && !inSection ? dialogRingRoom : ''} ${steady ? 'shrink-0' : `${fixed || phone ? 'flex-1' : ''} shrink-9999`} ${className ?? ''}`}
+      className={`${ringRoom ? dialogRingRoom : ''} ${steady ? 'shrink-0' : `${fixed || phone ? 'flex-1' : ''} shrink-9999`} ${className ?? ''}`}
     >
       <div
         data-form-column=""
