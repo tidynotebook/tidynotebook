@@ -353,7 +353,7 @@ function AccountsPage({
       className={page === 'mail' ? 'overflow-hidden' : undefined}
     >
       <ListResult
-        messages={[result.notice, result.pageFailure]}
+        {...result.page}
         isCovered={dialog.kind !== 'none'}
         onDismiss={result.clear}
       />

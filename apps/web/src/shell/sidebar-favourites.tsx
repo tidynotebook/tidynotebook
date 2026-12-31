@@ -75,9 +75,7 @@ export function SidebarFavourites({
         list.dropFromTree();
       }}
     >
-      <div>
-        <SectionHeading id={headingId} label="Favourites" />
-      </div>
+      <SectionHeading id={headingId} label="Favourites" />
       <Stack as="ul" gap={0.5} pad={0} className={treeListClassName}>
         {list.rows.map((row, at) => (
           <FavouriteItem

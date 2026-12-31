@@ -40,7 +40,7 @@ await test('a failure of the page waits until an unrelated dialog closes', async
   assert.equal(read().dialogFailure, '');
   await act(async () => read().leaveDialog());
   await show(none);
-  assert.equal(read().pageFailure, 'Not saved.');
+  assert.equal(read().page.failure, 'Not saved.');
 });
 
 await test('a failure shows in the dialog that asked, while it is open', async () => {
@@ -49,7 +49,7 @@ await test('a failure shows in the dialog that asked, while it is open', async (
   await show(role);
   await act(async () => read().fail('Not changed.', role));
   assert.equal(read().dialogFailure, 'Not changed.');
-  assert.equal(read().pageFailure, '');
+  assert.equal(read().page.failure, '');
 });
 
 await test('a late failure of a closed dialog shows on the page', async () => {
@@ -60,5 +60,5 @@ await test('a late failure of a closed dialog shows on the page', async () => {
   assert.equal(read().isOpen(role), false);
   await act(async () => read().fail('Not changed.', role));
   assert.equal(read().dialogFailure, '');
-  assert.equal(read().pageFailure, 'Not changed.');
+  assert.equal(read().page.failure, 'Not changed.');
 });

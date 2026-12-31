@@ -306,12 +306,16 @@ function TrashList({
   const leaveRow = useRowFocus(items.length + deletedTasks.length);
   const unsent = useUnsentText(store, accountId, workspaceId, items);
 
+  const clearResult = (): void => {
+    setActionFailure('');
+    setOutcome(null);
+  };
+
   /** Restore one note and report the result. */
   const restore = (item: TrashItem): void => {
     if (busy) return;
     setBusy(true);
-    setActionFailure('');
-    setOutcome(null);
+    clearResult();
     void (async (): Promise<void> => {
       const done = await restoreNote(
         { store, accountId, workspaceId },
@@ -332,8 +336,7 @@ function TrashList({
     if (busy) return;
     setConfirming(null);
     setBusy(true);
-    setActionFailure('');
-    setOutcome(null);
+    clearResult();
     const targetIds = targets.map((item) => item.fileId);
     setRemovedFileIds((current) => new Set([...current, ...targetIds]));
     void (async (): Promise<void> => {
@@ -416,10 +419,6 @@ function TrashList({
             />
           )
         }
-      />
-      <ListResult
-        messages={[actionFailure]}
-        onDismiss={() => setActionFailure('')}
       />
       <Dialog
         open={confirming !== null}
@@ -586,6 +585,7 @@ function TrashList({
           }}
           onDelete={(task) => setConfirming({ kind: 'task', task })}
         />
+        <ListResult failure={actionFailure} endsList onDismiss={clearResult} />
       </Stack>
     </Page>
   );

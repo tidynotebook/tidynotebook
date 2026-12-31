@@ -94,7 +94,7 @@ import {
   idleAttachmentPreview,
   type AttachmentPreview,
 } from './attachment-preview.ts';
-import { ListResult } from '../accounts/result-notice.tsx';
+import { ListResult, type ListOutcome } from '../accounts/result-notice.tsx';
 import { useOnline } from '../editor/use-online.ts';
 import { useNow } from '../../shell/now.ts';
 
@@ -240,7 +240,8 @@ function HistoryDetail({
   const [counts, setCounts] = useState<ReadonlyMap<string, LineChangeCount>>(
     new Map(),
   );
-  const [actionMessage, setActionMessage] = useState('');
+  const [outcome, setOutcome] = useState<ListOutcome>({});
+  const openedRow = useRef<HTMLButtonElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<AttachmentPreview>(
     idleAttachmentPreview,
@@ -404,7 +405,7 @@ function HistoryDetail({
     setSelectedId(item.revisionId);
     setDetail({ status: 'loading' });
     setDiff({ status: 'loading' });
-    setActionMessage('');
+    setOutcome({});
     releasePreview();
     setPreview(
       head.status === 'ready' && head.kind === 'attachment'
@@ -479,7 +480,7 @@ function HistoryDetail({
   ): Promise<void> {
     if (head.status !== 'ready' || head.headRevisionId === null || busy) return;
     setBusy(true);
-    setActionMessage('');
+    setOutcome({});
     const result = await restoreRevision({
       path: { workspaceId, fileId },
       body: {
@@ -497,7 +498,7 @@ function HistoryDetail({
     });
     if (result.error !== undefined || result.data === undefined) {
       setBusy(false);
-      setActionMessage(problemMessage(result.error));
+      setOutcome({ failure: problemMessage(result.error) });
       return;
     }
     // The restore made the head that the next restore builds on. The screen
@@ -513,14 +514,16 @@ function HistoryDetail({
     const reread = await readHead();
     if (reread.status === 'ready') setHead(reread);
     setBusy(false);
+    // On a phone the button is in the panel that closes now.
+    if (phone) openedRow.current?.focus({ preventScroll: true });
     setSelectedId(null);
     // The restore is a version of the server, so it reaches this device
     // through the ordered feed. The pass is asked for here, because without it
     // the note keeps the replaced text until the safety interval comes round.
     requestSync();
-    setActionMessage(
-      `Restored “${displayNoteName(head.path)}” to the version ${savedAt}. The previous version stays in history.`,
-    );
+    setOutcome({
+      notice: `Restored “${displayNoteName(head.path)}” to the version ${savedAt}. The previous version stays in history.`,
+    });
     await reloadHistory();
   }
 
@@ -592,10 +595,6 @@ function HistoryDetail({
               : `${name}. Restore makes a version the newest. Nothing is lost.`
         }
       />
-      <ListResult
-        messages={[actionMessage]}
-        onDismiss={() => setActionMessage('')}
-      />
       <Stack
         gap={4}
         as="div"
@@ -664,7 +663,8 @@ function HistoryDetail({
                             })}
                             aria-expanded={selected}
                             aria-controls={controlsWhenShown(panelId, selected)}
-                            onClick={() => {
+                            onClick={(event) => {
+                              openedRow.current = event.currentTarget;
                               if (selected) {
                                 setSelectedId(null);
                                 return;
@@ -755,6 +755,7 @@ function HistoryDetail({
             )}
           </Stack>
         )}
+        <ListResult {...outcome} endsList onDismiss={() => setOutcome({})} />
       </Stack>
     </Page>
   );

@@ -186,9 +186,7 @@ function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
             onNavigate={sidebar.closeDrawer}
           />
           {!files.shown ? (
-            <div>
-              <LoadingState shape="list" rows={4} label="Loading notes" />
-            </div>
+            <LoadingState shape="list" rows={4} label="Loading notes" />
           ) : nodes.length === 0 ? (
             <SidebarMessage>
               {files.listUnavailable

@@ -31,6 +31,20 @@ export function firstDialogFocus<
   return targets.find((target) => target.matches(fieldSelector)) ?? targets[0];
 }
 
+const wordFieldSelector =
+  'input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"]):not([readonly], [disabled]), textarea:not([readonly], [disabled])';
+// A shown password has the type of a text, but the device leaves it alone.
+const passwordSelector = '[type="password"], [autocapitalize="none"]';
+
+/**
+ * The field that gets the words that a person typed while the dialog loaded.
+ * There is none if a password comes first: those words are not a password.
+ */
+export function heldWordsField(dialog: ParentNode): HTMLElement | null {
+  const first = dialog.querySelector<HTMLElement>(wordFieldSelector);
+  return first?.matches(passwordSelector) ? null : first;
+}
+
 /** Gives the focus back after a dialog closes. */
 export function giveFocusBack(
   opener: { focus(): void } | null,

@@ -68,7 +68,7 @@ function NoteGroupList({
             <Inline
               as="span"
               gap={2}
-              className="min-w-0 flex-1 max-compact:flex-col max-compact:items-stretch"
+              className="min-w-0 flex-1 max-stacked:flex-col max-stacked:items-stretch"
             >
               <NoteRowName name={meta.name} folder={meta.folder} />
               <span className="shrink-0 text-secondary text-muted">

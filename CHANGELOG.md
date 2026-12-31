@@ -110,9 +110,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- A message in the sidebar, such as **No notes yet.**, has the same space at its sides as the rows. When you restore a note or a version, or revoke a published link, the result shows at the bottom of the page and no row moves. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
+- A message in the sidebar, such as **No notes yet.**, has the same space at its sides as the rows. In **Published links** and **Version history**, the result of **Revoke** and **Restore** shows at the bottom of the page and no row moves. In **Trash**, a failed action shows there too. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
 - **Published links** reads the list again when the connection returns. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
-- On a tablet or a phone with a keyboard, the words that you type while a dialog opens go into its first field. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
+- On a tablet or a phone with a keyboard, the words that you type while a dialog opens go into its first text field, but never into a password. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
 - With large text on a phone, the name of a note has the full line, the pages of **Settings** and the email address of a member show all of their text, and the icon of a search field does not cover its text. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
 - On a phone, the buttons of a message with two or more lines of buttons stay at the right, in the full app. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533), [PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
 - The edge of a dialog no longer cuts the focus ring of a field or a button. ([PR 1534](https://github.com/tidynotebook/tidynotebook/pull/1534))

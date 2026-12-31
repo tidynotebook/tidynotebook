@@ -110,7 +110,9 @@ function EnvironmentMail(): ReactNode {
   return (
     <>
       <ListResult
-        messages={[outcome.message]}
+        {...(outcome.tone === 'problem'
+          ? { failure: outcome.message }
+          : { notice: outcome.message })}
         onDismiss={() => setOutcome(noOutcome)}
       />
       <SettingActionRow

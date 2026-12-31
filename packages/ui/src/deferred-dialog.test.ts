@@ -19,6 +19,7 @@ for (const [name, value] of Object.entries({
 const { createRoot } = await import('react-dom/client');
 const { deferredDialog } = await import('./deferred-dialog.tsx');
 const { Dialog } = await import('./dialog.tsx');
+const { inputSettings } = await import('./input-focus.ts');
 
 type Props = { readonly open: boolean; readonly onClose: () => void };
 const close = (): void => {};
@@ -142,4 +143,57 @@ for (const typed of ['Garden', ''])
     const field = panel()?.querySelector('input');
     assert.equal(field?.value, typed);
     assert.equal(document.activeElement === field, typed !== '');
+  });
+
+const input = (type?: string) =>
+  createElement('input', { key: type ?? 'words', type });
+const list = createElement(
+  'select',
+  { key: 'list' },
+  createElement('option', null, 'never'),
+  createElement('option', null, 'day'),
+);
+const shownPassword = createElement('input', {
+  key: 'shown',
+  ...inputSettings('exact'),
+});
+for (const [name, fields, gets] of [
+  ['a list', [list, input()], true],
+  ['a checkbox', [input('checkbox'), input()], true],
+  ['a date', [input('date'), input()], true],
+  ['a password', [input('password'), input()], false],
+  ['a shown password', [list, shownPassword, input()], false],
+] as const)
+  await test(`on a touch screen ${name} before a text field never gets the held words`, async (t) => {
+    Object.defineProperty(navigator, 'maxTouchPoints', {
+      value: 5,
+      configurable: true,
+    });
+    t.after(() => Reflect.deleteProperty(navigator, 'maxTouchPoints'));
+    const { show, load } = lateDialog(t, fields);
+    show(true);
+    const held = document.activeElement;
+    assert.ok(held instanceof HTMLInputElement);
+    held.value = 'day';
+    await load();
+    const all = [
+      ...(panel()?.querySelectorAll<HTMLInputElement>('input, select') ?? []),
+    ];
+    assert.deepEqual(
+      all.slice(0, -1).map(({ value }) => value),
+      fields
+        .slice(0, -1)
+        .map((field) =>
+          field === list
+            ? 'never'
+            : field.props.type === 'checkbox'
+              ? 'on'
+              : '',
+        ),
+    );
+    assert.equal(all.at(-1)?.value, gets ? 'day' : '');
+    assert.equal(
+      document.activeElement,
+      gets ? all.at(-1) : panel()?.querySelector('button'),
+    );
   });
