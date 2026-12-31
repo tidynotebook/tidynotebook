@@ -343,7 +343,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 235
+      "size": 233
     },
     {
       "rule": "complexity",
@@ -384,7 +384,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `MailSettingsForm`",
-      "size": 226
+      "size": 225
     },
     {
       "rule": "max-lines-per-function",
@@ -548,13 +548,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 871
+      "size": 863
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 510
+      "size": 501
     },
     {
       "rule": "max-lines-per-function",
@@ -625,7 +625,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 401
+      "size": 382
     },
     {
       "rule": "complexity",

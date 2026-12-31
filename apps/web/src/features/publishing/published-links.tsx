@@ -11,7 +11,6 @@ import {
   ListRow,
   MetaFacts,
   LoadingState,
-  Notice,
   Page,
   pageGroupLabelClassName,
   PageHeader,
@@ -60,6 +59,8 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { useMayPublish } from '../../app/workspace.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { LoadProblem } from '../accounts/load-problem.tsx';
+import { ListResult } from '../accounts/result-notice.tsx';
 import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import {
@@ -351,29 +352,28 @@ function PublishedLinksList({
       }
     >
       <LinksHeader links={rows} />
+      <ListResult
+        messages={[failure, notice]}
+        onDismiss={() => {
+          setFailure('');
+          setNotice('');
+        }}
+      />
       <Stack
         ref={content}
         tabIndex={-1}
         className={focusOutline}
         gap={4}
         as="div"
-        hidden={
-          state.kind === 'ready' &&
-          rows.length === 0 &&
-          notice === '' &&
-          failure === ''
-        }
+        hidden={state.kind === 'ready' && rows.length === 0}
       >
-        {notice === '' ? null : <Notice tone="success" message={notice} />}
-        {failure === '' ? null : <Notice tone="problem" message={failure} />}
+        <LoadProblem
+          message={state.kind === 'failed' ? state.message : ''}
+          waits={state.kind === 'loading'}
+          onRetry={reload}
+        />
         {state.kind === 'loading' ? (
           <LoadingState shape="list" rows={3} label="Loading published links" />
-        ) : state.kind === 'failed' ? (
-          <Notice tone="problem" message={state.message}>
-            <Button variant="secondary" size="compact" onClick={reload}>
-              Try again
-            </Button>
-          </Notice>
         ) : rows.length === 0 ? null : (
           <section aria-labelledby="published-links-heading">
             <h2

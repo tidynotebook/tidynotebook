@@ -73,7 +73,9 @@ import {
   type TrashItem,
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
+import { ListResult } from '../accounts/result-notice.tsx';
 import { useDeleteNotice } from './delete-notice-context.ts';
+import { DeletedTasks } from './deleted-tasks.tsx';
 import { restoreNote } from './restore-note.ts';
 import { TrashRowText } from './trash-row-text.tsx';
 import { useRowFocus } from './use-row-focus.ts';
@@ -212,6 +214,7 @@ function TrashList({
   );
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<string | null>(null);
+  const [actionFailure, setActionFailure] = useState('');
   const [outcome, setOutcome] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<TrashConfirmation>(null);
   const [busy, setBusy] = useState(false);
@@ -307,7 +310,7 @@ function TrashList({
   const restore = (item: TrashItem): void => {
     if (busy) return;
     setBusy(true);
-    setFailure(null);
+    setActionFailure('');
     setOutcome(null);
     void (async (): Promise<void> => {
       const done = await restoreNote(
@@ -315,7 +318,7 @@ function TrashList({
         item.fileId,
       );
       setBusy(false);
-      if (!done.ok) return setFailure(done.message);
+      if (!done.ok) return setActionFailure(done.message);
       restored(item.fileId);
       requestSync();
       void navigate(`/w/${workspaceId}/notes/${item.fileId}`, {
@@ -329,7 +332,7 @@ function TrashList({
     if (busy) return;
     setConfirming(null);
     setBusy(true);
-    setFailure(null);
+    setActionFailure('');
     setOutcome(null);
     const targetIds = targets.map((item) => item.fileId);
     setRemovedFileIds((current) => new Set([...current, ...targetIds]));
@@ -355,10 +358,10 @@ function TrashList({
           if (!purgedSet.has(fileId)) next.delete(fileId);
         return next;
       });
-      if (localFailure !== null) setFailure(localFailure);
-      else if (purgeFailure !== null) setFailure(purgeFailure);
+      if (localFailure !== null) setActionFailure(localFailure);
+      else if (purgeFailure !== null) setActionFailure(purgeFailure);
       else if (purgedSet.size !== targetIds.length)
-        setFailure(
+        setActionFailure(
           'Some notes are not ready to delete. Wait for sync and try again.',
         );
       else
@@ -413,6 +416,10 @@ function TrashList({
             />
           )
         }
+      />
+      <ListResult
+        messages={[actionFailure]}
+        onDismiss={() => setActionFailure('')}
       />
       <Dialog
         open={confirming !== null}
@@ -470,7 +477,7 @@ function TrashList({
                 if (target.kind === 'all' && items.length) deleteForever(items);
               };
               leaveRow(rowOf(target, items, deletedTasks), submit).catch(() =>
-                setFailure('Trash could not be emptied. Try again.'),
+                setActionFailure('Trash could not be emptied. Try again.'),
               );
             }}
           >
@@ -565,44 +572,20 @@ function TrashList({
             </ul>
           </section>
         )}
-        {deletedTasks.length > 0 && (
-          <section aria-label="Deleted tasks">
-            <h2 className={pageGroupLabelClassName()}>Deleted tasks</h2>
-            <ul className={trashListClassName}>
-              {deletedTasks.map((task, at) => (
-                <ListRow contentEdge key={task.id}>
-                  <span className="min-w-0 flex-1 truncate">{task.title}</span>
-                  {canRestore && (
-                    <Button
-                      variant="ghost"
-                      size="compact"
-                      onClick={() => {
-                        if (!store) return;
-                        setFailure(null);
-                        const write = () => restoreTask(store, accountId, task);
-                        leaveRow(items.length + at, write, 0).catch(() =>
-                          setFailure('The task could not be restored.'),
-                        );
-                      }}
-                    >
-                      Restore
-                    </Button>
-                  )}
-                  {canPurge && (
-                    <Button
-                      variant="ghost"
-                      tone="danger"
-                      size="compact"
-                      onClick={() => setConfirming({ kind: 'task', task })}
-                    >
-                      {deleteTrashLabel}
-                    </Button>
-                  )}
-                </ListRow>
-              ))}
-            </ul>
-          </section>
-        )}
+        <DeletedTasks
+          tasks={deletedTasks}
+          canRestore={canRestore}
+          canPurge={canPurge}
+          onRestore={(task, at) => {
+            if (!store) return;
+            setActionFailure('');
+            const write = () => restoreTask(store, accountId, task);
+            leaveRow(items.length + at, write, 0).catch(() =>
+              setActionFailure('The task could not be restored.'),
+            );
+          }}
+          onDelete={(task) => setConfirming({ kind: 'task', task })}
+        />
       </Stack>
     </Page>
   );

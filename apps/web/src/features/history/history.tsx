@@ -94,6 +94,7 @@ import {
   idleAttachmentPreview,
   type AttachmentPreview,
 } from './attachment-preview.ts';
+import { ListResult } from '../accounts/result-notice.tsx';
 import { useOnline } from '../editor/use-online.ts';
 import { useNow } from '../../shell/now.ts';
 
@@ -240,7 +241,6 @@ function HistoryDetail({
     new Map(),
   );
   const [actionMessage, setActionMessage] = useState('');
-  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<AttachmentPreview>(
     idleAttachmentPreview,
@@ -404,7 +404,7 @@ function HistoryDetail({
     setSelectedId(item.revisionId);
     setDetail({ status: 'loading' });
     setDiff({ status: 'loading' });
-    setActionError(null);
+    setActionMessage('');
     releasePreview();
     setPreview(
       head.status === 'ready' && head.kind === 'attachment'
@@ -479,7 +479,6 @@ function HistoryDetail({
   ): Promise<void> {
     if (head.status !== 'ready' || head.headRevisionId === null || busy) return;
     setBusy(true);
-    setActionError(null);
     setActionMessage('');
     const result = await restoreRevision({
       path: { workspaceId, fileId },
@@ -498,7 +497,7 @@ function HistoryDetail({
     });
     if (result.error !== undefined || result.data === undefined) {
       setBusy(false);
-      setActionError(problemMessage(result.error));
+      setActionMessage(problemMessage(result.error));
       return;
     }
     // The restore made the head that the next restore builds on. The screen
@@ -593,22 +592,15 @@ function HistoryDetail({
               : `${name}. Restore makes a version the newest. Nothing is lost.`
         }
       />
+      <ListResult
+        messages={[actionMessage]}
+        onDismiss={() => setActionMessage('')}
+      />
       <Stack
         gap={4}
         as="div"
-        hidden={
-          items.length === 0 &&
-          historyError === null &&
-          actionError === null &&
-          actionMessage === ''
-        }
+        hidden={items.length === 0 && historyError === null}
       >
-        {actionMessage === '' ? null : (
-          <Notice tone="success" message={actionMessage} />
-        )}
-        {actionError === null ? null : (
-          <Notice tone="problem" message={actionError} />
-        )}
         {online || !restorable || items.length < 2 ? null : (
           <Notice tone="info" message="Connect to restore a version." />
         )}
