@@ -25,6 +25,8 @@ type Drag = {
 
 const everyText = { childList: true, characterData: true, subtree: true };
 const fields = 'input,textarea,select,[contenteditable="true"]';
+/** A field, or a control with a drag of its own, such as the colour picker. */
+const ownTouch = `${fields},[data-own-drag]`;
 
 function typesIn(panel: HTMLElement): boolean {
   const active = document.activeElement;
@@ -192,7 +194,7 @@ export function followPhoneSheetDrag(
     const header = touch.grips(event.target);
     if (
       !header &&
-      (focused() || !touch.atTop() || event.target.closest(fields))
+      (focused() || !touch.atTop() || event.target.closest(ownTouch))
     )
       return;
     drag = {

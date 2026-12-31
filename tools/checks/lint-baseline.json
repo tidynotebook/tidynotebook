@@ -685,7 +685,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/workspace-dialogs.tsx",
       "match": "function `EditWorkspaceDialog`",
-      "size": 202
+      "size": 176
     },
     {
       "rule": "max-lines-per-function",
@@ -727,7 +727,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 813
+      "size": 812
     },
     {
       "rule": "complexity",

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { IconFrame } from './icons.tsx';
 import {
   type MarkTone,
-  markToneClassName,
+  markClassName,
   presenceAvatarShape,
 } from './identity-classes.ts';
 
@@ -12,6 +12,12 @@ const markSizeClassName = {
   brand: 'size-7 rounded-md',
 } as const;
 
+function paint(property: '--mark-colour' | '--presence-color', colour = '') {
+  return (node: HTMLSpanElement | null): void => {
+    node?.style.setProperty(property, colour);
+  };
+}
+
 export function IdentityMark({
   children,
   size = 'workspace',
@@ -19,12 +25,14 @@ export function IdentityMark({
 }: {
   readonly children: ReactNode;
   readonly size?: keyof typeof markSizeClassName;
-  readonly tone?: MarkTone;
+  /** A tone of the theme, or a free colour as `#rrggbb`. */
+  readonly tone?: MarkTone | `#${string}`;
 }): ReactNode {
   return (
     <span
+      ref={paint('--mark-colour', tone)}
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap ${markToneClassName[tone]} ${markSizeClassName[size]}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap ${markClassName(tone)} ${markSizeClassName[size]}`}
     >
       {children}
     </span>
@@ -46,12 +54,6 @@ export function TileSelectedBadge({
   );
 }
 
-function paintPresence(color?: string) {
-  return (node: HTMLSpanElement | null): void => {
-    node?.style.setProperty('--presence-color', color ?? '');
-  };
-}
-
 export function PresenceDots({
   colors,
 }: {
@@ -62,7 +64,7 @@ export function PresenceDots({
       {colors.map((color, index) => (
         <span
           key={index}
-          ref={paintPresence(color)}
+          ref={paint('--presence-color', color)}
           className="size-2 rounded-full bg-live-extra ring-1 ring-surface"
         />
       ))}
@@ -94,7 +96,7 @@ export function PresenceAvatar({
     <span
       aria-hidden="true"
       data-presence-slot={pending ? undefined : slot}
-      ref={pending ? undefined : paintPresence(color)}
+      ref={pending ? undefined : paint('--presence-color', color)}
       className={`${presenceAvatarShape} relative inline-flex ${ring ? 'size-6' : compact ? 'size-4' : 'size-5'} ${pending ? 'bg-surface text-muted' : calm ? 'bg-live-extra/30 text-live-tint-ink' : 'bg-live-extra text-live-ink'} ${ring ? `border border-overlay ring-1 ${idle ? 'ring-live-extra/60' : 'ring-live-extra'}` : ''}`}
     >
       {pending ? (

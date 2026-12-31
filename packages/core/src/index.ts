@@ -378,10 +378,9 @@ export {
 } from './workspaces/service.ts';
 export {
   customIconPart,
-  defaultWorkspaceIconColor,
   isWorkspaceIconColor,
   normalizeWorkspaceIconText,
-  workspaceIconColors,
+  readWorkspaceIconColor,
   workspaceIconTextMaximumLength,
   workspaceMark,
   workspaceMonogram,
