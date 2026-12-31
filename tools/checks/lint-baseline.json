@@ -325,13 +325,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1042
+      "size": 1038
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 716
+      "size": 712
     },
     {
       "rule": "complexity",
@@ -497,7 +497,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 458
+      "size": 454
     },
     {
       "rule": "exhaustive-deps",
@@ -548,13 +548,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 861
+      "size": 858
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 498
+      "size": 489
     },
     {
       "rule": "max-lines-per-function",
@@ -625,7 +625,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 381
+      "size": 380
     },
     {
       "rule": "complexity",
@@ -685,7 +685,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/workspace-dialogs.tsx",
       "match": "function `EditWorkspaceDialog`",
-      "size": 176
+      "size": 171
     },
     {
       "rule": "max-lines-per-function",

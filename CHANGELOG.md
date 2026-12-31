@@ -110,6 +110,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A new reminder at a fixed time starts with the next time that is not over. Before, the form could open with an error. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
+- The times in **Version history** and on a published page have 24 hours, as in the details of a task. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
+- When a note got a newer version at the same time, **Version history** reads the list again and says that you must select **Restore** again. Before, it said that the device tries again, but it did not. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
+- The address `/tasks` opens **Today**. Before, it showed **Page not found**. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
+- **Trash** has **Try again** when the list does not load, and a folder that did not lose its read-only mark no longer moves the list in **Settings**. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
+- On the pages for a missing or deleted note, the buttons are on the line of the title. On a phone, they start where the title starts. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
+- In **Edit workspace**, the message of a failed save goes away when you change the colour. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
+- The clear button of a search field has the colour of the app. A link in a page footer, such as **Source code**, stays on one line. ([PR NUM](https://github.com/tidynotebook/tidynotebook/pull/NUM))
 - A message in the sidebar, such as **No notes yet.**, has the same space at its sides as the rows. In **Published links** and **Version history**, the result of **Revoke** and **Restore** shows at the bottom of the page and no row moves. In **Trash**, a failed action shows there too. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
 - **Published links** reads the list again when the connection returns. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
 - On a tablet or a phone with a keyboard, the words that you type while a dialog opens go into its first text field, but never into a password. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
