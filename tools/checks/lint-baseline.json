@@ -548,13 +548,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 863
+      "size": 861
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 501
+      "size": 498
     },
     {
       "rule": "max-lines-per-function",

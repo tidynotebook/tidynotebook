@@ -113,7 +113,7 @@ export function PublishedLinksView(): ReactNode {
       </Page>
     );
 
-  return <PublishedLinksList workspaceId={workspaceId} />;
+  return <PublishedLinksList key={workspaceId} workspaceId={workspaceId} />;
 }
 
 /** The question before a link stops. */

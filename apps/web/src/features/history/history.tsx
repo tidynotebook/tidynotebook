@@ -88,6 +88,7 @@ import { headAfterChangeset } from '../../lib/history-head.ts';
 import { historyDays, savedAtLabel } from '../../lib/history-times.ts';
 import { InlineDiff } from './inline-diff.tsx';
 import { RevisionWriters } from './revision-writers.tsx';
+import { useFocusAfterRestore } from './use-focus-after-restore.ts';
 import {
   attachmentPreviewFailedMessage,
   attachmentPreviewView,
@@ -241,7 +242,7 @@ function HistoryDetail({
     new Map(),
   );
   const [outcome, setOutcome] = useState<ListOutcome>({});
-  const openedRow = useRef<HTMLButtonElement | null>(null);
+  const { openedRow, keepFocus } = useFocusAfterRestore(items);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<AttachmentPreview>(
     idleAttachmentPreview,
@@ -514,8 +515,7 @@ function HistoryDetail({
     const reread = await readHead();
     if (reread.status === 'ready') setHead(reread);
     setBusy(false);
-    // On a phone the button is in the panel that closes now.
-    if (phone) openedRow.current?.focus({ preventScroll: true });
+    keepFocus(phone);
     setSelectedId(null);
     // The restore is a version of the server, so it reaches this device
     // through the ordered feed. The pass is asked for here, because without it
@@ -665,11 +665,8 @@ function HistoryDetail({
                             aria-controls={controlsWhenShown(panelId, selected)}
                             onClick={(event) => {
                               openedRow.current = event.currentTarget;
-                              if (selected) {
-                                setSelectedId(null);
-                                return;
-                              }
-                              void openRevision(item);
+                              if (selected) setSelectedId(null);
+                              else void openRevision(item);
                             }}
                           >
                             <span
