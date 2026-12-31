@@ -67,7 +67,6 @@ export function Meter({
         id={id}
         // A long value takes a second line before it breaks a word of the label.
         className="grid-cols-list-row-value!"
-        aria-label={label}
         label={<span className="wrap-break-word">{label}</span>}
         value={<span className={classes.settingsValue}>{words}</span>}
         details={track}

@@ -433,25 +433,41 @@ export function Dialog({
             <DialogClose onClose={onClose} />
           </div>
         )}
-        <PhoneSheetContext.Provider value={sheet && width !== 'settings'}>
+        <DialogContent phone={sheet && width !== 'settings'}>
           <DialogInsetContext value={ownsInset}>
             <DialogFrameContext value={null}>
               <SectionFormContext value={false}>
-                <CardRowsContext value={false}>
-                  <DialogHeaderActionsContext value={headerTarget}>
-                    {children}
-                  </DialogHeaderActionsContext>
-                </CardRowsContext>
+                <DialogHeaderActionsContext value={headerTarget}>
+                  {children}
+                </DialogHeaderActionsContext>
               </SectionFormContext>
             </DialogFrameContext>
           </DialogInsetContext>
-        </PhoneSheetContext.Provider>
+        </DialogContent>
       </div>
     </div>
   );
   return width === 'settings' || width === 'screen'
     ? rendered
     : createPortal(rendered, document.body);
+}
+
+/**
+ * The content of a dialog and of a view that takes its place. A portal keeps
+ * the context of the card that opened it, and the content is not in that card.
+ */
+function DialogContent({
+  phone,
+  children,
+}: {
+  readonly phone: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <CardRowsContext value={false}>
+      <PhoneSheetContext value={phone}>{children}</PhoneSheetContext>
+    </CardRowsContext>
+  );
 }
 
 export function DialogHeaderAction({
@@ -473,9 +489,7 @@ export function FixedDialogLayout({
 }): ReactNode {
   return (
     <FixedDialogContext.Provider value>
-      <PhoneSheetContext.Provider value={phone}>
-        {children}
-      </PhoneSheetContext.Provider>
+      <DialogContent phone={phone}>{children}</DialogContent>
     </FixedDialogContext.Provider>
   );
 }

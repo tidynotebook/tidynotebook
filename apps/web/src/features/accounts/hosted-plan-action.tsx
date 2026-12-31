@@ -20,14 +20,17 @@ export function HostedPlanActionButton({
   action,
   label,
   variant = 'primary',
+  align = 'end',
 }: {
   readonly action: HostedPlanAction;
   readonly label: string;
   readonly variant?: 'primary' | 'secondary' | 'ghost';
+  /** The side on which the button stays when an error appears below it. */
+  readonly align?: 'start' | 'end';
 }): ReactNode {
   const portal = useOpenPortal();
   return (
-    <Stack gap={2} align="start" className="min-w-0 fine:items-end">
+    <Stack gap={2} align={align} className="min-w-0 narrow-coarse:items-start">
       <Button
         variant={variant}
         icon={<ExternalLinkIcon />}

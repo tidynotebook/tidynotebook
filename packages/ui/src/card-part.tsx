@@ -13,7 +13,7 @@ export function CardPart({
 }): ReactNode {
   return (
     <CardRowsContext value={false}>
-      <Inset {...props} padX={{ fine: 0, coarse: 4 }} padY={3}>
+      <Inset {...props} padY={3} className="coarse:px-4">
         {children}
       </Inset>
     </CardRowsContext>
