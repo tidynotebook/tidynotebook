@@ -25,12 +25,19 @@ export function HostedPlanActionButton({
   readonly action: HostedPlanAction;
   readonly label: string;
   readonly variant?: 'primary' | 'secondary' | 'ghost';
-  /** The side on which the button stays when an error appears below it. */
-  readonly align?: 'start' | 'end';
+  /**
+   * The side on which the button stays when an error appears below it. In a
+   * card, the button goes below the text on a phone, to the start.
+   */
+  readonly align?: 'start' | 'end' | 'card';
 }): ReactNode {
   const portal = useOpenPortal();
   return (
-    <Stack gap={2} align={align} className="min-w-0 narrow-coarse:items-start">
+    <Stack
+      gap={2}
+      align={align === 'start' ? 'start' : 'end'}
+      className={`min-w-0 ${align === 'card' ? 'narrow-coarse:items-start' : ''}`}
+    >
       <Button
         variant={variant}
         icon={<ExternalLinkIcon />}
@@ -109,7 +116,11 @@ export function CollaborationPlanPrompt(): ReactNode {
               )}
             </Stack>
             {action === null ? null : (
-              <HostedPlanActionButton action={action} label="See Pro plan" />
+              <HostedPlanActionButton
+                action={action}
+                label="See Pro plan"
+                align="card"
+              />
             )}
           </Inline>
         </CardPart>
