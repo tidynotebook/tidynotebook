@@ -77,7 +77,9 @@ Search and links work in one workspace. You cannot move a note to a different
 workspace.
 
 To change the name, the letters or the colour of a workspace, select its name,
-then **Edit workspace**.
+then **Edit workspace**. For the colour, drag in the colour area and on the
+slider below it, or paste a hex value. Select **Automatic** to let the app choose
+the colour again.
 
 ## Delete a workspace
 

@@ -407,7 +407,7 @@ export const workspaces = pgTable(
     personal: boolean('personal').notNull().default(false),
     /** Custom letters of the workspace mark. Null shows the monogram of the name. */
     iconText: text('icon_text'),
-    /** Colour of the workspace mark. Null shows the colour that the ID gives. */
+    /** A named colour or `#rrggbb`. Null shows the colour that the ID gives. */
     iconColor: text('icon_color'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -422,7 +422,7 @@ export const workspaces = pgTable(
     ),
     check(
       'workspaces_icon_color_check',
-      sql`${table.iconColor} IS NULL OR ${table.iconColor} IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')`,
+      sql`${table.iconColor} IS NULL OR ${table.iconColor} IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo') OR ${table.iconColor} ~ '^#[0-9a-f]{6}$'`,
     ),
   ],
 );
