@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { markToneVariable } from '../../packages/ui/src/use-mark-colour.ts';
+import { markToneVariable } from '../../packages/ui/src/mark-tone-variable.ts';
 
 const css = readFileSync(
   new URL('../../packages/ui/src/theme.css', import.meta.url),

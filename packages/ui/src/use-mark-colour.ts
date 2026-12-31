@@ -1,17 +1,7 @@
 import { useCallback, useSyncExternalStore, type RefObject } from 'react';
 import { hsvToColour, readColour } from './colour-value.ts';
 import type { MarkTone } from './identity-classes.ts';
-
-/** The theme variable behind the fill of each tone. */
-export const markToneVariable: Readonly<Record<MarkTone, string>> = {
-  neutral: '--notes-surface-active',
-  violet: '--color-live-0',
-  blue: '--color-live-1',
-  amber: '--color-live-2',
-  rose: '--color-live-3',
-  green: '--color-live-4',
-  indigo: '--color-live-5',
-};
+import { markToneVariable } from './mark-tone-variable.ts';
 
 /** Before the mark is on the page, no theme gives its colour. */
 const middleGrey = hsvToColour({ hue: 0, saturation: 0, brightness: 50 });
