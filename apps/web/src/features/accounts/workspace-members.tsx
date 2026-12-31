@@ -603,7 +603,7 @@ function MemberEmail({
 }): ReactNode {
   return (
     <span
-      className="block truncate"
+      className="block truncate max-compact:whitespace-normal max-compact:wrap-anywhere"
       data-member-email=""
       data-tooltip={own ? address + ' (you)' : address}
     >

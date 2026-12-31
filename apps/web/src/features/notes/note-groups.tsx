@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   FileTextIcon,
+  Inline,
   SectionHeading,
   Stack,
   rowClassName,
@@ -64,10 +65,16 @@ function NoteGroupList({
             >
               <FileTextIcon />
             </span>
-            <NoteRowName name={meta.name} folder={meta.folder} />
-            <span className="shrink-0 text-secondary text-muted">
-              {meta.when}
-            </span>
+            <Inline
+              as="span"
+              gap={2}
+              className="min-w-0 flex-1 max-compact:flex-col max-compact:items-stretch"
+            >
+              <NoteRowName name={meta.name} folder={meta.folder} />
+              <span className="shrink-0 text-secondary text-muted">
+                {meta.when}
+              </span>
+            </Inline>
           </Link>
         );
       }}

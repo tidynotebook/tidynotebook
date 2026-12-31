@@ -335,6 +335,8 @@
   );
   --spacing-icon-inline: var(--text-group--line-height);
   --spacing-icon-property: calc(var(--spacing-icon-inline) - var(--spacing));
+  /* The room for the icon of a search field, which grows with the text. */
+  --spacing-search-room: calc(4 * var(--spacing) + 1rem);
   --spacing-select-edge: calc(var(--spacing-icon-inline) + 5 * var(--spacing));
   --spacing-icon-row-action: var(--spacing-icon-inline);
   --spacing-icon-toolbar: var(--spacing-icon-inline);
