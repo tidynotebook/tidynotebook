@@ -157,12 +157,12 @@ const shownPassword = createElement('input', {
   key: 'shown',
   ...inputSettings('exact'),
 });
-for (const [name, fields, gets] of [
-  ['a list', [list, input()], true],
-  ['a checkbox', [input('checkbox'), input()], true],
-  ['a date', [input('date'), input()], true],
-  ['a password', [input('password'), input()], false],
-  ['a shown password', [list, shownPassword, input()], false],
+for (const [name, fields, values] of [
+  ['a list', [list, input()], ['never', 'day']],
+  ['a checkbox', [input('checkbox'), input()], ['on', 'day']],
+  ['a date', [input('date'), input()], ['', 'day']],
+  ['a password', [input('password'), input()], ['', '']],
+  ['a shown password', [list, shownPassword, input()], ['never', '', '']],
 ] as const)
   await test(`on a touch screen ${name} before a text field never gets the held words`, async (t) => {
     Object.defineProperty(navigator, 'maxTouchPoints', {
@@ -180,20 +180,11 @@ for (const [name, fields, gets] of [
       ...(panel()?.querySelectorAll<HTMLInputElement>('input, select') ?? []),
     ];
     assert.deepEqual(
-      all.slice(0, -1).map(({ value }) => value),
-      fields
-        .slice(0, -1)
-        .map((field) =>
-          field === list
-            ? 'never'
-            : field.props.type === 'checkbox'
-              ? 'on'
-              : '',
-        ),
+      all.map(({ value }) => value),
+      values,
     );
-    assert.equal(all.at(-1)?.value, gets ? 'day' : '');
     assert.equal(
       document.activeElement,
-      gets ? all.at(-1) : panel()?.querySelector('button'),
+      values.at(-1) === 'day' ? all.at(-1) : panel()?.querySelector('button'),
     );
   });
