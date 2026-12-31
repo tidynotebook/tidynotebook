@@ -23,18 +23,16 @@ const { Dialog } = await import('./dialog.tsx');
 type Props = { readonly open: boolean; readonly onClose: () => void };
 const close = (): void => {};
 
-function Form({ open, onClose }: Props): ReactNode {
-  return createElement(Dialog, {
-    open,
-    onClose,
-    title: 'New folder',
-    titleId: 'form',
-    children: 'Form',
-  });
-}
-
 /** A dialog whose code comes when the test says. */
-function lateDialog(t: TestContext) {
+function lateDialog(t: TestContext, children: ReactNode = 'Form') {
+  const Form = ({ open, onClose }: Props): ReactNode =>
+    createElement(Dialog, {
+      open,
+      onClose,
+      title: 'New folder',
+      titleId: 'form',
+      children,
+    });
   const code = Promise.withResolvers<{ default: ComponentType<Props> }>();
   const Late = deferredDialog(() => code.promise, 'New folder');
   const place = document.createElement('div');
@@ -127,3 +125,21 @@ await test('a loading state does not take the focus from the content of its dial
   await load();
   assert.ok(panel()?.contains(document.activeElement));
 });
+
+for (const typed of ['Garden', ''])
+  await test(`on a touch screen the dialog ${typed ? 'gets the text of a keyboard' : 'leaves its field alone when nobody typed'}`, async (t) => {
+    Object.defineProperty(navigator, 'maxTouchPoints', {
+      value: 5,
+      configurable: true,
+    });
+    t.after(() => Reflect.deleteProperty(navigator, 'maxTouchPoints'));
+    const { show, load } = lateDialog(t, createElement('input'));
+    show(true);
+    const held = document.activeElement;
+    assert.ok(held instanceof HTMLInputElement);
+    held.value = typed;
+    await load();
+    const field = panel()?.querySelector('input');
+    assert.equal(field?.value, typed);
+    assert.equal(document.activeElement === field, typed !== '');
+  });

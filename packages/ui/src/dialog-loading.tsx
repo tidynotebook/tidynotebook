@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { fieldSelector } from './dialog-focus.ts';
 import { holdTyping, type HeldTyping } from './held-typing.ts';
 import { typeInFocusedField } from './input-focus.ts';
 import { LoadingState } from './loading.tsx';
@@ -61,7 +62,7 @@ export function DialogLoading({
   );
 }
 
-/** Gives the text of the loading frame to the field that has the focus now. */
+/** Gives the text of the loading frame to the first field of its dialog. */
 export function HeldText({
   text,
   open,
@@ -75,7 +76,17 @@ export function HeldText({
   useLayoutEffect(() => setReady(true), []);
   useLayoutEffect(() => {
     if (!ready) return;
-    if (open) typeInFocusedField(text.current);
+    if (open && text.current !== '') {
+      // On a touch screen the close control has the focus. A person who typed
+      // has a keyboard, so the field can take the focus from it.
+      const active = document.activeElement;
+      if (!active?.matches(fieldSelector))
+        active
+          ?.closest('[role="dialog"]')
+          ?.querySelector<HTMLElement>(fieldSelector)
+          ?.focus();
+      typeInFocusedField(text.current);
+    }
     text.current = '';
   }, [open, ready, text]);
   return null;

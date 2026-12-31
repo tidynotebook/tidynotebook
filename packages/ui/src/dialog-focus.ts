@@ -13,7 +13,7 @@
  */
 
 const listSearchSelector = 'input[data-list-search]';
-const fieldSelector =
+export const fieldSelector =
   'input:not([readonly], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"]), textarea:not([readonly]), select';
 
 /**
