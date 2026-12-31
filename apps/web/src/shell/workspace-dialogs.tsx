@@ -3,14 +3,15 @@ import {
   Form,
   Inset,
   Button,
+  ColourPicker,
   Dialog,
   DialogBody,
   DialogFooter,
-  fieldLabelClassName,
-  Inline,
+  FieldGroup,
   Stack,
   TextField,
   FormProblem,
+  useMarkColour,
 } from '@tidynotebook/ui';
 import {
   createWorkspace,
@@ -20,13 +21,12 @@ import {
   updateWorkspace,
   updateWorkspaceIcon,
   type Workspace,
-  type WorkspaceIconColor,
+  type WorkspaceIcon,
 } from '@tidynotebook/api-client';
 import {
   customIconPart,
-  workspaceIconColors,
+  workspaceMark,
   workspaceMonogram,
-  type WorkspaceIcon,
 } from '@tidynotebook/core';
 import { WorkspaceMark } from './workspace-mark.tsx';
 import { formFailure, problemMessage } from '../app/problem-message.ts';
@@ -149,16 +149,44 @@ export function NewWorkspaceDialog({
   );
 }
 
-/** The colour choices of the mark. `null` is the colour the ID gives. */
-const markColors: readonly (WorkspaceIconColor | null)[] = [
-  null,
-  ...workspaceIconColors,
-];
+const colourId = 'edit-workspace-colour';
 
-function colorLabel(color: WorkspaceIconColor | null): string {
-  return color === null
-    ? 'Automatic'
-    : color.charAt(0).toUpperCase() + color.slice(1);
+/**
+ * The colour of the mark, with the mark beside it.
+ *
+ * `null` is the automatic colour, which the ID gives. The picker then stands
+ * at that colour, so a change starts from what the person sees.
+ */
+function IconColour({
+  workspace,
+  color,
+  onChange,
+}: {
+  readonly workspace: Pick<Workspace, 'workspaceId' | 'name' | 'icon'>;
+  readonly color: string | null;
+  readonly onChange: (color: string | null) => void;
+}): ReactNode {
+  const place = useRef<HTMLDivElement>(null);
+  const shown = useMarkColour(workspaceMark(workspace).color, place);
+  return (
+    <FieldGroup
+      ref={place}
+      id={colourId}
+      label="Icon colour"
+      role="group"
+      aria-labelledby={`${colourId}-label`}
+      data-workspace-colour=""
+    >
+      <ColourPicker
+        id={colourId}
+        value={shown}
+        preview={<WorkspaceMark size="large" workspace={workspace} />}
+        onChange={onChange}
+        automatic={color === null}
+        onAutomatic={(automatic) => onChange(automatic ? null : shown)}
+      />
+    </FieldGroup>
+  );
 }
 
 /** One opening of the Edit workspace dialog for one workspace. */
@@ -208,7 +236,7 @@ export function EditWorkspaceDialog({
   const [session, setSession] = useState<EditSession>(startSession);
   const [name, setName] = useState(workspace.name);
   const [letters, setLetters] = useState(workspace.icon?.text ?? '');
-  const [color, setColor] = useState<WorkspaceIconColor | null>(
+  const [color, setColor] = useState<string | null>(
     workspace.icon?.color ?? null,
   );
   const [error, setError] = useState<string | null>(null);
@@ -346,38 +374,12 @@ export function EditWorkspaceDialog({
                 setLettersError(null);
               }}
             />
-            <Stack gap={1} pad={0} as="fieldset" className="min-w-0 border-0">
-              <legend className={fieldLabelClassName}>Icon colour</legend>
-              <Inline gap={2} padY={2} wrap data-workspace-colors="">
-                {markColors.map((choice) => {
-                  const chosen = choice === color;
-                  return (
-                    <label
-                      key={choice ?? 'automatic'}
-                      data-tooltip={colorLabel(choice)}
-                      className={`inline-flex cursor-pointer rounded-md ring-offset-2 ring-offset-card has-focus-visible:focus-outline has-focus-visible:outline-offset-4 ${chosen ? 'ring-2 ring-strong' : ''}`}
-                    >
-                      <input
-                        className="sr-only"
-                        type="radio"
-                        name="workspace-icon-color"
-                        value={choice ?? 'automatic'}
-                        aria-label={colorLabel(choice)}
-                        checked={chosen}
-                        onChange={() => setColor(choice)}
-                      />
-                      <WorkspaceMark
-                        size="large"
-                        workspace={{
-                          ...preview,
-                          icon: { text: preview.icon.text, color: choice },
-                        }}
-                      />
-                    </label>
-                  );
-                })}
-              </Inline>
-            </Stack>
+            <IconColour
+              key={session.workspaceId}
+              workspace={preview}
+              color={color}
+              onChange={setColor}
+            />
           </Stack>
         </DialogBody>
         <DialogFooter>
