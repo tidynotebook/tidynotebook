@@ -243,11 +243,16 @@ function TemplateSelection({
                 ) : files.loading ? (
                   <LoadingState label="Loading templates" />
                 ) : matching.length === 0 ? (
-                  <p className="text-secondary text-muted">
+                  <Inset
+                    as="p"
+                    padX={{ fine: 2, coarse: 3 }}
+                    padY={2}
+                    className="text-secondary text-muted"
+                  >
                     {choices.length === 0
                       ? `No templates in ${folder}. Add a note to this folder to use it as a template.`
                       : 'No matching templates.'}
-                  </p>
+                  </Inset>
                 ) : (
                   matching.map((choice) => (
                     <button

@@ -18,7 +18,6 @@ import {
   LoadingState,
   Menu,
   MoreIcon,
-  Notice,
   PlusIcon,
   ReadOnlyField,
   SelectField,
@@ -86,6 +85,7 @@ import {
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { AccountQuestion, RoleDialog } from './account-dialogs.tsx';
 import { ListResult } from './result-notice.tsx';
+import { LoadProblem } from './load-problem.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { useActionResult } from './use-action-result.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
@@ -155,6 +155,17 @@ function AdminGroup({
       <Card responsive>{children}</Card>
     </Stack>
   );
+}
+
+/** The mail page is a form with its own inset, so its other states need one. */
+function PageState({
+  page,
+  children,
+}: {
+  readonly page: AdministrationPage;
+  readonly children: ReactNode;
+}): ReactNode {
+  return page === 'mail' ? <DialogBody>{children}</DialogBody> : children;
 }
 
 /** How far the read of the page got. */
@@ -359,17 +370,17 @@ function AccountsPage({
         onDismiss={result.clear}
       />
       {state.kind === 'loading' ? (
-        <LoadingState
-          shape="list"
-          rows={3}
-          label="Loading administration settings"
-        />
+        <PageState page={page}>
+          <LoadingState
+            shape="list"
+            rows={3}
+            label="Loading administration settings"
+          />
+        </PageState>
       ) : state.kind === 'failed' ? (
-        <Notice tone="problem" message={state.message}>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        </Notice>
+        <PageState page={page}>
+          <LoadProblem message={state.message} waits={false} onRetry={reload} />
+        </PageState>
       ) : (
         <>
           {page === 'accounts' ? (

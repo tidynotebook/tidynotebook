@@ -29,7 +29,6 @@ import {
   Inline,
   PresenceAvatar,
   ListRow,
-  LoadingState,
   Meter,
   Menu,
   MoreIcon,
@@ -69,7 +68,11 @@ import {
 } from './hosted-plan-action.tsx';
 import { LoadProblem } from './load-problem.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { SettingRow } from './settings-section.tsx';
+import {
+  SettingListLoading,
+  SettingMessage,
+  SettingRow,
+} from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { useWorkspacePeople } from './use-workspace-people.ts';
 import {
@@ -150,11 +153,11 @@ function PendingInvitations({
         count={invites.length}
         divider
       />
-      {invites.length === 0 ? (
-        <p className="text-secondary text-muted">No pending invitations.</p>
-      ) : (
-        <Card responsive>
-          {invites.map((invite) => {
+      <Card responsive>
+        {invites.length === 0 ? (
+          <SettingMessage>No pending invitations.</SettingMessage>
+        ) : (
+          invites.map((invite) => {
             const revoke = () => onRevoke(invite.invitationId);
             return (
               <ListRow
@@ -218,9 +221,9 @@ function PendingInvitations({
                 }
               />
             );
-          })}
-        </Card>
-      )}
+          })
+        )}
+      </Card>
     </Stack>
   );
 }
@@ -370,12 +373,17 @@ export function WorkspaceMembers({
           onRevoke={revokeInvitation}
         />
       ) : null}
-      <Stack gap={2}>
+      <Stack
+        gap={2}
+        className={
+          people === null && load.message !== '' ? 'hidden' : undefined
+        }
+      >
         <SectionHeading label="Members" count={people?.count} divider />
         {people === null ? (
-          load.message === '' ? (
-            <LoadingState label="Loading members" />
-          ) : null
+          <Card responsive>
+            <SettingListLoading label="Loading members" />
+          </Card>
         ) : (
           <Card responsive>
             {people.members.map((member) => {
@@ -538,7 +546,7 @@ function SeatPortalLink({ label }: { readonly label: string }): ReactNode {
       href={portalRoute}
       target="_blank"
       rel="noreferrer"
-      className={buttonClassName({ variant: 'ghost', size: 'compact' })}
+      className={buttonClassName({ variant: 'secondary', size: 'compact' })}
     >
       {label}
       <ExternalLinkIcon />
@@ -554,12 +562,8 @@ function SeatNotice({
   readonly portalLabel: string | null;
 }): ReactNode {
   return (
-    <Notice message={message}>
-      {portalLabel === null ? null : (
-        <Inline padX={{ fine: 0, coarse: 4 }} className="coarse:basis-full">
-          <SeatPortalLink label={portalLabel} />
-        </Inline>
-      )}
+    <Notice message={message} actionsBelow>
+      {portalLabel === null ? null : <SeatPortalLink label={portalLabel} />}
     </Notice>
   );
 }
@@ -585,7 +589,12 @@ function WorkspaceSeatStatus({
   if (seats.freePlaces === 0) {
     const inUse =
       total === 1 ? 'Your seat is in use.' : `All ${total} seats are in use.`;
-    if (hostedOwner) return <Notice message={inUse}>{portal}</Notice>;
+    if (hostedOwner)
+      return (
+        <Notice message={inUse} actionsBelow>
+          {portal}
+        </Notice>
+      );
     return (
       <SeatNotice
         message={
@@ -863,13 +872,15 @@ function InvitePeople({
               )}
             </Stack>
           ) : (
-            results.map((result, index) => (
-              <InviteResultRow
-                key={`${result.email}:${index}`}
-                workspaceId={workspaceId}
-                result={result}
-              />
-            ))
+            <Card responsive>
+              {results.map((result, index) => (
+                <InviteResultRow
+                  key={`${result.email}:${index}`}
+                  workspaceId={workspaceId}
+                  result={result}
+                />
+              ))}
+            </Card>
           )}
         </DialogBody>
         <DialogFooter problem={<FormProblem message={problem} />}>

@@ -31,6 +31,7 @@ import {
   TaskListIcon,
   SettingsIcon,
   Dialog,
+  DialogBody,
   DialogClose,
   DialogHeaderActionsContext,
   ExternalLinkIcon,
@@ -122,7 +123,11 @@ import {
   type SettingsPagePath,
 } from '../../lib/settings-routes.ts';
 import { useSettingsListFocus } from './settings-list-focus.ts';
-import { SettingActionRow, SettingsSection } from './settings-section.tsx';
+import {
+  SettingActionRow,
+  SettingListLoading,
+  SettingsSection,
+} from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { SettingsTopic } from './settings-topic.tsx';
 import {
@@ -235,7 +240,9 @@ function SessionsSettings(): ReactNode {
       )}
       <LoadProblem {...load} onRetry={readAgain} />
       {state.kind === 'failed' ? null : state.kind === 'loading' ? (
-        <LoadingState shape="list" rows={2} label="Loading signed in devices" />
+        <Card responsive>
+          <SettingListLoading label="Loading signed in devices" />
+        </Card>
       ) : (
         <Stack gap={{ fine: 6, coarse: 4 }}>
           {current === undefined ? null : (
@@ -757,7 +764,13 @@ export function SettingsModal({
       </Suspense>
     ),
     'admin-mail': (
-      <Suspense fallback={<LoadingState label="Loading mail settings" />}>
+      <Suspense
+        fallback={
+          <DialogBody>
+            <LoadingState label="Loading mail settings" />
+          </DialogBody>
+        }
+      >
         <AdministrationSettings page="mail" />
       </Suspense>
     ),
@@ -1086,7 +1099,11 @@ export function SettingsModal({
                               </Stack>
                             ) : (
                               activePage?.sections.map((key) => (
-                                <Stack key={key} gap={2}>
+                                <Stack
+                                  key={key}
+                                  gap={2}
+                                  className="empty:hidden"
+                                >
                                   {sectionBodies[key]}
                                 </Stack>
                               ))

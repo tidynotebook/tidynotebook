@@ -5,7 +5,6 @@ import {
   DialogBody,
   DialogFooter,
   ListRow,
-  Notice,
   focusOutline,
   FormProblem,
 } from '@tidynotebook/ui';
@@ -30,11 +29,11 @@ import {
 import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
+import { LoadProblem } from './load-problem.tsx';
 import { useWaitsForLists } from './settings-lists-context.ts';
 import {
   SettingListLoading,
   SettingMessage,
-  SettingRetryRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
@@ -83,13 +82,15 @@ export function ConnectedAppSettings(): ReactNode {
         aria-label="Connected apps"
         className={focusOutline}
       >
-        {error === '' ? null : <Notice tone="problem" message={error} />}
+        <LoadProblem
+          message={error}
+          waits={apps === null && error === ''}
+          onRetry={() => setLoad((count) => count + 1)}
+        />
         {apps === null ? (
           error === '' ? (
             <SettingListLoading label="Loading connected apps" />
-          ) : (
-            <SettingRetryRow onRetry={() => setLoad(load + 1)} />
-          )
+          ) : null
         ) : apps.length === 0 ? (
           <SettingMessage>
             No connected apps. Connect an app from its settings.

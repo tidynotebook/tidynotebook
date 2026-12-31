@@ -4,6 +4,7 @@ import {
   buttonClassName,
 } from './control-classes.ts';
 import { pageGutter } from './public-layout.ts';
+import { CardRowsContext } from './card-rows-context.ts';
 import { Stack, Inline } from './primitives.tsx';
 import { useSettingsSurface } from './settings-surface.ts';
 import { SettingsRowActions } from './settings-layout.tsx';
@@ -188,7 +189,7 @@ export function Card<T extends ElementType = 'div'>({
         {title}
       </h2>
     ),
-    children,
+    <CardRowsContext value={responsive}>{children}</CardRowsContext>,
   );
 }
 
@@ -422,7 +423,9 @@ export function ListRow({
     children
   );
   const content = setting ? (
-    <SettingsRowActions>{body}</SettingsRowActions>
+    <SettingsRowActions>
+      <CardRowsContext value={false}>{body}</CardRowsContext>
+    </SettingsRowActions>
   ) : (
     body
   );

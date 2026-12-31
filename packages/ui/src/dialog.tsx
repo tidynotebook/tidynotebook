@@ -54,6 +54,7 @@ import { createPortal } from 'react-dom';
 import { isTouchInput } from './input-focus.ts';
 import { firstDialogFocus, giveFocusBack } from './dialog-focus.ts';
 import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
+import { CardRowsContext } from './card-rows-context.ts';
 import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
 import { lockPageScroll } from './page-scroll-lock.ts';
@@ -436,9 +437,11 @@ export function Dialog({
           <DialogInsetContext value={ownsInset}>
             <DialogFrameContext value={null}>
               <SectionFormContext value={false}>
-                <DialogHeaderActionsContext value={headerTarget}>
-                  {children}
-                </DialogHeaderActionsContext>
+                <CardRowsContext value={false}>
+                  <DialogHeaderActionsContext value={headerTarget}>
+                    {children}
+                  </DialogHeaderActionsContext>
+                </CardRowsContext>
               </SectionFormContext>
             </DialogFrameContext>
           </DialogInsetContext>

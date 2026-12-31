@@ -624,14 +624,18 @@ function LegalDocumentEditor({
   }, [name]);
 
   if (form === null)
-    return loadFailure === '' ? (
-      <LoadingState shape="list" rows={3} label="Loading document" />
-    ) : (
-      <Notice tone="problem" message={loadFailure}>
-        <Button variant="secondary" size="compact" onClick={onClose}>
-          Back
-        </Button>
-      </Notice>
+    return (
+      <DialogBody>
+        {loadFailure === '' ? (
+          <LoadingState shape="list" rows={3} label="Loading document" />
+        ) : (
+          <Notice tone="problem" message={loadFailure} actionsBelow>
+            <Button variant="secondary" onClick={onClose}>
+              Back
+            </Button>
+          </Notice>
+        )}
+      </DialogBody>
     );
 
   const version = form.version.trim();
