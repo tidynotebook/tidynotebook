@@ -69,6 +69,7 @@ export const repositoryTree = {
       'gap-dialog-gap',
       'gap-dialog-row',
       'pe-select-edge',
+      'ps-search-room',
       'px-hairline',
       'ms-note-toolbar-edge',
       'ms-note-toolbar-touch-edge',

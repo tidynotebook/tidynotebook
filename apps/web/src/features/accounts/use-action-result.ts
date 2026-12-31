@@ -17,8 +17,7 @@ export function useActionResult(dialog: Asker) {
   const isOpen = (asker: Asker): boolean =>
     asker.kind !== 'none' && openRef.current === asker;
   return {
-    notice,
-    pageFailure,
+    page: { notice, failure: pageFailure },
     dialogFailure,
     isOpen,
     succeed: setNotice,

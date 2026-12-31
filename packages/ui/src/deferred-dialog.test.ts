@@ -19,22 +19,21 @@ for (const [name, value] of Object.entries({
 const { createRoot } = await import('react-dom/client');
 const { deferredDialog } = await import('./deferred-dialog.tsx');
 const { Dialog } = await import('./dialog.tsx');
+const { inputSettings } = await import('./input-focus.ts');
 
 type Props = { readonly open: boolean; readonly onClose: () => void };
 const close = (): void => {};
 
-function Form({ open, onClose }: Props): ReactNode {
-  return createElement(Dialog, {
-    open,
-    onClose,
-    title: 'New folder',
-    titleId: 'form',
-    children: 'Form',
-  });
-}
-
 /** A dialog whose code comes when the test says. */
-function lateDialog(t: TestContext) {
+function lateDialog(t: TestContext, children: ReactNode = 'Form') {
+  const Form = ({ open, onClose }: Props): ReactNode =>
+    createElement(Dialog, {
+      open,
+      onClose,
+      title: 'New folder',
+      titleId: 'form',
+      children,
+    });
   const code = Promise.withResolvers<{ default: ComponentType<Props> }>();
   const Late = deferredDialog(() => code.promise, 'New folder');
   const place = document.createElement('div');
@@ -127,3 +126,65 @@ await test('a loading state does not take the focus from the content of its dial
   await load();
   assert.ok(panel()?.contains(document.activeElement));
 });
+
+for (const typed of ['Garden', ''])
+  await test(`on a touch screen the dialog ${typed ? 'gets the text of a keyboard' : 'leaves its field alone when nobody typed'}`, async (t) => {
+    Object.defineProperty(navigator, 'maxTouchPoints', {
+      value: 5,
+      configurable: true,
+    });
+    t.after(() => Reflect.deleteProperty(navigator, 'maxTouchPoints'));
+    const { show, load } = lateDialog(t, createElement('input'));
+    show(true);
+    const held = document.activeElement;
+    assert.ok(held instanceof HTMLInputElement);
+    held.value = typed;
+    await load();
+    const field = panel()?.querySelector('input');
+    assert.equal(field?.value, typed);
+    assert.equal(document.activeElement === field, typed !== '');
+  });
+
+const input = (type?: string) =>
+  createElement('input', { key: type ?? 'words', type });
+const list = createElement(
+  'select',
+  { key: 'list' },
+  createElement('option', null, 'never'),
+  createElement('option', null, 'day'),
+);
+const shownPassword = createElement('input', {
+  key: 'shown',
+  ...inputSettings('exact'),
+});
+for (const [name, fields, values] of [
+  ['a list', [list, input()], ['never', 'day']],
+  ['a checkbox', [input('checkbox'), input()], ['on', 'day']],
+  ['a date', [input('date'), input()], ['', 'day']],
+  ['a password', [input('password'), input()], ['', '']],
+  ['a shown password', [list, shownPassword, input()], ['never', '', '']],
+] as const)
+  await test(`on a touch screen ${name} before a text field never gets the held words`, async (t) => {
+    Object.defineProperty(navigator, 'maxTouchPoints', {
+      value: 5,
+      configurable: true,
+    });
+    t.after(() => Reflect.deleteProperty(navigator, 'maxTouchPoints'));
+    const { show, load } = lateDialog(t, fields);
+    show(true);
+    const held = document.activeElement;
+    assert.ok(held instanceof HTMLInputElement);
+    held.value = 'day';
+    await load();
+    const all = [
+      ...(panel()?.querySelectorAll<HTMLInputElement>('input, select') ?? []),
+    ];
+    assert.deepEqual(
+      all.map(({ value }) => value),
+      values,
+    );
+    assert.equal(
+      document.activeElement,
+      values.at(-1) === 'day' ? all.at(-1) : panel()?.querySelector('button'),
+    );
+  });

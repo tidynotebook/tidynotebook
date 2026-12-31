@@ -14,6 +14,7 @@ import {
   ExternalLinkIcon,
   FormProblem,
   Notice,
+  PasswordField,
   TextField,
   focusOutline,
 } from '@tidynotebook/ui';
@@ -508,11 +509,10 @@ export function LoginPage({
                 autoFocus
                 onChange={clearingError(setEmail, clearEmailErrors)}
               />
-              <TextField
+              <PasswordField
                 id="login-password"
                 label="Password"
                 value={password}
-                inputType="password"
                 autoComplete={setup ? 'new-password' : 'current-password'}
                 hint={setup ? passwordRule : undefined}
                 required
@@ -520,11 +520,10 @@ export function LoginPage({
                 onChange={clearingError(setPassword, () => setFieldError(''))}
               />
               {setup ? (
-                <TextField
+                <PasswordField
                   id="login-password-again"
                   label="Password again"
                   value={confirmation}
-                  inputType="password"
                   autoComplete="new-password"
                   required
                   onChange={clearingDifference(setConfirmation, setFieldError)}

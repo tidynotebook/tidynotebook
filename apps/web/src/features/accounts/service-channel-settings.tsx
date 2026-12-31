@@ -17,6 +17,7 @@ import {
   DialogFooter,
   Form,
   Switch,
+  PasswordField,
   TextField,
   useValidationFocus,
 } from '@tidynotebook/ui';
@@ -261,13 +262,14 @@ export function ServiceChannelSettings({
           />
           {service.fields.map((field) => {
             const value = fields[field.key];
+            const Field = field.secret ? PasswordField : TextField;
             const keepSecret =
               field.secret &&
               channel &&
               (field.destination || !destinationChanged);
             return (
               <Fragment key={field.key}>
-                <TextField
+                <Field
                   id={service.kind + '-' + field.key}
                   label={field.label}
                   value={value ?? ''}
@@ -278,7 +280,6 @@ export function ServiceChannelSettings({
                       : field.help
                   }
                   error={invalid?.field === field.key ? invalid.message : ''}
-                  inputType={field.secret ? 'password' : 'text'}
                   autoComplete={field.secret ? 'new-password' : undefined}
                   placeholder={field.optional ? 'Optional' : undefined}
                   required={!field.optional && !keepSecret}

@@ -107,6 +107,7 @@ export function Toast({
   children,
   align,
   announce = true,
+  tone = 'status',
   truncateMessage = false,
   onDismiss,
   onFocus,
@@ -118,6 +119,8 @@ export function Toast({
   readonly message: string;
   readonly align?: 'end';
   readonly announce?: boolean;
+  /** A screen reader says a problem at once. */
+  readonly tone?: 'status' | 'problem';
   readonly truncateMessage?: boolean;
   readonly onDismiss?: (() => void) | undefined;
   /** The one action of the toast, such as Undo. */
@@ -152,7 +155,7 @@ export function Toast({
         }
         onFocus?.(event);
       }}
-      role={announce ? 'status' : undefined}
+      role={announce ? (tone === 'problem' ? 'alert' : 'status') : undefined}
       className={`pointer-events-auto flex w-full max-w-md ${truncateMessage ? 'flex-nowrap' : 'flex-wrap'} items-center gap-4 rounded-lg border border-overlay-edge bg-overlay p-3 coarse:p-4 text-body text-strong shadow-overlay ${transitionRaise}`}
     >
       <span

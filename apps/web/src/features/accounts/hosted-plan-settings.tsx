@@ -140,6 +140,7 @@ function CurrentPlan({
                   <HostedPlanActionButton
                     action={action.action}
                     label={action.label}
+                    align="card"
                   />
                 )}
                 {pro === null ? null : (
@@ -147,6 +148,7 @@ function CurrentPlan({
                     action={pro}
                     label="See Pro plan"
                     variant="ghost"
+                    align="card"
                   />
                 )}
               </Inline>

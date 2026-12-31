@@ -161,9 +161,7 @@ export const treeListClassName = 'ui-sidebar-tree-items';
  * and it sticks one step below the padding of the box, which is the foot of
  * the box itself, so no row shows under it either.
  */
-export function treeMessageClassName(tone: 'status' | 'problem'): string {
-  return `sticky bottom-0 z-10 bg-surface ui-sidebar-message text-secondary ${tone === 'problem' ? 'text-danger' : 'text-muted'}`;
-}
+export const treeMessageClassName = 'sticky bottom-0 z-10 bg-surface';
 
 /**
  * One icon action that sits on a row: the chevron and the row menu.

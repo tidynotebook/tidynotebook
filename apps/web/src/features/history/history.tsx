@@ -88,12 +88,14 @@ import { headAfterChangeset } from '../../lib/history-head.ts';
 import { historyDays, savedAtLabel } from '../../lib/history-times.ts';
 import { InlineDiff } from './inline-diff.tsx';
 import { RevisionWriters } from './revision-writers.tsx';
+import { useFocusAfterRestore } from './use-focus-after-restore.ts';
 import {
   attachmentPreviewFailedMessage,
   attachmentPreviewView,
   idleAttachmentPreview,
   type AttachmentPreview,
 } from './attachment-preview.ts';
+import { ListResult, type ListOutcome } from '../accounts/result-notice.tsx';
 import { useOnline } from '../editor/use-online.ts';
 import { useNow } from '../../shell/now.ts';
 
@@ -239,8 +241,8 @@ function HistoryDetail({
   const [counts, setCounts] = useState<ReadonlyMap<string, LineChangeCount>>(
     new Map(),
   );
-  const [actionMessage, setActionMessage] = useState('');
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<ListOutcome>({});
+  const { openedRow, keepFocus } = useFocusAfterRestore(items);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<AttachmentPreview>(
     idleAttachmentPreview,
@@ -404,7 +406,7 @@ function HistoryDetail({
     setSelectedId(item.revisionId);
     setDetail({ status: 'loading' });
     setDiff({ status: 'loading' });
-    setActionError(null);
+    setOutcome({});
     releasePreview();
     setPreview(
       head.status === 'ready' && head.kind === 'attachment'
@@ -479,8 +481,7 @@ function HistoryDetail({
   ): Promise<void> {
     if (head.status !== 'ready' || head.headRevisionId === null || busy) return;
     setBusy(true);
-    setActionError(null);
-    setActionMessage('');
+    setOutcome({});
     const result = await restoreRevision({
       path: { workspaceId, fileId },
       body: {
@@ -498,7 +499,7 @@ function HistoryDetail({
     });
     if (result.error !== undefined || result.data === undefined) {
       setBusy(false);
-      setActionError(problemMessage(result.error));
+      setOutcome({ failure: problemMessage(result.error) });
       return;
     }
     // The restore made the head that the next restore builds on. The screen
@@ -514,14 +515,15 @@ function HistoryDetail({
     const reread = await readHead();
     if (reread.status === 'ready') setHead(reread);
     setBusy(false);
+    keepFocus(phone);
     setSelectedId(null);
     // The restore is a version of the server, so it reaches this device
     // through the ordered feed. The pass is asked for here, because without it
     // the note keeps the replaced text until the safety interval comes round.
     requestSync();
-    setActionMessage(
-      `Restored “${displayNoteName(head.path)}” to the version ${savedAt}. The previous version stays in history.`,
-    );
+    setOutcome({
+      notice: `Restored “${displayNoteName(head.path)}” to the version ${savedAt}. The previous version stays in history.`,
+    });
     await reloadHistory();
   }
 
@@ -596,19 +598,8 @@ function HistoryDetail({
       <Stack
         gap={4}
         as="div"
-        hidden={
-          items.length === 0 &&
-          historyError === null &&
-          actionError === null &&
-          actionMessage === ''
-        }
+        hidden={items.length === 0 && historyError === null}
       >
-        {actionMessage === '' ? null : (
-          <Notice tone="success" message={actionMessage} />
-        )}
-        {actionError === null ? null : (
-          <Notice tone="problem" message={actionError} />
-        )}
         {online || !restorable || items.length < 2 ? null : (
           <Notice tone="info" message="Connect to restore a version." />
         )}
@@ -672,12 +663,10 @@ function HistoryDetail({
                             })}
                             aria-expanded={selected}
                             aria-controls={controlsWhenShown(panelId, selected)}
-                            onClick={() => {
-                              if (selected) {
-                                setSelectedId(null);
-                                return;
-                              }
-                              void openRevision(item);
+                            onClick={(event) => {
+                              openedRow.current = event.currentTarget;
+                              if (selected) setSelectedId(null);
+                              else void openRevision(item);
                             }}
                           >
                             <span
@@ -763,6 +752,7 @@ function HistoryDetail({
             )}
           </Stack>
         )}
+        <ListResult {...outcome} endsList onDismiss={() => setOutcome({})} />
       </Stack>
     </Page>
   );

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Stack } from '@tidynotebook/ui';
 import { treeItemsClassName, treeMessageClassName } from '../lib/tree-row.ts';
+import { SidebarMessage } from './sidebar-message.tsx';
 import { TreeMenu } from './tree-menu.tsx';
 import { TreeRow } from './tree-row.tsx';
 import { useNoteTree, type NoteTreeProps } from './use-note-tree.ts';
@@ -47,12 +48,13 @@ export function NoteTree(props: NoteTreeProps): ReactNode {
         ))}
       </Stack>
       {message === null ? null : (
-        <p
-          className={treeMessageClassName(message.tone)}
-          role={message.tone === 'problem' ? 'alert' : 'status'}
+        <SidebarMessage
+          live
+          tone={message.tone}
+          className={treeMessageClassName}
         >
           {message.text}
-        </p>
+        </SidebarMessage>
       )}
       <TreeMenu tree={tree} />
     </>

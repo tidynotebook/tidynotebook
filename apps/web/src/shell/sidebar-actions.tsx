@@ -19,6 +19,7 @@ import { whenIdle } from '../lib/when-idle.ts';
 import { actionIcon } from './action-icons.tsx';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
+import { SidebarMessage } from './sidebar-message.tsx';
 
 /** The row of icon actions above the note tree. */
 export function SidebarActions({
@@ -149,12 +150,7 @@ export function SidebarActions({
         )}
       </Toolbar>
       {newNote.error === null ? null : (
-        <p
-          className="ui-sidebar-message text-secondary text-danger"
-          role="alert"
-        >
-          {newNote.error}
-        </p>
+        <SidebarMessage tone="problem">{newNote.error}</SidebarMessage>
       )}
     </div>
   );

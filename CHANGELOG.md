@@ -110,8 +110,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A message in the sidebar, such as **No notes yet.**, has the same space at its sides as the rows. In **Published links** and **Version history**, the result of **Revoke** and **Restore** shows at the bottom of the page and no row moves. In **Trash**, a failed action shows there too. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
+- **Published links** reads the list again when the connection returns. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
+- On a tablet or a phone with a keyboard, the words that you type while a dialog opens go into its first text field, but never into a password. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
+- With large text on a phone, the name of a note has the full line, the pages of **Settings** and the email address of a member show all of their text, and the icon of a search field does not cover its text. ([PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
+- On a phone, the buttons of a message with two or more lines of buttons stay at the right, in the full app. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533), [PR 1536](https://github.com/tidynotebook/tidynotebook/pull/1536))
 - The edge of a dialog no longer cuts the focus ring of a field or a button. ([PR 1534](https://github.com/tidynotebook/tidynotebook/pull/1534))
-- In **Settings**, each message, hint and loading state has the same space around it as the rows next to it. A list that did not load shows **Try again** in its message. On a phone, a long value no longer breaks the name of a limit, and the buttons of a message stay at the right when they need two lines. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533))
+- In **Settings**, each message, hint and loading state has the same space around it as the rows next to it. A list that did not load shows **Try again** in its message. On a phone, a long value no longer breaks the name of a limit. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533))
 - When you leave a note page in Safari and come back, the words that you type next are saved again. Before, they could stay in the page only and be lost when the browser ended it. ([PR 1510](https://github.com/tidynotebook/tidynotebook/pull/1510))
 - A note that another device restored from Trash no longer stays in Trash on this device. A device that has such a note corrects it at the next start with a connection. ([PR 1512](https://github.com/tidynotebook/tidynotebook/pull/1512))
 - When you reload at the moment you save a task, the change is kept, or a message says that it was not saved. In Trash, an old message goes away when a later restore works. ([PR 1500](https://github.com/tidynotebook/tidynotebook/pull/1500))

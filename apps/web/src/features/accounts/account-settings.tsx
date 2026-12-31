@@ -922,7 +922,7 @@ export function SettingsModal({
                                     >
                                       {pageIcons[page.path]}
                                     </span>
-                                    <span className="min-w-0 flex-1 truncate">
+                                    <span className="min-w-0 flex-1">
                                       {page.title}
                                     </span>
                                     <span

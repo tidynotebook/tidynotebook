@@ -10,6 +10,7 @@ import {
   FormProblem,
   Notice,
   ReadOnlyField,
+  PasswordField,
   TextField,
 } from '@tidynotebook/ui';
 
@@ -319,22 +320,20 @@ export function AcceptForm({
             autoFocus
             onChange={setName}
           />
-          <TextField
+          <PasswordField
             id="invite-password"
             label="Password"
             value={password}
-            inputType="password"
             autoComplete="new-password"
             hint={passwordRule}
             required
             error={fieldError}
             onChange={clearingError(setPassword, () => setFieldError(''))}
           />
-          <TextField
+          <PasswordField
             id="invite-password-again"
             label="Password again"
             value={confirmation}
-            inputType="password"
             autoComplete="new-password"
             required
             onChange={clearingDifference(setConfirmation, setFieldError)}
