@@ -60,7 +60,7 @@ const sourceClicks = EditorView.mouseSelectionStyle.of((view, event) => {
 });
 
 /** The quote marks and the heading mark that can hang at the start of a line. */
-const hangingMarks = /^(?:[ \t]*>)*[ \t]*(?:#{1,6}(?=[ \t]|$)[ \t]*)?/;
+const hangingMarks = /^[ \t]*(?=[>#])(?:>[ \t]*)*(?:#{1,6}(?=[ \t]|$)[ \t]*)?/;
 
 /**
  * Deletes to the start of the row, with the marks that hang before its text.

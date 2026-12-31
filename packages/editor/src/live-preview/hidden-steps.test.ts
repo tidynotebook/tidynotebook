@@ -129,9 +129,11 @@ await test('a delete to the start of a row takes the marks that hang before it',
     note.destroy();
     plain.destroy();
   }
-  const list = withRows(openNote('- # item'));
-  assert.equal(deleteWithMarks(list), false);
-  list.destroy();
+  // The indentation of an item is no mark, and its row starts after it.
+  const item = withRows(openNote('- one\n  - two'), 2);
+  item.dispatch({ selection: { anchor: item.state.doc.length } });
+  assert.equal(deleteWithMarks(item), false);
+  item.destroy();
 });
 
 await test('a key ends the wait after a click, so it meets the open source', () => {
