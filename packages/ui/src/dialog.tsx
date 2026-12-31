@@ -43,6 +43,7 @@ import {
 } from 'react';
 import {
   dialogPanelClassName,
+  dialogRingRoom,
   dialogRootClassName,
   dialogHeaderClassName,
   dialogHeaderTitleClassName,
@@ -501,7 +502,7 @@ export function DialogBody({
       padX={inSection ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
       padY={inSection ? { fine: 'edge', coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={`${steady ? 'shrink-0' : `${fixed || phone ? 'flex-1' : ''} shrink-9999`} ${className ?? ''}`}
+      className={`${ownsInset && !inSection ? dialogRingRoom : ''} ${steady ? 'shrink-0' : `${fixed || phone ? 'flex-1' : ''} shrink-9999`} ${className ?? ''}`}
     >
       <div
         data-form-column=""

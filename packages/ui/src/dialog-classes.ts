@@ -62,6 +62,15 @@ export function dialogRootClassName(
 /** The inset and the gap between the parts of a reading panel. */
 export const dialogPanelSpacing = 'gap-dialog-gap px-6 py-dialog-edge';
 
+/**
+ * The room for a focus ring at the edge of the body of a dialog.
+ *
+ * The body scrolls, so it clips what a control draws around itself. It reaches
+ * into the inset of the panel by this much, and the same padding keeps the
+ * content in its place.
+ */
+export const dialogRingRoom = '-mx-3 -my-1 px-3 py-1';
+
 /** The panel of a dialog, as classes. */
 export function dialogPanelClassName(
   width: DialogWidth,
