@@ -51,6 +51,20 @@ await test('a separator ends a part, so no line starts with it', () => {
   assert.doesNotMatch(both, /<\/span><span aria-hidden="true">·/);
 });
 
+await test('the last of many people keeps the separator before the app', () => {
+  const people = ['Ada', 'Ben', 'Cy'].map((displayName) => ({
+    ...person,
+    accountId: displayName,
+    displayName,
+  }));
+  const written = read({ contributors: people, app: { name: 'Reader' } });
+  assert.match(
+    written,
+    /Cy<\/span><span aria-hidden="true">\u00a0·<\/span><\/span>/,
+  );
+  assert.equal(written.split('·').length, 3);
+});
+
 await test('a version with no writer has no separator', () => {
   assert.doesNotMatch(read({}), /·/);
 });

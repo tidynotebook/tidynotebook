@@ -32,18 +32,14 @@ export function RevisionWriters({
         {reading}
         {contributors === undefined ? appSeparator : <Separator />}
       </span>
-      {contributors === undefined ? null : (
-        <Inline as="span" className={expanded ? '' : 'min-w-0 overflow-hidden'}>
-          {contributors.length === 0 ? (
-            <span className="shrink-0">Links updated</span>
-          ) : (
-            <RevisionContributors
-              contributors={contributors}
-              expanded={expanded}
-            />
-          )}
-          {appSeparator}
-        </Inline>
+      {contributors === undefined ? null : contributors.length === 0 ? (
+        <span className="shrink-0">Links updated{appSeparator}</span>
+      ) : (
+        <RevisionContributors
+          contributors={contributors}
+          expanded={expanded}
+          end={appSeparator}
+        />
       )}
       {app === undefined ? null : <RevisionApp name={app.name} />}
     </>
@@ -53,9 +49,12 @@ export function RevisionWriters({
 function RevisionContributors({
   contributors,
   expanded,
+  end,
 }: {
   readonly contributors: NonNullable<HistoryRevisionItem['contributors']>;
   readonly expanded: boolean;
+  /** Stands beside the last person, also on a new line. */
+  readonly end: ReactNode;
 }): ReactNode {
   return (
     <Inline
@@ -88,6 +87,7 @@ function RevisionContributors({
             <span className="truncate" data-tooltip={name}>
               {name}
             </span>
+            {index === contributors.length - 1 && end}
           </Inline>
         );
       })}

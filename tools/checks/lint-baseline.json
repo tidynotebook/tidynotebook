@@ -548,13 +548,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 858
+      "size": 827
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 489
+      "size": 481
     },
     {
       "rule": "max-lines-per-function",
@@ -685,7 +685,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/workspace-dialogs.tsx",
       "match": "function `EditWorkspaceDialog`",
-      "size": 171
+      "size": 170
     },
     {
       "rule": "max-lines-per-function",

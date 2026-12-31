@@ -1,4 +1,4 @@
-import { Toast } from '@tidynotebook/ui';
+import { Button, Toast } from '@tidynotebook/ui';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 /** What an action on a list reports. An empty text reports nothing. */
@@ -16,6 +16,7 @@ export function ListResult({
   notice = '',
   isCovered = false,
   endsList = false,
+  onRetry,
   onDismiss,
 }: ListOutcome & {
   /** An open dialog shows the message itself. */
@@ -26,6 +27,8 @@ export function ListResult({
    * goes, because the rows would move under a finger that presses again.
    */
   readonly endsList?: boolean;
+  /** Adds Try again to the message. */
+  readonly onRetry?: (() => void) | undefined;
   readonly onDismiss: () => void;
 }): ReactNode {
   const card = useRef<HTMLDivElement | null>(null);
@@ -53,7 +56,13 @@ export function ListResult({
           tone={failure === '' ? 'status' : 'problem'}
           message={message}
           onDismiss={onDismiss}
-        />
+        >
+          {onRetry && (
+            <Button variant="secondary" size="compact" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+        </Toast>
       )}
     </>
   );

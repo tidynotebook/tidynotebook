@@ -15,7 +15,8 @@ const { MemoryRouter, useLocation, useRoutes } = await import('react-router');
 const { tasksStartRoute } = await import('./tasks-start-route.tsx');
 
 function Address() {
-  return useLocation().pathname;
+  const { pathname, search, hash } = useLocation();
+  return pathname + search + hash;
 }
 
 function App() {
@@ -38,10 +39,10 @@ await test('the address of the tasks with no list opens today', (t) => {
     root.render(
       createElement(
         MemoryRouter,
-        { initialEntries: ['/w/one/tasks'] },
+        { initialEntries: ['/w/one/tasks?settings=tasks#top'] },
         createElement(App),
       ),
     ),
   );
-  assert.equal(place.textContent, '/w/one/tasks/today');
+  assert.equal(place.textContent, '/w/one/tasks/today?settings=tasks#top');
 });

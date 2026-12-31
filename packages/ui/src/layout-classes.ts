@@ -8,6 +8,10 @@ export function checkoutFrameClassName(): string {
 /** How the actions below a page title use their row. */
 export type PageHeaderActionLayout = 'cluster' | 'split' | 'inline';
 
+/** With large text on a phone, the words of one action can fill two lines. */
+const wrappedWords =
+  'max-stacked:*:h-auto max-stacked:coarse:*:h-auto max-stacked:*:min-h-touch-target max-stacked:*:max-w-full max-stacked:*:whitespace-normal';
+
 /** The layout of the action area of a page header. */
 export function pageHeaderActionsClassName(
   layout: PageHeaderActionLayout,
@@ -15,7 +19,7 @@ export function pageHeaderActionsClassName(
   if (layout === 'inline') return 'flex shrink-0 items-center gap-2';
   return layout === 'split'
     ? 'flex w-full items-center justify-between gap-4'
-    : 'flex shrink-0 items-center gap-2';
+    : `flex max-w-full shrink-0 flex-wrap items-center gap-2 ${wrappedWords}`;
 }
 
 /**
