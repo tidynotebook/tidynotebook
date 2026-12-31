@@ -733,6 +733,7 @@
   --grid-template-columns-editor-search: minmax(0, 14rem) max-content;
   --grid-template-columns-checkout: minmax(0, 1fr) 28rem;
   --grid-template-columns-list-row-details: auto minmax(0, 1fr) auto;
+  --grid-template-columns-list-row-value: auto minmax(min-content, 1fr) auto;
   --grid-template-columns-sidebar-narrow: 17rem minmax(0, 1fr);
   --grid-template-columns-sidebar-medium: 19rem minmax(0, 1fr);
   --grid-template-columns-sidebar-wide: 21rem minmax(0, 1fr);

@@ -15,10 +15,8 @@ import {
   CopyIcon,
   DialogBody,
   DialogFooter,
-  LoadingState,
   Menu,
   MoreIcon,
-  Notice,
   PlusIcon,
   ReadOnlyField,
   SelectField,
@@ -83,6 +81,7 @@ import {
   SettingMessage,
   SettingSwitchRow,
 } from './settings-section.tsx';
+import { AdministrationState } from './administration-state.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { AccountQuestion, RoleDialog } from './account-dialogs.tsx';
 import { ListResult } from './result-notice.tsx';
@@ -358,18 +357,12 @@ function AccountsPage({
         isCovered={dialog.kind !== 'none'}
         onDismiss={result.clear}
       />
-      {state.kind === 'loading' ? (
-        <LoadingState
-          shape="list"
-          rows={3}
-          label="Loading administration settings"
+      {state.kind !== 'ready' ? (
+        <AdministrationState
+          page={page}
+          message={state.kind === 'failed' ? state.message : ''}
+          onRetry={reload}
         />
-      ) : state.kind === 'failed' ? (
-        <Notice tone="problem" message={state.message}>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        </Notice>
       ) : (
         <>
           {page === 'accounts' ? (

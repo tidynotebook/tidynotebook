@@ -90,6 +90,7 @@ export function SettingActionRow({
 export function SettingsSection({
   section,
   grouped = false,
+  rows = false,
   heading,
   action,
   danger = false,
@@ -101,7 +102,10 @@ export function SettingsSection({
   readonly section: PageSection;
   /** Keeps its place but does not show, while a list above it can grow. */
   readonly isHeld?: boolean;
+  /** The section has no card of its own. */
   readonly grouped?: boolean;
+  /** A grouped section holds rows, which have no space between them. */
+  readonly rows?: boolean;
   /** The group label in the modal, when it is not the section title. */
   readonly heading?: string | undefined;
   readonly action?: ReactNode;
@@ -109,7 +113,6 @@ export function SettingsSection({
   readonly danger?: boolean | undefined;
   readonly description?: string | undefined;
   readonly warning?: string | undefined;
-  readonly rows?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
   const topic = useContext(SettingsTopicContext);
@@ -151,7 +154,7 @@ export function SettingsSection({
         <p className="text-secondary text-muted">{description}</p>
       ) : null}
       {grouped ? (
-        <Stack gap={{ fine: 6, coarse: 4 }} className="min-w-0">
+        <Stack gap={rows ? 0 : { fine: 6, coarse: 4 }} className="min-w-0">
           {warning === undefined ? null : (
             <p className="text-secondary text-muted">{warning}</p>
           )}
@@ -187,21 +190,6 @@ export function SettingMessage({
         {children}
       </p>
     </ListRow>
-  );
-}
-
-/** Reads a list again after a failure. */
-export function SettingRetryRow({
-  onRetry,
-}: {
-  readonly onRetry: () => void;
-}): ReactNode {
-  return (
-    <SettingRow label={null}>
-      <Button variant="secondary" onClick={onRetry}>
-        Try again
-      </Button>
-    </SettingRow>
   );
 }
 

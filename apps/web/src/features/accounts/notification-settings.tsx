@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import {
   deleteNotificationChannel,
   getPushKey,
@@ -13,11 +20,9 @@ import {
   IconButton,
   Inline,
   DialogBody,
-  LoadingState,
   MoreIcon,
   ListRow,
   Notice,
-  Stack,
   Switch,
   SectionAddAction,
 } from '@tidynotebook/ui';
@@ -29,7 +34,6 @@ import {
   deviceChannelId,
   forgetPushChannel,
   notificationsBlocked,
-  pushSupported,
   syncPushChannel,
 } from '../../pwa/push.ts';
 import {
@@ -41,11 +45,15 @@ import { notificationService, notificationServices } from '@tidynotebook/core';
 import { ServiceChannelSettings } from './service-channel-settings.tsx';
 import { serviceTestSent } from './service-test-sent.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { SettingMessage, SettingsSection } from './settings-section.tsx';
+import { AddChannelDialog } from './add-channel-dialog.tsx';
+import { blockedHelp } from './blocked-help.ts';
+import { LoadProblem } from './load-problem.tsx';
+import {
+  SettingListLoading,
+  SettingMessage,
+  SettingsSection,
+} from './settings-section.tsx';
 import { track } from '../../lib/product-analytics.ts';
-
-const blockedHelp =
-  'This browser blocks notifications from this site. Allow them in the site settings of the browser.';
 
 const serviceChoices = notificationServices.toSorted((left, right) =>
   left.name.localeCompare(right.name),
@@ -82,7 +90,6 @@ export function NotificationSettings() {
   const service = serviceForm && notificationService(serviceForm.kind);
   const addButton = useRef<HTMLButtonElement>(null);
   const currentId = account && deviceChannelId(account.accountId);
-  const canSubscribe = key && pushSupported() && !notificationsBlocked();
   const showName = account?.preferences.tasks?.showTaskName;
   // The browser permission can change in its settings while the tab is away.
   const [, readPermission] = useReducer((count: number) => count + 1, 0);
@@ -113,11 +120,13 @@ export function NotificationSettings() {
     },
     [accountId],
   );
-  useEffect(() => {
+  const read = useCallback(() => {
+    setProblem('');
     void load().catch(() =>
       setProblem('The notification channels did not load.'),
     );
-  }, [load, showName]);
+  }, [load]);
+  useEffect(read, [read, showName]);
   async function act(f: () => Promise<void>) {
     // The read after the action belongs to the session that started it.
     const from = channelSession();
@@ -176,8 +185,9 @@ export function NotificationSettings() {
       track('settings.changed', { setting: 'notifications' });
     }
     return (
-      <Stack key={c.id} gap={2}>
+      <Fragment key={c.id}>
         <ListRow
+          as="div"
           leading={<BellIcon />}
           label={name}
           help={channelHelp}
@@ -238,6 +248,7 @@ export function NotificationSettings() {
               )}
               {problem && <Notice tone="problem" message={problem} />}
               <Switch
+                contentEdge
                 label="Show the task name"
                 checked={c.showTaskName}
                 disabled={busy}
@@ -269,7 +280,7 @@ export function NotificationSettings() {
             </DialogBody>
           </SettingsDialog>
         )}
-      </Stack>
+      </Fragment>
     );
   }
   return (
@@ -288,65 +299,26 @@ export function NotificationSettings() {
       }
     >
       {adding && (
-        <SettingsDialog
-          open
-          title="Add channel"
-          description="Choose where to get task reminders."
-          titleId="add-channel-title"
+        <AddChannelDialog
+          hasPush={!!key}
+          isAdded={!!currentId}
+          busy={busy}
+          problem={problem}
+          choices={serviceChoices.filter(
+            (choice) => !legacy || choice.kind === 'ntfy',
+          )}
+          onAddBrowser={() =>
+            void act(async () => {
+              await subscribe();
+              setAdding(false);
+            })
+          }
+          onChoose={(kind) => {
+            setAdding(false);
+            setServiceForm({ kind });
+          }}
           onClose={() => setAdding(false)}
-        >
-          <DialogBody>
-            <Stack gap={0}>
-              <ListRow
-                leading={<BellIcon />}
-                label="This browser"
-                help={
-                  !key
-                    ? 'Browser notifications are off on this installation.'
-                    : !pushSupported()
-                      ? 'Open the Home Screen app on iPhone or use a browser that supports notifications.'
-                      : notificationsBlocked()
-                        ? blockedHelp
-                        : currentId
-                          ? 'This browser already receives reminders.'
-                          : 'Get task reminders in this browser.'
-                }
-                control={
-                  <Button
-                    variant="secondary"
-                    busy={busy}
-                    disabled={!canSubscribe || !!currentId}
-                    doneText={!!currentId && 'Added'}
-                    onClick={() =>
-                      void act(async () => {
-                        await subscribe();
-                        setAdding(false);
-                      })
-                    }
-                  >
-                    Add this browser
-                  </Button>
-                }
-              />
-              {serviceChoices
-                .filter((choice) => !legacy || choice.kind === 'ntfy')
-                .map((choice) => (
-                  <ListRow
-                    key={choice.kind}
-                    leading={<BellIcon />}
-                    label={choice.name}
-                    aria-label={'Add ' + choice.name}
-                    trailing={{ kind: 'chevron' }}
-                    onClick={() => {
-                      setAdding(false);
-                      setServiceForm({ kind: choice.kind });
-                    }}
-                  />
-                ))}
-              {problem && <Notice tone="problem" message={problem} />}
-            </Stack>
-          </DialogBody>
-        </SettingsDialog>
+        />
       )}
       {serviceForm && service && (
         <ServiceChannelSettings
@@ -376,9 +348,14 @@ export function NotificationSettings() {
           }}
         />
       )}
+      <LoadProblem
+        message={channels === null && !adding ? problem : ''}
+        waits={channels === null && problem === ''}
+        onRetry={read}
+      />
       {channels === null ? (
         problem === '' ? (
-          <LoadingState shape="list" rows={1} label="Loading channels" />
+          <SettingListLoading label="Loading channels" />
         ) : null
       ) : channels.length === 0 ? (
         <SettingMessage>No channels yet.</SettingMessage>
@@ -386,7 +363,7 @@ export function NotificationSettings() {
         channels.map(row)
       )}
       {message && <SettingMessage status>{message}</SettingMessage>}
-      {!adding && !edit && problem && (
+      {channels !== null && !adding && !edit && problem && (
         <Notice tone="problem" message={problem} />
       )}
     </SettingsSection>
