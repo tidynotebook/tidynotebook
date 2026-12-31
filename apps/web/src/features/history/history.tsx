@@ -85,6 +85,7 @@ import {
 } from '../../lib/history-rows.ts';
 import { countDiffRows, diffBlocks } from '../../lib/diff-rows.ts';
 import { headAfterChangeset } from '../../lib/history-head.ts';
+import { staleRestoreMessage } from '../../lib/stale-restore.ts';
 import { historyDays, savedAtLabel } from '../../lib/history-times.ts';
 import { InlineDiff } from './inline-diff.tsx';
 import { RevisionWriters } from './revision-writers.tsx';
@@ -101,6 +102,13 @@ import { useNow } from '../../shell/now.ts';
 
 /** How many history entries one page requests. */
 const historyPageSize = 50;
+
+/** One page of the versions: the newest ones, or the ones after a cursor. */
+const historyPage = (workspaceId: string, fileId: string, cursor?: string) =>
+  listHistory({
+    path: { workspaceId, fileId },
+    query: { limit: historyPageSize, ...(cursor ? { cursor } : {}) },
+  });
 
 /**
  * The preview of a version, which loads the editor only when a person opens
@@ -294,10 +302,7 @@ function HistoryDetail({
       setItems([]);
       setNextCursor(null);
       setHistoryError(null);
-      const result = await listHistory({
-        path: { workspaceId, fileId },
-        query: { limit: historyPageSize },
-      });
+      const result = await historyPage(workspaceId, fileId);
       if (cancelled) return;
       if (result.error !== undefined || result.data === undefined) {
         setHistoryError(problemMessage(result.error));
@@ -367,12 +372,11 @@ function HistoryDetail({
     loadedRef.current = null;
   }
 
-  /** Reloads the history pages from the start. */
-  async function reloadHistory(): Promise<void> {
-    const result = await listHistory({
-      path: { workspaceId, fileId },
-      query: { limit: historyPageSize },
-    });
+  /** Reads the head and the newest versions again. */
+  async function readNewest(): Promise<void> {
+    const reread = await readHead();
+    if (reread.status === 'ready') setHead(reread);
+    const result = await historyPage(workspaceId, fileId);
     if (result.error !== undefined || result.data === undefined) {
       setHistoryError(problemMessage(result.error));
       return;
@@ -386,10 +390,7 @@ function HistoryDetail({
   async function loadMore(): Promise<void> {
     if (nextCursor === null || loadingMore) return;
     setLoadingMore(true);
-    const result = await listHistory({
-      path: { workspaceId, fileId },
-      query: { cursor: nextCursor, limit: historyPageSize },
-    });
+    const result = await historyPage(workspaceId, fileId, nextCursor);
     setLoadingMore(false);
     if (result.error !== undefined || result.data === undefined) {
       setHistoryError(problemMessage(result.error));
@@ -498,8 +499,10 @@ function HistoryDetail({
       },
     });
     if (result.error !== undefined || result.data === undefined) {
+      const stale = staleRestoreMessage(result.error);
+      if (stale !== null) await readNewest();
       setBusy(false);
-      setOutcome({ failure: problemMessage(result.error) });
+      setOutcome({ failure: stale ?? problemMessage(result.error) });
       return;
     }
     // The restore made the head that the next restore builds on. The screen
@@ -512,8 +515,7 @@ function HistoryDetail({
           ? { ...current, headRevisionId: restoredHead }
           : current,
       );
-    const reread = await readHead();
-    if (reread.status === 'ready') setHead(reread);
+    await readNewest();
     setBusy(false);
     keepFocus(phone);
     setSelectedId(null);
@@ -524,7 +526,6 @@ function HistoryDetail({
     setOutcome({
       notice: `Restored “${displayNoteName(head.path)}” to the version ${savedAt}. The previous version stays in history.`,
     });
-    await reloadHistory();
   }
 
   if (head.status === 'loading')
@@ -685,10 +686,8 @@ function HistoryDetail({
                                 wrap={selected || item.app !== undefined}
                                 className="min-w-0 overflow-hidden text-secondary text-muted max-md:flex-wrap"
                               >
-                                <span className="truncate max-md:whitespace-normal">
-                                  {rowReading(change, item)}
-                                </span>
                                 <RevisionWriters
+                                  reading={rowReading(change, item)}
                                   revision={item}
                                   expanded={selected}
                                 />

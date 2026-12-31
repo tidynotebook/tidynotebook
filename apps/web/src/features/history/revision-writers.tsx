@@ -5,36 +5,47 @@ import type { ReactNode } from 'react';
 import { connectedAppMark } from '../../lib/connected-apps.ts';
 import { initialOf } from '../../lib/initial.ts';
 
+/** Ends a part, so that the next line never starts with it. */
+function Separator(): ReactNode {
+  return <span aria-hidden="true">{'\u00a0·'}</span>;
+}
+
 /**
- * The people of a version, and the connected app that wrote it for them. The
- * server gives no person for a version in which it only updated links.
+ * What a version changed, its people, and the connected app that wrote it for
+ * them. The server gives no person for a version in which it only updated
+ * links.
  */
 export function RevisionWriters({
+  reading,
   revision,
   expanded,
 }: {
+  readonly reading: string;
   readonly revision: HistoryRevisionItem;
   readonly expanded: boolean;
 }): ReactNode {
+  const { app, contributors } = revision;
+  const appSeparator = app === undefined ? null : <Separator />;
   return (
     <>
-      {revision.contributors?.length ? (
-        <>
-          <span aria-hidden="true">·</span>
-          <RevisionContributors
-            contributors={revision.contributors}
-            expanded={expanded}
-          />
-        </>
-      ) : revision.contributors === undefined ? null : (
-        <>
-          <span aria-hidden="true">·</span>
-          <span className="shrink-0">Links updated</span>
-        </>
+      <span className="truncate max-md:whitespace-normal">
+        {reading}
+        {contributors === undefined ? appSeparator : <Separator />}
+      </span>
+      {contributors === undefined ? null : (
+        <Inline as="span" className={expanded ? '' : 'min-w-0 overflow-hidden'}>
+          {contributors.length === 0 ? (
+            <span className="shrink-0">Links updated</span>
+          ) : (
+            <RevisionContributors
+              contributors={contributors}
+              expanded={expanded}
+            />
+          )}
+          {appSeparator}
+        </Inline>
       )}
-      {revision.app === undefined ? null : (
-        <RevisionApp name={revision.app.name} />
-      )}
+      {app === undefined ? null : <RevisionApp name={app.name} />}
     </>
   );
 }
@@ -87,11 +98,8 @@ function RevisionContributors({
 function RevisionApp({ name }: { readonly name: string | null }): ReactNode {
   const mark = connectedAppMark(name);
   return (
-    <>
-      <span aria-hidden="true">·</span>
-      <span className="truncate" data-tooltip={mark.hint}>
-        {mark.text}
-      </span>
-    </>
+    <span className="truncate" data-tooltip={mark.hint}>
+      {mark.text}
+    </span>
   );
 }

@@ -220,6 +220,7 @@ function OwnerQuestion({
   const arrival = new Date(arrivalOf(item)).toLocaleString(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
+    hourCycle: 'h23',
   });
   return (
     <Stack gap={4}>
