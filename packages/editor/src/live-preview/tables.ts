@@ -27,8 +27,7 @@ function tableCellMark(
   // The cell that holds the caret carries the mark of the active cell, as
   // a spreadsheet marks it, so a person sees which cell the next key
   // writes into.
-  const active =
-    draw.selection.from === draw.selection.to && draw.touches(from, to);
+  const active = draw.holdsCaret(from, to);
   // The text of the other cells is no reason to turn the text of this one.
   const isMixed = hasRightToLeft(draw.doc.lineAt(from).text);
   const isRightToLeft = isMixed && startsRightToLeft(draw.state, { from, to });
@@ -231,7 +230,7 @@ export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
     // in a cell. A draft table shows its source.
     Escape: (node, parent) => {
       const isInDraft = draft && parent === 'TableCell';
-      if (!isInDraft && !draw.touches(node.from, node.to))
+      if (!isInDraft && !draw.showsMarks(node.node))
         draw.hide(node.from, node.from + 1);
       return false;
     },

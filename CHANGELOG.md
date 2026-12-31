@@ -110,6 +110,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- The text of a note stays in place when you put the cursor in a list item, a task, a quote or a heading, or select it. A selected list keeps its numbers, bullets and check boxes, a selected bold word or link keeps its look, and a copy still takes the Markdown. In a heading, **Home** goes to the start of the words first, and a second press goes before the `#` marks. ([PR 1535](https://github.com/tidynotebook/tidynotebook/pull/1535))
 - A new reminder at a fixed time starts with the next time that is not over. Before, the form could open with an error. ([PR 1537](https://github.com/tidynotebook/tidynotebook/pull/1537))
 - The times in **Version history**, in the changes of a connected app and on the page for an item that another app shares to Tidy Notebook have 24 hours, as in the details of a task. ([PR 1537](https://github.com/tidynotebook/tidynotebook/pull/1537))
 - When a note got a newer version at the same time, **Version history** adds it to the list, compares the open version with it and says that you must select **Restore** again. If the newer version does not load, the message has **Try again**. If the note went to **Trash**, the message says that it can be there. Before, it said that the device tries again, but it did not. ([PR 1537](https://github.com/tidynotebook/tidynotebook/pull/1537))

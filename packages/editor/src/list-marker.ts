@@ -33,6 +33,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { shownPosition } from './heading-fold.ts';
+import { showsSource } from './reveal.ts';
 
 /** The class of the shell of a task box, which owns its own events. */
 export const taskBoxClassName = 'cm-np-task-box';
@@ -124,9 +125,9 @@ export function drawnAtEveryCaret(marker: ListMarker): boolean {
 /**
  * Whether a selection shows the source of a drawn marker.
  *
- * Only a range does, and only when it covers a character of the marker or of
- * the gap after it. A caret never does, so the box stays a box while a person
- * writes the item.
+ * Only a range that starts or ends inside the marker or the gap after it does.
+ * A range that covers them keeps the box (`./reveal.ts`), and so does a caret,
+ * so the box stays a box while a person writes the item.
  */
 export function selectionShowsMarker(
   marker: ListMarker,
@@ -134,8 +135,7 @@ export function selectionShowsMarker(
 ): boolean {
   return (
     selection.from < selection.to &&
-    selection.from < marker.contentFrom &&
-    selection.to > marker.markFrom
+    showsSource(selection, marker.markFrom, marker.contentFrom)
   );
 }
 

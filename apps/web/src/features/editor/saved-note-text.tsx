@@ -53,6 +53,7 @@ export function SavedNoteText({
     createEditor(container, text, () => {}, {
       ...memory,
       readOnly: true,
+      holdsGutter: true,
       theme,
       rich,
       navigation: { onOpenLink: (target) => followLink(target) },

@@ -12,8 +12,8 @@
  *   expression over the document.
  * - A widget covers whole lines and is a `Decoration.replace({ block: true })`,
  *   so CodeMirror can measure it.
- * - A widget disappears while the selection touches its range, so the source
- *   is always reachable and always editable.
+ * - A widget disappears while the selection shows its source (`./reveal.ts`),
+ *   so the source is always reachable and always editable.
  * - The remaining widgets are declared as atomic ranges, so an arrow key
  *   steps over a widget instead of walking into hidden text.
  * - A click inside a widget puts the cursor at the start of its source. A
@@ -50,6 +50,7 @@ import {
 } from './image-view.ts';
 import { linkTarget, targetText } from './link-target.ts';
 import { isVideo, videoCardElement, videoOpenClassName } from './video-card.ts';
+import { revealMoved, revealSelection, showsMarks } from './reveal.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
   Prec,
@@ -297,9 +298,8 @@ type SourceRange = { readonly from: number; readonly to: number };
 type Region = {
   readonly from: number;
   readonly to: number;
-  /** The range that the selection touches to show the source again. */
-  readonly revealFrom: number;
-  readonly revealTo: number;
+  /** The range in which a caret shows the source (`./reveal.ts`). */
+  readonly reveal: SourceRange;
   readonly widget: RichWidget | null;
 };
 
@@ -335,8 +335,7 @@ function scanRegions(
     regions.push({
       from,
       to,
-      revealFrom: reveal.from,
-      revealTo: reveal.to,
+      reveal,
       widget: null,
     });
   };
@@ -344,8 +343,7 @@ function scanRegions(
     regions.push({
       from: found.from,
       to: found.to,
-      revealFrom: found.from,
-      revealTo: found.to,
+      reveal: { from: found.from, to: found.to },
       widget: found,
     });
   };
@@ -1036,10 +1034,10 @@ function changedBlocks(
  * it overlaps it. A region that only touches the range belongs to the block
  * beside it.
  */
-function meets(region: Region, range: SourceRange): boolean {
+function meets({ reveal }: Region, range: SourceRange): boolean {
   return (
-    (region.revealFrom >= range.from && region.revealTo <= range.to) ||
-    (region.revealFrom < range.to && region.revealTo > range.from)
+    (reveal.from >= range.from && reveal.to <= range.to) ||
+    (reveal.from < range.to && reveal.to > range.from)
   );
 }
 
@@ -1052,8 +1050,7 @@ function mapRegion(region: Region, transaction: Transaction): Region {
   return {
     from,
     to,
-    revealFrom: map(region.revealFrom),
-    revealTo: map(region.revealTo),
+    reveal: { from: map(region.reveal.from), to: map(region.reveal.to) },
     widget: region.widget === null ? null : { ...region.widget, from, to },
   };
 }
@@ -1132,15 +1129,15 @@ export function nextRegionIndex(
 /**
  * The decorations of one index under the selection of a state.
  *
- * A region whose range the selection touches is left out, so its source
- * shows and stays editable.
+ * A region whose source the selection shows is left out, so it stays
+ * editable.
  */
 function decorate(
   index: RegionIndex,
   state: EditorState,
   resolvers: RichWidgetResolvers,
 ): RichWidgetSet {
-  const selection = state.selection.main;
+  const selection = revealSelection(state);
   const widgetItems: Range<Decoration>[] = [];
   const items: Range<Decoration>[] = [];
   const atomicItems: Range<Decoration>[] = [];
@@ -1153,8 +1150,7 @@ function decorate(
       widgets += 1;
     }
     if (region.to <= region.from) continue;
-    if (selection.from <= region.revealTo && selection.to >= region.revealFrom)
-      continue;
+    if (showsMarks(selection, region.reveal, [region])) continue;
     if (region.widget !== null) {
       const decoration = Decoration.replace({
         widget: new RichWidgetType(region.widget, resolvers),
@@ -1178,8 +1174,8 @@ function decorate(
 /**
  * Builds the widgets and the hidden source of one state.
  *
- * A region whose range the selection touches is left out, so its source
- * shows and stays editable. The setext heading underline is hidden here as
+ * A region whose source the selection shows is left out, so it stays
+ * editable. The setext heading underline is hidden here as
  * well, because that decoration replaces a line break.
  */
 export function buildRichWidgets(
@@ -1202,7 +1198,7 @@ const indexFields = new WeakMap<object, StateField<RichWidgetField>>();
  * block decorations from a view plugin. The regions move with each edit and
  * only the blocks that the edit changed are read again. The decorations are
  * built again when the regions change and when the selection moves, so the
- * source of a region shows while the selection touches it.
+ * source of a region shows as `./reveal.ts` states.
  */
 export function richWidgets(resolvers: RichWidgetResolvers = {}): Extension {
   const field = StateField.define<RichWidgetField>({
@@ -1212,8 +1208,7 @@ export function richWidgets(resolvers: RichWidgetResolvers = {}): Extension {
     },
     update: (current, transaction) => {
       const index = nextRegionIndex(current.index, transaction);
-      if (index === current.index && transaction.selection === undefined)
-        return current;
+      if (index === current.index && !revealMoved(transaction)) return current;
       return { ...decorate(index, transaction.state, resolvers), index };
     },
     provide: (self) => [

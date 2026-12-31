@@ -10,11 +10,7 @@ export const emphasisNodes = (draw: PreviewCanvas): NodeDrawers => {
     };
   const marker: DrawNode = (node) => {
     const owner = node.node.parent;
-    draw.marker(
-      node.from,
-      node.to,
-      owner !== null && draw.touches(owner.from, owner.to),
-    );
+    draw.marker(node.from, node.to, owner !== null && draw.showsMarks(owner));
     return false;
   };
   return {

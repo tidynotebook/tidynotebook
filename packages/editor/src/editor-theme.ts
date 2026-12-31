@@ -26,6 +26,7 @@
  * unit test asserts that the built stylesheet declares all of them, which is
  * how a variable that Tailwind never emits gets caught before a release.
  */
+import { hangingSourceStyle, selectionFill } from './hanging-source-theme.ts';
 import { completionRules } from './completion-theme.ts';
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -87,6 +88,7 @@ export const editorThemeVariables: readonly string[] = [
   '--spacing-note-list-item',
   '--leading-note-list',
   '--alignment-note-task',
+  '--text-note-hanging',
   '--text-note-reference',
   '--text-note-definition',
   '--text-note',
@@ -327,6 +329,7 @@ const steadyLineStyle = {
   // and made it taller. The text below then moved when the caret showed the
   // marks.
   '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
+  ...hangingSourceStyle,
 };
 
 /** CodeMirror keeps mounted style modules for the life of the document. */
@@ -379,6 +382,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the caret. The block padding therefore sits on the content and not on
     // the scroller.
     '.cm-scroller': {
+      containerType: 'inline-size',
       overflow: 'auto',
       fontFamily: 'var(--font-sans)',
       lineHeight: 'var(--text-note--line-height)',
@@ -445,10 +449,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // from outside the palette, so the adapter has to turn it off by name.
     '.cm-activeLine': { backgroundColor: 'transparent' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection':
-      {
-        backgroundColor:
-          'color-mix(in srgb, var(--notes-focus) 22%, transparent)',
-      },
+      { backgroundColor: selectionFill },
 
     ...headingRules(),
     // A heading needs more space above than below, so it separates from the
@@ -460,6 +461,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the space above larger than the space below and nothing more. The space
     // below is the blank line alone.
     '.cm-np-heading': {
+      position: 'relative',
       paddingTop: 'calc(var(--spacing) * 4)',
       paddingBottom: '0',
     },

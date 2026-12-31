@@ -52,6 +52,9 @@ import {
 } from './fold-memory.ts';
 import { openingPlace, placeMemory } from './place-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
+import { gutterClassName } from './hanging-source-theme.ts';
+import { linkShowsMarks } from './live-preview/marks.ts';
+import { revealSelection } from './reveal.ts';
 import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
@@ -85,6 +88,11 @@ export type CreateEditorOptions = {
   readonly onSave?: (() => void) | undefined;
   /** Read-only rendering, for a preview that must not be edited. */
   readonly readOnly?: boolean | undefined;
+  /**
+   * The page has its gutter on both sides of the editor, and the scroller can
+   * hold it. A preview in a box has no such gutter.
+   */
+  readonly holdsGutter?: boolean | undefined;
   /**
    * Asks the browser to check the spelling of the prose. Off when absent, so
    * History and a diff show no marks. Later changes use `setEditorSpellCheck`
@@ -295,6 +303,9 @@ export function createEditor(
       ...(bound === undefined ? [history()] : [bound.extension]),
       livePreviewExtensions(options.rich ?? {}, withinParseLimits(initialText)),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
+      options.holdsGutter === true
+        ? EditorView.editorAttributes.of({ class: gutterClassName })
+        : [],
       textMetrics(),
       ...(options.onLinkPreview === undefined
         ? []
@@ -351,8 +362,8 @@ export function createEditor(
         // A link opens on a plain click, which is what the pointer over it
         // states, and one tap opens it on a touch screen for the same reason.
         //
-        // A link the selection already touches shows its source, so the
-        // person is editing that link and the click places the caret instead.
+        // A link that already shows its source is one that the
+        // person edits, and the click places the caret instead.
         // The caret reaches a link with an arrow key or with a click beside
         // it, so every link stays editable with no modifier to learn.
         //
@@ -368,8 +379,7 @@ export function createEditor(
           if (isHidden(view.state, position)) return false;
           const link = linkSpanAt(view.state, position);
           if (link === null) return false;
-          const selection = view.state.selection.main;
-          if (selection.from <= link.to && selection.to >= link.from)
+          if (linkShowsMarks(view.state, link, revealSelection(view.state)))
             return false;
           navigation.onOpenLink?.(link.target);
           event.preventDefault();

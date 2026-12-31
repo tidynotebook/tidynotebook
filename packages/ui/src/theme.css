@@ -484,6 +484,8 @@
   --text-note-script: 0.75em;
   --text-note-script--line-height: 0;
   --text-note-small: 0.8em;
+  /* The source of a marker in the margin, where a heading of level 3 has 20 px. */
+  --text-note-hanging: calc(0.625 * var(--text-note));
   --text-note-reference: calc(0.8125 * var(--text-note));
   --text-note-definition: calc(0.875 * var(--text-note));
   --text-note-h1: 1.75em;

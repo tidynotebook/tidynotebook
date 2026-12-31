@@ -12,17 +12,17 @@
  * The reveal rule follows Obsidian Live Preview and is per construct, never
  * per marker:
  *
- * - A block construct shows its source when the selection touches the line
- *   that carries its marker. A fenced block shows its fences when the
- *   selection is anywhere inside it.
- * - An inline construct shows its source when the selection touches the
- *   whole construct, so a cursor inside a bold word shows both `**` runs.
- * - A bullet and a task box are drawn at every caret. Their source comes back
- *   only while a range selection covers the marker, and no caret rests in
- *   them. See `./list-marker.ts`.
- * - An ordered marker keeps its rendered label while the selection touches
- *   the item text. Its numeric source returns only when the selection touches
- *   the marker itself.
+ * - A block construct shows its source at a caret on the line of its marker,
+ *   and while a range starts or ends inside that line. The source hangs beside
+ *   the text. A fenced block always shows its fences.
+ * - An inline construct shows its source at a caret in it, so a cursor inside
+ *   a bold word shows both `**` runs. A range opens none (`./reveal.ts`).
+ * - A bullet and a task box are drawn at every caret, and while a range covers
+ *   them. Their source shows only while a range starts or ends inside the
+ *   marker, and no caret rests in them. See `./list-marker.ts`.
+ * - An ordered marker keeps its rendered label at a caret in the item text and
+ *   while a range covers it. Its numeric source shows only at a caret in the
+ *   marker, or while a range starts or ends inside it.
  *
  * Cost. Only the visible ranges are walked, and only the tree is read: no
  * `doc.toString()` and no regular expression over the document. The walk
@@ -54,12 +54,20 @@ import { codeNodes } from './live-preview/code.ts';
 import { emphasisNodes } from './live-preview/emphasis.ts';
 import { footnoteNodes } from './live-preview/footnotes.ts';
 import { headingNodes, typedLine } from './live-preview/headings.ts';
+import { hiddenSteps } from './live-preview/hidden-steps.ts';
 import { htmlNodes } from './live-preview/html.ts';
 import { linkNodes } from './live-preview/links.ts';
 import { listNodes } from './live-preview/lists.ts';
 import { quoteNodes } from './live-preview/quotes.ts';
 import type { PreviewNode } from './live-preview/structure.ts';
 import { tableNodes } from './live-preview/tables.ts';
+import { hangingSourceInput } from './hanging-source.ts';
+import {
+  revealHold,
+  revealMoved,
+  revealSelection,
+  type RevealRange,
+} from './reveal.ts';
 
 /** The result of one preview build. */
 export type PreviewBuild = {
@@ -72,6 +80,8 @@ export type PreviewBuild = {
   readonly layout: DecorationSet;
   /** The cells of `layout` that state the direction of their own text. */
   readonly directed: DecorationSet;
+  /** The hidden marks (`./live-preview/hidden-steps.ts`). */
+  readonly hidden: DecorationSet;
   /**
    * The structure the decorations describe, in document order.
    *
@@ -124,17 +134,18 @@ function mergeRanges(ranges: readonly PreviewRange[]): PreviewRange[] {
  *
  * `ranges` are document ranges, normally the visible ranges of a view. They
  * are expanded to whole lines and merged. `selection` decides which
- * constructs show their source. `tree` can reach further than the tree of
- * the state.
+ * constructs show their source, and `selected` which task boxes take the
+ * colour of a selection. `tree` can reach further than the tree of the state.
  */
 export function buildPreview(
   state: EditorState,
   ranges: readonly PreviewRange[],
-  selection: PreviewRange,
+  selection: RevealRange,
   tree = syntaxTree(state),
+  selected: PreviewRange = selection,
 ): PreviewBuild {
   const { doc } = state;
-  const draw = new PreviewCanvas(state, selection);
+  const draw = new PreviewCanvas(state, selection, selected);
   const drawers = nodeDrawers(draw);
   for (const range of mergeRanges(
     ranges.map((item) => ({
@@ -166,6 +177,12 @@ export function buildPreview(
     directed: Decoration.set(
       draw.cells.filter(({ value }) => isDirected(value)),
       true,
+    ),
+    // The marks after the text of a link stand side by side and are one step.
+    hidden: Decoration.set(
+      mergeRanges(draw.hidden).map(({ from, to }) =>
+        Decoration.replace({}).range(from, to),
+      ),
     ),
     structure: draw.structure,
     visited: draw.visited,
@@ -251,22 +268,26 @@ export function livePreview(): Extension {
       decorations: DecorationSet;
       layout: DecorationSet;
       directed: DecorationSet;
+      hidden: DecorationSet;
 
       constructor(view: EditorView) {
         const build = buildPreview(
           view.state,
           view.visibleRanges,
+          revealSelection(view.state),
+          syntaxTree(view.state),
           view.state.selection.main,
         );
         this.decorations = build.decorations;
         this.layout = build.layout;
         this.directed = build.directed;
+        this.hidden = build.hidden;
       }
 
       update(update: ViewUpdate): void {
         const rebuild = previewNeedsRebuild({
           docChanged: update.docChanged,
-          selectionSet: update.selectionSet,
+          selectionSet: update.selectionSet || revealMoved(update),
           viewportChanged: update.viewportChanged,
           treeChanged:
             syntaxTree(update.startState) !== syntaxTree(update.state),
@@ -276,16 +297,21 @@ export function livePreview(): Extension {
         const build = buildPreview(
           update.view.state,
           update.view.visibleRanges,
+          revealSelection(update.view.state),
+          syntaxTree(update.view.state),
           update.view.state.selection.main,
         );
         this.decorations = build.decorations;
         this.layout = build.layout;
         this.directed = build.directed;
+        this.hidden = build.hidden;
       }
     },
     {
       provide: (self) => [
         typedLine,
+        revealHold,
+        hangingSourceInput,
         Prec.lowest(
           EditorView.decorations.of(
             (view) => view.plugin(self)?.decorations ?? Decoration.none,
@@ -308,6 +334,7 @@ export function livePreview(): Extension {
         EditorView.outerDecorations.of(
           (view) => view.plugin(self)?.layout ?? Decoration.none,
         ),
+        hiddenSteps((view) => view.plugin(self)?.hidden ?? Decoration.none),
         // CodeMirror isolates the text of every mark in this set, so it has
         // only the cells of a row with text from right to left.
         EditorView.bidiIsolatedRanges.of(
