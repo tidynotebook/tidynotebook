@@ -325,19 +325,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1053
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/account-settings.tsx",
-      "match": "function `SessionsSettings`",
-      "size": 154
+      "size": 1042
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 720
+      "size": 716
     },
     {
       "rule": "complexity",
@@ -361,13 +355,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "File",
-      "size": 1038
+      "size": 1031
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/administration.tsx",
       "match": "function `AccountsPage`",
-      "size": 569
+      "size": 563
     },
     {
       "rule": "max-lines-per-function",
@@ -384,7 +378,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/installation-settings.tsx",
       "match": "function `LegalDocumentEditor`",
-      "size": 232
+      "size": 224
     },
     {
       "rule": "max-lines-per-function",
@@ -399,16 +393,10 @@
       "size": 188
     },
     {
-      "rule": "complexity",
-      "file": "apps/web/src/features/accounts/notification-settings.tsx",
-      "match": "function `NotificationSettings`",
-      "size": 28
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/notification-settings.tsx",
       "match": "function `NotificationSettings`",
-      "size": 326
+      "size": 295
     },
     {
       "rule": "complexity",
@@ -443,25 +431,25 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `WorkspaceMembers`",
-      "size": 41
+      "size": 40
     },
     {
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "File",
-      "size": 881
+      "size": 801
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 212
+      "size": 206
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `WorkspaceMembers`",
-      "size": 300
+      "size": 277
     },
     {
       "rule": "max-lines-per-function",
@@ -473,13 +461,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/daily-notes/daily-template-picker.tsx",
       "match": "function `TemplateSelection`",
-      "size": 29
+      "size": 28
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/daily-notes/daily-template-picker.tsx",
       "match": "function `TemplateSelection`",
-      "size": 268
+      "size": 264
     },
     {
       "rule": "max-lines-per-function",

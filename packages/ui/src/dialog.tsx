@@ -55,6 +55,7 @@ import { createPortal } from 'react-dom';
 import { isTouchInput } from './input-focus.ts';
 import { firstDialogFocus, giveFocusBack } from './dialog-focus.ts';
 import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
+import { CardRowsContext } from './card-rows-context.ts';
 import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
 import { lockPageScroll } from './page-scroll-lock.ts';
@@ -433,7 +434,7 @@ export function Dialog({
             <DialogClose onClose={onClose} />
           </div>
         )}
-        <PhoneSheetContext.Provider value={sheet && width !== 'settings'}>
+        <DialogContent phone={sheet && width !== 'settings'}>
           <DialogInsetContext value={ownsInset}>
             <DialogFrameContext value={null}>
               <SectionFormContext value={false}>
@@ -443,13 +444,31 @@ export function Dialog({
               </SectionFormContext>
             </DialogFrameContext>
           </DialogInsetContext>
-        </PhoneSheetContext.Provider>
+        </DialogContent>
       </div>
     </div>
   );
   return width === 'settings' || width === 'screen'
     ? rendered
     : createPortal(rendered, document.body);
+}
+
+/**
+ * The content of a dialog and of a view that takes its place. A portal keeps
+ * the context of the card that opened it, and the content is not in that card.
+ */
+function DialogContent({
+  phone,
+  children,
+}: {
+  readonly phone: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <CardRowsContext value={false}>
+      <PhoneSheetContext value={phone}>{children}</PhoneSheetContext>
+    </CardRowsContext>
+  );
 }
 
 export function DialogHeaderAction({
@@ -471,9 +490,7 @@ export function FixedDialogLayout({
 }): ReactNode {
   return (
     <FixedDialogContext.Provider value>
-      <PhoneSheetContext.Provider value={phone}>
-        {children}
-      </PhoneSheetContext.Provider>
+      <DialogContent phone={phone}>{children}</DialogContent>
     </FixedDialogContext.Provider>
   );
 }

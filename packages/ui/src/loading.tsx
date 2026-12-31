@@ -16,6 +16,7 @@
  * The pulse runs only when the device accepts motion.
  */
 import type { ReactNode } from 'react';
+import { CardMessageRow } from './card-rows.tsx';
 
 /** Which shape of screen the placeholder stands for. */
 export type LoadingShape = 'screen' | 'note' | 'list';
@@ -99,11 +100,16 @@ export function LoadingState({
       )}
     </div>
   );
-  if (label === undefined) return bars;
   return (
-    <div role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">{label}</span>
-      {bars}
-    </div>
+    <CardMessageRow>
+      {label === undefined ? (
+        bars
+      ) : (
+        <div role="status" aria-live="polite" aria-busy="true">
+          <span className="sr-only">{label}</span>
+          {bars}
+        </div>
+      )}
+    </CardMessageRow>
   );
 }

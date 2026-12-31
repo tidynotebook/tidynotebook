@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
-import { Button, Notice, Stack } from '@tidynotebook/ui';
-import { SettingRow } from './settings-section.tsx';
+import { Button, Notice } from '@tidynotebook/ui';
 
 /** How the read of a list goes. */
 export type ListLoad = {
@@ -37,13 +36,10 @@ export function LoadProblem({
     return () => window.removeEventListener('online', onOnline);
   }, [failed, waits]);
   return message === '' ? null : (
-    <Stack gap={2}>
-      <Notice tone="problem" message={message} />
-      <SettingRow label={null}>
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      </SettingRow>
-    </Stack>
+    <Notice tone="problem" message={message} actionsBelow>
+      <Button variant="secondary" onClick={onRetry}>
+        Try again
+      </Button>
+    </Notice>
   );
 }

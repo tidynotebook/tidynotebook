@@ -92,6 +92,28 @@ export function DailyTemplatePicker({
   );
 }
 
+/** Why the list has no template to choose. */
+function NoMatch({
+  folder,
+  isEmpty,
+}: {
+  readonly folder: string;
+  readonly isEmpty: boolean;
+}): ReactNode {
+  return (
+    <Inset
+      as="p"
+      padX={{ fine: 2, coarse: 3 }}
+      padY={2}
+      className="text-secondary text-muted"
+    >
+      {isEmpty
+        ? `No templates in ${folder}. Add a note to this folder to use it as a template.`
+        : 'No matching templates.'}
+    </Inset>
+  );
+}
+
 function TemplateSelection({
   settings,
   selected: initial,
@@ -243,11 +265,7 @@ function TemplateSelection({
                 ) : files.loading ? (
                   <LoadingState label="Loading templates" />
                 ) : matching.length === 0 ? (
-                  <p className="text-secondary text-muted">
-                    {choices.length === 0
-                      ? `No templates in ${folder}. Add a note to this folder to use it as a template.`
-                      : 'No matching templates.'}
-                  </p>
+                  <NoMatch folder={folder} isEmpty={choices.length === 0} />
                 ) : (
                   matching.map((choice) => (
                     <button

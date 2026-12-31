@@ -41,7 +41,6 @@ import {
   PaletteIcon,
   PersonIcon,
   ListRow,
-  LoadingState,
   Meter,
   MetaFacts,
   Notice,
@@ -60,7 +59,9 @@ import {
 import { LoadProblem } from './load-problem.tsx';
 import { useSessions } from './use-sessions.ts';
 import { ImportSettings } from './settings-import.tsx';
+import { AdministrationSection } from './administration-section.tsx';
 import { appAccessSections } from './app-access-sections.tsx';
+import { ThisDevice } from './this-device.tsx';
 import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
 /**
  * The Settings modal (issue 517, items 5, 7, 8 and 10).
@@ -84,8 +85,6 @@ import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
  * frame reads none of it.
  */
 import {
-  lazy,
-  Suspense,
   useEffect,
   useLayoutEffect,
   useId,
@@ -122,7 +121,11 @@ import {
   type SettingsPagePath,
 } from '../../lib/settings-routes.ts';
 import { useSettingsListFocus } from './settings-list-focus.ts';
-import { SettingActionRow, SettingsSection } from './settings-section.tsx';
+import {
+  SettingActionRow,
+  SettingListLoading,
+  SettingsSection,
+} from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { SettingsTopic } from './settings-topic.tsx';
 import {
@@ -144,10 +147,6 @@ import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 import { useOpenPortal } from './open-portal.ts';
 import { ProfileSettings } from './profile-settings.tsx';
 import { portalHome } from '../../lib/portal.ts';
-
-const AdministrationSettings = lazy(async () => ({
-  default: (await import('./administration.tsx')).AdministrationSettings,
-}));
 
 /** One section of Settings, by its name in the list of the page. */
 function settingsSection(key: SettingsSectionKey): PageSection {
@@ -235,20 +234,13 @@ function SessionsSettings(): ReactNode {
       )}
       <LoadProblem {...load} onRetry={readAgain} />
       {state.kind === 'failed' ? null : state.kind === 'loading' ? (
-        <LoadingState shape="list" rows={2} label="Loading signed in devices" />
+        <Card responsive>
+          <SettingListLoading label="Loading signed in devices" />
+        </Card>
       ) : (
         <Stack gap={{ fine: 6, coarse: 4 }}>
           {current === undefined ? null : (
-            <Stack gap={2}>
-              <SectionHeading label={<>This device</>} divider />
-              <Card as="ul" responsive aria-label="This device">
-                <ListRow
-                  leading={<ComputerIcon />}
-                  label={deviceName(current.userAgent)}
-                  help="To sign out of this device, use the account menu."
-                />
-              </Card>
-            </Stack>
+            <ThisDevice userAgent={current.userAgent} />
           )}
           <Stack gap={2}>
             <SectionHeading
@@ -752,24 +744,16 @@ export function SettingsModal({
     ...appAccessSections,
     sessions: <SessionsSettings />,
     'admin-accounts': (
-      <Suspense fallback={<LoadingState label="Loading accounts" />}>
-        <AdministrationSettings page="accounts" />
-      </Suspense>
+      <AdministrationSection page="accounts" label="Loading accounts" />
     ),
     'admin-mail': (
-      <Suspense fallback={<LoadingState label="Loading mail settings" />}>
-        <AdministrationSettings page="mail" />
-      </Suspense>
+      <AdministrationSection page="mail" label="Loading mail settings" />
     ),
     'admin-legal': (
-      <Suspense fallback={<LoadingState label="Loading legal documents" />}>
-        <AdministrationSettings page="legal" />
-      </Suspense>
+      <AdministrationSection page="legal" label="Loading legal documents" />
     ),
     'admin-reports': (
-      <Suspense fallback={<LoadingState label="Loading reports" />}>
-        <AdministrationSettings page="reports" />
-      </Suspense>
+      <AdministrationSection page="reports" label="Loading reports" />
     ),
   };
 
@@ -1086,7 +1070,11 @@ export function SettingsModal({
                               </Stack>
                             ) : (
                               activePage?.sections.map((key) => (
-                                <Stack key={key} gap={2}>
+                                <Stack
+                                  key={key}
+                                  gap={2}
+                                  className="empty:hidden"
+                                >
                                   {sectionBodies[key]}
                                 </Stack>
                               ))
