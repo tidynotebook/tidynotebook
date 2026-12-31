@@ -10,7 +10,7 @@ import { Button, TextField, type InputProps } from './controls.tsx';
 import { labelInSentence } from './control-classes.ts';
 import { holdScroll } from './hold-scroll.ts';
 import { inputSettings } from './input-focus.ts';
-import { EyeIcon, EyeOffIcon } from './icons.tsx';
+import { EyeIcon, EyeOffIcon } from './page-icons.tsx';
 
 /** A password input with an eye at its end. */
 function PasswordInput({ label, className, ...props }: InputProps): ReactNode {
