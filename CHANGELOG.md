@@ -109,7 +109,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- In **Settings**, each message, hint and loading state has the same space around it as the rows next to it. A list that did not load shows **Try again** in its message. On a phone, a long value no longer breaks the name of a limit, and the buttons of a message stay at the right when they need two lines. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533))
+- A message in the sidebar, such as **No notes yet.**, has the same space at its sides as the rows. When you restore a note or a version, or revoke a published link, the result shows at the bottom of the page and no row moves. (PRLINK)
+- **Published links** reads the list again when the connection returns. (PRLINK)
+- On a tablet or a phone with a keyboard, the words that you type while a dialog opens go into its first field. (PRLINK)
+- With large text on a phone, the names of notes, the pages of **Settings** and the email address of a member are complete, and the icon of a search field does not cover its text. (PRLINK)
+- On a phone, the buttons of a message with two or more lines of buttons stay at the right, in the full app. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533), PRLINK)
+- In **Settings**, each message, hint and loading state has the same space around it as the rows next to it. A list that did not load shows **Try again** in its message. On a phone, a long value no longer breaks the name of a limit. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533))
 - When you leave a note page in Safari and come back, the words that you type next are saved again. Before, they could stay in the page only and be lost when the browser ended it. ([PR 1510](https://github.com/tidynotebook/tidynotebook/pull/1510))
 - A note that another device restored from Trash no longer stays in Trash on this device. A device that has such a note corrects it at the next start with a connection. ([PR 1512](https://github.com/tidynotebook/tidynotebook/pull/1512))
 - When you reload at the moment you save a task, the change is kept, or a message says that it was not saved. In Trash, an old message goes away when a later restore works. ([PR 1500](https://github.com/tidynotebook/tidynotebook/pull/1500))
