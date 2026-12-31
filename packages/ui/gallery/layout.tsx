@@ -384,6 +384,34 @@ export const layout: readonly Story[] = [
     ),
   },
   {
+    name: 'Colour picker',
+    shows: ['ColourPicker'],
+    states: Object.fromEntries(
+      (['#7446a8', '#ffffff', '#000000'] as const).map((initial) => [
+        initial,
+        () => (
+          <Held<string | null> initial={initial}>
+            {(value, set) => (
+              <ui.FieldGroup
+                id={`gallery-colour-${initial.slice(1)}`}
+                label="Icon colour"
+                role="group"
+              >
+                <ui.ColourPicker
+                  id={`gallery-colour-${initial.slice(1)}`}
+                  value={value ?? initial}
+                  onChange={set}
+                  automatic={value === null}
+                  onAutomatic={(automatic) => set(automatic ? null : initial)}
+                />
+              </ui.FieldGroup>
+            )}
+          </Held>
+        ),
+      ]),
+    ),
+  },
+  {
     name: 'Footer of public pages',
     shows: ['PublicFooter'],
     states: {

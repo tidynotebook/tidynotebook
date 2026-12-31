@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { IconFrame } from './icons.tsx';
 import {
   type MarkTone,
   markToneClassName,
+  ownMarkClassName,
   presenceAvatarShape,
 } from './identity-classes.ts';
 
@@ -12,6 +13,10 @@ const markSizeClassName = {
   brand: 'size-7 rounded-md',
 } as const;
 
+function isOwnColour(tone: string): tone is `#${string}` {
+  return tone.startsWith('#');
+}
+
 export function IdentityMark({
   children,
   size = 'workspace',
@@ -19,12 +24,19 @@ export function IdentityMark({
 }: {
   readonly children: ReactNode;
   readonly size?: keyof typeof markSizeClassName;
-  readonly tone?: MarkTone;
+  /** A tone of the theme, or a free colour as `#rrggbb`. */
+  readonly tone?: MarkTone | `#${string}`;
 }): ReactNode {
+  const mark = useRef<HTMLSpanElement>(null);
+  const own = isOwnColour(tone) ? tone : '';
+  useLayoutEffect(() => {
+    mark.current?.style.setProperty('--mark-colour', own);
+  }, [own]);
   return (
     <span
+      ref={mark}
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap ${markToneClassName[tone]} ${markSizeClassName[size]}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap ${isOwnColour(tone) ? ownMarkClassName(tone) : markToneClassName[tone]} ${markSizeClassName[size]}`}
     >
       {children}
     </span>

@@ -451,6 +451,8 @@ export {
   PresenceDots,
 } from './identity.tsx';
 export { markToneClassName, type MarkTone } from './identity-classes.ts';
+export { ColourPicker } from './colour-picker.tsx';
+export { useMarkColour } from './use-mark-colour.ts';
 export { PresenceAvatarStack } from './presence-avatar-stack.tsx';
 export { PreviewBlock } from './preview-block.tsx';
 export { PreviewSurface } from './preview-surface.tsx';

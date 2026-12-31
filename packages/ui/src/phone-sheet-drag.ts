@@ -189,6 +189,8 @@ export function followPhoneSheetDrag(
     )
       return;
     if (event.target.closest('[data-notes-dialog-root]') !== root) return;
+    // A control with a drag of its own, such as the colour picker.
+    if (event.target.closest('[data-own-drag]') !== null) return;
     const header = touch.grips(event.target);
     if (
       !header &&
