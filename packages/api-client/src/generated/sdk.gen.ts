@@ -324,7 +324,7 @@ export const exportNote = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Set the mark of a workspace.
  *
- * Replaces the custom mark of a workspace: its letters and its colour. A null member clears that part, so the default shows again. An owner or an administrator of that workspace may do this. Text that is not one or two letters or digits, or one emoji, is refused as a bad request.
+ * Replaces the custom mark of a workspace: its letters and its colour. A null member clears that part, so the default shows again. An owner or an administrator of that workspace may do this. Text that is not one or two letters or digits, or one emoji, is refused as a bad request. The colour is a named colour or a free colour such as `#7447a3`.
  */
 export const updateWorkspaceIcon = <ThrowOnError extends boolean = false>(options: Options<UpdateWorkspaceIconData, ThrowOnError>): RequestResult<UpdateWorkspaceIconResponses, UpdateWorkspaceIconErrors, ThrowOnError> => (options.client ?? client).put<UpdateWorkspaceIconResponses, UpdateWorkspaceIconErrors, ThrowOnError>({
     security: [{

@@ -379,14 +379,15 @@ export {
 export {
   customIconPart,
   defaultWorkspaceIconColor,
-  isWorkspaceIconColor,
   normalizeWorkspaceIconText,
+  readWorkspaceIconColor,
   workspaceIconColors,
   workspaceIconTextMaximumLength,
   workspaceMark,
   workspaceMonogram,
   type WorkspaceIcon,
   type WorkspaceIconColor,
+  type WorkspaceIconToken,
   type WorkspaceMark,
 } from './workspaces/icon.ts';
 export {

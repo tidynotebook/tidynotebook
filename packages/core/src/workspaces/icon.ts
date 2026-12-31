@@ -8,7 +8,7 @@
  * another colour, or both. A stored null means "use the default".
  */
 
-/** The colours a workspace mark can have. Each one is a theme token. */
+/** The named colours of a workspace mark. Each one is a theme token. */
 export const workspaceIconColors = [
   'neutral',
   'violet',
@@ -19,7 +19,11 @@ export const workspaceIconColors = [
   'indigo',
 ] as const;
 
-export type WorkspaceIconColor = (typeof workspaceIconColors)[number];
+/** A named colour with a light and a dark value. */
+export type WorkspaceIconToken = (typeof workspaceIconColors)[number];
+
+/** A named colour, or a free colour that is stored as lower-case `#rrggbb`. */
+export type WorkspaceIconColor = WorkspaceIconToken | `#${string}`;
 
 /** The stored custom mark. A null member uses the default. */
 export type WorkspaceIcon = {
@@ -61,11 +65,25 @@ function upper(text: string): string {
   return split(text.toUpperCase()).slice(0, 2).join('');
 }
 
-/** True when an identifier is one of the mark colours. */
-export function isWorkspaceIconColor(
+const freeColor = /^#[0-9a-f]{6}$/;
+
+function isFreeColor(value: string): value is `#${string}` {
+  return freeColor.test(value);
+}
+
+/**
+ * The stored form of a mark colour, or null when the value is not one.
+ *
+ * A free colour is stored in lower case, so two equal colours are equal text.
+ */
+export function readWorkspaceIconColor(
   value: unknown,
-): value is WorkspaceIconColor {
-  return workspaceIconColors.some((color) => color === value);
+): WorkspaceIconColor | null {
+  if (typeof value !== 'string') return null;
+  const token = workspaceIconColors.find((color) => color === value);
+  if (token !== undefined) return token;
+  const free = value.toLowerCase();
+  return isFreeColor(free) ? free : null;
 }
 
 /**
@@ -126,7 +144,7 @@ export function workspaceMonogram(name: string): string {
 /** One of the six colours, chosen from a stable hash of the identifier. */
 export function defaultWorkspaceIconColor(
   workspaceId: string,
-): WorkspaceIconColor {
+): WorkspaceIconToken {
   let hash = 0x811c9dc5;
   for (let index = 0; index < workspaceId.length; index += 1) {
     hash ^= workspaceId.charCodeAt(index);
@@ -158,23 +176,30 @@ export function normalizeWorkspaceIconText(text: string): string | null {
  * A workspace with no custom letters and no custom colour has no `icon`, so
  * a response for it stays the same as before marks existed.
  */
-export function customIconPart(icon: WorkspaceIcon | undefined): {
-  readonly icon?: WorkspaceIcon;
-} {
+export function customIconPart<
+  Icon extends { readonly text: string | null; readonly color: string | null },
+>(icon: Icon | undefined): { readonly icon?: Icon } {
   return icon === undefined || (icon.text === null && icon.color === null)
     ? {}
     : { icon };
 }
 
-/** The mark to draw for a workspace. */
+/**
+ * The mark to draw for a workspace.
+ *
+ * A colour that this release does not know, such as one from a newer server,
+ * shows the default colour.
+ */
 export function workspaceMark(workspace: {
   readonly workspaceId: string;
   readonly name: string;
-  readonly icon?: WorkspaceIcon | undefined;
+  readonly icon?:
+    { readonly text: string | null; readonly color: string | null } | undefined;
 }): WorkspaceMark {
   return {
     text: workspace.icon?.text ?? workspaceMonogram(workspace.name),
     color:
-      workspace.icon?.color ?? defaultWorkspaceIconColor(workspace.workspaceId),
+      readWorkspaceIconColor(workspace.icon?.color) ??
+      defaultWorkspaceIconColor(workspace.workspaceId),
   };
 }
