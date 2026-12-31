@@ -73,9 +73,11 @@ async function openOldest(t: TestContext) {
     const [head] = versions;
     assert.ok(head);
     if (address.endsWith('/restore')) {
-      const { expectedHead }: { expectedHead: string } = await request.json();
-      heads.push(expectedHead);
-      if (expectedHead !== head.revisionId) return refuse(412, 'stale_head');
+      const body: unknown = await request.json();
+      assert.ok(body instanceof Object && 'expectedHead' in body);
+      heads.push(body.expectedHead);
+      if (body.expectedHead !== head.revisionId)
+        return refuse(412, 'stale_head');
       const restored = { ...revision('restored', 9), text: 'first' };
       versions = [restored, ...versions];
       return Response.json({ revisions: [restored] });
