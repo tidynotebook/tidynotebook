@@ -48,6 +48,23 @@ await test('the block padding of the surface sits on the editable element', () =
   assert.equal(rule('.cm-content').paddingBlockEnd, 'calc(var(--spacing) * 6)');
 });
 
+await test('the scroller scrolls the note at each width and holds the gutter', () => {
+  // The defect this covers: a visible overflow on a phone let the scroller grow
+  // to the height of the note, so the end of a long note could not be reached.
+  assert.equal(rule('.cm-scroller').overflow, 'auto');
+  for (const [name, declarations] of Object.entries(noteSurfaceStyle())) {
+    if (name.includes('.cm-scroller') && name !== '.cm-scroller')
+      assert.equal(declarations['overflow'], undefined, name);
+    if (!name.startsWith('@media')) continue;
+    const scroller = declarations['.cm-scroller'];
+    if (scroller !== null && typeof scroller === 'object')
+      assert.equal(scroller['overflow'], undefined, name);
+  }
+  const { marginInline, paddingInline } = rule('& .cm-scroller');
+  assert.equal(marginInline, 'calc(var(--spacing) * -6)');
+  assert.equal(paddingInline, 'calc(var(--spacing) * 6)');
+});
+
 await test('the space above the first line scrolls with the text', () => {
   // The whole space above the first line sits on the editable element, so it
   // moves with the text and leaves no fixed strip under the frame header. The

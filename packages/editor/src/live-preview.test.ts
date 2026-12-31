@@ -582,7 +582,25 @@ await test('a range that ends in an inline construct keeps its marks hidden', ()
   }
 });
 
+await test('a key steps over the hidden marks of a link at one time', () => {
+  const doc = 'x [ab](https://l.example "t") y';
+  const state = stateOf(doc);
+  const { hidden } = buildPreview(state, [{ from: 0, to: doc.length }], {
+    from: 0,
+    to: 1,
+  });
+  const steps: number[][] = [];
+  hidden.between(0, doc.length, (from, to) => {
+    steps.push([from, to]);
+  });
+  assert.deepEqual(steps, [
+    [2, 3],
+    [5, doc.length - 2],
+  ]);
+});
+
 await test('the source of a block marker hangs beside the text', () => {
+  // An element after the source keeps composed text out of the margin.
   for (const [doc, from, to, className] of [
     ['## One', 0, 3, 'cm-np-heading-mark'],
     ['> ###### One', 2, 9, 'cm-np-heading-mark-long'],
@@ -594,6 +612,10 @@ await test('the source of a block marker hangs beside the text', () => {
     assert.ok(has(found, 'mark', 'cm-np-hang', from, to), doc);
     assert.ok(has(found, 'mark', className, from, to), doc);
     assert.ok(has(found, 'mark', 'cm-np-hang-source', from, to), doc);
+    assert.ok(
+      found.some((item) => item.kind === 'widget' && item.from === to),
+      doc,
+    );
   }
 });
 

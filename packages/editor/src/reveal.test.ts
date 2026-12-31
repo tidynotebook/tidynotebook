@@ -116,6 +116,22 @@ await test('a change of another person keeps the open construct', () => {
   assert.deepEqual(drawn(remote), [9, 11, 9]);
 });
 
+await test('a change of another person ends no drag', () => {
+  const pressed = EditorState.create({
+    doc: 'one two',
+    selection: { anchor: 5 },
+    extensions: revealHold,
+  }).update({
+    selection: { anchor: 1, head: 3 },
+    userEvent: 'select.pointer',
+  }).state;
+  const remote = pressed.update({
+    changes: { from: 0, insert: 'new ' },
+    annotations: fromDocument,
+  }).state;
+  assert.deepEqual(drawn(remote), [9]);
+});
+
 await test('the drawing stands still while a finger moves a handle', () => {
   const touched = EditorState.create({
     doc: 'one two',

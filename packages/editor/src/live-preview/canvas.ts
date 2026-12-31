@@ -49,7 +49,7 @@ export class PreviewCanvas {
   /** The cells of the lines, which the view draws outside every mark. */
   readonly cells: Range<Decoration>[] = [];
   /** The hidden marks that a key steps over in one press. */
-  readonly hidden: Range<Decoration>[] = [];
+  readonly hidden: PreviewRange[] = [];
   readonly structure: PreviewNode[] = [];
   /** How many tree nodes the walk entered. */
   visited = 0;
@@ -145,7 +145,7 @@ export class PreviewCanvas {
    */
   hideMark(from: number, to: number): void {
     this.hide(from, to);
-    if (to > from) this.hidden.push(Decoration.replace({}).range(from, to));
+    if (to > from) this.hidden.push({ from, to });
   }
 
   mark(from: number, to: number, className: string): void {

@@ -177,7 +177,12 @@ export function buildPreview(
       draw.cells.filter(({ value }) => isDirected(value)),
       true,
     ),
-    hidden: Decoration.set(draw.hidden, true),
+    // The marks after the text of a link stand side by side and are one step.
+    hidden: Decoration.set(
+      mergeRanges(draw.hidden).map(({ from, to }) =>
+        Decoration.replace({}).range(from, to),
+      ),
+    ),
     structure: draw.structure,
     visited: draw.visited,
   };
