@@ -6,6 +6,7 @@ import {
   buttonClassName,
   FormProblem,
   Notice,
+  PasswordField,
   TextField,
 } from '@tidynotebook/ui';
 
@@ -282,11 +283,10 @@ export function ResetPasswordPage(): ReactNode {
         }}
       >
         <Stack gap={3}>
-          <TextField
+          <PasswordField
             id="reset-password"
             label="New password"
             value={password}
-            inputType="password"
             autoComplete="new-password"
             hint={passwordRule}
             required
@@ -296,11 +296,10 @@ export function ResetPasswordPage(): ReactNode {
             }
             onChange={clearingError(setPassword, () => setFieldError(null))}
           />
-          <TextField
+          <PasswordField
             id="reset-password-again"
             label="New password again"
             value={confirmation}
-            inputType="password"
             autoComplete="new-password"
             required
             error={

@@ -161,6 +161,7 @@ export {
   DisclosureRow,
   TextField,
 } from './controls.tsx';
+export { PasswordField } from './password-field.tsx';
 export {
   ReadOnlyField,
   SelectField,

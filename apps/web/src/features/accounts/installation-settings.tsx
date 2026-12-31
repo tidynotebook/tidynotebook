@@ -13,6 +13,7 @@ import {
   Notice,
   SelectField,
   TextAreaField,
+  PasswordField,
   TextField,
   useValidationFocus,
 } from '@tidynotebook/ui';
@@ -341,7 +342,7 @@ function MailSettingsForm({
                 autoComplete="off"
                 onChange={(username) => update({ username })}
               />
-              <TextField
+              <PasswordField
                 id="mail-password"
                 label="Password"
                 hint={
@@ -350,7 +351,6 @@ function MailSettingsForm({
                     : 'Leave both fields empty if the server does not need an account.'
                 }
                 value={form.password}
-                inputType="password"
                 autoComplete="new-password"
                 error={fieldErrors.password ?? ''}
                 onChange={(password) => {

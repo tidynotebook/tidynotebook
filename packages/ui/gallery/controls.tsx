@@ -1,7 +1,15 @@
 import * as ui from '../src/index.ts';
 import { Held, nothing, type Story } from './story.tsx';
 
-const { ActionGroup, Button, Checkbox, Inline, Stack, TextField } = ui;
+const {
+  ActionGroup,
+  Button,
+  Checkbox,
+  Inline,
+  PasswordField,
+  Stack,
+  TextField,
+} = ui;
 
 export const controls: readonly Story[] = [
   {
@@ -128,6 +136,7 @@ export const controls: readonly Story[] = [
     name: 'Text fields',
     shows: [
       'TextField',
+      'PasswordField',
       'Field',
       'TextAreaField',
       'ReadOnlyField',
@@ -167,11 +176,10 @@ export const controls: readonly Story[] = [
       Password: () => (
         <Held initial="correct horse battery">
           {(value, set) => (
-            <TextField
+            <PasswordField
               id="gallery-password"
               label="Password"
               hint="Use at least 15 characters."
-              inputType="password"
               value={value}
               onChange={set}
             />
