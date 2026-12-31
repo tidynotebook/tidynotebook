@@ -65,10 +65,14 @@ function upper(text: string): string {
   return split(text.toUpperCase()).slice(0, 2).join('');
 }
 
-const freeColor = /^#[0-9a-f]{6}$/;
-
-function isFreeColor(value: string): value is `#${string}` {
-  return freeColor.test(value);
+/** True when a value is a mark colour in its stored form. */
+export function isWorkspaceIconColor(
+  value: unknown,
+): value is WorkspaceIconColor {
+  return (
+    workspaceIconColors.some((color) => color === value) ||
+    (typeof value === 'string' && /^#[0-9a-f]{6}$/.test(value))
+  );
 }
 
 /**
@@ -79,11 +83,11 @@ function isFreeColor(value: string): value is `#${string}` {
 export function readWorkspaceIconColor(
   value: unknown,
 ): WorkspaceIconColor | null {
-  if (typeof value !== 'string') return null;
-  const token = workspaceIconColors.find((color) => color === value);
-  if (token !== undefined) return token;
-  const free = value.toLowerCase();
-  return isFreeColor(free) ? free : null;
+  const color =
+    typeof value === 'string' && value.startsWith('#')
+      ? value.toLowerCase()
+      : value;
+  return isWorkspaceIconColor(color) ? color : null;
 }
 
 /**
@@ -196,10 +200,11 @@ export function workspaceMark(workspace: {
   readonly icon?:
     { readonly text: string | null; readonly color: string | null } | undefined;
 }): WorkspaceMark {
+  const color = workspace.icon?.color;
   return {
     text: workspace.icon?.text ?? workspaceMonogram(workspace.name),
-    color:
-      readWorkspaceIconColor(workspace.icon?.color) ??
-      defaultWorkspaceIconColor(workspace.workspaceId),
+    color: isWorkspaceIconColor(color)
+      ? color
+      : defaultWorkspaceIconColor(workspace.workspaceId),
   };
 }

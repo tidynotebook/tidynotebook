@@ -5,7 +5,7 @@
 import {
   accountStates,
   installationRoles,
-  readWorkspaceIconColor,
+  isWorkspaceIconColor,
   OperationalError,
   workspaceRoles,
   type AccountState,
@@ -97,6 +97,6 @@ export function storedIcon(row: {
 }): WorkspaceIcon {
   return {
     text: row.icon_text,
-    color: readWorkspaceIconColor(row.icon_color),
+    color: isWorkspaceIconColor(row.icon_color) ? row.icon_color : null,
   };
 }

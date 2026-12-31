@@ -44,27 +44,6 @@ export function MinusIcon(props: IconProps): ReactNode {
   );
 }
 
-/** An open eye, for a control that shows a hidden value. */
-export function EyeIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
-      <circle cx="12" cy="12" r="3" />
-    </IconFrame>
-  );
-}
-
-/** The same eye with a line through it, for a control that hides the value. */
-export function EyeOffIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
-      <circle cx="12" cy="12" r="3" />
-      <line x1="4" y1="20" x2="20" y2="4" />
-    </IconFrame>
-  );
-}
-
 /** A chevron down icon. */
 export function ChevronDownIcon(props: IconProps): ReactNode {
   return (

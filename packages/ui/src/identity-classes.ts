@@ -1,5 +1,3 @@
-import { relativeLuminance, textContrastMinimum } from './theme.ts';
-
 /** The colours of a mark. Each one is a `--color-mark-*` theme token. */
 export type MarkTone =
   'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo';
@@ -15,46 +13,44 @@ export const markToneClassName: Readonly<Record<MarkTone, string>> = {
   indigo: 'bg-mark-indigo text-mark-ink',
 };
 
-/** The theme variable behind the fill of each tone. */
-export const markToneVariable: Readonly<Record<MarkTone, string>> = {
-  neutral: '--notes-surface-active',
-  violet: '--color-live-0',
-  blue: '--color-live-1',
-  amber: '--color-live-2',
-  rose: '--color-live-3',
-  green: '--color-live-4',
-  indigo: '--color-live-5',
-};
-
-/** Up to this luminance, white letters have the contrast of text on a fill. */
-const whiteLettersLuminance = 1.05 / textContrastMinimum - 0.05;
-
-/** From this luminance, a fill is near the light surfaces of the themes. */
-export const paleMarkLuminance = 0.5;
-/** Up to this luminance, a fill is near the dark surfaces of the themes. */
-export const deepMarkLuminance = 0.1;
+/**
+ * The light of a colour from 0 to 1, near its WCAG luminance.
+ *
+ * The first load has this short form. It is sufficient here: white and black
+ * letters both have 4.5 to 1 on a luminance from 0.175 to 0.183.
+ */
+function lightOf(colour: string): number {
+  const channels = Number.parseInt(colour.slice(1), 16);
+  const light = (shift: number) => (((channels >> shift) & 255) / 255) ** 2.2;
+  return 0.2126 * light(16) + 0.7152 * light(8) + 0.0722 * light(0);
+}
 
 /**
  * The classes of a mark with a free colour, `#rrggbb`.
  *
- * White letters are the first choice, as on the named colours. A fill on which
- * they have less than 4.5 to 1 takes black letters, which then have more than
- * 4.6 to 1. A fill that is near a light or a dark surface gets the edge of a
- * control on the themes with that surface, so the mark keeps its shape.
+ * White letters are the first choice, as on the named colours. A fill that is
+ * near a light or a dark surface gets the edge of a control on the themes with
+ * that surface, so the mark keeps its shape.
  */
 export function ownMarkClassName(colour: string): string {
-  const luminance = relativeLuminance(colour);
-  const ink =
-    luminance <= whiteLettersLuminance
-      ? 'text-mark-own-light'
-      : 'text-mark-own-dark';
+  const light = lightOf(colour);
+  const ink = light <= 0.18 ? 'text-mark-own-light' : 'text-mark-own-dark';
   const edge =
-    luminance >= paleMarkLuminance
-      ? 'ring-1 ring-inset ring-mark-pale-edge'
-      : luminance <= deepMarkLuminance
-        ? 'ring-1 ring-inset ring-mark-deep-edge'
-        : '';
-  return `bg-mark-own ${ink} ${edge}`;
+    light >= 0.5
+      ? 'ring-mark-pale-edge'
+      : light <= 0.1
+        ? 'ring-mark-deep-edge'
+        : 'ring-transparent';
+  return `bg-mark-own ring-1 ring-inset ${ink} ${edge}`;
+}
+
+function isTone(tone: string): tone is MarkTone {
+  return tone in markToneClassName;
+}
+
+/** The classes of a mark: a tone of the theme, or a free colour. */
+export function markClassName(tone: string): string {
+  return isTone(tone) ? markToneClassName[tone] : ownMarkClassName(tone);
 }
 
 export const presenceAvatarShape =

@@ -298,6 +298,8 @@ export {
   CopyIcon,
   DownloadIcon,
   ExpandAllIcon,
+  EyeIcon,
+  EyeOffIcon,
   MailIcon,
   FileTextIcon,
   FolderIcon,
@@ -331,8 +333,6 @@ export {
 export {
   ChevronDownIcon,
   ExternalLinkIcon,
-  EyeIcon,
-  EyeOffIcon,
   FlagIcon,
   MinusIcon,
   PaletteIcon,
@@ -450,7 +450,7 @@ export {
   PresenceAvatar,
   PresenceDots,
 } from './identity.tsx';
-export { markToneClassName, type MarkTone } from './identity-classes.ts';
+export type { MarkTone } from './identity-classes.ts';
 export { ColourPicker } from './colour-picker.tsx';
 export { useMarkColour } from './use-mark-colour.ts';
 export { PresenceAvatarStack } from './presence-avatar-stack.tsx';

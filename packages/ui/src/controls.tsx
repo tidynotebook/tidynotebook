@@ -41,8 +41,7 @@ import {
   fieldGroupClassName,
   fieldLabelClassName,
 } from './control-classes.ts';
-import { DisclosureIcon, SearchIcon } from './icons.tsx';
-import { EyeIcon, EyeOffIcon } from './page-icons.tsx';
+import { DisclosureIcon, EyeIcon, EyeOffIcon, SearchIcon } from './icons.tsx';
 
 type ButtonProps = Omit<
   ComponentProps<'button'>,

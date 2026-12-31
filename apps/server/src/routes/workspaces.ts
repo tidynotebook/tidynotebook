@@ -8,9 +8,9 @@
 import type { WorkspaceAdminStore, WorkspaceIcon } from '@tidynotebook/core';
 import {
   deleteWorkspace,
-  readWorkspaceIconColor,
   listWorkspaces,
   normalizeWorkspaceIconText,
+  readWorkspaceIconColor,
   updateWorkspace,
   updateWorkspaceIcon,
 } from '@tidynotebook/core';

@@ -149,7 +149,9 @@ await test('a sheet that a finger moves up during its opening stays open', async
 await test('a sheet stays in its place while a finger drags a colour', () => {
   const sheet = openSheet();
   shown = 0;
-  sheet.panel.querySelector('p')?.setAttribute('data-own-drag', '');
+  const header = sheet.panel.querySelector('header');
+  header?.removeAttribute('data-sheet-drag');
+  header?.setAttribute('data-own-drag', '');
   sheet.drag(10, 200).end();
   assert.equal(sheet.panel.style.transform, 'translateY(0px)');
 });

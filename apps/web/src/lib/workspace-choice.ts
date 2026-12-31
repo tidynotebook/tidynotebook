@@ -11,7 +11,7 @@
  */
 import type { Workspace, WorkspaceIcon } from '@tidynotebook/api-client';
 import {
-  readWorkspaceIconColor,
+  isWorkspaceIconColor,
   workspaceIconTextMaximumLength,
 } from '@tidynotebook/core';
 
@@ -136,7 +136,7 @@ function parseIcon(value: unknown): WorkspaceIcon | undefined {
       text.length <= workspaceIconTextMaximumLength
         ? text
         : null,
-    color: readWorkspaceIconColor(color),
+    color: isWorkspaceIconColor(color) ? color : null,
   };
 }
 
