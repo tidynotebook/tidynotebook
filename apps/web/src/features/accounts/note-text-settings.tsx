@@ -67,6 +67,7 @@ export function NoteTextSettings(): ReactNode {
         <Button
           variant="ghost"
           size="compact"
+          textEdge="end"
           aria-disabled={isDefault}
           className="aria-disabled:cursor-not-allowed aria-disabled:text-muted"
           onClick={() => {

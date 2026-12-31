@@ -32,13 +32,17 @@ export function ListResult({
   const space = useRef<HTMLDivElement | null>(null);
   const message = isCovered ? '' : failure || notice;
   useLayoutEffect(() => {
-    if (card.current === null || space.current === null) return;
-    const height = Math.max(
-      card.current.offsetHeight,
-      space.current.offsetHeight,
-    );
-    space.current.hidden = false;
-    space.current.style.height = `${height}px`;
+    const toast = card.current;
+    const end = space.current;
+    if (toast === null || end === null) return;
+    // A narrower window gives the message more lines.
+    const resize = new ResizeObserver(() => {
+      const height = Math.max(toast.offsetHeight, end.offsetHeight);
+      end.hidden = false;
+      end.style.height = `${height}px`;
+    });
+    resize.observe(toast);
+    return () => resize.disconnect();
   }, [message]);
   return (
     <>
