@@ -17,7 +17,6 @@ import {
 import {
   BellIcon,
   Button,
-  Card,
   IconButton,
   Inline,
   DialogBody,
@@ -35,7 +34,6 @@ import {
   deviceChannelId,
   forgetPushChannel,
   notificationsBlocked,
-  pushSupported,
   syncPushChannel,
 } from '../../pwa/push.ts';
 import {
@@ -47,6 +45,8 @@ import { notificationService, notificationServices } from '@tidynotebook/core';
 import { ServiceChannelSettings } from './service-channel-settings.tsx';
 import { serviceTestSent } from './service-test-sent.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { AddChannelDialog } from './add-channel-dialog.tsx';
+import { blockedHelp } from './blocked-help.ts';
 import { LoadProblem } from './load-problem.tsx';
 import {
   SettingListLoading,
@@ -54,9 +54,6 @@ import {
   SettingsSection,
 } from './settings-section.tsx';
 import { track } from '../../lib/product-analytics.ts';
-
-const blockedHelp =
-  'This browser blocks notifications from this site. Allow them in the site settings of the browser.';
 
 const serviceChoices = notificationServices.toSorted((left, right) =>
   left.name.localeCompare(right.name),
@@ -93,7 +90,6 @@ export function NotificationSettings() {
   const service = serviceForm && notificationService(serviceForm.kind);
   const addButton = useRef<HTMLButtonElement>(null);
   const currentId = account && deviceChannelId(account.accountId);
-  const canSubscribe = key && pushSupported() && !notificationsBlocked();
   const showName = account?.preferences.tasks?.showTaskName;
   // The browser permission can change in its settings while the tab is away.
   const [, readPermission] = useReducer((count: number) => count + 1, 0);
@@ -303,66 +299,26 @@ export function NotificationSettings() {
       }
     >
       {adding && (
-        <SettingsDialog
-          open
-          title="Add channel"
-          description="Choose where to get task reminders."
-          titleId="add-channel-title"
+        <AddChannelDialog
+          hasPush={!!key}
+          isAdded={!!currentId}
+          busy={busy}
+          problem={problem}
+          choices={serviceChoices.filter(
+            (choice) => !legacy || choice.kind === 'ntfy',
+          )}
+          onAddBrowser={() =>
+            void act(async () => {
+              await subscribe();
+              setAdding(false);
+            })
+          }
+          onChoose={(kind) => {
+            setAdding(false);
+            setServiceForm({ kind });
+          }}
           onClose={() => setAdding(false)}
-        >
-          <DialogBody>
-            {problem && <Notice tone="problem" message={problem} />}
-            <Card responsive>
-              <ListRow
-                leading={<BellIcon />}
-                label="This browser"
-                help={
-                  !key
-                    ? 'Browser notifications are off on this installation.'
-                    : !pushSupported()
-                      ? 'Open the Home Screen app on iPhone or use a browser that supports notifications.'
-                      : notificationsBlocked()
-                        ? blockedHelp
-                        : currentId
-                          ? 'This browser already receives reminders.'
-                          : 'Get task reminders in this browser.'
-                }
-                control={
-                  <Button
-                    variant="secondary"
-                    busy={busy}
-                    disabled={!canSubscribe || !!currentId}
-                    doneText={!!currentId && 'Added'}
-                    onClick={() =>
-                      void act(async () => {
-                        await subscribe();
-                        setAdding(false);
-                      })
-                    }
-                  >
-                    Add this browser
-                  </Button>
-                }
-              />
-              {serviceChoices
-                .filter((choice) => !legacy || choice.kind === 'ntfy')
-                .map((choice) => (
-                  <ListRow
-                    key={choice.kind}
-                    as="button"
-                    leading={<BellIcon />}
-                    label={choice.name}
-                    aria-label={'Add ' + choice.name}
-                    trailing={{ kind: 'chevron' }}
-                    onClick={() => {
-                      setAdding(false);
-                      setServiceForm({ kind: choice.kind });
-                    }}
-                  />
-                ))}
-            </Card>
-          </DialogBody>
-        </SettingsDialog>
+        />
       )}
       {serviceForm && service && (
         <ServiceChannelSettings

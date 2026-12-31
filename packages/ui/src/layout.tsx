@@ -423,9 +423,7 @@ export function ListRow({
     children
   );
   const content = setting ? (
-    <SettingsRowActions>
-      <CardRowsContext value={false}>{body}</CardRowsContext>
-    </SettingsRowActions>
+    <SettingsRowActions>{body}</SettingsRowActions>
   ) : (
     body
   );

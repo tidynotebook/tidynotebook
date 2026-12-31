@@ -14,18 +14,14 @@ import {
   type WorkspaceSeats,
 } from '@tidynotebook/api-client';
 import {
-  AlertCircleIcon,
   Button,
   Card,
-  CheckIcon,
   ChevronDownIcon,
   DialogBody,
   DialogFooter,
   ExternalLinkIcon,
   FixedDialogLayout,
   Form,
-  IconSlot,
-  InfoIcon,
   Inline,
   PresenceAvatar,
   ListRow,
@@ -66,7 +62,10 @@ import {
   CollaborationPlanPrompt,
   HostedPlanSeatAction,
 } from './hosted-plan-action.tsx';
+import { InviteResults } from './invite-results.tsx';
 import { LoadProblem } from './load-problem.tsx';
+import { MemberRoleDialog } from './member-role-dialog.tsx';
+import { roleHelp, roles } from './member-roles.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
 import {
   SettingListLoading,
@@ -84,13 +83,6 @@ import {
   useWorkspaceInviteCopy,
 } from './use-workspace-invite-copy.ts';
 import { roleName } from './role-name.ts';
-
-const roles: readonly WorkspaceInviteRole[] = ['admin', 'editor', 'viewer'];
-const roleHelp = {
-  admin: 'Admins can edit notes and manage members.',
-  editor: 'Editors can read and edit notes. They cannot manage members.',
-  viewer: 'Viewers can read notes and their history.',
-};
 
 function badAddresses(addresses: readonly string[]): string[] {
   const field = document.createElement('input');
@@ -483,45 +475,17 @@ export function WorkspaceMembers({
         />
       ) : null}
       {rolePicker === null ? null : (
-        <SettingsDialog
+        <MemberRoleDialog
           open={phone}
-          titleId="workspace-member-role-title"
-          title={`Role for ${rolePicker.displayName ?? rolePicker.email}`}
+          member={rolePicker}
+          isSelf={rolePicker.accountId === ownId}
+          onChoose={(next) => changeRole(rolePicker, next)}
+          onRemove={() => {
+            setRemoval(rolePicker);
+            setRolePicker(null);
+          }}
           onClose={() => setRolePicker(null)}
-        >
-          <DialogBody>
-            <Stack gap={4}>
-              <Card responsive>
-                {roles.map((choice) => (
-                  <ListRow
-                    key={choice}
-                    as="button"
-                    label={roleName(choice)}
-                    help={roleHelp[choice]}
-                    control={
-                      choice === rolePicker.role ? <CheckIcon /> : undefined
-                    }
-                    aria-pressed={choice === rolePicker.role}
-                    onClick={() => changeRole(rolePicker, choice)}
-                  />
-                ))}
-              </Card>
-              {rolePicker.accountId === ownId ? null : (
-                <Card responsive>
-                  <ListRow
-                    as="button"
-                    label="Remove from workspace"
-                    labelTone="danger"
-                    onClick={() => {
-                      setRemoval(rolePicker);
-                      setRolePicker(null);
-                    }}
-                  />
-                </Card>
-              )}
-            </Stack>
-          </DialogBody>
-        </SettingsDialog>
+        />
       )}
       {removal === null ? null : (
         <RemoveMemberDialog
@@ -646,55 +610,6 @@ function MemberEmail({
       {address}
       {own ? ' (you)' : ''}
     </span>
-  );
-}
-
-function InviteResultRow({
-  workspaceId,
-  result: { invitationId, ...result },
-}: {
-  readonly workspaceId: string;
-  readonly result: WorkspaceInviteResult;
-}): ReactNode {
-  const { copy, problem } = useWorkspaceInviteCopy(workspaceId);
-  return (
-    <ListRow
-      label={result.email}
-      leading={
-        <IconSlot
-          className={
-            result.outcome === 'created' ? 'text-success' : 'text-muted'
-          }
-        >
-          {result.outcome === 'created' ? (
-            <CheckIcon />
-          ) : result.outcome === 'pending_limit' ? (
-            <AlertCircleIcon />
-          ) : (
-            <InfoIcon />
-          )}
-        </IconSlot>
-      }
-      help={
-        result.outcome === 'pending_invite'
-          ? 'Already invited. Copy the link to send it again.'
-          : result.outcome === 'already_member'
-            ? 'Already a member.'
-            : result.outcome === 'pending_limit'
-              ? 'This workspace has too many pending invitations.'
-              : result.delivery === 'sent'
-                ? 'Email sent.'
-                : 'Invitation created. Copy the link to send it.'
-      }
-      details={
-        problem === null ? undefined : <InviteCopyProblem problem={problem} />
-      }
-      control={
-        invitationId === undefined ? undefined : (
-          <CopyInviteButton copy={() => copy(invitationId)} />
-        )
-      }
-    />
   );
 }
 
@@ -872,15 +787,7 @@ function InvitePeople({
               )}
             </Stack>
           ) : (
-            <Card responsive>
-              {results.map((result, index) => (
-                <InviteResultRow
-                  key={`${result.email}:${index}`}
-                  workspaceId={workspaceId}
-                  result={result}
-                />
-              ))}
-            </Card>
+            <InviteResults workspaceId={workspaceId} results={results} />
           )}
         </DialogBody>
         <DialogFooter problem={<FormProblem message={problem} />}>

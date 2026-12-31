@@ -15,7 +15,6 @@ import {
   CopyIcon,
   DialogBody,
   DialogFooter,
-  LoadingState,
   Menu,
   MoreIcon,
   PlusIcon,
@@ -82,10 +81,10 @@ import {
   SettingMessage,
   SettingSwitchRow,
 } from './settings-section.tsx';
+import { AdministrationState } from './administration-state.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { AccountQuestion, RoleDialog } from './account-dialogs.tsx';
 import { ListResult } from './result-notice.tsx';
-import { LoadProblem } from './load-problem.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { useActionResult } from './use-action-result.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
@@ -155,17 +154,6 @@ function AdminGroup({
       <Card responsive>{children}</Card>
     </Stack>
   );
-}
-
-/** The mail page is a form with its own inset, so its other states need one. */
-function PageState({
-  page,
-  children,
-}: {
-  readonly page: AdministrationPage;
-  readonly children: ReactNode;
-}): ReactNode {
-  return page === 'mail' ? <DialogBody>{children}</DialogBody> : children;
 }
 
 /** How far the read of the page got. */
@@ -369,18 +357,12 @@ function AccountsPage({
         isCovered={dialog.kind !== 'none'}
         onDismiss={result.clear}
       />
-      {state.kind === 'loading' ? (
-        <PageState page={page}>
-          <LoadingState
-            shape="list"
-            rows={3}
-            label="Loading administration settings"
-          />
-        </PageState>
-      ) : state.kind === 'failed' ? (
-        <PageState page={page}>
-          <LoadProblem message={state.message} waits={false} onRetry={reload} />
-        </PageState>
+      {state.kind !== 'ready' ? (
+        <AdministrationState
+          page={page}
+          message={state.kind === 'failed' ? state.message : ''}
+          onRetry={reload}
+        />
       ) : (
         <>
           {page === 'accounts' ? (
