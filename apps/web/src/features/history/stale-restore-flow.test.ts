@@ -91,6 +91,7 @@ async function openOldest(t: TestContext) {
       });
     }
     if (broken === 'head') return refuse(500, 'internal_error');
+    if (broken === 'note') return refuse(404, 'not_found');
     return Response.json({
       fileId: 'note',
       path: 'Plan.md',
@@ -238,13 +239,18 @@ await test('after a newer version the comparison is new, and the second press se
   assert.match(view.screen().message ?? '', /^Restored/);
 });
 
-for (const part of ['head', 'text', 'list'])
+for (const [part, reason] of [
+  ['head', 'The server had a problem.'],
+  ['text', 'The text of the newest version did not load.'],
+  ['list', 'The server had a problem.'],
+  ['note', 'The note is not in this workspace now. It can be in Trash.'],
+] as const)
   await test(`Restore cannot replace a newer version whose ${part} did not load`, async (t) => {
     const view = await openOldest(t);
     view.change(part);
     await view.restore();
     const { message, ...screen } = view.screen();
-    assert.match(message ?? '', /^Nothing was restored\. /);
+    assert.ok(message?.startsWith(`Nothing was restored. ${reason}`), message);
     assert.doesNotMatch(message ?? '', /in the list/);
     assert.deepEqual(screen, {
       rows: 3,

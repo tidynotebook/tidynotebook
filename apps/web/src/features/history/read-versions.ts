@@ -158,7 +158,12 @@ export async function readNewer(
 > {
   const head = await readHead(workspaceId, fileId);
   if (head.status === 'error') return { problem: head.message };
-  if (head.status !== 'ready') return { head, newer: [], compared: null };
+  if (head.status === 'purged')
+    return { problem: 'The note was deleted permanently.' };
+  if (head.status !== 'ready')
+    return {
+      problem: 'The note is not in this workspace now. It can be in Trash.',
+    };
   const isNote = head.kind === 'note';
   if (isNote && head.headText === null)
     return { problem: 'The text of the newest version did not load.' };
