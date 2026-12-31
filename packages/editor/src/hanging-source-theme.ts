@@ -71,6 +71,8 @@ export const hangingSourceStyle = {
     },
     '.cm-np-h4 .cm-np-heading-mark-long .cm-np-marker': { width: '1.25em' },
   },
+  // The size of a large heading would push the mark over the heading marks.
+  '.cm-np-heading .cm-np-quote-mark': { fontSize: 'var(--text-note)' },
   '.cm-np-quote-mark .cm-np-hang-source': {
     insetInlineEnd: `calc(var(--spacing) * ${String(quoteBarStep)} * var(--cm-np-quote-after) + var(--spacing-note-list-indent) * var(--cm-np-quote-items))`,
   },

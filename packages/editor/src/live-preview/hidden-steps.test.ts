@@ -113,6 +113,10 @@ await test('a delete to the start of a row takes the marks that hang before it',
     ['## Buy milk today', 3],
     ['> quoted text', 2],
     ['> > ## Both', 7],
+    // The row starts at the first letter, after marks that are hidden.
+    ['## **bold** word', 5],
+    ['> [label](https://example.com) text', 3],
+    ['> - [ ] task in quote', 3],
   ] as const) {
     const note = withRows(openNote(doc), marks);
     const plain = withRows(new EditorView({ doc, parent: parentBox() }));
@@ -131,6 +135,15 @@ await test('a delete to the start of a row takes the marks that hang before it',
     note.destroy();
     plain.destroy();
   }
+  // A later row of a line that wraps keeps its own start.
+  const wrapped = openNote('## **bold** word and more');
+  Object.assign(wrapped, {
+    moveToLineBoundary: ({ head }: SelectionRange) =>
+      EditorSelection.cursor(head < 17 ? 5 : 17),
+  });
+  wrapped.dispatch({ selection: { anchor: 20 } });
+  assert.equal(deleteWithMarks(wrapped), false);
+  wrapped.destroy();
   // The indentation of an item is no mark, and its row starts after it.
   const item = withRows(openNote('- one\n  - two'), 2);
   item.dispatch({ selection: { anchor: item.state.doc.length } });

@@ -6,7 +6,12 @@
  * line by the order of its parts from left to right, and in a numbered item it
  * takes the number for the closest part. The browser knows the character.
  */
-import { EditorSelection, Prec, type Extension } from '@codemirror/state';
+import {
+  EditorSelection,
+  Prec,
+  type Extension,
+  type SelectionRange,
+} from '@codemirror/state';
 import { EditorView, keymap, type Command } from '@codemirror/view';
 
 function clickedPlace(view: EditorView, event: MouseEvent): number | null {
@@ -76,8 +81,9 @@ const hangingMarks = /^[ \t]*(?=[>#])(?:>[ \t]*)*(?:#{1,6}(?=[ \t]|$)[ \t]*)?/;
 /**
  * Deletes to the start of the row, with the marks that hang before its text.
  *
- * The editor finds the start of the row at the left edge of the text, and the
- * marks stand outside it. A row that starts elsewhere goes to the next binding.
+ * The editor finds the start of the row at the first letter that it draws, and
+ * the marks in the margin and the hidden marks of a bold word or a link stand
+ * before it. A later row of the line goes to the next binding.
  */
 export const deleteWithMarks: Command = (view) => {
   const { state } = view;
@@ -88,9 +94,12 @@ export const deleteWithMarks: Command = (view) => {
     const line = state.doc.lineAt(head);
     let { from } = range;
     if (empty) {
-      from = view.moveToLineBoundary(range, false).head;
+      const rowStart = (at: SelectionRange): number =>
+        view.moveToLineBoundary(at, false).head;
+      from = rowStart(range);
       const marks = hangingMarks.exec(line.text)?.[0].length ?? 0;
-      if (from > line.from && from <= line.from + marks) {
+      const text = EditorSelection.cursor(line.from + marks, 1);
+      if (marks > 0 && from > line.from && from === rowStart(text)) {
         from = line.from;
         hasMarks = true;
       }
