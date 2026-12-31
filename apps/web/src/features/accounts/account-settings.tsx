@@ -9,7 +9,7 @@ import {
   Pill,
   Stack,
   Card,
-  Divider,
+  CardPartDivider,
   Inset,
   ContentHeader,
   FixedDialogLayout,
@@ -1058,11 +1058,7 @@ export function SettingsModal({
                                 <Card responsive>
                                   {activePage.sections.map((key, index) => (
                                     <Stack key={key}>
-                                      {index === 0 ? null : (
-                                        <Inset padX={{ fine: 0, coarse: 4 }}>
-                                          <Divider />
-                                        </Inset>
-                                      )}
+                                      {index > 0 && <CardPartDivider />}
                                       {sectionBodies[key]}
                                     </Stack>
                                   ))}

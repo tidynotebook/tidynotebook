@@ -25,6 +25,7 @@ export function SaveSearch({ query }: { readonly query: string }): ReactNode {
       <Button
         variant="ghost"
         size="compact"
+        textEdge="start"
         icon={actionIcon('favourite')}
         onClick={() => {
           setPressed({ key, wasSaved: saved });

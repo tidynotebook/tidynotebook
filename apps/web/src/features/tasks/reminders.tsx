@@ -39,6 +39,7 @@ import {
   absoluteReminderTime,
   clockTime,
   firstBefore,
+  firstMoment,
   reminderProblem,
   remindersByTime,
   timeBeforeDeadline,
@@ -276,10 +277,9 @@ function AddReminder({
   const [before, setBefore] = useState<Before>(() =>
     firstBefore(task, zone, now),
   );
-  const [moment, setMoment] = useState<Moment>({
-    date: due?.date ?? '',
-    time: due?.time ?? '09:00',
-  });
+  const [moment, setMoment] = useState<Moment>(() =>
+    firstMoment(task, zone, now),
+  );
   const { parser } = useTaskParser();
   const minutes = due?.time ? minutesOf(before) : undefined;
   const time = clockTime(moment.time, parser);

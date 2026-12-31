@@ -31,6 +31,14 @@ await test('clustered page actions keep their compact default', () => {
   assert.ok(!classes.includes('w-full'));
 });
 
+await test('clustered page actions wrap, so a narrow page cuts none of them', () => {
+  const classes = pageHeaderActionsClassName('cluster').split(' ');
+
+  assert.ok(classes.includes('flex-wrap'));
+  assert.ok(classes.includes('max-w-full'));
+  assert.ok(classes.includes('max-stacked:*:whitespace-normal'));
+});
+
 await test('every page column uses the shared centred page measure', () => {
   // One measure and one centre on every page, so a move between two pages does
   // not move the column.

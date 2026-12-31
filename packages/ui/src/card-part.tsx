@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { CardRowsContext } from './card-rows-context.ts';
-import { Inset } from './primitives.tsx';
+import { Divider, Inset } from './primitives.tsx';
 
 /** A part of a card that is not a row, with the inset of the rows. */
 export function CardPart({
@@ -17,5 +17,14 @@ export function CardPart({
         {children}
       </Inset>
     </CardRowsContext>
+  );
+}
+
+/** The line between two parts of a card, with the inset of the rows. */
+export function CardPartDivider(): ReactNode {
+  return (
+    <div className="coarse:px-4">
+      <Divider />
+    </div>
   );
 }

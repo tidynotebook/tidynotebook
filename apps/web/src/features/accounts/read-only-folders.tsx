@@ -15,6 +15,7 @@ import { removeMarkText } from '../../lib/read-only-folders.ts';
 import { useReadOnlyFolders } from '../folders/use-read-only-folders.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { LoadProblem } from './load-problem.tsx';
+import { ListResult } from './result-notice.tsx';
 import { useWaitsForLists } from './settings-lists-context.ts';
 import {
   SettingListLoading,
@@ -26,7 +27,7 @@ import {
 export function ReadOnlyFolderSettings(): ReactNode {
   const { workspaceId = '' } = useParams();
   const canWrite = useWorkspaceRole(workspaceId) !== 'viewer';
-  const { folders, problem, canReload, busy, reload, remove } =
+  const { folders, problem, canReload, busy, dismiss, reload, remove } =
     useReadOnlyFolders(workspaceId);
   const content = useRef<HTMLDivElement | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export function ReadOnlyFolderSettings(): ReactNode {
           Connected apps and API keys can read these folders of the open
           workspace. They cannot change, move or delete the notes in them.
         </SettingMessage>
-        {problem === '' || canReload ? null : (
+        {problem === '' || canReload || folders !== null ? null : (
           <Notice tone="problem" message={problem} />
         )}
         <LoadProblem
@@ -100,6 +101,11 @@ export function ReadOnlyFolderSettings(): ReactNode {
           </Stack>
         )}
       </div>
+      <ListResult
+        failure={folders === null ? '' : problem}
+        isCovered={removing !== null}
+        onDismiss={dismiss}
+      />
       {removing === null || folders === null ? null : (
         <SettingsDialog
           open
