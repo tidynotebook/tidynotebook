@@ -202,6 +202,14 @@ type EditSession = {
 /** Why the mark was not saved: its letters, or the save itself. */
 type MarkError = { readonly letters?: string; readonly form?: string };
 
+/** Takes a new value and removes the failure of the last one. */
+const changing =
+  <T,>(change: (value: T) => void, clearFailure: () => void) =>
+  (value: T): void => {
+    change(value);
+    clearFailure();
+  };
+
 /**
  * Renames the open workspace and sets its mark.
  *
@@ -270,6 +278,8 @@ export function EditWorkspaceDialog({
       color,
     },
   };
+
+  const clearMark = (): void => setMarkError({});
 
   const save = (): void => {
     if (saving) return;
@@ -359,10 +369,7 @@ export function EditWorkspaceDialog({
               value={name}
               error={error ?? ''}
               autoComplete="off"
-              onChange={(value) => {
-                setName(value);
-                setError(null);
-              }}
+              onChange={changing(setName, () => setError(null))}
             />
             <TextField
               id="edit-workspace-letters"
@@ -372,16 +379,13 @@ export function EditWorkspaceDialog({
               value={letters}
               error={markError.letters ?? ''}
               autoComplete="off"
-              onChange={(value) => {
-                setLetters(value);
-                setMarkError({});
-              }}
+              onChange={changing(setLetters, clearMark)}
             />
             <IconColour
               key={session.workspaceId}
               workspace={preview}
               color={color}
-              onChange={setColor}
+              onChange={changing(setColor, clearMark)}
             />
           </Stack>
         </DialogBody>
