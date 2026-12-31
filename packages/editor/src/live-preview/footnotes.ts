@@ -138,7 +138,7 @@ export const footnoteNodes = (draw: PreviewCanvas): NodeDrawers => {
       if (label === null || !footnoteIsDefined(footnoteIdentifier(label)))
         return false;
       draw.report({ kind: 'footnote-reference', label: label.toLowerCase() });
-      footnoteMarks(draw, node.node, draw.showsSource(node.from, node.to));
+      footnoteMarks(draw, node.node, draw.showsMarks(node.node));
       return false;
     },
     [footnoteDefinitionNode]: (node) => drawDefinition(draw, node),

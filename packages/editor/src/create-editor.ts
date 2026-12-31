@@ -52,7 +52,8 @@ import {
 } from './fold-memory.ts';
 import { openingPlace, placeMemory } from './place-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
-import { revealSelection, showsSource } from './reveal.ts';
+import { linkShowsMarks } from './live-preview/marks.ts';
+import { revealSelection } from './reveal.ts';
 import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
@@ -369,7 +370,7 @@ export function createEditor(
           if (isHidden(view.state, position)) return false;
           const link = linkSpanAt(view.state, position);
           if (link === null) return false;
-          if (showsSource(revealSelection(view.state), link.from, link.to))
+          if (linkShowsMarks(view.state, link, revealSelection(view.state)))
             return false;
           navigation.onOpenLink?.(link.target);
           event.preventDefault();

@@ -5,10 +5,17 @@ import {
   EditorState,
   type TransactionSpec,
 } from '@codemirror/state';
+import { YSyncConfig, ySyncAnnotation } from 'y-codemirror.next';
+import {
+  openDocumentSession,
+  startDocument,
+} from '@tidynotebook/note-document';
+import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
 import {
   revealHold,
   revealSelection,
   setTouchInput,
+  showsMarks,
   showsSource,
 } from './reveal.ts';
 
@@ -37,27 +44,76 @@ await test('a range shows the source only when it ends inside', () => {
     assert.equal(showsSource({ from, to }, 2, 6), false, `${from} to ${to}`);
 });
 
-await test('the drawing stands still during a drag', () => {
+await test('a range opens no inline construct, and closes none', () => {
+  // The marks of `**bold**` at 2 to 10.
+  const element = { from: 2, to: 10 };
+  const marks = [
+    { from: 2, to: 4 },
+    { from: 8, to: 10 },
+  ];
+  const shows = (from: number, to: number, caret: number | null = null) =>
+    showsMarks({ from, to, caret }, element, marks);
+  for (const at of [2, 6, 10]) assert.equal(shows(at, at), true);
+  for (const [from, to] of [
+    [4, 8],
+    [0, 6],
+    [6, 12],
+    [2, 10],
+    [0, 20],
+  ] as const) {
+    assert.equal(shows(from, to), false, `${from} to ${to}`);
+    assert.equal(shows(from, to, 0), false, `${from} to ${to}`);
+    assert.equal(shows(from, to, 6), true, `${from} to ${to}`);
+  }
+  // A search or a command can select a part of the hidden marks.
+  for (const [from, to] of [
+    [3, 6],
+    [8, 10],
+    [0, 9],
+  ] as const)
+    assert.equal(shows(from, to), true, `${from} to ${to}`);
+});
+
+const drawn = (state: EditorState) => {
+  const { from, to, caret } = revealSelection(state);
+  return from === to ? [from] : [from, to, caret];
+};
+
+await test('the drawing stands still while a pointer selects', () => {
   let state = EditorState.create({ doc: 'one two', extensions: revealHold });
   const after = (spec: TransactionSpec) => {
     state = state.update(spec).state;
-    const { from, to } = revealSelection(state);
-    return [from, to];
+    return drawn(state);
   };
-  const pointer = 'select.pointer';
-  assert.deepEqual(
-    after({ selection: { anchor: 1 }, userEvent: pointer }),
-    [1, 1],
-  );
-  assert.deepEqual(
-    after({ selection: { anchor: 1, head: 5 }, userEvent: pointer }),
-    [1, 1],
-  );
-  assert.deepEqual(after({ changes: { from: 7, insert: '!' } }), [1, 5]);
+  const userEvent = 'select.pointer';
+  assert.deepEqual(after({ selection: { anchor: 1 }, userEvent }), [0]);
+  const range = { anchor: 1, head: 5 };
+  assert.deepEqual(after({ selection: range, userEvent }), [0]);
   assert.deepEqual(
     after({ selection: EditorSelection.range(1, 6), userEvent: 'select' }),
-    [1, 6],
+    [1, 6, 0],
   );
+  assert.deepEqual(after({ changes: { from: 7, insert: '!' } }), [1, 6, null]);
+  assert.deepEqual(after({ selection: { anchor: 2 } }), [2]);
+  assert.deepEqual(after({ selection: { anchor: 2, head: 4 } }), [2, 4, 2]);
+});
+
+const session = openDocumentSession(startDocument('one two'));
+test.after(() => session.destroy());
+const { awareness, text } = editorBinding(session);
+const fromDocument = ySyncAnnotation.of(new YSyncConfig(text, awareness));
+
+await test('a change of another person keeps the open construct', () => {
+  const state = EditorState.create({
+    doc: 'one two',
+    selection: { anchor: 5 },
+    extensions: revealHold,
+  }).update({ selection: { anchor: 5, head: 7 } }).state;
+  const remote = state.update({
+    changes: { from: 0, insert: 'new ' },
+    annotations: fromDocument,
+  }).state;
+  assert.deepEqual(drawn(remote), [9, 11, 9]);
 });
 
 await test('the drawing stands still while a finger moves a handle', () => {
@@ -66,13 +122,8 @@ await test('the drawing stands still while a finger moves a handle', () => {
     selection: { anchor: 1 },
     extensions: revealHold,
   }).update({ effects: setTouchInput.of(true) }).state;
-  const handle = {
-    selection: { anchor: 1, head: 5 },
-    userEvent: 'select',
-  };
-  const held = revealSelection(touched.update(handle).state);
-  assert.deepEqual([held.from, held.to], [1, 1]);
+  const handle = { selection: { anchor: 1, head: 5 }, userEvent: 'select' };
+  assert.deepEqual(drawn(touched.update(handle).state), [1]);
   const typed = touched.update({ effects: setTouchInput.of(false) }).state;
-  const shown = revealSelection(typed.update(handle).state);
-  assert.deepEqual([shown.from, shown.to], [1, 5]);
+  assert.deepEqual(drawn(typed.update(handle).state), [1, 5, 1]);
 });

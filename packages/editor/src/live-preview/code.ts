@@ -80,8 +80,7 @@ export const codeNodes = (draw: PreviewCanvas): NodeDrawers => {
       draw.marker(
         node.from,
         node.to,
-        parent !== 'InlineCode' ||
-          (owner !== null && draw.showsSource(owner.from, owner.to)),
+        parent !== 'InlineCode' || (owner !== null && draw.showsMarks(owner)),
       );
       return false;
     },

@@ -49,7 +49,7 @@ import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
-import { revealSelection, type RevealRange } from './reveal.ts';
+import { revealSelection, revealSpan, sameReveal } from './reveal.ts';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
 import { delimiterRow, lastDash } from './table-dashes.ts';
@@ -2166,7 +2166,7 @@ const gridView = ViewPlugin.fromClass(
     };
     private readonly measure: TableMeasure;
     /** The selection whose open sources the columns make room for. */
-    private opened: RevealRange;
+    private opened: ReturnType<typeof revealSelection>;
     private openedInTable = true;
     private readonly fonts: FontFaceSet | undefined;
     private alive = true;
@@ -2296,10 +2296,10 @@ const gridView = ViewPlugin.fromClass(
       const { state, view } = update;
       const before = this.opened;
       this.opened = revealSelection(state);
-      if (this.opened.from === before.from && this.opened.to === before.to)
-        return false;
-      const from = Math.max(this.opened.from, view.viewport.from);
-      const to = Math.min(this.opened.to, view.viewport.to);
+      if (sameReveal(this.opened, before)) return false;
+      const span = revealSpan(this.opened);
+      const from = Math.max(span.from, view.viewport.from);
+      const to = Math.min(span.to, view.viewport.to);
       const wasInTable = this.openedInTable;
       this.openedInTable = from <= to && tablesIn(state, from, to).length > 0;
       return wasInTable || this.openedInTable;

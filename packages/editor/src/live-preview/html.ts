@@ -1,5 +1,6 @@
 import { NodeProp, type SyntaxNode, type SyntaxNodeRef } from '@lezer/common';
 import { previewHtmlTag } from '@tidynotebook/markdown';
+import { showsMarks } from '../reveal.ts';
 import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
 
 /**
@@ -56,12 +57,14 @@ function inlineHtml(
     }
     drawnClosingTags.add(next.from);
     draw.mark(open.to, next.from, `cm-np-html-${tag.name}`);
-    if (draw.showsSource(open.from, next.to)) {
+    if (
+      showsMarks(draw.selection, { from: open.from, to: next.to }, [open, next])
+    ) {
       draw.mark(open.from, open.to, 'cm-np-html');
       draw.mark(next.from, next.to, 'cm-np-html');
     } else {
-      draw.hide(open.from, open.to);
-      draw.hide(next.from, next.to);
+      draw.hideMark(open.from, open.to);
+      draw.hideMark(next.from, next.to);
     }
     return true;
   }

@@ -4,6 +4,12 @@ import { quoteBarStep } from './quote-theme.ts';
 export const selectionFill =
   'color-mix(in srgb, var(--notes-focus) 22%, transparent)';
 
+/** The page gutter of the note (`pageGutter` of the shared interface). */
+const gutterInside = (step: number) => ({
+  marginInline: `calc(var(--spacing) * ${String(-step)})`,
+  paddingInline: `calc(var(--spacing) * ${String(step)})`,
+});
+
 /**
  * The source of a marker, which hangs beside the text and never pushes it.
  *
@@ -23,6 +29,8 @@ export const hangingSourceStyle = {
     insetBlockStart: '0',
     whiteSpace: 'pre',
   },
+  // Composed text at the start of the source is text of the line for now.
+  '&[data-composes-source] .cm-np-hang-source': { position: 'static' },
   '.cm-np-task-source': {
     display: 'inline-block',
     width: 'var(--spacing-note-list-marker)',
@@ -74,9 +82,10 @@ export const hangingSourceStyle = {
     borderRadius: 'var(--radius-sm)',
     backgroundColor: selectionFill,
   },
-  // On a phone the page scrolls and not the note, so a source that hangs
-  // beside the text can use the margin of the page.
-  '@media (pointer: coarse) and (width < 64rem)': {
-    '.cm-scroller': { overflow: 'visible' },
+  // The scroller clips what stands outside it, so it holds the page gutter. The
+  // text keeps its place, because the margin takes back what the padding adds.
+  '& .cm-scroller': gutterInside(6),
+  '@media (pointer: coarse) and (width < 48rem)': {
+    '.cm-scroller': gutterInside(4),
   },
 };

@@ -1,14 +1,21 @@
 /**
  * Which part of the selection shows the source of a drawn construct.
  *
- * A caret in a construct shows its source, and so does a range that starts or
- * ends inside it, because the person then works on a part of that source. A
- * range that covers the whole construct keeps it drawn: a person who selects
- * all of a note, or drags over some lines, still reads the same note.
+ * A caret in a construct shows its source. What a range shows depends on the
+ * construct:
  *
- * A pointer drag changes nothing until it ends. A source that shows moves the
- * text under the pointer, so the next step of the drag could land outside the
- * construct, hide the source, and land inside it again.
+ * - The marker of a block hangs beside the text (`hanging-source-theme.ts`), so
+ *   a range that starts or ends inside the block shows it. A range that covers
+ *   the whole block keeps it drawn.
+ * - The marks of an inline construct push the words after them, so a range
+ *   opens no such construct. One that the caret opened before the range began
+ *   stays open until the range is a caret again, so a person can select its
+ *   marks. A range from a search or a command that ends inside the hidden marks
+ *   opens them, because nobody could see it.
+ *
+ * A pointer changes nothing until it ends. A source that shows moves the text
+ * under the pointer, so the next step of a drag, or the second press of a
+ * double click, would land on another character.
  */
 import {
   StateEffect,
@@ -18,11 +25,18 @@ import {
   type Transaction,
 } from '@codemirror/state';
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
+import { isRemoteTransaction } from './document-binding.ts';
 
-/** The two ends of a selection. They are one place for a caret. */
-export type RevealRange = { readonly from: number; readonly to: number };
+/** Two offsets of the note. They are one place for a caret. */
+type Span = { readonly from: number; readonly to: number };
 
-/** Whether `selection` shows the source of the construct at `from` to `to`. */
+/** The two ends of a selection. */
+export type RevealRange = Span & {
+  /** The last caret before a range, whose inline constructs stay open. */
+  readonly caret?: number | null;
+};
+
+/** Whether `selection` shows the source of the block at `from` to `to`. */
 export function showsSource(
   selection: RevealRange,
   from: number,
@@ -33,6 +47,44 @@ export function showsSource(
   return (
     (selection.from > from && selection.from < to) ||
     (selection.to > from && selection.to < to)
+  );
+}
+
+/** The caret that opens the inline constructs around it, or `null`. */
+export const revealCaret = ({ from, to, caret }: RevealRange): number | null =>
+  from === to ? from : (caret ?? null);
+
+/** The part of the note in which `selection` can show a source. */
+export function revealSpan(selection: RevealRange): Span {
+  const { from, to } = selection;
+  const caret = revealCaret(selection) ?? from;
+  return { from: Math.min(from, caret), to: Math.max(to, caret) };
+}
+
+/** Whether two selections show the same sources. */
+export const sameReveal = (a: RevealRange, b: RevealRange): boolean =>
+  a.from === b.from && a.to === b.to && revealCaret(a) === revealCaret(b);
+
+/** Whether a range ends in hidden text, or has only hidden text. */
+const endsInHidden = (range: Span, { from, to }: Span): boolean =>
+  range.from < range.to &&
+  ((range.from > from && range.from < to) ||
+    (range.to > from && range.to < to) ||
+    (range.from >= from && range.to <= to));
+
+/**
+ * Whether `selection` shows the marks of the inline construct at `from` to
+ * `to`, which hides its text in `hidden`.
+ */
+export function showsMarks(
+  selection: RevealRange,
+  { from, to }: Span,
+  hidden: readonly Span[],
+): boolean {
+  const caret = revealCaret(selection);
+  return (
+    (caret !== null && caret >= from && caret <= to) ||
+    hidden.some((span) => endsInHidden(selection, span))
   );
 }
 
@@ -50,22 +102,56 @@ const touchInput = StateField.define<boolean>({
     ),
 });
 
+/** The same places of the note after a change. */
+function mapped(held: RevealRange, { changes }: Transaction): RevealRange {
+  const { from, to, caret } = held;
+  return {
+    from: changes.mapPos(from),
+    to: changes.mapPos(to),
+    ...(caret == null ? {} : { caret: changes.mapPos(caret) }),
+  };
+}
+
+/** The place of the last caret after a change, which a range keeps. */
+function caretAfter(
+  held: RevealRange,
+  transaction: Transaction,
+): number | null {
+  const caret = revealCaret(held);
+  if (caret === null || !transaction.docChanged) return caret;
+  // A command that changes the text under a range, such as Bold, makes a new
+  // construct. The caret from before it opened nothing there.
+  return isRemoteTransaction(transaction)
+    ? transaction.changes.mapPos(caret)
+    : null;
+}
+
 const heldSelection = StateField.define<RevealRange>({
   create: ({ selection }) => selection.main,
   update(held, transaction) {
-    const { main } = transaction.state.selection;
-    // The handles of a selection on a touch screen move it with no pointer
-    // event, so such a change looks the same as one from a key.
-    const dragged = transaction.startState.field(touchInput, false)
-      ? 'select'
-      : 'select.pointer';
+    const { from, to, empty } = transaction.state.selection.main;
+    const isReleased = transaction.effects.some((effect) =>
+      effect.is(releaseReveal),
+    );
+    if (!transaction.docChanged && !isReleased) {
+      if (transaction.selection === undefined) return held;
+      // The handles of a selection on a touch screen move it with no pointer
+      // event, so such a change looks the same as one from a key.
+      const pointed = transaction.startState.field(touchInput, false)
+        ? 'select'
+        : 'select.pointer';
+      if (transaction.isUserEvent(pointed)) return held;
+    }
+    // An edit of another person ends no drag.
     if (
-      transaction.docChanged ||
-      transaction.effects.some((effect) => effect.is(releaseReveal))
+      !isReleased &&
+      waits(transaction.startState) &&
+      isRemoteTransaction(transaction)
     )
-      return main;
-    if (transaction.selection === undefined) return held;
-    return transaction.isUserEvent(dragged) && !main.empty ? held : main;
+      return mapped(held, transaction);
+    return empty
+      ? { from, to }
+      : { from, to, caret: caretAfter(held, transaction) };
   },
 });
 
@@ -75,12 +161,23 @@ export function revealSelection(state: EditorState): RevealRange {
 }
 
 /** Whether the drawing has to follow the selection after `transaction`. */
-export function revealMoved({ startState, state }: Transaction): boolean {
+export function revealMoved({
+  startState,
+  state,
+}: Pick<Transaction, 'startState' | 'state'>): boolean {
   return revealSelection(startState) !== revealSelection(state);
 }
 
+/** Whether the drawing still waits for the end of a pointer. */
+function waits(state: EditorState): boolean {
+  const { from, to } = revealSelection(state);
+  const { main } = state.selection;
+  return from !== main.from || to !== main.to;
+}
+
 /**
- * How long a range rests before the drawing follows it when no button is down.
+ * How long a selection rests before the drawing follows it. A second press in
+ * this time selects a word, and it lands on the text that the first one met.
  * The handles of a selection on a touch screen send no event at their release.
  */
 const restMs = 250;
@@ -106,8 +203,7 @@ const releaseAtEnd = ViewPlugin.fromClass(
     update({ state, selectionSet }: ViewUpdate): void {
       if (!selectionSet) return;
       clearTimeout(this.timer);
-      if (!this.pressed && revealSelection(state) !== state.selection.main)
-        this.settle(restMs);
+      if (!this.pressed && waits(state)) this.settle(restMs);
     }
 
     destroy(): void {
@@ -143,14 +239,14 @@ const releaseAtEnd = ViewPlugin.fromClass(
     private readonly release = (): void => {
       if (!this.pressed) return;
       this.pressed = false;
-      this.settle(0);
+      this.settle(this.view.state.selection.main.empty ? restMs : 0);
     };
 
     private settle(delay: number): void {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => {
         const { state } = this.view;
-        if (revealSelection(state) !== state.selection.main)
+        if (waits(state))
           this.view.dispatch({ effects: releaseReveal.of(null) });
       }, delay);
     }

@@ -50,7 +50,7 @@ import {
 } from './image-view.ts';
 import { linkTarget, targetText } from './link-target.ts';
 import { isVideo, videoCardElement, videoOpenClassName } from './video-card.ts';
-import { revealMoved, revealSelection, showsSource } from './reveal.ts';
+import { revealMoved, revealSelection, showsMarks } from './reveal.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
   Prec,
@@ -298,9 +298,8 @@ type SourceRange = { readonly from: number; readonly to: number };
 type Region = {
   readonly from: number;
   readonly to: number;
-  /** The range whose source the selection shows (`./reveal.ts`). */
-  readonly revealFrom: number;
-  readonly revealTo: number;
+  /** The range in which a caret shows the source (`./reveal.ts`). */
+  readonly reveal: SourceRange;
   readonly widget: RichWidget | null;
 };
 
@@ -336,8 +335,7 @@ function scanRegions(
     regions.push({
       from,
       to,
-      revealFrom: reveal.from,
-      revealTo: reveal.to,
+      reveal,
       widget: null,
     });
   };
@@ -345,8 +343,7 @@ function scanRegions(
     regions.push({
       from: found.from,
       to: found.to,
-      revealFrom: found.from,
-      revealTo: found.to,
+      reveal: { from: found.from, to: found.to },
       widget: found,
     });
   };
@@ -1037,10 +1034,10 @@ function changedBlocks(
  * it overlaps it. A region that only touches the range belongs to the block
  * beside it.
  */
-function meets(region: Region, range: SourceRange): boolean {
+function meets({ reveal }: Region, range: SourceRange): boolean {
   return (
-    (region.revealFrom >= range.from && region.revealTo <= range.to) ||
-    (region.revealFrom < range.to && region.revealTo > range.from)
+    (reveal.from >= range.from && reveal.to <= range.to) ||
+    (reveal.from < range.to && reveal.to > range.from)
   );
 }
 
@@ -1053,8 +1050,7 @@ function mapRegion(region: Region, transaction: Transaction): Region {
   return {
     from,
     to,
-    revealFrom: map(region.revealFrom),
-    revealTo: map(region.revealTo),
+    reveal: { from: map(region.reveal.from), to: map(region.reveal.to) },
     widget: region.widget === null ? null : { ...region.widget, from, to },
   };
 }
@@ -1154,7 +1150,7 @@ function decorate(
       widgets += 1;
     }
     if (region.to <= region.from) continue;
-    if (showsSource(selection, region.revealFrom, region.revealTo)) continue;
+    if (showsMarks(selection, region.reveal, [region])) continue;
     if (region.widget !== null) {
       const decoration = Decoration.replace({
         widget: new RichWidgetType(region.widget, resolvers),

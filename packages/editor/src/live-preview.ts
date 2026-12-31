@@ -15,8 +15,8 @@
  * - A block construct shows its source when the selection touches the line
  *   that carries its marker. A fenced block shows its fences when the
  *   selection is anywhere inside it.
- * - An inline construct shows its source when the selection touches the
- *   whole construct, so a cursor inside a bold word shows both `**` runs.
+ * - An inline construct shows its source at a caret in it, so a cursor inside
+ *   a bold word shows both `**` runs. A range opens none (`./reveal.ts`).
  * - A bullet and a task box are drawn at every caret. Their source comes back
  *   only while a range selection covers the marker, and no caret rests in
  *   them. See `./list-marker.ts`.
@@ -60,8 +60,13 @@ import { listNodes } from './live-preview/lists.ts';
 import { quoteNodes } from './live-preview/quotes.ts';
 import type { PreviewNode } from './live-preview/structure.ts';
 import { tableNodes } from './live-preview/tables.ts';
-import { hangingSourceClicks } from './hanging-source.ts';
-import { revealHold, revealSelection } from './reveal.ts';
+import { hangingSourceInput } from './hanging-source.ts';
+import {
+  revealHold,
+  revealMoved,
+  revealSelection,
+  type RevealRange,
+} from './reveal.ts';
 
 /** The result of one preview build. */
 export type PreviewBuild = {
@@ -74,6 +79,8 @@ export type PreviewBuild = {
   readonly layout: DecorationSet;
   /** The cells of `layout` that state the direction of their own text. */
   readonly directed: DecorationSet;
+  /** The hidden marks that a key steps over in one press. */
+  readonly hidden: DecorationSet;
   /**
    * The structure the decorations describe, in document order.
    *
@@ -132,9 +139,9 @@ function mergeRanges(ranges: readonly PreviewRange[]): PreviewRange[] {
 export function buildPreview(
   state: EditorState,
   ranges: readonly PreviewRange[],
-  selection: PreviewRange,
+  selection: RevealRange,
   tree = syntaxTree(state),
-  selected = selection,
+  selected: PreviewRange = selection,
 ): PreviewBuild {
   const { doc } = state;
   const draw = new PreviewCanvas(state, selection, selected);
@@ -170,6 +177,7 @@ export function buildPreview(
       draw.cells.filter(({ value }) => isDirected(value)),
       true,
     ),
+    hidden: Decoration.set(draw.hidden, true),
     structure: draw.structure,
     visited: draw.visited,
   };
@@ -254,6 +262,7 @@ export function livePreview(): Extension {
       decorations: DecorationSet;
       layout: DecorationSet;
       directed: DecorationSet;
+      hidden: DecorationSet;
 
       constructor(view: EditorView) {
         const build = buildPreview(
@@ -266,15 +275,13 @@ export function livePreview(): Extension {
         this.decorations = build.decorations;
         this.layout = build.layout;
         this.directed = build.directed;
+        this.hidden = build.hidden;
       }
 
       update(update: ViewUpdate): void {
         const rebuild = previewNeedsRebuild({
           docChanged: update.docChanged,
-          selectionSet:
-            update.selectionSet ||
-            revealSelection(update.startState) !==
-              revealSelection(update.state),
+          selectionSet: update.selectionSet || revealMoved(update),
           viewportChanged: update.viewportChanged,
           treeChanged:
             syntaxTree(update.startState) !== syntaxTree(update.state),
@@ -291,13 +298,14 @@ export function livePreview(): Extension {
         this.decorations = build.decorations;
         this.layout = build.layout;
         this.directed = build.directed;
+        this.hidden = build.hidden;
       }
     },
     {
       provide: (self) => [
         typedLine,
         revealHold,
-        hangingSourceClicks,
+        hangingSourceInput,
         Prec.lowest(
           EditorView.decorations.of(
             (view) => view.plugin(self)?.decorations ?? Decoration.none,
@@ -319,6 +327,9 @@ export function livePreview(): Extension {
         }),
         EditorView.outerDecorations.of(
           (view) => view.plugin(self)?.layout ?? Decoration.none,
+        ),
+        EditorView.atomicRanges.of(
+          (view) => view.plugin(self)?.hidden ?? Decoration.none,
         ),
         // CodeMirror isolates the text of every mark in this set, so it has
         // only the cells of a row with text from right to left.

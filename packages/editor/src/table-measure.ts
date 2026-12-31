@@ -11,6 +11,7 @@ import type { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 import type { Tree } from '@lezer/common';
 import { buildPreview } from './live-preview.ts';
 import type { PreviewRange } from './live-preview/canvas.ts';
+import { revealSpan, type RevealRange } from './reveal.ts';
 import type { TableBox, TableCellBox, TableRowBox } from './table-grid.ts';
 
 /** One mark on the text of a cell, between two offsets of that text. */
@@ -61,7 +62,7 @@ export function drawnRows(
   state: EditorState,
   tree: Tree,
   rows: readonly TableRowBox[],
-  selection: PreviewRange = noSelection,
+  selection: RevealRange = noSelection,
 ): readonly (readonly DrawnCell[])[] {
   const [first] = rows;
   const last = rows.at(-1);
@@ -232,7 +233,7 @@ export class TableMeasure {
   columns(
     tables: readonly TableBox[],
     tree: Tree,
-    selection: PreviewRange,
+    selection: RevealRange,
   ): ReadonlyMap<
     TableBox,
     { readonly natural: number[]; readonly minimum: number[] }
@@ -263,8 +264,9 @@ export class TableMeasure {
           };
         kept.set(table.from, measured);
         // Only a row that the selection touches can show a source.
+        const span = revealSpan(selection);
         const touched = table.rows.filter(
-          (row) => selection.from <= row.to && selection.to >= row.lineFrom,
+          (row) => span.from <= row.to && span.to >= row.lineFrom,
         );
         const widths = this.#rows(probe, tree, touched, selection);
         const open = new Map(touched.map((row, index) => [row, widths[index]]));
@@ -300,7 +302,7 @@ export class TableMeasure {
     probe: StyleProbe,
     tree: Tree,
     rows: readonly TableRowBox[],
-    selection: PreviewRange,
+    selection: RevealRange,
   ): readonly (readonly CellWidth[])[] {
     return drawnRows(this.#view.state, tree, rows, selection).map(
       (cells, index) =>

@@ -1,11 +1,11 @@
 /**
- * Clicks on a source that hangs in the margin.
+ * Clicks on a source that hangs in the margin, and text composed in it.
  *
  * The source stands outside the box of its line. The editor finds a place in a
  * line by the order of its parts from left to right, and in a numbered item it
  * takes the number for the closest part. The browser knows the character.
  */
-import { EditorSelection } from '@codemirror/state';
+import { EditorSelection, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 function clickedPlace(view: EditorView, event: MouseEvent): number | null {
@@ -22,25 +22,40 @@ function clickedPlace(view: EditorView, event: MouseEvent): number | null {
   return range && view.posAtDOM(range.startContainer, range.startOffset);
 }
 
-export const hangingSourceClicks = EditorView.mouseSelectionStyle.of(
-  (view, event) => {
-    if (event.button !== 0 || event.detail !== 1) return null;
-    let start = clickedPlace(view, event);
-    if (start === null) return null;
-    return {
-      get(current, extend) {
-        const head =
-          clickedPlace(view, current) ??
-          view.posAtCoords({ x: current.clientX, y: current.clientY }, false);
-        const { main } = view.state.selection;
-        return EditorSelection.single(
-          extend ? main.anchor : (start ?? head),
-          head,
-        );
-      },
-      update({ changes }) {
-        if (start !== null) start = changes.mapPos(start);
-      },
-    };
+/** Shows a source in the line while a person composes text in it. */
+const composedSource = EditorView.domEventHandlers({
+  compositionstart(_event, view) {
+    const { node } = view.domAtPos(view.state.selection.main.head);
+    const parent = node instanceof Element ? node : node.parentElement;
+    view.dom.toggleAttribute(
+      'data-composes-source',
+      parent?.closest('.cm-np-hang-source') != null,
+    );
   },
-);
+  compositionend(_event, view) {
+    view.dom.removeAttribute('data-composes-source');
+  },
+});
+
+const sourceClicks = EditorView.mouseSelectionStyle.of((view, event) => {
+  if (event.button !== 0 || event.detail !== 1) return null;
+  let start = clickedPlace(view, event);
+  if (start === null) return null;
+  return {
+    get(current, extend) {
+      const head =
+        clickedPlace(view, current) ??
+        view.posAtCoords({ x: current.clientX, y: current.clientY }, false);
+      const { main } = view.state.selection;
+      return EditorSelection.single(
+        extend ? main.anchor : (start ?? head),
+        head,
+      );
+    },
+    update({ changes }) {
+      if (start !== null) start = changes.mapPos(start);
+    },
+  };
+});
+
+export const hangingSourceInput: Extension = [sourceClicks, composedSource];

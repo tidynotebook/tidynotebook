@@ -553,6 +553,35 @@ await test('a copy of a drawn task takes its Markdown', () => {
   assert.equal(visibleText(doc, { from, to }).slice(0, 4), 'text');
 });
 
+await test('a range that ends in an inline construct keeps its marks hidden', () => {
+  for (const [element, shown] of [
+    ['**ab**', 'ab'],
+    ['*ab*', 'ab'],
+    ['~~ab~~', 'ab'],
+    ['==ab==', 'ab'],
+    ['`ab`', 'ab'],
+    ['[ab](https://l.example "t")', 'ab'],
+    ['<https://l.example>', 'https://l.example'],
+    ['[[ab]]', 'ab'],
+    ['[[note|ab]]', 'ab'],
+    ['[^ab]', 'ab'],
+    ['<kbd>ab</kbd>', 'ab'],
+  ] as const) {
+    const rest = '\n\n[^ab]: n\n';
+    const doc = `x ${element} y${rest}`;
+    const at = 2 + element.lastIndexOf(shown) + 1;
+    const text = (from: number, to: number) =>
+      visibleText(doc, { from, to }).split('\n')[0];
+    assert.equal(text(at, at), `x ${element} y`);
+    for (const [from, to] of [
+      [0, at],
+      [at, doc.indexOf(' y') + 2],
+      [at - 1, at - 1 + shown.length],
+    ] as const)
+      assert.equal(text(from, to), `x ${shown} y`, element);
+  }
+});
+
 await test('the source of a block marker hangs beside the text', () => {
   for (const [doc, from, to, className] of [
     ['## One', 0, 3, 'cm-np-heading-mark'],

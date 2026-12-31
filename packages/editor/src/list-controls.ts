@@ -27,6 +27,7 @@ import {
   moveListItemSpec,
   type ListItemSpan,
 } from './list-move.ts';
+import { revealMoved } from './reveal.ts';
 import { beforeStart, startEdge } from './text-direction.ts';
 import {
   dragStep,
@@ -155,7 +156,12 @@ class ListControls {
       if (this.drag !== null)
         this.drag.pos = update.changes.mapPos(this.drag.pos);
     }
-    if (update.docChanged || update.geometryChanged || update.viewportChanged)
+    if (
+      update.docChanged ||
+      update.geometryChanged ||
+      update.viewportChanged ||
+      revealMoved(update)
+    )
       this.schedule();
   }
 
