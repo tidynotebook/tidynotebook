@@ -1,0 +1,162 @@
+/** The keys that select and delete beside marks that the live preview hides. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as commands from '@codemirror/commands';
+import {
+  EditorSelection,
+  type SelectionRange,
+  type Transaction,
+} from '@codemirror/state';
+import { EditorView, runScopeHandlers, type Command } from '@codemirror/view';
+import { Window } from 'happy-dom';
+import { createEditor } from '../create-editor.ts';
+
+const page = new Window({ url: 'https://notes.test/' });
+Object.assign(globalThis, {
+  window: page,
+  document: page.document,
+  MutationObserver: page.MutationObserver,
+  ResizeObserver: page.ResizeObserver,
+  KeyboardEvent: page.KeyboardEvent,
+  getComputedStyle: page.getComputedStyle.bind(page),
+  requestAnimationFrame: page.requestAnimationFrame.bind(page),
+  cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
+  HTMLElement: page.HTMLElement,
+  Element: page.Element,
+  Node: page.Node,
+});
+
+const parentBox = () => {
+  const parent = document.createElement('div');
+  document.body.append(parent);
+  return parent;
+};
+
+const openNote = (doc: string) => createEditor(parentBox(), doc, () => {});
+
+const notes = [
+  'See [the plan](https://example.com/plan) now',
+  'Open [[Projects/Budget 2027|the budget]] now',
+  'a **bold** b',
+  '**[b l](https://b.io)** t',
+  'a `code` ~~old~~ *it* ==hi== b',
+  'x[^1] <u>y</u> z\n\n[^1]: Note',
+  '## One\n\n- [ ] **two** words\n\n> 3 [a](b)',
+];
+
+const deletes = {
+  Backspace: commands.deleteCharBackward,
+  'Shift-Backspace': commands.deleteCharBackwardStrict,
+  Delete: commands.deleteCharForward,
+  'Mod-Backspace': commands.deleteGroupBackward,
+  'Mod-Delete': commands.deleteGroupForward,
+  'Mod-Delete on Windows': commands.deleteGroupForwardWin,
+  'Cmd-Backspace': commands.deleteLineBoundaryBackward,
+  'Cmd-Delete': commands.deleteLineBoundaryForward,
+  'Ctrl-k': commands.deleteToLineEnd,
+  'to the start of the line': commands.deleteToLineStart,
+};
+
+/** The text after one command. The view itself keeps its text. */
+function textAfter(view: EditorView, command: Command): string {
+  let text = view.state.doc.toString();
+  Object.assign(view, {
+    dispatch: (transaction: Transaction) => {
+      text = transaction.newDoc.toString();
+    },
+  });
+  command(view);
+  Reflect.deleteProperty(view, 'dispatch');
+  return text;
+}
+
+/** A page without layout has no rows, so each line is one row. */
+function withoutRows(view: EditorView): EditorView {
+  return Object.assign(view, {
+    moveToLineBoundary: ({ head }: SelectionRange, forward: boolean) => {
+      const { from, to } = view.state.doc.lineAt(head);
+      return EditorSelection.cursor(forward ? to : from);
+    },
+  });
+}
+
+await test('each delete key changes the same Markdown as in a plain editor', () => {
+  for (const doc of notes) {
+    const note = withoutRows(openNote(doc));
+    const plain = withoutRows(new EditorView({ doc, parent: parentBox() }));
+    for (let anchor = 0; anchor <= doc.length; anchor += 1)
+      for (const head of [anchor, anchor + 2, anchor + 7]) {
+        if (head > doc.length) continue;
+        note.dispatch({ selection: { anchor, head } });
+        const { main } = note.state.selection;
+        plain.dispatch({ selection: { anchor: main.anchor, head: main.head } });
+        for (const [key, command] of Object.entries(deletes))
+          assert.equal(
+            textAfter(note, command),
+            textAfter(plain, command),
+            `${key} at ${String(anchor)} to ${String(head)} of ${doc}`,
+          );
+      }
+    note.destroy();
+    plain.destroy();
+  }
+});
+
+/** Each place of the head while a person presses one key again and again. */
+function headsOf(
+  doc: string,
+  start: number,
+  init: KeyboardEventInit,
+  presses: number,
+): readonly number[] {
+  const view = openNote(doc);
+  view.dispatch({ selection: { anchor: start } });
+  const heads = Array.from({ length: presses }, () => {
+    assert.ok(
+      runScopeHandlers(view, new KeyboardEvent('keydown', init), 'editor'),
+    );
+    assert.equal(
+      view.state.selection.main.anchor,
+      init.shiftKey === true ? start : view.state.selection.main.head,
+    );
+    return view.state.selection.main.head;
+  });
+  view.destroy();
+  return heads;
+}
+
+await test('Shift and an arrow step over hidden marks at one time', () => {
+  const doc = 'x [ab](https://l.example "t") y';
+  const right = { key: 'ArrowRight', keyCode: 39, shiftKey: true };
+  const left = { key: 'ArrowLeft', keyCode: 37, shiftKey: true };
+  const end = doc.length;
+  assert.deepEqual(headsOf(doc, 0, right, 7), [
+    1,
+    2,
+    3,
+    4,
+    5,
+    end - 2,
+    end - 1,
+  ]);
+  assert.deepEqual(headsOf(doc, end, left, 7), [
+    end - 1,
+    end - 2,
+    5,
+    4,
+    3,
+    2,
+    1,
+  ]);
+  const words = { ...right, ctrlKey: true };
+  assert.deepEqual(headsOf(doc, 0, words, 4), [1, 3, 5, end - 2]);
+});
+
+await test('an arrow without Shift stops at each character of the source', () => {
+  const doc = 'x [ab](c) y';
+  const heads = headsOf(doc, 0, { key: 'ArrowRight', keyCode: 39 }, doc.length);
+  assert.deepEqual(
+    heads,
+    Array.from(doc, (_, index) => index + 1),
+  );
+});

@@ -15,6 +15,7 @@ import {
   gripPointerQuery,
   noteSurfaceStyle,
 } from './editor-theme.ts';
+import { gutterClassName } from './hanging-source-theme.ts';
 import { layoutClasses } from './live-preview/cells.ts';
 
 /** One rule of the surface style, as CodeMirror declares it. */
@@ -56,11 +57,19 @@ await test('the scroller scrolls the note at each width and holds the gutter', (
     if (name.includes('.cm-scroller') && name !== '.cm-scroller')
       assert.equal(declarations['overflow'], undefined, name);
     if (!name.startsWith('@media')) continue;
-    const scroller = declarations['.cm-scroller'];
-    if (scroller !== null && typeof scroller === 'object')
-      assert.equal(scroller['overflow'], undefined, name);
+    for (const [inner, scroller] of Object.entries(declarations))
+      if (
+        inner.includes('.cm-scroller') &&
+        scroller !== null &&
+        typeof scroller === 'object'
+      )
+        assert.equal(scroller['overflow'], undefined, name);
   }
-  const { marginInline, paddingInline } = rule('& .cm-scroller');
+  const { marginInline, paddingInline } = rule(
+    `&.${gutterClassName} .cm-scroller`,
+  );
+  // A preview in a box has no gutter to hold.
+  assert.equal(rule('.cm-scroller').marginInline, undefined);
   assert.equal(marginInline, 'calc(var(--spacing) * -6)');
   assert.equal(paddingInline, 'calc(var(--spacing) * 6)');
 });

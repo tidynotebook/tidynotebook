@@ -12,17 +12,17 @@
  * The reveal rule follows Obsidian Live Preview and is per construct, never
  * per marker:
  *
- * - A block construct shows its source when the selection touches the line
- *   that carries its marker. A fenced block shows its fences when the
- *   selection is anywhere inside it.
+ * - A block construct shows its source at a caret on the line of its marker,
+ *   and while a range starts or ends inside that line. The source hangs beside
+ *   the text. A fenced block always shows its fences.
  * - An inline construct shows its source at a caret in it, so a cursor inside
  *   a bold word shows both `**` runs. A range opens none (`./reveal.ts`).
- * - A bullet and a task box are drawn at every caret. Their source comes back
- *   only while a range selection covers the marker, and no caret rests in
- *   them. See `./list-marker.ts`.
- * - An ordered marker keeps its rendered label while the selection touches
- *   the item text. Its numeric source returns only when the selection touches
- *   the marker itself.
+ * - A bullet and a task box are drawn at every caret, and while a range covers
+ *   them. Their source shows only while a range starts or ends inside the
+ *   marker, and no caret rests in them. See `./list-marker.ts`.
+ * - An ordered marker keeps its rendered label at a caret in the item text and
+ *   while a range covers it. Its numeric source shows only at a caret in the
+ *   marker, or while a range starts or ends inside it.
  *
  * Cost. Only the visible ranges are walked, and only the tree is read: no
  * `doc.toString()` and no regular expression over the document. The walk
@@ -54,6 +54,7 @@ import { codeNodes } from './live-preview/code.ts';
 import { emphasisNodes } from './live-preview/emphasis.ts';
 import { footnoteNodes } from './live-preview/footnotes.ts';
 import { headingNodes, typedLine } from './live-preview/headings.ts';
+import { hiddenSteps } from './live-preview/hidden-steps.ts';
 import { htmlNodes } from './live-preview/html.ts';
 import { linkNodes } from './live-preview/links.ts';
 import { listNodes } from './live-preview/lists.ts';
@@ -79,7 +80,7 @@ export type PreviewBuild = {
   readonly layout: DecorationSet;
   /** The cells of `layout` that state the direction of their own text. */
   readonly directed: DecorationSet;
-  /** The hidden marks that a key steps over in one press. */
+  /** The hidden marks (`./live-preview/hidden-steps.ts`). */
   readonly hidden: DecorationSet;
   /**
    * The structure the decorations describe, in document order.
@@ -333,9 +334,7 @@ export function livePreview(): Extension {
         EditorView.outerDecorations.of(
           (view) => view.plugin(self)?.layout ?? Decoration.none,
         ),
-        EditorView.atomicRanges.of(
-          (view) => view.plugin(self)?.hidden ?? Decoration.none,
-        ),
+        hiddenSteps((view) => view.plugin(self)?.hidden ?? Decoration.none),
         // CodeMirror isolates the text of every mark in this set, so it has
         // only the cells of a row with text from right to left.
         EditorView.bidiIsolatedRanges.of(

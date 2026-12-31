@@ -4,7 +4,10 @@ import { quoteBarStep } from './quote-theme.ts';
 export const selectionFill =
   'color-mix(in srgb, var(--notes-focus) 22%, transparent)';
 
-/** The page gutter of the note (`pageGutter` of the shared interface). */
+/** The class of an editor whose page has a gutter (`pageGutter`). */
+export const gutterClassName = 'cm-np-page-gutter';
+
+/** The gutter inside the scroller. */
 const gutterInside = (step: number) => ({
   marginInline: `calc(var(--spacing) * ${String(-step)})`,
   paddingInline: `calc(var(--spacing) * ${String(step)})`,
@@ -39,7 +42,9 @@ export const hangingSourceStyle = {
   // These boxes are plain text, whose height is the one of the font and not
   // the one of the line.
   '.cm-np-quote-mark .cm-np-hang-source, .cm-np-footnote-mark .cm-np-hang-source':
-    { lineHeight: 'normal' },
+    {
+      lineHeight: 'normal',
+    },
   // The marks stand before the whole line and not only before the text, so they
   // never cover the bar of a quote or the marker of an item.
   '.cm-np-hang.cm-np-heading-mark': { position: 'static' },
@@ -84,8 +89,8 @@ export const hangingSourceStyle = {
   },
   // The scroller clips what stands outside it, so it holds the page gutter. The
   // text keeps its place, because the margin takes back what the padding adds.
-  '& .cm-scroller': gutterInside(6),
+  [`&.${gutterClassName} .cm-scroller`]: gutterInside(6),
   '@media (pointer: coarse) and (width < 48rem)': {
-    '.cm-scroller': gutterInside(4),
+    [`&.${gutterClassName} .cm-scroller`]: gutterInside(4),
   },
 };

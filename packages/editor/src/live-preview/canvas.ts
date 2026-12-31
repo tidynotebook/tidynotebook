@@ -48,7 +48,7 @@ export class PreviewCanvas {
   readonly items: Range<Decoration>[] = [];
   /** The cells of the lines, which the view draws outside every mark. */
   readonly cells: Range<Decoration>[] = [];
-  /** The hidden marks that a key steps over in one press. */
+  /** The hidden marks (`./hidden-steps.ts`). */
   readonly hidden: PreviewRange[] = [];
   readonly structure: PreviewNode[] = [];
   /** How many tree nodes the walk entered. */

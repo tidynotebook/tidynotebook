@@ -582,7 +582,7 @@ await test('a range that ends in an inline construct keeps its marks hidden', ()
   }
 });
 
-await test('a key steps over the hidden marks of a link at one time', () => {
+await test('the hidden marks of a link are two ranges', () => {
   const doc = 'x [ab](https://l.example "t") y';
   const state = stateOf(doc);
   const { hidden } = buildPreview(state, [{ from: 0, to: doc.length }], {

@@ -52,6 +52,7 @@ import {
 } from './fold-memory.ts';
 import { openingPlace, placeMemory } from './place-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
+import { gutterClassName } from './hanging-source-theme.ts';
 import { linkShowsMarks } from './live-preview/marks.ts';
 import { revealSelection } from './reveal.ts';
 import { isHidden } from './heading-fold.ts';
@@ -87,6 +88,11 @@ export type CreateEditorOptions = {
   readonly onSave?: (() => void) | undefined;
   /** Read-only rendering, for a preview that must not be edited. */
   readonly readOnly?: boolean | undefined;
+  /**
+   * The page has its gutter on both sides of the editor, and the scroller can
+   * hold it. A preview in a box has no such gutter.
+   */
+  readonly holdsGutter?: boolean | undefined;
   /**
    * Asks the browser to check the spelling of the prose. Off when absent, so
    * History and a diff show no marks. Later changes use `setEditorSpellCheck`
@@ -297,6 +303,9 @@ export function createEditor(
       ...(bound === undefined ? [history()] : [bound.extension]),
       livePreviewExtensions(options.rich ?? {}, withinParseLimits(initialText)),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
+      options.holdsGutter === true
+        ? EditorView.editorAttributes.of({ class: gutterClassName })
+        : [],
       textMetrics(),
       ...(options.onLinkPreview === undefined
         ? []

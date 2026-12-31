@@ -131,6 +131,7 @@ export function useEditorView({
         rich,
         document: note,
         readOnly: inputBlocked,
+        holdsGutter: true,
         onFormatContext: setFormatContext,
         onSelectedTextChange: activeNote.selectText,
         onTableMenu: setTableMenu,
