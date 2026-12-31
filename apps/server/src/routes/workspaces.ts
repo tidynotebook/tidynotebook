@@ -8,9 +8,9 @@
 import type { WorkspaceAdminStore, WorkspaceIcon } from '@tidynotebook/core';
 import {
   deleteWorkspace,
-  isWorkspaceIconColor,
   listWorkspaces,
   normalizeWorkspaceIconText,
+  readWorkspaceIconColor,
   updateWorkspace,
   updateWorkspaceIcon,
 } from '@tidynotebook/core';
@@ -74,7 +74,7 @@ function readIcon(body: unknown): WorkspaceIcon {
     ]);
   return {
     text: stored,
-    color: isWorkspaceIconColor(color) ? color : null,
+    color: readWorkspaceIconColor(color),
   };
 }
 

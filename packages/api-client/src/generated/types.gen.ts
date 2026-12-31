@@ -5136,9 +5136,9 @@ export type WorkspaceIcon = {
 };
 
 /**
- * Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.
+ * Colour of a workspace mark: a named colour of the theme, or a free colour. A client that does not know a value shows the default colour.
  */
-export type WorkspaceIconColor = 'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo';
+export type WorkspaceIconColor = 'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo' | string;
 
 /**
  * The bytes of one part of a portable workspace zip archive.

@@ -743,6 +743,13 @@
       "when": 1798261990461,
       "tag": "0105_invitation_used",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798730658495,
+      "tag": "0106_workspace_icon_free_color",
+      "breakpoints": true
     }
   ]
 }

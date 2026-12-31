@@ -66,6 +66,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- Choose any colour for a workspace. **Edit workspace** has a colour area, a slider for the hue and a field for a hex value, in place of a row of fixed colours. **Automatic** goes back to the colour that the app chooses. The API accepts a colour as `#rrggbb`. See [Workspaces](docs/guide/workspaces.md). ([PR 1534](https://github.com/tidynotebook/tidynotebook/pull/1534))
 - An import has a limit of sends for each account, and the page says how long to wait. ([PR 1505](https://github.com/tidynotebook/tidynotebook/pull/1505))
 - **Fold this section**, **Fold all sections** and **Open all sections** are in the search only when they change something. ([PR 1449](https://github.com/tidynotebook/tidynotebook/pull/1449))
 - A published folder link follows its folder when you rename or move it. If all notes leave the folder and you put another note in it, the link closes and the app tells you. ([PR 1405](https://github.com/tidynotebook/tidynotebook/pull/1405))
@@ -114,6 +115,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - On a tablet or a phone with a keyboard, the words that you type while a dialog opens go into its first field. (PRLINK)
 - With large text on a phone, the names of notes, the pages of **Settings** and the email address of a member are complete, and the icon of a search field does not cover its text. (PRLINK)
 - On a phone, the buttons of a message with two or more lines of buttons stay at the right, in the full app. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533), PRLINK)
+- The edge of a dialog no longer cuts the focus ring of a field or a button. ([PR 1534](https://github.com/tidynotebook/tidynotebook/pull/1534))
 - In **Settings**, each message, hint and loading state has the same space around it as the rows next to it. A list that did not load shows **Try again** in its message. On a phone, a long value no longer breaks the name of a limit. ([PR 1533](https://github.com/tidynotebook/tidynotebook/pull/1533))
 - When you leave a note page in Safari and come back, the words that you type next are saved again. Before, they could stay in the page only and be lost when the browser ended it. ([PR 1510](https://github.com/tidynotebook/tidynotebook/pull/1510))
 - A note that another device restored from Trash no longer stays in Trash on this device. A device that has such a note corrects it at the next start with a connection. ([PR 1512](https://github.com/tidynotebook/tidynotebook/pull/1512))

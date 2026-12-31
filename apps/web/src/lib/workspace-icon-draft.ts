@@ -1,4 +1,4 @@
-import type { WorkspaceIcon, WorkspaceIconColor } from '@tidynotebook/core';
+import type { WorkspaceIcon } from '@tidynotebook/api-client';
 
 /**
  * The icon that the Edit workspace dialog sends, and whether it changed.
@@ -12,7 +12,7 @@ import type { WorkspaceIcon, WorkspaceIconColor } from '@tidynotebook/core';
 export function workspaceIconDraft(
   stored: WorkspaceIcon | undefined,
   letters: string,
-  color: WorkspaceIconColor | null,
+  color: string | null,
 ): { readonly changed: boolean; readonly icon: WorkspaceIcon } {
   const typed = letters.trim();
   const text = typed === '' ? null : typed;
