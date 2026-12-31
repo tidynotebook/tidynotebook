@@ -35,6 +35,7 @@ import {
   useSidebarFavourites,
   type FavouriteList,
 } from './use-sidebar-favourites.ts';
+import { SidebarMessage } from './sidebar-message.tsx';
 
 const headingId = 'sidebar-favourites';
 
@@ -74,7 +75,7 @@ export function SidebarFavourites({
         list.dropFromTree();
       }}
     >
-      <div className="ui-sidebar-message">
+      <div>
         <SectionHeading id={headingId} label="Favourites" />
       </div>
       <Stack as="ul" gap={0.5} pad={0} className={treeListClassName}>
@@ -89,12 +90,7 @@ export function SidebarFavourites({
         ))}
       </Stack>
       {list.problem === null ? null : (
-        <p
-          className="ui-sidebar-message text-secondary text-danger"
-          role="alert"
-        >
-          {list.problem}
-        </p>
+        <SidebarMessage tone="problem">{list.problem}</SidebarMessage>
       )}
       <span className="sr-only" role="status">
         {list.status}

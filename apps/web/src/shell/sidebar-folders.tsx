@@ -23,6 +23,7 @@ import { allNotesTitle } from './page-titles.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
 import { SidebarTags } from './sidebar-tags.tsx';
+import { SidebarMessage } from './sidebar-message.tsx';
 
 const NoteTree = lazy(async () => ({
   default: (await import('./tree.tsx')).NoteTree,
@@ -185,15 +186,15 @@ function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
             onNavigate={sidebar.closeDrawer}
           />
           {!files.shown ? (
-            <div className="ui-sidebar-message">
+            <div>
               <LoadingState shape="list" rows={4} label="Loading notes" />
             </div>
           ) : nodes.length === 0 ? (
-            <p className="ui-sidebar-message text-secondary text-muted">
+            <SidebarMessage>
               {files.listUnavailable
                 ? 'The note list did not load.'
                 : 'No notes yet.'}
-            </p>
+            </SidebarMessage>
           ) : (
             <Stack gap={0.5} pad={0} className={treeListClassName}>
               <Suspense
@@ -232,20 +233,14 @@ function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
             </Stack>
           )}
           {files.limitNotice === null ? null : (
-            <p
-              className="ui-sidebar-message text-secondary text-muted"
-              role="status"
-              aria-live="polite"
-            >
-              {files.limitNotice}
-            </p>
+            <SidebarMessage live>{files.limitNotice}</SidebarMessage>
           )}
         </Stack>
       </Stack>
       {drag.problem === null ? null : (
-        <p className={treeMessageClassName('problem')} role="alert">
+        <SidebarMessage tone="problem" className={treeMessageClassName}>
           {drag.problem}
-        </p>
+        </SidebarMessage>
       )}
     </>
   );
