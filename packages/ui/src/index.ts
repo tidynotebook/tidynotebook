@@ -161,6 +161,7 @@ export {
   DisclosureRow,
   TextField,
 } from './controls.tsx';
+export { PasswordField } from './password-field.tsx';
 export {
   ReadOnlyField,
   SelectField,
@@ -299,8 +300,6 @@ export {
   CopyIcon,
   DownloadIcon,
   ExpandAllIcon,
-  EyeIcon,
-  EyeOffIcon,
   MailIcon,
   FileTextIcon,
   FolderIcon,
@@ -339,6 +338,8 @@ export {
   PaletteIcon,
   ZoomInIcon,
   ZoomOutIcon,
+  EyeIcon,
+  EyeOffIcon,
 } from './page-icons.tsx';
 
 export { publicLayout } from './public-layout.ts';

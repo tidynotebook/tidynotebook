@@ -4,7 +4,7 @@ import {
   Button,
   DialogBody,
   DialogFooter,
-  TextField,
+  PasswordField,
   useValidationFocus,
 } from '@tidynotebook/ui';
 
@@ -93,11 +93,10 @@ export function RemoveOwnAccountDialog({
             Your account and every note in your workspaces go for good. You are
             signed out on every device.
           </Inset>
-          <TextField
+          <PasswordField
             id="remove-own-password"
             label="Password"
             value={password}
-            inputType="password"
             autoComplete="current-password"
             required
             autoFocus

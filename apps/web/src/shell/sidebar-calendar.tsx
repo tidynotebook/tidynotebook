@@ -14,6 +14,7 @@ import { daysWithNotes } from '../lib/daily-note.ts';
 import { drawerCalendarClassName } from './drawer.ts';
 import { useNow } from './now.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
+import { SidebarMessage } from './sidebar-message.tsx';
 
 /** The sidebar calendar, with a today that follows the clock past midnight. */
 function TodayCalendar({
@@ -63,12 +64,7 @@ export function SidebarCalendarView({
         />
       </Suspense>
       {daily.openProblem === null ? null : (
-        <p
-          className="ui-sidebar-message text-secondary text-danger"
-          role="alert"
-        >
-          {daily.openProblem}
-        </p>
+        <SidebarMessage tone="problem">{daily.openProblem}</SidebarMessage>
       )}
     </div>
   );

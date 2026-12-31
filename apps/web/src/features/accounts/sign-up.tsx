@@ -11,6 +11,7 @@ import {
   FormProblem,
   Notice,
   ReadOnlyField,
+  PasswordField,
   TextField,
 } from '@tidynotebook/ui';
 
@@ -592,11 +593,10 @@ function PasswordForm({
           autoComplete="username"
           plain
         />
-        <TextField
+        <PasswordField
           id="verify-password"
           label="Password"
           value={password}
-          inputType="password"
           autoComplete="new-password"
           hint={passwordRule}
           required

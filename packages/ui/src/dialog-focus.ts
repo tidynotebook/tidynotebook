@@ -13,7 +13,7 @@
  */
 
 const listSearchSelector = 'input[data-list-search]';
-const fieldSelector =
+export const fieldSelector =
   'input:not([readonly], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"]), textarea:not([readonly]), select';
 
 /**
@@ -29,6 +29,20 @@ export function firstDialogFocus<
   if (touch)
     return targets.find((target) => !target.matches(listSearchSelector));
   return targets.find((target) => target.matches(fieldSelector)) ?? targets[0];
+}
+
+const wordFieldSelector =
+  'input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"]):not([readonly], [disabled]), textarea:not([readonly], [disabled])';
+// A shown password has the type of a text, but the device leaves it alone.
+const passwordSelector = '[type="password"], [autocapitalize="none"]';
+
+/**
+ * The field that gets the words that a person typed while the dialog loaded.
+ * There is none if a password comes first: those words are not a password.
+ */
+export function heldWordsField(dialog: ParentNode): HTMLElement | null {
+  const first = dialog.querySelector<HTMLElement>(wordFieldSelector);
+  return first?.matches(passwordSelector) ? null : first;
 }
 
 /** Gives the focus back after a dialog closes. */

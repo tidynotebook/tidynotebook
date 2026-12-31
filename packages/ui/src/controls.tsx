@@ -1,14 +1,11 @@
 import {
   useContext,
-  useEffect,
-  useRef,
-  useState,
   type ReactNode,
   type Ref,
   type ComponentProps,
+  type ComponentType,
   type MouseEventHandler,
 } from 'react';
-import { flushSync } from 'react-dom';
 import { FormSubmittedContext } from './form-context.ts';
 import { Stack, Inline, Inset, FieldValue } from './primitives.tsx';
 import { ListRow } from './layout.tsx';
@@ -24,7 +21,6 @@ import { FieldNote } from './field-note.tsx';
  * control. No control here writes a class of its own except the distances
  * inside itself.
  */
-import { holdScroll } from './hold-scroll.ts';
 import { inputSettings, isTouchInput } from './input-focus.ts';
 
 import {
@@ -32,7 +28,6 @@ import {
   buttonIconClassName,
   compactButtonVisualClassName,
   fieldClassName,
-  labelInSentence,
   requiredFieldMessage,
   type ButtonSize,
   type IconSize,
@@ -41,7 +36,7 @@ import {
   fieldGroupClassName,
   fieldLabelClassName,
 } from './control-classes.ts';
-import { DisclosureIcon, EyeIcon, EyeOffIcon, SearchIcon } from './icons.tsx';
+import { DisclosureIcon, SearchIcon } from './icons.tsx';
 
 type ButtonProps = Omit<
   ComponentProps<'button'>,
@@ -310,58 +305,8 @@ export function Badge({
   return <Pill>{children}</Pill>;
 }
 
-/** A password input with an eye at its end. */
-function PasswordInput({
-  label,
-  ...props
-}: ComponentProps<'input'> & { readonly label: string }): ReactNode {
-  const [shown, setShown] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const show = (next: boolean): void => {
-    const restore = box.current ? holdScroll(box.current) : undefined;
-    flushSync(() => setShown(next));
-    restore?.();
-  };
-  // A password manager offers to save a password field only, and a shown
-  // password does not stay on the screen after a failure.
-  useEffect(() => {
-    if (!shown) return;
-    const form = box.current?.closest('form');
-    const hide = () => show(false);
-    form?.addEventListener('submit', hide);
-    return () => form?.removeEventListener('submit', hide);
-  }, [shown]);
-  // "Show the password again" would sound like one more time.
-  const name = labelInSentence(label).replace(/^(.*) again$/, 'second $1');
-  const action = `${shown ? 'Hide' : 'Show'} the ${name}`;
-  return (
-    <div ref={box} className="relative">
-      <input
-        {...props}
-        {...inputSettings(shown ? 'shown-password' : 'password')}
-      />
-      <Button
-        variant="ghost"
-        icon={shown ? <EyeOffIcon /> : <EyeIcon />}
-        iconSize="toolbar"
-        label={action}
-        tooltip={action}
-        className="absolute end-1.5 top-1/2 -translate-y-1/2 coarse:end-0"
-        onMouseDown={(event) => {
-          // The input keeps the focus, so the keyboard of a phone stays open.
-          event.preventDefault();
-        }}
-        onClick={() => show(!shown)}
-      />
-    </div>
-  );
-}
-
-/** The room for what stands inside the box of a field. */
-const sideRoomClasses: Readonly<Record<string, string>> = {
-  search: 'ps-8',
-  password: 'pe-10 coarse:pe-12',
-};
+/** What a field gives to an input of its own. */
+export type InputProps = ComponentProps<'input'> & { readonly label: string };
 
 /**
  * A labeled text input with an optional rule and an optional field error.
@@ -376,8 +321,8 @@ const sideRoomClasses: Readonly<Record<string, string>> = {
  * the hint and the error of the screen. The screen checks the length and
  * reports it here.
  *
- * A password has an eye at its end, which shows and hides the value. The eye
- * is there from the start, also in an empty field, so nothing moves.
+ * `PasswordField` gives the `Input` of a password. No start screen has one,
+ * so its code loads with the pages that do.
  */
 export function TextField({
   listSearch = false,
@@ -397,6 +342,7 @@ export function TextField({
   required,
   autoFocus,
   hideLabel = false,
+  Input,
 }: {
   readonly describedBy?: string | undefined;
   readonly inputRef?: React.Ref<HTMLInputElement> | undefined;
@@ -413,7 +359,8 @@ export function TextField({
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
   readonly inputType?:
-    'text' | 'exact' | 'email' | 'password' | 'number' | 'search' | undefined;
+    'text' | 'exact' | 'email' | 'number' | 'search' | undefined;
+  readonly Input?: ComponentType<InputProps> | undefined;
   readonly autoComplete?: string | undefined;
   readonly placeholder?: string | undefined;
   readonly required?: boolean | undefined;
@@ -444,7 +391,7 @@ export function TextField({
     id,
     className: fieldClassName({
       invalid: hasError,
-      className: sideRoomClasses[inputType ?? 'text'],
+      className: inputType === 'search' ? 'ps-search-room' : undefined,
     }),
     value,
     autoComplete,
@@ -479,8 +426,8 @@ export function TextField({
             </span>
             <input {...input} data-list-search={listSearchMark} />
           </div>
-        ) : inputType === 'password' ? (
-          <PasswordInput {...input} label={label} />
+        ) : Input ? (
+          <Input {...input} label={label} />
         ) : (
           <input {...input} data-list-search={listSearchMark} />
         )}

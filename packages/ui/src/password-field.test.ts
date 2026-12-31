@@ -4,7 +4,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TextField } from './controls.tsx';
+import { PasswordField } from './password-field.tsx';
 
 const window = new Window();
 Object.assign(globalThis, {
@@ -22,7 +22,7 @@ function open(t: test.TestContext, props: object) {
   const root = createRoot(place);
   act(() =>
     root.render(
-      createElement(TextField, {
+      createElement(PasswordField, {
         id: 'secret',
         label: 'New password',
         value: 'correct horse',
@@ -46,7 +46,6 @@ function open(t: test.TestContext, props: object) {
 
 await test('the eye shows and hides the password', (t) => {
   const { field, eye } = open(t, {
-    inputType: 'password',
     autoComplete: 'new-password',
   });
   assert.ok(eye);
@@ -64,7 +63,7 @@ await test('the eye shows and hides the password', (t) => {
 });
 
 await test('a press on the eye leaves the focus in the field', (t) => {
-  const { eye } = open(t, { inputType: 'password' });
+  const { eye } = open(t, {});
   assert.ok(eye);
   const press = document.createEvent('MouseEvents');
   press.initEvent('mousedown', true, true);
@@ -74,13 +73,12 @@ await test('a press on the eye leaves the focus in the field', (t) => {
   assert.equal(press.defaultPrevented, true);
 });
 
-await test('the eye is there in an empty field, and only for a password', (t) => {
-  assert.ok(open(t, { inputType: 'password', value: '' }).eye);
-  assert.equal(open(t, { inputType: 'text' }).eye, null);
+await test('the eye is there in an empty field', (t) => {
+  assert.ok(open(t, { value: '' }).eye);
 });
 
 await test('a shown password hides when the form is sent', (t) => {
-  const { field, eye, send } = open(t, { inputType: 'password' });
+  const { field, eye, send } = open(t, {});
   act(() => eye?.click());
   assert.equal(field.type, 'text');
   send();
@@ -88,13 +86,13 @@ await test('a shown password hides when the form is sent', (t) => {
 });
 
 await test('the eye of a second field has its own name', (t) => {
-  const { eye } = open(t, { inputType: 'password', label: 'Password again' });
+  const { eye } = open(t, { label: 'Password again' });
   assert.equal(eye?.getAttribute('aria-label'), 'Show the second password');
 });
 
 for (const way of ['the eye', 'a sent form'] as const)
   await test(`${way} keeps each scroll position when the browser moves the field`, (t) => {
-    const { field, eye, send } = open(t, { inputType: 'password' });
+    const { field, eye, send } = open(t, {});
     if (way === 'a sent form') act(() => eye?.click());
     const page = document.body;
     page.scrollTop = 40;

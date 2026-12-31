@@ -11,7 +11,6 @@ import {
   ListRow,
   MetaFacts,
   LoadingState,
-  Notice,
   Page,
   pageGroupLabelClassName,
   PageHeader,
@@ -45,10 +44,8 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import { Link, useParams } from 'react-router';
 import {
@@ -60,6 +57,9 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { useMayPublish } from '../../app/workspace.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { LoadProblem } from '../accounts/load-problem.tsx';
+import { ListResult, type ListOutcome } from '../accounts/result-notice.tsx';
+import { useFocusAfterRevoke } from './use-focus-after-revoke.ts';
 import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import {
@@ -113,7 +113,7 @@ export function PublishedLinksView(): ReactNode {
       </Page>
     );
 
-  return <PublishedLinksList workspaceId={workspaceId} />;
+  return <PublishedLinksList key={workspaceId} workspaceId={workspaceId} />;
 }
 
 /** The question before a link stops. */
@@ -239,27 +239,6 @@ function LinkRow({
   );
 }
 
-/** Moves the focus to the next link when the button of a revoked one goes. */
-function useFocusAfterRevoke(
-  rows: readonly PublishedLink[],
-  busy: string | null,
-): {
-  readonly content: RefObject<HTMLDivElement | null>;
-  readonly revokedAt: RefObject<number | null>;
-} {
-  const content = useRef<HTMLDivElement | null>(null);
-  const revokedAt = useRef<number | null>(null);
-  useEffect(() => {
-    const at = revokedAt.current;
-    if (at === null || busy !== null) return;
-    revokedAt.current = null;
-    const left =
-      content.current?.querySelectorAll<HTMLElement>('li button') ?? [];
-    (left[Math.min(at, left.length - 1)] ?? content.current)?.focus();
-  }, [rows, busy]);
-  return { content, revokedAt };
-}
-
 /** The listing and the one action of the screen. */
 function PublishedLinksList({
   workspaceId,
@@ -270,8 +249,7 @@ function PublishedLinksList({
   const [state, setState] = useState<ListState>({ kind: 'loading' });
   const [generation, setGeneration] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState('');
-  const [failure, setFailure] = useState('');
+  const [outcome, setOutcome] = useState<ListOutcome>({});
   const [asked, setAsked] = useState<PublishedLink | null>(null);
 
   const reload = useCallback((): void => {
@@ -313,15 +291,14 @@ function PublishedLinksList({
       .filter(({ takenDown }) => !takenDown)
       .indexOf(link);
     setBusy(link.publicationId);
-    setNotice('');
-    setFailure('');
+    setOutcome({});
     void (async (): Promise<void> => {
       const result = await revokePublishedLink({
         path: { workspaceId, publicationId: link.publicationId },
       });
       setBusy(null);
       if (result.error !== undefined || result.data === undefined) {
-        setFailure(problemMessage(result.error));
+        setOutcome({ failure: problemMessage(result.error) });
         return;
       }
       setState((current) =>
@@ -334,7 +311,9 @@ function PublishedLinksList({
             }
           : current,
       );
-      setNotice(`The link to ${name} is revoked. It opens nothing now.`);
+      setOutcome({
+        notice: `The link to ${name} is revoked. It opens nothing now.`,
+      });
     })();
   };
 
@@ -353,27 +332,17 @@ function PublishedLinksList({
       <LinksHeader links={rows} />
       <Stack
         ref={content}
-        tabIndex={-1}
-        className={focusOutline}
         gap={4}
         as="div"
-        hidden={
-          state.kind === 'ready' &&
-          rows.length === 0 &&
-          notice === '' &&
-          failure === ''
-        }
+        hidden={state.kind === 'ready' && rows.length === 0}
       >
-        {notice === '' ? null : <Notice tone="success" message={notice} />}
-        {failure === '' ? null : <Notice tone="problem" message={failure} />}
+        <LoadProblem
+          message={state.kind === 'failed' ? state.message : ''}
+          waits={state.kind === 'loading'}
+          onRetry={reload}
+        />
         {state.kind === 'loading' ? (
           <LoadingState shape="list" rows={3} label="Loading published links" />
-        ) : state.kind === 'failed' ? (
-          <Notice tone="problem" message={state.message}>
-            <Button variant="secondary" size="compact" onClick={reload}>
-              Try again
-            </Button>
-          </Notice>
         ) : rows.length === 0 ? null : (
           <section aria-labelledby="published-links-heading">
             <h2
@@ -398,6 +367,7 @@ function PublishedLinksList({
             </ul>
           </section>
         )}
+        <ListResult {...outcome} endsList onDismiss={() => setOutcome({})} />
       </Stack>
       {asked === null ? null : (
         <RevokeDialog
