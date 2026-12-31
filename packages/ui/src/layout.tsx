@@ -92,7 +92,8 @@ export const PageBackProvider = PageBackContext.Provider;
  * The title block grows and can shrink to nothing, so a long description
  * never pushes the action onto a line of its own on a wide screen. Below
  * the small width the title takes a full line and the action wraps under
- * it, because a title squeezed next to a button is unreadable.
+ * it, because a title squeezed next to a button is unreadable. The action then
+ * starts where the title starts, also after a back control.
  *
  * The one back control of the page stands before the title on the title line.
  * The frame of the application provides it with `PageBackProvider`, because the
@@ -117,42 +118,37 @@ export function PageHeader({
 }): ReactNode {
   const back = useContext(PageBackContext);
   return (
-    <Inline
-      gap={actionLayout === 'inline' ? { fine: 4, coarse: 1 } : 4}
-      align={actionAlignment}
-      justify="between"
-      wrap
-      className="ui-page-header"
-    >
-      <div
-        className={
-          actionLayout === 'inline'
-            ? 'min-w-0 grow basis-0 flex flex-col gap-1'
-            : 'min-w-0 grow basis-full sm:basis-0 flex flex-col gap-1'
-        }
+    <Inline gap={2} align="start" className="min-w-0">
+      <span className="relative inline-flex h-7 w-7 coarse:w-touch-target shrink-0 items-center justify-center empty:hidden">
+        {back}
+      </span>
+      <Inline
+        gap={actionLayout === 'inline' ? { fine: 4, coarse: 1 } : 4}
+        align={actionAlignment}
+        justify="between"
+        wrap
+        className="min-w-0 flex-1"
       >
-        <Inline gap={2} align="start" className="min-w-0">
-          <span className="relative inline-flex h-7 w-7 coarse:w-touch-target shrink-0 items-center justify-center empty:hidden">
-            {back}
-          </span>
-          <Stack gap={1} className="min-w-0 flex-1">
-            <h1
-              className="m-0 min-w-0 text-title-page tracking-heading text-strong"
-              id={id}
-            >
-              {title}
-            </h1>
-            {description === undefined || description === '' ? null : (
-              <p className="text-secondary text-muted">{description}</p>
-            )}
-          </Stack>
-        </Inline>
-      </div>
-      {actions === undefined ? null : (
-        <div className={pageHeaderActionsClassName(actionLayout)}>
-          {actions}
-        </div>
-      )}
+        <Stack
+          gap={1}
+          className={`min-w-0 grow ${actionLayout === 'inline' ? 'basis-0' : 'basis-full sm:basis-0'}`}
+        >
+          <h1
+            className="m-0 min-w-0 text-title-page tracking-heading text-strong"
+            id={id}
+          >
+            {title}
+          </h1>
+          {description === undefined || description === '' ? null : (
+            <p className="text-secondary text-muted">{description}</p>
+          )}
+        </Stack>
+        {actions === undefined ? null : (
+          <div className={pageHeaderActionsClassName(actionLayout)}>
+            {actions}
+          </div>
+        )}
+      </Inline>
     </Inline>
   );
 }

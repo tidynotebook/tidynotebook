@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { historyDays, savedAtLabel } from './history-times.ts';
+import { clockOf, historyDays, savedAtLabel } from './history-times.ts';
 
 /** The clock of every case: English words on the clock of London. */
 const clock = { locale: 'en-GB', timeZone: 'Europe/London' } as const;
@@ -145,4 +145,14 @@ await test('every day has a key of its own', () => {
   );
   const keys = days.map((day) => day.key);
   assert.equal(new Set(keys).size, keys.length);
+});
+
+await test('the clock has 24 hours in each language', () => {
+  const evening = Date.parse('2026-10-02T20:05:09Z');
+  const midnight = Date.parse('2026-10-01T23:05:09Z');
+  for (const locale of ['en-US', 'en-IN', 'en-GB']) {
+    const options = { locale, timeZone: 'Europe/London' };
+    assert.equal(clockOf(evening, false, options), '21:05');
+    assert.equal(clockOf(midnight, true, options), '00:05:09');
+  }
 });

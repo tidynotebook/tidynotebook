@@ -807,6 +807,19 @@
     display: none;
   }
 
+  /* Chromium and Safari draw a blue cross in a search field. This is ours. */
+  ::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-inline-end: calc(-1 * var(--spacing));
+    cursor: pointer;
+    background: var(--color-muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / 1rem no-repeat;
+    forced-color-adjust: none;
+  }
+
   :focus {
     @variant focus-visible {
       @apply focus-outline;

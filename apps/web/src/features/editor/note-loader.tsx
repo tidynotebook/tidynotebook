@@ -1,10 +1,4 @@
-import {
-  Inline,
-  Button,
-  Notice,
-  PageHeader,
-  PageRegion,
-} from '@tidynotebook/ui';
+import { Notice, PageHeader, PageRegion } from '@tidynotebook/ui';
 /**
  * The read that puts one note on the screen, and the states that are not one.
  *
@@ -91,6 +85,7 @@ import {
   DeletedNotePage,
   PurgedNotePage,
   SavedTextPage,
+  UnavailableNotePage,
 } from './note-state-pages.tsx';
 import { StaleDraftRecovery } from './stale-draft-recovery.tsx';
 import { recordTiming } from './timing.ts';
@@ -592,10 +587,8 @@ export function NoteEditorLoader({
         <PageHeader
           title="Note not found"
           description="Check the link, or find the note in All notes."
+          actions={<AllNotesAction workspaceId={workspaceId} />}
         />
-        <Inline as="div">
-          <AllNotesAction workspaceId={workspaceId} />
-        </Inline>
       </PageRegion>
     );
   if (status.kind === 'purged')
@@ -621,13 +614,11 @@ export function NoteEditorLoader({
     );
   if (status.kind === 'unavailable')
     return (
-      <PageRegion>
-        <PageHeader title="Can't open this note" description={status.message} />
-        <Inline gap={2} wrap as="div">
-          <Button onClick={readAgain}>Try again</Button>
-          <AllNotesAction workspaceId={workspaceId} />
-        </Inline>
-      </PageRegion>
+      <UnavailableNotePage
+        workspaceId={workspaceId}
+        message={status.message}
+        onRetry={readAgain}
+      />
     );
   const activeStore = editorStore(status, store);
   const openLink = (target: LinkTarget): void => {

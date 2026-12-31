@@ -1,6 +1,9 @@
 import {
+  addDays,
   floatingTimeAt,
+  formatCalendarDate,
   isTaskDue,
+  parseCalendarDate,
   resolveTaskTime,
   type AutomaticReminderMinutes,
   type Task,
@@ -125,6 +128,48 @@ export function firstBefore(
   return custom === undefined
     ? { offset: String(preset ?? 60), amount: '', unit: 'minutes' }
     : { offset: 'custom', amount: String(custom), unit: 'minutes' };
+}
+
+const morning = '09:00';
+const fullHours = Array.from(
+  { length: 24 },
+  (_, hour) => `${String(hour).padStart(2, '0')}:00`,
+);
+
+function dayAfter(date: string): string {
+  const day = parseCalendarDate(date);
+  return day === null ? date : formatCalendarDate(addDays(day, 1));
+}
+
+/**
+ * The date and time that a new reminder starts with: the time of the deadline
+ * or the morning, on the day of the deadline or today. If that is over or the
+ * task has it, the next full hour of the day, and then the next morning.
+ */
+export function firstMoment(
+  task: Parameters<typeof reminderProblem>[1],
+  zone: string,
+  now: number,
+): { readonly date: string; readonly time: string } {
+  const today = floatingTimeAt(now, zone).date;
+  const { due } = task;
+  let date = due && due.date > today ? due.date : today;
+  let first = (due?.date === date && due.time) || morning;
+  for (;;) {
+    for (const time of [first, ...fullHours.filter((hour) => hour > first)]) {
+      const moment = { date, time };
+      const reminder = {
+        kind: 'absolute',
+        id: '',
+        occurrenceId: '',
+        spent: false,
+        ...moment,
+      } as const;
+      if (!reminderProblem(reminder, task, zone, now)) return moment;
+    }
+    date = dayAfter(date);
+    first = morning;
+  }
 }
 
 /** The first reminder is first. The ones with no time are last. */

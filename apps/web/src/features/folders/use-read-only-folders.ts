@@ -77,6 +77,7 @@ export function useReadOnlyFolders(workspaceId: string) {
     /** Whether a new try can load the folders. */
     canReload: folders === null && problem !== '' && problem !== serverTooOld,
     busy,
+    dismiss: () => setProblem(''),
     reload: () => setLoad((count) => count + 1),
     add: (path: string) =>
       change(() =>

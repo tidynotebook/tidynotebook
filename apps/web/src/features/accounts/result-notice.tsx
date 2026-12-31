@@ -1,4 +1,4 @@
-import { Toast } from '@tidynotebook/ui';
+import { Button, Toast } from '@tidynotebook/ui';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 /** What an action on a list reports. An empty text reports nothing. */
@@ -16,6 +16,7 @@ export function ListResult({
   notice = '',
   isCovered = false,
   endsList = false,
+  onRetry,
   onDismiss,
 }: ListOutcome & {
   /** An open dialog shows the message itself. */
@@ -26,19 +27,25 @@ export function ListResult({
    * goes, because the rows would move under a finger that presses again.
    */
   readonly endsList?: boolean;
+  /** Adds Try again to the message. */
+  readonly onRetry?: (() => void) | undefined;
   readonly onDismiss: () => void;
 }): ReactNode {
   const card = useRef<HTMLDivElement | null>(null);
   const space = useRef<HTMLDivElement | null>(null);
   const message = isCovered ? '' : failure || notice;
   useLayoutEffect(() => {
-    if (card.current === null || space.current === null) return;
-    const height = Math.max(
-      card.current.offsetHeight,
-      space.current.offsetHeight,
-    );
-    space.current.hidden = false;
-    space.current.style.height = `${height}px`;
+    const toast = card.current;
+    const end = space.current;
+    if (toast === null || end === null) return;
+    // A narrower window gives the message more lines.
+    const resize = new ResizeObserver(() => {
+      const height = Math.max(toast.offsetHeight, end.offsetHeight);
+      end.hidden = false;
+      end.style.height = `${height}px`;
+    });
+    resize.observe(toast);
+    return () => resize.disconnect();
   }, [message]);
   return (
     <>
@@ -49,7 +56,13 @@ export function ListResult({
           tone={failure === '' ? 'status' : 'problem'}
           message={message}
           onDismiss={onDismiss}
-        />
+        >
+          {onRetry && (
+            <Button variant="secondary" size="compact" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+        </Toast>
       )}
     </>
   );

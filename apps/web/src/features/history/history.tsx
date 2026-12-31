@@ -46,7 +46,6 @@ import {
   Fragment,
   lazy,
   Suspense,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -55,14 +54,11 @@ import {
 } from 'react';
 import { useParams } from 'react-router';
 import {
-  getFile,
-  getRevision,
-  listHistory,
   restoreRevision,
   type HistoryRevisionItem,
 } from '@tidynotebook/api-client';
 import { generateUUID } from '@tidynotebook/core';
-import type { DiffHunk, LineChangeCount } from '@tidynotebook/editor';
+import type { LineChangeCount } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { problemMessage } from '../../app/problem-message.ts';
@@ -76,7 +72,17 @@ import {
 } from '../../lib/attachment-content.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import type { DiffPair } from './diff-budget.ts';
-import { requestDiff, requestDiffSeries } from './diff-worker.ts';
+import { requestDiffSeries } from './diff-worker.ts';
+import {
+  compareVersion,
+  historyPage,
+  readHead,
+  readNewer,
+  versionText,
+  type DiffState,
+  type FileHead,
+  type RevisionDetail,
+} from './read-versions.ts';
 import {
   controlsWhenShown,
   currentVersionText,
@@ -85,6 +91,10 @@ import {
 } from '../../lib/history-rows.ts';
 import { countDiffRows, diffBlocks } from '../../lib/diff-rows.ts';
 import { headAfterChangeset } from '../../lib/history-head.ts';
+import {
+  isStaleRestore,
+  staleRestoreMessage,
+} from '../../lib/stale-restore.ts';
 import { historyDays, savedAtLabel } from '../../lib/history-times.ts';
 import { InlineDiff } from './inline-diff.tsx';
 import { RevisionWriters } from './revision-writers.tsx';
@@ -98,9 +108,6 @@ import {
 import { ListResult, type ListOutcome } from '../accounts/result-notice.tsx';
 import { useOnline } from '../editor/use-online.ts';
 import { useNow } from '../../shell/now.ts';
-
-/** How many history entries one page requests. */
-const historyPageSize = 50;
 
 /**
  * The preview of a version, which loads the editor only when a person opens
@@ -116,38 +123,6 @@ const revisionViewLabels: Readonly<Record<RevisionView, string>> = {
   changes: 'Changes',
   preview: 'Preview',
 };
-
-/** The loaded file head behind the history. */
-type FileHead =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'purged' }
-  | { readonly status: 'unknown' }
-  | {
-      readonly status: 'ready';
-      readonly path: string;
-      readonly kind: 'note' | 'attachment';
-      readonly headRevisionId: string | null;
-      readonly headText: string;
-    };
-
-/** The state of the selected revision detail. */
-type RevisionDetail =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly message: string }
-  | {
-      readonly status: 'ready';
-      readonly item: HistoryRevisionItem;
-      readonly text: string;
-    };
-
-/** The state of the inline comparison. */
-type DiffState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly hunks: readonly DiffHunk[] }
-  | { readonly status: 'limit' }
-  | { readonly status: 'error'; readonly message: string };
 
 /**
  * The history of one file.
@@ -241,7 +216,9 @@ function HistoryDetail({
   const [counts, setCounts] = useState<ReadonlyMap<string, LineChangeCount>>(
     new Map(),
   );
-  const [outcome, setOutcome] = useState<ListOutcome>({});
+  const [outcome, setOutcome] = useState<ListOutcome & { unread?: boolean }>(
+    {},
+  );
   const { openedRow, keepFocus } = useFocusAfterRestore(items);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<AttachmentPreview>(
@@ -252,40 +229,17 @@ function HistoryDetail({
   const loadedRef = useRef<LoadedAttachment | null>(null);
   const generationRef = useRef(0);
 
-  /** Reads the head of the file as the server holds it now. */
-  const readHead = useCallback(async (): Promise<FileHead> => {
-    // History shows the text of the head and no document.
-    const result = await getFile({
-      path: { workspaceId, fileId },
-      query: { content: 'text' },
-    });
-    if (result.error !== undefined || result.data === undefined) {
-      const code = result.response?.status ?? 0;
-      if (code === 410) return { status: 'purged' };
-      if (code === 404) return { status: 'unknown' };
-      return { status: 'error', message: problemMessage(result.error) };
-    }
-    const file = result.data;
-    return {
-      status: 'ready',
-      path: file.path,
-      kind: file.kind,
-      headRevisionId: file.headRevisionId,
-      headText: file.head?.text ?? '',
-    };
-  }, [workspaceId, fileId]);
-
   /** Loads the file head once per file. */
   useEffect(() => {
     let cancelled = false;
     setHead({ status: 'loading' });
-    void readHead().then((read) => {
+    void readHead(workspaceId, fileId).then((read) => {
       if (!cancelled) setHead(read);
     });
     return () => {
       cancelled = true;
     };
-  }, [readHead]);
+  }, [workspaceId, fileId]);
 
   /** Loads the first history page once per file. */
   useEffect(() => {
@@ -294,10 +248,7 @@ function HistoryDetail({
       setItems([]);
       setNextCursor(null);
       setHistoryError(null);
-      const result = await listHistory({
-        path: { workspaceId, fileId },
-        query: { limit: historyPageSize },
-      });
+      const result = await historyPage(workspaceId, fileId);
       if (cancelled) return;
       if (result.error !== undefined || result.data === undefined) {
         setHistoryError(problemMessage(result.error));
@@ -367,12 +318,11 @@ function HistoryDetail({
     loadedRef.current = null;
   }
 
-  /** Reloads the history pages from the start. */
-  async function reloadHistory(): Promise<void> {
-    const result = await listHistory({
-      path: { workspaceId, fileId },
-      query: { limit: historyPageSize },
-    });
+  /** Reads the head and the newest versions again. */
+  async function readNewest(): Promise<void> {
+    const reread = await readHead(workspaceId, fileId);
+    if (reread.status === 'ready') setHead(reread);
+    const result = await historyPage(workspaceId, fileId);
     if (result.error !== undefined || result.data === undefined) {
       setHistoryError(problemMessage(result.error));
       return;
@@ -386,10 +336,7 @@ function HistoryDetail({
   async function loadMore(): Promise<void> {
     if (nextCursor === null || loadingMore) return;
     setLoadingMore(true);
-    const result = await listHistory({
-      path: { workspaceId, fileId },
-      query: { cursor: nextCursor, limit: historyPageSize },
-    });
+    const result = await historyPage(workspaceId, fileId, nextCursor);
     setLoadingMore(false);
     if (result.error !== undefined || result.data === undefined) {
       setHistoryError(problemMessage(result.error));
@@ -414,36 +361,19 @@ function HistoryDetail({
         : idleAttachmentPreview,
     );
 
-    let text = item.text ?? '';
-    if (item.text === null && !item.deleted && item.objectId === null) {
-      const fetched = await getRevision({
-        path: { workspaceId, revisionId: item.revisionId },
-      });
-      if (generation !== generationRef.current) return;
-      if (fetched.error !== undefined || fetched.data === undefined) {
-        setDetail({ status: 'error', message: problemMessage(fetched.error) });
-        setDiff({ status: 'idle' });
-        return;
-      }
-      text = fetched.data.text ?? '';
-    }
+    const text = await versionText(workspaceId, item);
     if (generation !== generationRef.current) return;
+    if (typeof text !== 'string') {
+      setDetail({ status: 'error', message: text.problem });
+      setDiff({ status: 'idle' });
+      return;
+    }
     setDetail({ status: 'ready', item, text });
 
     if (head.status === 'ready' && head.kind === 'note') {
-      try {
-        const compared = await requestDiff(text, head.headText);
-        if (generation !== generationRef.current) return;
-        if (compared.kind === 'complete')
-          setDiff({ status: 'ready', hunks: compared.hunks });
-        else setDiff({ status: 'limit' });
-      } catch {
-        if (generation === generationRef.current)
-          setDiff({
-            status: 'error',
-            message: 'The comparison did not finish.',
-          });
-      }
+      const compared = await compareVersion(text, head.headText ?? '');
+      if (generation !== generationRef.current) return;
+      setDiff(compared);
     } else {
       setDiff({ status: 'idle' });
     }
@@ -474,6 +404,34 @@ function HistoryDetail({
     }
   }
 
+  /**
+   * Shows the versions that came after the list was read. The head and the
+   * comparison of the open version with its text change in one step, so
+   * Restore only replaces a text that the screen shows. After a failed read
+   * the old head stays, and the server refuses it again.
+   */
+  async function showNewer(): Promise<void> {
+    setBusy(true);
+    setOutcome({});
+    const open = items.find((item) => item.revisionId === selectedId);
+    const read = await readNewer(workspaceId, fileId, items, open);
+    setBusy(false);
+    if ('problem' in read) {
+      setOutcome({
+        failure: `Nothing was restored. ${read.problem}`,
+        unread: true,
+      });
+      return;
+    }
+    setHead(read.head);
+    setItems((current) => [...read.newer, ...current]);
+    setOutcome({ failure: staleRestoreMessage });
+    if (read.compared === null) return;
+    generationRef.current += 1;
+    setDetail(read.compared.detail);
+    setDiff(read.compared.diff);
+  }
+
   /** Restores one revision as a new child of the current head. */
   async function restore(
     targetRevisionId: string,
@@ -498,6 +456,7 @@ function HistoryDetail({
       },
     });
     if (result.error !== undefined || result.data === undefined) {
+      if (isStaleRestore(result.error)) return showNewer();
       setBusy(false);
       setOutcome({ failure: problemMessage(result.error) });
       return;
@@ -512,8 +471,7 @@ function HistoryDetail({
           ? { ...current, headRevisionId: restoredHead }
           : current,
       );
-    const reread = await readHead();
-    if (reread.status === 'ready') setHead(reread);
+    await readNewest();
     setBusy(false);
     keepFocus(phone);
     setSelectedId(null);
@@ -524,7 +482,6 @@ function HistoryDetail({
     setOutcome({
       notice: `Restored “${displayNoteName(head.path)}” to the version ${savedAt}. The previous version stays in history.`,
     });
-    await reloadHistory();
   }
 
   if (head.status === 'loading')
@@ -665,6 +622,8 @@ function HistoryDetail({
                             aria-controls={controlsWhenShown(panelId, selected)}
                             onClick={(event) => {
                               openedRow.current = event.currentTarget;
+                              // The comparison with a new head is on its way.
+                              if (busy) return;
                               if (selected) setSelectedId(null);
                               else void openRevision(item);
                             }}
@@ -685,10 +644,8 @@ function HistoryDetail({
                                 wrap={selected || item.app !== undefined}
                                 className="min-w-0 overflow-hidden text-secondary text-muted max-md:flex-wrap"
                               >
-                                <span className="truncate max-md:whitespace-normal">
-                                  {rowReading(change, item)}
-                                </span>
                                 <RevisionWriters
+                                  reading={rowReading(change, item)}
                                   revision={item}
                                   expanded={selected}
                                 />
@@ -752,7 +709,13 @@ function HistoryDetail({
             )}
           </Stack>
         )}
-        <ListResult {...outcome} endsList onDismiss={() => setOutcome({})} />
+        <ListResult
+          failure={outcome.failure}
+          notice={outcome.notice}
+          onRetry={outcome.unread ? () => void showNewer() : undefined}
+          endsList
+          onDismiss={() => setOutcome({})}
+        />
       </Stack>
     </Page>
   );

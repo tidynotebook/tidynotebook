@@ -11,7 +11,6 @@ import {
   EmptyState,
   ListRow,
   LoadingState,
-  Notice,
   Page,
   pageGroupLabelClassName,
   PageHeader,
@@ -38,6 +37,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useReducer,
   useState,
   type ReactNode,
 } from 'react';
@@ -73,6 +73,7 @@ import {
   type TrashItem,
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
+import { LoadProblem } from '../accounts/load-problem.tsx';
 import { ListResult } from '../accounts/result-notice.tsx';
 import { useDeleteNotice } from './delete-notice-context.ts';
 import { DeletedTasks } from './deleted-tasks.tsx';
@@ -213,7 +214,7 @@ function TrashList({
     [],
   );
   const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState('');
   const [actionFailure, setActionFailure] = useState('');
   const [outcome, setOutcome] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<TrashConfirmation>(null);
@@ -221,7 +222,7 @@ function TrashList({
   const [removedFileIds, setRemovedFileIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
-  const [generation, setGeneration] = useState(0);
+  const [generation, readAgain] = useReducer((value: number) => value + 1, 0);
   const loadedWorkspace = useRef<string | null>(null);
   const emptyLocalFiles = useMemo(() => [], []);
   const localFiles = useLocalQuery(
@@ -250,16 +251,14 @@ function TrashList({
         change.workspaceId === workspaceId &&
         (change.kind === 'file' || change.kind === 'purge')
       )
-        setGeneration((value) => value + 1);
+        readAgain();
     });
-    /** Read Trash again when the window gets focus or the connection returns. */
-    const refresh = (): void => setGeneration((value) => value + 1);
-    window.addEventListener('focus', refresh);
-    window.addEventListener('online', refresh);
+    window.addEventListener('focus', readAgain);
+    window.addEventListener('online', readAgain);
     return () => {
       unsubscribe();
-      window.removeEventListener('focus', refresh);
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', readAgain);
+      window.removeEventListener('online', readAgain);
     };
   }, [store, accountId, workspaceId]);
 
@@ -277,7 +276,7 @@ function TrashList({
         if (cancelled) return;
         setRemote(files);
         loadedWorkspace.current = workspaceId;
-        setFailure(null);
+        setFailure('');
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
@@ -300,7 +299,7 @@ function TrashList({
     [remote, localFiles.value, removedFileIds],
   );
   const isEmpty =
-    !loading && failure === null && deletedTasks.length + items.length === 0;
+    !loading && failure === '' && deletedTasks.length + items.length === 0;
   const now = useNow();
   const { restored } = useDeleteNotice();
   const leaveRow = useRowFocus(items.length + deletedTasks.length);
@@ -494,7 +493,7 @@ function TrashList({
             {outcome}
           </p>
         )}
-        {failure === null ? null : <Notice tone="problem" message={failure} />}
+        <LoadProblem message={failure} waits={loading} onRetry={readAgain} />
         {taskView.refused > 0 && (
           <Suspense fallback={null}>
             <TaskRefusalNotice

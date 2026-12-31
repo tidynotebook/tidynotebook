@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ComponentProps } from 'react';
 
+let resize = (): void => {};
+let lines = 90;
 const page = new Window({ url: 'https://notes.example.test/' });
 for (const [name, value] of Object.entries({
   window: page,
@@ -11,6 +13,16 @@ for (const [name, value] of Object.entries({
   Element: page.Element,
   HTMLElement: page.HTMLElement,
   MutationObserver: page.MutationObserver,
+  ResizeObserver: class {
+    constructor(change: () => void) {
+      resize = change;
+    }
+    observe() {
+      resize();
+    }
+    unobserve() {}
+    disconnect() {}
+  },
   requestAnimationFrame: page.requestAnimationFrame.bind(page),
   cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -27,7 +39,7 @@ await test('a failure is an alert, and the space below the list stays after the 
       readonly role: string | null;
       readonly style: { readonly height: string };
     }) {
-      return this.role ? 90 : Number.parseInt(this.style.height || '0');
+      return this.role ? lines : Number.parseInt(this.style.height || '0');
     },
   );
   const place = document.body.appendChild(document.createElement('div'));
@@ -53,8 +65,11 @@ await test('a failure is an alert, and the space below the list stays after the 
   show({ notice: 'Revoked.' });
   assert.equal(said('alert'), undefined);
   assert.equal(said('status'), 'Revoked.');
+  lines = 130;
+  resize();
+  assert.equal(space(), '130px');
   show({});
-  assert.equal(space(), '90px');
+  assert.equal(space(), '130px');
   show({ endsList: false, notice: 'Saved.' });
   assert.equal(place.childElementCount, 0);
 });

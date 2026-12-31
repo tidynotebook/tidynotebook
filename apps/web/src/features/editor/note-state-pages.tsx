@@ -1,5 +1,4 @@
 import {
-  Inline,
   Button,
   buttonClassName,
   FrameSide,
@@ -55,18 +54,46 @@ export function PurgedNotePage({
             ? 'It is gone for good. Text from this device is in Needs attention.'
             : 'It is gone for good.'
         }
+        actions={
+          <>
+            {hasText ? (
+              <Link
+                className={buttonClassName()}
+                to={`/w/${workspaceId}/attention`}
+              >
+                Open Needs attention
+              </Link>
+            ) : null}
+            <AllNotesAction workspaceId={workspaceId} />
+          </>
+        }
       />
-      <Inline gap={2} wrap as="div">
-        {hasText ? (
-          <Link
-            className={buttonClassName()}
-            to={`/w/${workspaceId}/attention`}
-          >
-            Open Needs attention
-          </Link>
-        ) : null}
-        <AllNotesAction workspaceId={workspaceId} />
-      </Inline>
+    </PageRegion>
+  );
+}
+
+/** The note did not load, and a second read can help. */
+export function UnavailableNotePage({
+  workspaceId,
+  message,
+  onRetry,
+}: {
+  readonly workspaceId: string;
+  readonly message: string;
+  readonly onRetry: () => void;
+}): ReactNode {
+  return (
+    <PageRegion>
+      <PageHeader
+        title="Can't open this note"
+        description={message}
+        actions={
+          <>
+            <Button onClick={onRetry}>Try again</Button>
+            <AllNotesAction workspaceId={workspaceId} />
+          </>
+        }
+      />
     </PageRegion>
   );
 }
@@ -107,6 +134,41 @@ export function DeletedNotePage({
             ? 'Restore it to edit.'
             : 'You can only read this workspace. Ask a person who can edit to restore the note.'
         }
+        actions={
+          <>
+            {canRestore ? (
+              <Button
+                onClick={() => {
+                  if (busy) return;
+                  setBusy(true);
+                  setProblem('');
+                  void restoreNote({ store, accountId, workspaceId }, fileId)
+                    .then((result) => {
+                      if (!active.current) return;
+                      setBusy(false);
+                      if (!result.ok) {
+                        setProblem(result.message);
+                        return;
+                      }
+                      restored(fileId);
+                      requestSync();
+                      onRestored();
+                    })
+                    .catch(() => {
+                      if (active.current) {
+                        setBusy(false);
+                        setProblem('Could not restore this note. Try again.');
+                      }
+                    });
+                }}
+                busyText={busy && 'Restoring'}
+              >
+                Restore note
+              </Button>
+            ) : null}
+            <AllNotesAction workspaceId={workspaceId} />
+          </>
+        }
       />
       {problem === '' ? null : <Notice tone="problem" message={problem} />}
       <WaitingText
@@ -115,39 +177,6 @@ export function DeletedNotePage({
         workspaceId={workspaceId}
         fileId={fileId}
       />
-      <Inline gap={2} wrap as="div">
-        {canRestore ? (
-          <Button
-            onClick={() => {
-              if (busy) return;
-              setBusy(true);
-              setProblem('');
-              void restoreNote({ store, accountId, workspaceId }, fileId)
-                .then((result) => {
-                  if (!active.current) return;
-                  setBusy(false);
-                  if (!result.ok) {
-                    setProblem(result.message);
-                    return;
-                  }
-                  restored(fileId);
-                  requestSync();
-                  onRestored();
-                })
-                .catch(() => {
-                  if (active.current) {
-                    setBusy(false);
-                    setProblem('Could not restore this note. Try again.');
-                  }
-                });
-            }}
-            busyText={busy && 'Restoring'}
-          >
-            Restore note
-          </Button>
-        ) : null}
-        <AllNotesAction workspaceId={workspaceId} />
-      </Inline>
     </PageRegion>
   );
 }

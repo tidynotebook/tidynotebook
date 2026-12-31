@@ -106,7 +106,10 @@ function dayLabel(at: number, now: number, options: ClockOptions): string {
   }).format(at);
 }
 
-/** The time of day of one instant, with or without its seconds. */
+/**
+ * The time of day of one instant, with or without its seconds. It has 24 hours
+ * in each language, as the times of tasks and reminders do.
+ */
 export function clockOf(
   at: number,
   seconds: boolean,
@@ -117,6 +120,7 @@ export function clockOf(
     hour: '2-digit',
     minute: '2-digit',
     second: seconds ? '2-digit' : undefined,
+    hourCycle: 'h23',
   }).format(at);
 }
 
