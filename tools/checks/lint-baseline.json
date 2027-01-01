@@ -325,13 +325,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1038
+      "size": 1029
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 712
+      "size": 702
     },
     {
       "rule": "complexity",
@@ -727,7 +727,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 812
+      "size": 809
     },
     {
       "rule": "complexity",

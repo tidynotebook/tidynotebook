@@ -59,8 +59,9 @@ import {
 import { LoadProblem } from './load-problem.tsx';
 import { useSessions } from './use-sessions.ts';
 import { ImportSettings } from './settings-import.tsx';
-import { AdministrationSection } from './administration-section.tsx';
+import { administrationSections } from './administration-sections.tsx';
 import { appAccessSections } from './app-access-sections.tsx';
+import { SettingsVersion } from './settings-version.tsx';
 import { ThisDevice } from './this-device.tsx';
 import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
 /**
@@ -743,18 +744,7 @@ export function SettingsModal({
       ),
     ...appAccessSections,
     sessions: <SessionsSettings />,
-    'admin-accounts': (
-      <AdministrationSection page="accounts" label="Loading accounts" />
-    ),
-    'admin-mail': (
-      <AdministrationSection page="mail" label="Loading mail settings" />
-    ),
-    'admin-legal': (
-      <AdministrationSection page="legal" label="Loading legal documents" />
-    ),
-    'admin-reports': (
-      <AdministrationSection page="reports" label="Loading reports" />
-    ),
+    ...administrationSections,
   };
 
   const sectionForm = activePage?.path === 'mail';
@@ -940,6 +930,7 @@ export function SettingsModal({
                     ))}
                 </Stack>
               </Region>
+              <SettingsVersion />
             </div>
             <Stack
               as="section"

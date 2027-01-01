@@ -25,10 +25,12 @@ import { precacheWorker } from './src/pwa/precache.ts';
 import { appShortcuts, shareFields, sharePath } from './src/pwa/app-entries.ts';
 import { textFileTypes } from './src/pwa/text-files.ts';
 import { debugIds } from './src/debug-ids.ts';
+import { environmentBuild, withBuild } from './src/app-build.ts';
 import {
   allowedMediaTypes,
   productName,
   productShortName,
+  type AppBuild,
 } from '@tidynotebook/core';
 import { defaultThemeFor } from '@tidynotebook/ui';
 import { devicePaletteCss, themeRegistryData } from './src/lib/first-paint.ts';
@@ -407,7 +409,7 @@ function entryPreload(): Plugin {
  * The development server holds no build, so it answers the source address of
  * each icon and the manifest that names those addresses.
  */
-function themeAssets(directory: string): Plugin {
+function themeAssets(directory: string, appBuild: AppBuild): Plugin {
   /** The address of each icon of this build, filled before the shell. */
   let addresses: IconAddresses = iconSourceAddresses();
 
@@ -444,7 +446,7 @@ function themeAssets(directory: string): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html: string): string {
-        return html
+        return withBuild(html, appBuild)
           .replaceAll(productNamePlaceholder, productName)
           .replace(themePlaceholder, () => themeRegistryData())
           .replace(
@@ -651,6 +653,8 @@ function publishedPageScript(directory: string): Plugin {
   };
 }
 
+const appBuild = environmentBuild(process.env);
+
 export default defineConfig(({ command }) => ({
   build: {
     outDir: 'dist/web',
@@ -752,7 +756,7 @@ export default defineConfig(({ command }) => ({
     // First, so the Tailwind compiler reads the palette with the stylesheet.
     devicePalette(),
     tailwindcss(),
-    themeAssets(import.meta.dirname),
+    themeAssets(import.meta.dirname, appBuild),
     ...(command === 'serve' ? [react()] : []),
     ...(command === 'build' ? [entryPreload()] : []),
     ...(command === 'build' ? [diagramFrame(import.meta.dirname)] : []),
@@ -761,6 +765,6 @@ export default defineConfig(({ command }) => ({
     // Last, because its hook reads every emitted file of the build, including
     // the application manifest and the diagram frame that the two plugins
     // above emit.
-    ...(command === 'build' ? [precacheWorker()] : []),
+    ...(command === 'build' ? [precacheWorker(appBuild)] : []),
   ],
 }));
