@@ -52,8 +52,16 @@ await test('the operator token compares whole and refuses a prefix', () => {
 });
 
 await test('only a session acts as a person, and a grant never does', () => {
-  assert.deepEqual(writerOf('session'), { actsAs: 'person' });
-  assert.deepEqual(writerOf(null), {});
-  assert.deepEqual(writerOf(null, 'grant'), { appGrantId: 'grant' });
-  assert.deepEqual(writerOf('session', 'grant'), { appGrantId: 'grant' });
+  assert.deepEqual(writerOf({ sessionId: 'session' }), { actsAs: 'person' });
+  assert.deepEqual(writerOf({ sessionId: null }), {});
+  assert.deepEqual(writerOf({ sessionId: null, readOnly: false }), {});
+  assert.deepEqual(writerOf({ sessionId: null, readOnly: true }), {
+    readOnly: true,
+  });
+  assert.deepEqual(writerOf({ sessionId: null }, 'grant'), {
+    appGrantId: 'grant',
+  });
+  assert.deepEqual(writerOf({ sessionId: 'session' }, 'grant'), {
+    appGrantId: 'grant',
+  });
 });

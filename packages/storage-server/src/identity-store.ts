@@ -60,7 +60,10 @@ import {
   type AccountRegistration,
 } from './identity-store/registration.ts';
 import { assertUuid } from './identity-store/stored-values.ts';
-import { identityTransactions } from './identity-store/transactions.ts';
+import {
+  accessOf,
+  identityTransactions,
+} from './identity-store/transactions.ts';
 import {
   usageAnalyticsConsent,
   type UsageAnalyticsConsent,
@@ -151,7 +154,7 @@ export function openIdentityStore(
               first && untilNextStatement(client, first.rows[0]?.role ?? null),
             ),
           ),
-        'write',
+        accessOf(actor),
         workspaceId === null
           ? undefined
           : `select notesapp_member_role(${uuidLiteral(workspaceId, 'the workspace')}) as role`,
@@ -163,13 +166,18 @@ export function openIdentityStore(
       run: (tx: InstallationTransaction) => Promise<T>,
     ): Promise<T> {
       assertUuid(actor.accountId, 'the actor account');
-      return inTransaction(actor.accountId, null, async (client) => {
-        // The first lock of the one order, before anything is read, so the
-        // standing and the count that the use case reads are the ones its
-        // change acts on.
-        await client.query('select notesapp_lock_installation()');
-        return run(installationTransaction(client));
-      });
+      return inTransaction(
+        actor.accountId,
+        null,
+        async (client) => {
+          // The first lock of the one order, before anything is read, so the
+          // standing and the count that the use case reads are the ones its
+          // change acts on.
+          await client.query('select notesapp_lock_installation()');
+          return run(installationTransaction(client));
+        },
+        accessOf(actor),
+      );
     },
 
     account<T>(
@@ -177,8 +185,12 @@ export function openIdentityStore(
       run: (tx: AccountTransaction) => Promise<T>,
     ): Promise<T> {
       assertUuid(actor.accountId, 'the actor account');
-      return inTransaction(actor.accountId, null, (client) =>
-        run(accountTransaction(client, actor.accountId, taskTimeZones)),
+      return inTransaction(
+        actor.accountId,
+        null,
+        (client) =>
+          run(accountTransaction(client, actor.accountId, taskTimeZones)),
+        accessOf(actor),
       );
     },
 
@@ -189,15 +201,22 @@ export function openIdentityStore(
     ): Promise<T> {
       assertUuid(actor.accountId, 'the actor account');
       assertUuid(workspaceId, 'the workspace');
-      return inTransaction(actor.accountId, workspaceId, async (client) => {
-        const seen = await client.query(
-          'select id from workspaces where id = $1',
-          [workspaceId],
-        );
-        if (seen.rowCount === 0)
-          throw new WorkspaceUnavailableError(workspaceId);
-        return run(workspaceTransaction(client, actor.accountId, workspaceId));
-      });
+      return inTransaction(
+        actor.accountId,
+        workspaceId,
+        async (client) => {
+          const seen = await client.query(
+            'select id from workspaces where id = $1',
+            [workspaceId],
+          );
+          if (seen.rowCount === 0)
+            throw new WorkspaceUnavailableError(workspaceId);
+          return run(
+            workspaceTransaction(client, actor.accountId, workspaceId),
+          );
+        },
+        accessOf(actor),
+      );
     },
 
     async recordAccountAudit(accountId: string, action: string): Promise<void> {

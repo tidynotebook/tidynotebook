@@ -1,0 +1,15 @@
+{
+  "com.openai": {
+    "auth": {
+      "type": "oauth",
+      "authorizationUrl": "https://app.tidynotebook.com/api/auth/oauth2/authorize",
+      "tokenUrl": "https://app.tidynotebook.com/api/auth/oauth2/token",
+      "registrationUrl": "https://app.tidynotebook.com/api/auth/oauth2/register",
+      "client": {
+        "mode": "dcr"
+      },
+      "baseScopes": ["notes:read", "tasks:read"],
+      "defaultScopes": ["notes:write", "tasks:write", "offline_access"]
+    }
+  }
+}

@@ -11,7 +11,7 @@
   "repository": "https://github.com/tidynotebook/tidynotebook",
   "license": "AGPL-3.0-only",
   "keywords": ["notes", "tasks", "markdown", "search", "tidy-notebook"],
-  "icon": "./assets/notebook-light.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://docs.tidynotebook.com/mcp/",
   "supportUrl": "https://docs.tidynotebook.com/troubleshooting/",
   "privacyPolicyUrl": "https://tidynotebook.com/privacy",

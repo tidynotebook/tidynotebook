@@ -76,11 +76,17 @@ export type Actor = {
   readonly appGrantId?: string;
   /** Who acts. An actor that states nobody counts as an app. */
   readonly actsAs?: DirectWriter;
+  /**
+   * The credential can only read. The grants hold no other action, and storage
+   * opens each transaction of this actor as read only.
+   */
+  readonly readOnly?: true;
   readonly [verifiedActorMark]: true;
 };
 
 /** The actions that a current workspace role permits. */
 const readActions = ['read', 'history'] as const;
+const reads: ReadonlySet<Action> = new Set(readActions);
 const editorActions = [...readActions, 'write'] as const;
 const adminActions = [
   ...editorActions,
@@ -119,11 +125,13 @@ const knownActions: readonly Action[] = roleActions.owner;
  * identifier, an empty workspace identifier, or an unknown action rejects the
  * whole actor with `forbidden`. Nothing is dropped silently: a partly
  * understood scope must not become a smaller scope that then looks verified.
+ *
+ * A read-only writer keeps the reading actions of each grant and no other.
  */
 export function verifyActor(
   accountId: string,
   grants: readonly StoredGrant[],
-  writer: Pick<Actor, 'appGrantId' | 'actsAs'> = {},
+  writer: Pick<Actor, 'appGrantId' | 'actsAs' | 'readOnly'> = {},
 ): Result<Actor> {
   if (accountId.length === 0) return fail('forbidden');
   const copied: Grant[] = [];
@@ -135,7 +143,13 @@ export function verifyActor(
       if (known === undefined) return fail('forbidden');
       actions.push(known);
     }
-    copied.push({ workspaceId: grant.workspaceId, actions });
+    copied.push({
+      workspaceId: grant.workspaceId,
+      actions:
+        writer.readOnly === true
+          ? actions.filter((action) => reads.has(action))
+          : actions,
+    });
   }
   return ok({
     accountId,
@@ -144,6 +158,7 @@ export function verifyActor(
       ? {}
       : { appGrantId: writer.appGrantId }),
     ...(writer.actsAs === undefined ? {} : { actsAs: writer.actsAs }),
+    ...(writer.readOnly === true ? { readOnly: true } : {}),
     [verifiedActorMark]: true,
   });
 }

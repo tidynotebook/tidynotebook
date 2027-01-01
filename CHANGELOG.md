@@ -7,9 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- API keys: a key can be **Read only**. A program with such a key can read, search and export your notes and to-dos, but it cannot change anything. ([PR 1388](https://github.com/tidynotebook/tidynotebook/pull/1388))
+
 ### Fixed
 
-- When you rename a note or a folder, it stays in the folder where it is now. When you move it, it keeps the name that it has now. Before, a slow connection or a change on another device could put the old folder or the old name back. ([PR 1555](https://github.com/tidynotebook/tidynotebook/pull/1555))
+- While you are online, a note or a folder that you rename stays in the folder where it is now, and one that you move keeps the name that it has now. Before, a slow connection or a change on another device could put the old folder or the old name back. ([PR 1555](https://github.com/tidynotebook/tidynotebook/pull/1555))
 
 ## 0.39.0 - 2027-01-02
 

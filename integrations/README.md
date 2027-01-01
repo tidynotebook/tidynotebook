@@ -12,8 +12,13 @@ and the logo files.
 
 Edit the portable files, then run `node tools/release/connector-package.mjs --write`
 from the repository root. The unit check compares the files of Claude and
-Antigravity with the shared metadata. The hosted OpenAI package requests note and task access and
-the refresh scope. It uses OAuth dynamic client registration. The consent
+Antigravity with the shared metadata.
+
+The Claude directory reads each file of the plugin folder. It refuses an
+`mcp.json` that has more than the type and the address of a server. So the OAuth
+settings of the OpenAI package are in `openai-connection.json`, outside that
+folder. The hosted OpenAI package requests note and task access and the refresh
+scope. It uses OAuth dynamic client registration. The consent
 screen lets the user choose which access to grant.
 
 ## Test a self-hosted installation
@@ -63,7 +68,7 @@ the MCP server. The skill names each tool, and a unit test compares those names
 with the server.
 
 An upload does not change the MCP connection of the approved app. If the OAuth
-scopes in `mcp.json` differ from that app, also stage and publish the MCP
+scopes in `openai-connection.json` differ from that app, also stage and publish the MCP
 update in the portal.
 
 The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission)
@@ -93,15 +98,22 @@ release, as in [CONTRIBUTING.md](../CONTRIBUTING.md#version). An upload uses the
 number of the release of that day, so a directory can skip numbers. The files
 had 0.2.7 before the first common version, 0.39.0.
 
-Upload from the tag of the release, after its server is live:
+Upload after the server of the release is live. Use the release tag, or the
+`claude-plugin-` tag if there is one:
 
 ```sh
-git switch --detach v0.39.0
+git switch --detach v0.39.0 # or claude-plugin-0.39.0
 node tools/release/connector-package.mjs --check
 node tools/release/connector-package.mjs --openai /tmp/tidy-notebook-openai.zip
 claude plugin validate integrations/tidy-notebook
 agy plugin validate integrations/tidy-notebook
 ```
+
+If a directory refuses a file after the tag, correct the file on `main` and keep
+the number. Then make the tag `claude-plugin-0.39.0` on that commit, and upload
+to all directories from it. Only a tag with the form `v0.39.0` starts a release.
+Make no GitHub Release from a `claude-plugin-` tag, because that starts the
+**Release Compose file** workflow.
 
 - **Claude:** there is no file to upload. The
   [directory reads the plugin from GitHub](https://claude.com/docs/plugins/submit).
@@ -114,14 +126,16 @@ agy plugin validate integrations/tidy-notebook
      `tidynotebook/tidynotebook`, the plugin path `integrations/tidy-notebook`
      and the branch `main`.
   2. Select **Validate**. Correct each finding that blocks before you make the
-     tag. The tag cannot move, so a later correction needs a new release.
+     tag. The tag cannot move, so a later correction needs a `claude-plugin-`
+     tag.
 
   After the deployment of the release:
 
   1. Open the connector and select **Refresh from server**, so that its listing
      has all tools.
-  2. Open the submission of the plugin. In **Branch or tag**, put the tag of the
-     release in place of `main`. Select **Validate** again.
+  2. Open the submission of the plugin. In **Branch or tag**, put the release
+     tag, or the `claude-plugin-` tag if there is one, in place of `main`. Select
+     **Validate** again.
   3. In **Listing details**, compare the text with the `plugin.json` and the
      `README.md` of this folder.
   4. In **Data handling**, answer from the
@@ -142,7 +156,7 @@ agy plugin validate integrations/tidy-notebook
   directory then follows `main`.
 
 - **OpenAI:** upload the ZIP. Then open the MCP server of the plugin and compare
-  its OAuth scopes with `mcp.json`. The app that OpenAI approved with 0.2.6 has
+  its OAuth scopes with `openai-connection.json`. The app that OpenAI approved with 0.2.6 has
   only the note scopes. So the next upload needs a staged MCP update with
   `tasks:read` and `tasks:write`. Publish the update and the new version
   together. All users must then connect again.
