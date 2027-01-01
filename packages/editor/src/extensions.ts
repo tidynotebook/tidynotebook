@@ -61,6 +61,7 @@ import { tableGridEditing } from './table-grid.ts';
 import { foldControl } from './fold-control.ts';
 import { foldedSections } from './heading-fold.ts';
 import { tableLineKeys } from './table-line-keys.ts';
+import { typedSeparator } from './typed-separator.ts';
 
 /** Opens the find panel with its replace field. */
 export const openFindAndReplace = openReplacePanel;
@@ -124,6 +125,7 @@ export function editorCommands(): Extension {
     // edit of a person keeps the pipes of the table.
     tableGridEditing(),
     tableLineKeys,
+    typedSeparator,
     // A caret never rests in a drawn bullet or task box. The filters run from
     // the last one registered, so this one runs before the table filter and a
     // caret it moves into a table still lands in a cell.
