@@ -9,6 +9,7 @@ import {
   versionFailures,
   versionOfBuild,
   withVersion,
+  writeVersion,
   appNumber,
 } from './app-version.mjs';
 
@@ -78,8 +79,47 @@ await test('one command gives each place the new number', () => {
   assert.equal(stale.length, places.length + 2);
 });
 
+await test('a write formats the files, and can run again when that fails', () => {
+  const text = filesAt('0.38.40');
+  /** @type {Map<string, string>} */
+  const disk = new Map();
+  /** @type {string[]} */
+  const steps = [];
+  let formatter = false;
+  const files = {
+    /** @param {string} path */
+    read: (path) => disk.get(path) ?? text(path),
+    /** @param {string} path @param {string} next */
+    write: (path, next) => {
+      steps.push(path);
+      disk.set(path, next);
+    },
+    /** @param {string[]} paths */
+    format: (paths) => {
+      assert.ok(formatter, 'no formatter');
+      steps.push(`format ${String(paths.length)}`);
+    },
+  };
+  assert.throws(() => writeVersion('0.39.0', files), /no formatter/);
+  assert.ok(!steps.includes('package.json'));
+  formatter = true;
+  steps.length = 0;
+  assert.equal(writeVersion('0.39.0', files), places.length);
+  assert.deepEqual(steps.slice(-2), [
+    `format ${String(places.length - 1)}`,
+    'package.json',
+  ]);
+  assert.throws(() => writeVersion('0.39.0', files), /higher than 0\.39\.0/);
+});
+
 await test('the release notes of the plugin name the version', () => {
-  for (const notes of ['First release.', '0.38.40: News.', ''])
+  for (const notes of [
+    'First release.',
+    '0.38.40: News.',
+    '',
+    '0.39.0: ',
+    '0.39.0:  ',
+  ])
     assert.deepEqual(versionFailures('0.39.0', filesAt('0.39.0', notes)), [
       `release_notes in ${portable} must start with "0.39.0: " and tell what is new.`,
     ]);

@@ -78,7 +78,7 @@ const pluginPath = 'integrations/tidy-notebook/plugin.json';
  * @param {string} version @param {string} text */
 function notesName(version, text) {
   const notes = /"release_notes": "([^"]*)"/.exec(text)?.[1] ?? '';
-  return notes.startsWith(`${version}: `);
+  return notes.startsWith(`${version}: `) && /: \S/.test(notes);
 }
 
 /** @param {string} path */
@@ -229,38 +229,58 @@ export function withVersion({ path, pattern, count }, text, version) {
   return text.replace(pattern, version);
 }
 
+/** @param {string[]} paths */
+function format(paths) {
+  execFileSync(
+    'pnpm',
+    ['exec', 'prettier', '--log-level', 'warn', '--write', ...paths],
+    { cwd: root, stdio: 'inherit' },
+  );
+}
+
+/**
+ * Writes a version to each place and gives the number of places.
+ *
+ * The length of the number can change the width of a table, so the files are
+ * formatted. package.json names the version that the next run compares with.
+ * It is written last, so the command can run again after a failure.
+ *
+ * @param {string} version
+ */
+export function writeVersion(
+  version,
+  files = {
+    read,
+    /** @param {string} path @param {string} text */
+    write: (path, text) => writeFileSync(join(root, path), text),
+    format,
+  },
+) {
+  const current = manifestNumber(files.read('package.json')) ?? '';
+  assert.ok(
+    isNewer(version, current),
+    `The new version must be higher than ${current}.`,
+  );
+  const written = places.map((place) => ({
+    path: place.path,
+    text: withVersion(place, files.read(place.path), version),
+  }));
+  const source = written.filter(({ path }) => path === 'package.json');
+  const others = written.filter(({ path }) => path !== 'package.json');
+  for (const { path, text } of others) files.write(path, text);
+  files.format(others.map(({ path }) => path));
+  for (const { path, text } of source) files.write(path, text);
+  return written.length;
+}
+
 if (import.meta.main) {
   const [action, value, ref, ...extra] = process.argv.slice(2);
   if (action === 'text' && value && ref && extra.length === 0) {
     process.stdout.write(`${versionOfBuild(sourceOf(value), value, ref)}\n`);
   } else if (action === 'write' && value && ref === undefined) {
-    assert.ok(
-      isNewer(value, appNumber()),
-      `The new version must be higher than ${appNumber()}.`,
-    );
-    const written = places.map((place) => ({
-      path: place.path,
-      text: withVersion(place, read(place.path), value),
-    }));
-    // package.json is the first place. It is the last one written, so the
-    // command can run again after a stop.
-    for (const { path, text } of written.toReversed())
-      writeFileSync(join(root, path), text);
-    // The length of the number can change the width of a table.
-    execFileSync(
-      'pnpm',
-      [
-        'exec',
-        'prettier',
-        '--log-level',
-        'warn',
-        '--write',
-        ...written.map(({ path }) => path),
-      ],
-      { cwd: root, stdio: 'inherit' },
-    );
+    const count = writeVersion(value);
     process.stdout.write(
-      `Wrote ${value} to ${String(written.length)} files. Two steps are left:\n` +
+      `Wrote ${value} to ${String(count)} files. Two steps are left:\n` +
         `- Give the entry of ${value} in CHANGELOG.md its date.\n` +
         `- Write release_notes in ${pluginPath}. Start them with "${value}: ".\n`,
     );
