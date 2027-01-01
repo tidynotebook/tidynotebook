@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
@@ -10,6 +10,13 @@ import { checkPluginArchive, writeArchive } from './plugin-archive.mjs';
 
 const source = fileURLToPath(
   new URL('../../integrations/tidy-notebook/', import.meta.url),
+);
+/**
+ * The package of Claude has its own folder. The Claude directory checks each
+ * file of the folder, and refuses an image that is not the icon.
+ */
+const claudeFolder = fileURLToPath(
+  new URL('../../integrations/claude/tidy-notebook/', import.meta.url),
 );
 /** @param {unknown} value */
 const jsonText = (value) => JSON.stringify(value, null, 2) + '\n';
@@ -22,7 +29,6 @@ if (server === undefined) {
 }
 const documentationUrl = 'https://docs.tidynotebook.com/mcp/';
 
-/** The check of the Claude directory asks for the icon at this path. */
 const claudeIcon = '.claude-plugin/icon.png';
 const claude = {
   name: plugin.name,
@@ -123,10 +129,6 @@ ${listing.defaultPrompt.map((prompt) => `- "${prompt}"`).join('\n')}
 ${links}
 `;
 const files = {
-  '.claude-plugin/plugin.json': await format(jsonText(claude), {
-    parser: 'json',
-  }),
-  '.mcp.json': jsonText(claudeMcp(server.url)),
   '.antigravity-plugin/plugin.json': await format(jsonText(antigravity), {
     parser: 'json',
   }),
@@ -134,6 +136,49 @@ const files = {
   'mcp_config.json': jsonText(antigravityMcp(server.url)),
   'README.md': readme(server.url, hostedUsageEvents),
 };
+
+/** The paths of the files below a folder, relative to another folder.
+ * @param {string} folder @param {string} base */
+async function filesBelow(folder, base) {
+  const entries = await readdir(folder, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return entries.flatMap((entry) => {
+    const path = join(entry.parentPath, entry.name);
+    if (entry.isDirectory()) return [];
+    if (!entry.isFile()) throw new Error(`${path} is not a regular file.`);
+    return [relative(base, path).split(sep).join('/')];
+  });
+}
+
+/** The skill files, with their paths in each package. */
+const skillFiles = () => filesBelow(join(source, 'skills'), source);
+
+/** Each file of the Claude package. @param {string} url @param {string} about */
+async function claudePackage(url, about) {
+  /** @type {Map<string, Buffer>} */
+  const contents = new Map([
+    [
+      '.claude-plugin/plugin.json',
+      Buffer.from(await format(jsonText(claude), { parser: 'json' })),
+    ],
+    [claudeIcon, await readFile(join(source, listing.logo))],
+    ['.mcp.json', Buffer.from(jsonText(claudeMcp(url)))],
+    ['README.md', Buffer.from(about)],
+  ]);
+  for (const path of await skillFiles())
+    contents.set(path, await readFile(join(source, path)));
+  return contents;
+}
+
+/** @param {string} folder @param {Iterable<[string, string | Buffer]>} contents */
+async function writeFiles(folder, contents) {
+  for (const [path, content] of contents) {
+    await mkdir(dirname(join(folder, path)), { recursive: true });
+    await writeFile(join(folder, path), content);
+  }
+}
 
 const icons = [
   listing.logo,
@@ -169,21 +214,14 @@ const openaiArchive = async () => {
       [plugin.name]: { url: server.url, extensions: openaiConnection },
     },
   };
-  const entries = await readdir(join(source, 'skills'), {
-    recursive: true,
-    withFileTypes: true,
-  });
-  const skills = entries.flatMap((entry) => {
-    const path = join(entry.parentPath, entry.name);
-    if (entry.isDirectory()) return [];
-    if (!entry.isFile()) throw new Error(`${path} is not a regular file.`);
-    return [relative(source, path).split(sep).join('/')];
-  });
   const contents = new Map([
     ['.codex-plugin/plugin.json', Buffer.from(jsonText(manifest))],
     ['.mcp.json', Buffer.from(jsonText(connection))],
   ]);
-  for (const path of [...icons.map((icon) => icon.slice(2)), ...skills])
+  for (const path of [
+    ...icons.map((icon) => icon.slice(2)),
+    ...(await skillFiles()),
+  ])
     contents.set(path, await readFile(join(source, path)));
   const archive = writeArchive(
     new Map(
@@ -198,14 +236,14 @@ const openaiArchive = async () => {
 };
 
 const [mode, destination, endpoint] = process.argv.slice(2);
+const hostedClaudePackage = () =>
+  claudePackage(server.url, readme(server.url, hostedUsageEvents));
 // The directories of Claude and Antigravity read committed files from the
-// plugin folder.
+// plugin folders.
 if (mode === '--write') {
-  for (const [path, content] of Object.entries(files)) {
-    await mkdir(dirname(join(source, path)), { recursive: true });
-    await writeFile(join(source, path), content);
-  }
-  await cp(join(source, listing.logo), join(source, claudeIcon));
+  await writeFiles(source, Object.entries(files));
+  await rm(claudeFolder, { recursive: true, force: true });
+  await writeFiles(claudeFolder, await hostedClaudePackage());
 } else if (mode === '--check') {
   for (const [path, content] of Object.entries(files)) {
     if ((await readFile(join(source, path), 'utf8')) !== content) {
@@ -217,11 +255,19 @@ if (mode === '--write') {
   for (const icon of [...icons, antigravityLogo]) {
     await readFile(join(source, icon));
   }
-  const logo = await readFile(join(source, listing.logo));
-  if (!logo.equals(await readFile(join(source, claudeIcon)))) {
-    throw new Error(
-      `${claudeIcon} differs from ${listing.logo}. Run node tools/release/connector-package.mjs --write.`,
-    );
+  const expected = await hostedClaudePackage();
+  const found = new Set(await filesBelow(claudeFolder, claudeFolder));
+  for (const path of new Set([...expected.keys(), ...found])) {
+    const content = expected.get(path);
+    if (
+      !content ||
+      !found.has(path) ||
+      !content.equals(await readFile(join(claudeFolder, path)))
+    ) {
+      throw new Error(
+        `${path} in the Claude folder differs from the shared package. Run node tools/release/connector-package.mjs --write.`,
+      );
+    }
   }
 } else if (mode === '--openai' && destination) {
   const archive = await openaiArchive();
@@ -251,16 +297,18 @@ if (mode === '--write') {
     mcpServers: { [plugin.name]: { type: server.type, url: url.href } },
   };
   await writeFile(join(output, 'mcp.json'), jsonText(localMcp));
-  await writeFile(join(output, '.mcp.json'), jsonText(claudeMcp(url.href)));
   await writeFile(
     join(output, 'mcp_config.json'),
     jsonText(antigravityMcp(url.href)),
   );
-  await writeFile(
-    join(output, 'README.md'),
-    readme(
+  await writeFiles(
+    output,
+    await claudePackage(
       url.href,
-      'The person who runs this server decides if it records usage events.',
+      readme(
+        url.href,
+        'The person who runs this server decides if it records usage events.',
+      ),
     ),
   );
 } else {

@@ -35,8 +35,12 @@ export const places = [
     pattern: pinPattern(),
     count: 2,
   },
-  ...['', '.claude-plugin/', '.antigravity-plugin/'].map((folder) => ({
-    path: `integrations/tidy-notebook/${folder}plugin.json`,
+  ...[
+    'tidy-notebook',
+    'tidy-notebook/.antigravity-plugin',
+    'claude/tidy-notebook/.claude-plugin',
+  ].map((folder) => ({
+    path: `integrations/${folder}/plugin.json`,
     pattern: manifest,
     count: 1,
   })),
