@@ -168,7 +168,7 @@ function paletteOf(body: unknown, key: string): ImportedPalette | null {
 }
 
 /** The key that a person asks for. The store keeps the digest alone. */
-function newApiKey(body: unknown, token: string): NewApiKey {
+export function newApiKey(body: unknown, token: string): NewApiKey {
   const days = readProperty(body, 'expiresInDays');
   return {
     keyId: randomUUID(),
