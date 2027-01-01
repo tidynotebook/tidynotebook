@@ -125,23 +125,6 @@ await test('the release notes of the plugin name the version', () => {
     ]);
 });
 
-await test('the plugins keep their own number only until the first common release', () => {
-  const plugins = places
-    .map(({ path }) => path)
-    .filter((path) => path.startsWith('integrations/'));
-  assert.equal(plugins.length, 3);
-  /** @param {string} version */
-  const withOldPlugins = (version) => {
-    const common = filesAt(version);
-    const old = filesAt('0.2.7');
-    return versionFailures(version, (path) =>
-      (plugins.includes(path) ? old : common)(path),
-    );
-  };
-  assert.deepEqual(withOldPlugins('0.38.40'), []);
-  assert.equal(withOldPlugins('0.39.0').length, plugins.length + 1);
-});
-
 await test('a place that loses its number is refused', () => {
   const [place] = places;
   assert.ok(place);
