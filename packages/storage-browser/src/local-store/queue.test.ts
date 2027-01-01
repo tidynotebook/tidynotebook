@@ -407,32 +407,34 @@ await test('a waiting save takes the folder or the name that it did not change',
   ]);
 });
 
-await test('a save that left keeps its request, and the saves after it follow its answer', async (t) => {
+await test('the saves that left keep their request, and the save after them follows each answer', async (t) => {
   const { store, save, accept, waiting } = await savedNote(t);
   const first = await save('mine.md');
   await save('mine.md');
   await save('mine.md');
-  const [, sent] = await store.pending(accountId, workspaceId);
-  assert.ok(sent);
-  const { mutationId } = sent.input;
-  await store.markSending(accountId, mutationId, 'digest');
+  await save('mine.md');
+  const sent = (await store.pending(accountId, workspaceId)).slice(1, 3);
+  for (const { input } of sent)
+    await store.markSending(accountId, input.mutationId, 'digest');
   await accept('archive/mine.md');
-  const [left] = await store.pending(accountId, workspaceId);
-  assert.deepEqual(left?.input, sent.input);
+  const left = (await store.pending(accountId, workspaceId)).slice(0, 2);
+  assert.deepEqual(
+    left.map(({ input }) => input),
+    sent.map(({ input }) => input),
+  );
   assert.deepEqual(await waiting(), [[first, 'archive/mine.md']]);
-  const answer = resultOf(sent);
-  await store.acknowledge(accountId, [
-    {
-      ...answer,
-      revisions: answer.revisions.map((revision) => ({
-        ...revision,
-        path: 'plans/mine.md',
-      })),
-    },
-  ]);
-  assert.deepEqual(await waiting(), [
-    [sent.input.revisions[0]?.id, 'plans/mine.md'],
-  ]);
+  // Another device moves the note again between the two answers.
+  for (const entry of sent) {
+    const answer = resultOf(entry);
+    const revisions = answer.revisions.map((revision) => ({
+      ...revision,
+      path: 'plans/mine.md',
+    }));
+    await store.acknowledge(accountId, [{ ...answer, revisions }]);
+    assert.deepEqual(await waiting(), [
+      [answer.revisionIds[0], 'plans/mine.md'],
+    ]);
+  }
 });
 
 await test('a name that the person types during a save goes to the folder of the other device', async (t) => {
