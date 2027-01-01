@@ -44,7 +44,7 @@
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
     "ipaddr.js": "2.5.0",
-    "nodemailer": "10.6.8",
+    "nodemailer": "11.4.1",
     "pg": "catalog:",
     "sharp": "catalog:",
     "web-push": "4.0.0"

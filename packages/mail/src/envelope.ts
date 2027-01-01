@@ -31,12 +31,29 @@ export const automaticHeaders: Readonly<Record<string, string>> = {
   'X-Auto-Response-Suppress': 'All',
 };
 
+/** A sender as the transport library reads it. */
+export type MailSender =
+  string | { readonly name: string; readonly address: string };
+
+/**
+ * The name and the address of a sender as two values. In one text, the
+ * library gives a meaning to some signs of the name: it refuses a name with
+ * an `@`, and it drops the words in parentheses.
+ */
+function senderOf(from: string): MailSender {
+  const parts = /^\s*(?:"([^"\\]*)"|([^<>"]*?))\s*<([^<>\s]+)>\s*$/.exec(from);
+  const address = parts?.[3];
+  if (address === undefined) return from;
+  const name = (parts?.[1] ?? parts?.[2] ?? '').trim();
+  return name === '' ? address : { name, address };
+}
+
 /** What the transport library receives for one message. */
 export function envelopeOf(
   from: string,
   message: MailMessage,
 ): {
-  readonly from: string;
+  readonly from: MailSender;
   readonly to: string;
   readonly subject: string;
   readonly text: string;
@@ -45,7 +62,7 @@ export function envelopeOf(
   readonly attachments?: MailInlineImage[];
 } {
   return {
-    from: from.replace(/^tidy notebook (?=<)/, `${productName} `),
+    from: senderOf(from.replace(/^tidy notebook (?=<)/, `${productName} `)),
     to: message.to,
     subject: message.subject,
     text: message.text,
