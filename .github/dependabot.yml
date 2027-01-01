@@ -33,8 +33,9 @@ updates:
       - dependency-name: better-call
       # These versions write wrong Markdown for italic words inside bold words,
       # so an import from HTML changes the words of a person. The examples are
-      # in `packages/markdown/src/from-html.test.ts`. Remove this rule when a
-      # corrected version passes them.
+      # in `packages/markdown/src/from-html.test.ts`. The rule hides each 2.2.x
+      # version, also a security fix, which then gives only an alert. Remove the
+      # rule when a corrected version passes the examples.
       - dependency-name: mdast-util-to-markdown
         versions: ['2.1.3', '2.2.x']
       # This version makes a note jump in a scroll up through a long table. The
