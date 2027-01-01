@@ -573,8 +573,21 @@ await test('the focus ring goes round the whole code card and never one line', (
   }
 });
 
-await test('the hidden marks of a heading do not make its line taller', () => {
-  assert.equal(rule('.cm-np-heading .cm-widgetBuffer').verticalAlign, 'top');
+await test('the pictures beside hidden text end no line and make none taller', () => {
+  assert.equal(rule('.cm-line .cm-widgetBuffer').position, 'absolute');
+  // They take their place from a cell, so the table clips them.
+  assert.equal(rule('.cm-np-table-cell').position, 'relative');
+  assert.equal(rule('.cm-np-table-head').position, 'relative');
+});
+
+await test('one and two signs of a heading are larger than three', () => {
+  const size = (selector: string) => rule(selector).fontSize;
+  const mark = '.cm-np-heading-mark .cm-np-marker';
+  assert.equal(size(mark), 'var(--text-note-hanging)');
+  assert.equal(
+    size(`:is(.cm-np-h1, .cm-np-h2) ${mark}`),
+    'var(--text-note-reference)',
+  );
 });
 
 await test('front matter uses the metadata style from the theme', () => {

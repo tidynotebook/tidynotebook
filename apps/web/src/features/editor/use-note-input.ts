@@ -39,10 +39,12 @@ export function useNoteInput({
     const view = viewRef.current;
     const at = view === null ? null : readLeftCaret(fileId);
     if (view === null || at === null) return;
-    if (view.state.selection.main.head === 0)
-      view.dispatch({
-        selection: { anchor: Math.min(at, view.state.doc.length) },
-      });
+    // The person already worked in this text, so it keeps its open signs.
+    const { head } = view.state.selection.main;
+    view.dispatch({
+      selection: { anchor: head || Math.min(at, view.state.doc.length) },
+      userEvent: 'select.restore',
+    });
     if (document.activeElement !== document.body) return;
     hadFocusRef.current = true;
     view.focus();

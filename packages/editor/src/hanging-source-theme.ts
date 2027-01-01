@@ -58,6 +58,10 @@ export const hangingSourceStyle = {
   '.cm-np-heading-mark .cm-np-marker': {
     fontSize: 'var(--text-note-hanging)',
   },
+  // One and two marks have room in the margin for a size that is easy to read.
+  ':is(.cm-np-h1, .cm-np-h2) .cm-np-heading-mark .cm-np-marker': {
+    fontSize: 'var(--text-note-reference)',
+  },
   // A narrow note has no room for more than three marks beside its text.
   '@container (width < 46rem)': {
     '.cm-np-heading-mark-long .cm-np-marker': {

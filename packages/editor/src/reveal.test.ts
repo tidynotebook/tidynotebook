@@ -79,8 +79,15 @@ const drawn = (state: EditorState) => {
   return from === to ? [from] : [from, to, caret];
 };
 
+/** A note in which a person put the caret at `anchor`. */
+const workedAt = (anchor: number): EditorState =>
+  EditorState.create({ doc: 'one two', extensions: revealHold }).update({
+    selection: { anchor },
+    userEvent: 'select',
+  }).state;
+
 await test('the drawing stands still while a pointer selects', () => {
-  let state = EditorState.create({ doc: 'one two', extensions: revealHold });
+  let state = workedAt(0);
   const after = (spec: TransactionSpec) => {
     state = state.update(spec).state;
     return drawn(state);
@@ -104,11 +111,7 @@ const { awareness, text } = editorBinding(session);
 const fromDocument = ySyncAnnotation.of(new YSyncConfig(text, awareness));
 
 await test('a change of another person keeps the open construct', () => {
-  const state = EditorState.create({
-    doc: 'one two',
-    selection: { anchor: 5 },
-    extensions: revealHold,
-  }).update({ selection: { anchor: 5, head: 7 } }).state;
+  const state = workedAt(5).update({ selection: { anchor: 5, head: 7 } }).state;
   const remote = state.update({
     changes: { from: 0, insert: 'new ' },
     annotations: fromDocument,
@@ -117,11 +120,7 @@ await test('a change of another person keeps the open construct', () => {
 });
 
 await test('a change of another person ends no drag', () => {
-  const pressed = EditorState.create({
-    doc: 'one two',
-    selection: { anchor: 5 },
-    extensions: revealHold,
-  }).update({
+  const pressed = workedAt(5).update({
     selection: { anchor: 1, head: 3 },
     userEvent: 'select.pointer',
   }).state;
@@ -133,11 +132,7 @@ await test('a change of another person ends no drag', () => {
 });
 
 await test('the drawing stands still while a finger moves a handle', () => {
-  const touched = EditorState.create({
-    doc: 'one two',
-    selection: { anchor: 1 },
-    extensions: revealHold,
-  }).update({ effects: setTouchInput.of(true) }).state;
+  const touched = workedAt(1).update({ effects: setTouchInput.of(true) }).state;
   const handle = { selection: { anchor: 1, head: 5 }, userEvent: 'select' };
   assert.deepEqual(drawn(touched.update(handle).state), [1]);
   const typed = touched.update({ effects: setTouchInput.of(false) }).state;
