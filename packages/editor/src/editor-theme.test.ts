@@ -506,6 +506,13 @@ await test('a table is a grid of hairlines that scrolls on its own', () => {
   // The grips straddle its edge now.
   assert.equal(wrapper.marginInlineStart, undefined);
   assert.equal(wrapper.paddingBlockStart, undefined);
+  // Regression: the scrollbar of a table whose last rows are not drawn took
+  // height that the editor does not measure, so the note jumped in a scroll.
+  assert.equal(wrapper.scrollbarWidth, undefined);
+  assert.equal(
+    rule('.cm-np-table.cm-wrapper-partial-bottom').scrollbarWidth,
+    'none',
+  );
   const coarse = noteSurfaceStyle()['@media (pointer: coarse)'];
   assert.ok(
     coarse === undefined || !Object.keys(coarse).includes('.cm-np-table'),

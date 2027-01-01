@@ -775,6 +775,10 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       // so a click or the Home key found the wrong row.
       paddingBlock: 'var(--spacing-note-block)',
     },
+    // The editor draws only the rows near the view, and it puts this class on
+    // a table whose last rows are not drawn. A scrollbar there takes height
+    // that the editor does not measure, so the rows below it jump.
+    '.cm-np-table.cm-wrapper-partial-bottom': { scrollbarWidth: 'none' },
     '.cm-np-table-line': {
       display: 'grid',
       gridTemplateColumns: 'max-content var(--notes-table-columns)',
