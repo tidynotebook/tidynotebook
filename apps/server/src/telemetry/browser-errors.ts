@@ -23,6 +23,7 @@
  * Sentry needs a paid plan.
  */
 import {
+  developmentVersion,
   readAppBuild,
   unknownVersion,
   type AppBuild,
@@ -77,8 +78,8 @@ const releasePrefix = 'core@';
 function pageBuild(event: Record<string, unknown>): AppBuild | null {
   const release = event['release'];
   const version = record(event['tags'])?.['app_version'];
-  if (version === undefined) return null;
-  if (release === undefined) return readAppBuild(version, null);
+  if (release === undefined)
+    return version === developmentVersion ? readAppBuild(version, null) : null;
   if (typeof release !== 'string' || !release.startsWith(releasePrefix))
     return null;
   const build = readAppBuild(version, release.slice(releasePrefix.length));

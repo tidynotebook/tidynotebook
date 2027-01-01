@@ -144,6 +144,7 @@ await test('a wrong or missing build of a page is unknown', () => {
   const release = `core@${pageCommit}`;
   for (const [sent, version] of [
     [undefined, undefined],
+    [undefined, ''],
     [release, undefined],
     [undefined, pageVersion],
     [`core@${'d'.repeat(40)}`, pageVersion],

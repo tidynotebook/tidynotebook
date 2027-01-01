@@ -35,11 +35,21 @@ await startSentry(
 
 /** Each sent item of the type has the version of the build. */
 function assertVersion(type: string): void {
-  const items = sent.filter((body) => body.includes(`{"type":"${type}"`));
-  assert.ok(items.length > 0, type);
-  for (const item of items)
+  const records = sent.flatMap((body) => {
+    const lines = body.split('\n');
+    return lines.flatMap((line, index) => {
+      if (!line.startsWith(`{"type":"${type}"`)) return [];
+      const payload: unknown = JSON.parse(lines[index + 1] ?? '');
+      assert.ok(typeof payload === 'object' && payload !== null);
+      const items: unknown = 'items' in payload ? payload.items : [payload];
+      assert.ok(Array.isArray(items));
+      return items.map((item: unknown) => item);
+    });
+  });
+  assert.ok(records.length > 0, type);
+  for (const record of records)
     assert.match(
-      item,
+      JSON.stringify(record),
       /"app_version":(?:\{"value":)?"0\.39\.0\+main\.aaaaaaaa"/,
       type,
     );
