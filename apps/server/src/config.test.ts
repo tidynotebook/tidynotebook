@@ -224,6 +224,51 @@ await test('a mail transport needs a sender address', () => {
   assert.equal(loadServerConfig(valid).mail, null);
 });
 
+await test('the sender of a mail server as one URL is checked', () => {
+  const smtpUrl = 'smtps://user:secret@mail.invalid';
+  const mail = (from: string) =>
+    environment({
+      TIDYNOTEBOOK_SMTP_URL: smtpUrl,
+      TIDYNOTEBOOK_MAIL_FROM: from,
+    });
+  // Regression: the server started with these senders, and then each message
+  // failed.
+  for (const from of ['not an address', 'nobody', 'a@b@example.com'])
+    assert.throws(
+      () => loadServerConfig(mail(from)),
+      (error: unknown) =>
+        error instanceof ConfigError &&
+        error.issues.length === 1 &&
+        error.issues.every(
+          (issue) =>
+            issue.startsWith('TIDYNOTEBOOK_MAIL_FROM: ') &&
+            !issue.includes(from) &&
+            !issue.includes('secret'),
+        ),
+      from,
+    );
+  // Each of these senders sends a message, so the start keeps it as written.
+  for (const from of [
+    'me@example.com',
+    'Notes @ home <notes@example.com>',
+    'Notes <Notes@Example.COM>',
+    'Notes \\ Home <notes@example.com>',
+    'notes@example.com (Notes)',
+    'Notes notes@example.com',
+    'Notes < notes@example.com >',
+    'Notes <notes@example.com>,',
+    '"Say \\"hi\\"" <notes@example.com>',
+    'Notes "x" <notes@example.com>',
+    'A <a@example.com>, B <b@example.com>',
+    '"john doe"@example.com',
+  ])
+    assert.deepEqual(
+      loadServerConfig(mail(from)).mail,
+      { kind: 'url', smtpUrl, from },
+      from,
+    );
+});
+
 /** The mail server of a Proton account, as separate fields. */
 const mailFields: Readonly<Record<string, string>> = {
   TIDYNOTEBOOK_SMTP_HOST: 'smtp.protonmail.ch',
