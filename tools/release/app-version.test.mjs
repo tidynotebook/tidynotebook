@@ -16,9 +16,11 @@ const commit = 'f42ca30f112233445566778899aabbccddeeff00';
 const releaseSource = { version: '0.39.0', parentVersion: '0.38.40' };
 const laterSource = { version: '0.39.0', parentVersion: '0.39.0' };
 
-/** The files of this repository with a number in each place.
- * @param {string} version @param {string} [dated] */
-function filesAt(version, dated = version) {
+const portable = 'integrations/tidy-notebook/plugin.json';
+
+/** The files of this repository as a release writes them.
+ * @param {string} version @param {string} [notes] */
+function filesAt(version, notes = `${version}: News.`) {
   const texts = new Map(
     places.map((place) => [
       place.path,
@@ -26,8 +28,12 @@ function filesAt(version, dated = version) {
     ]),
   );
   texts.set(
+    portable,
+    (texts.get(portable) ?? '').replace(/(?<="release_notes": ")[^"]*/, notes),
+  );
+  texts.set(
     'CHANGELOG.md',
-    `## Unreleased\n\n## ${dated} - 2027-01-02\n\n## 0.1.0 - 2026-01-01\n`,
+    `## Unreleased\n\n## ${version} - 2027-01-02\n\n## 0.1.0 - 2026-01-01\n`,
   );
   /** @param {string} path */
   return (path) => texts.get(path) ?? '';
@@ -69,7 +75,14 @@ await test('a tag of another number or on a later commit is refused', () => {
 await test('one command gives each place the new number', () => {
   assert.deepEqual(versionFailures('0.39.0', filesAt('0.39.0')), []);
   const stale = versionFailures('0.39.1', filesAt('0.39.0'));
-  assert.equal(stale.length, places.length + 1);
+  assert.equal(stale.length, places.length + 2);
+});
+
+await test('the release notes of the plugin name the version', () => {
+  for (const notes of ['First release.', '0.38.40: News.', ''])
+    assert.deepEqual(versionFailures('0.39.0', filesAt('0.39.0', notes)), [
+      `release_notes in ${portable} must start with "0.39.0: " and tell what is new.`,
+    ]);
 });
 
 await test('the plugins keep their own number only until the first common release', () => {
@@ -86,7 +99,7 @@ await test('the plugins keep their own number only until the first common releas
     );
   };
   assert.deepEqual(withOldPlugins('0.38.40'), []);
-  assert.equal(withOldPlugins('0.39.0').length, plugins.length);
+  assert.equal(withOldPlugins('0.39.0').length, plugins.length + 1);
 });
 
 await test('a place that loses its number is refused', () => {

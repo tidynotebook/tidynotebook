@@ -72,6 +72,15 @@ function expectedIn(path, version) {
     : version;
 }
 
+const pluginPath = 'integrations/tidy-notebook/plugin.json';
+
+/** Whether the notes that OpenAI shows name the version that they tell about.
+ * @param {string} version @param {string} text */
+function notesName(version, text) {
+  const notes = /"release_notes": "([^"]*)"/.exec(text)?.[1] ?? '';
+  return notes.startsWith(`${version}: `);
+}
+
 /** @param {string} path */
 function read(path) {
   return readFileSync(join(root, path), 'utf8');
@@ -191,6 +200,13 @@ export function versionFailures(version, textOf = read) {
         `${path} must name ${expected} ${String(count)} time(s), and names: ${found.join(', ') || 'none'}.`,
       );
   }
+  if (
+    expectedIn(pluginPath, version) === version &&
+    !notesName(version, textOf(pluginPath))
+  )
+    failures.push(
+      `release_notes in ${pluginPath} must start with "${version}: " and tell what is new.`,
+    );
   const newest = changelogEntries(textOf('CHANGELOG.md')).find(
     (entry) => entry.date !== '',
   );
@@ -226,9 +242,27 @@ if (import.meta.main) {
       path: place.path,
       text: withVersion(place, read(place.path), value),
     }));
-    for (const { path, text } of written) writeFileSync(join(root, path), text);
+    // package.json is the first place. It is the last one written, so the
+    // command can run again after a stop.
+    for (const { path, text } of written.toReversed())
+      writeFileSync(join(root, path), text);
+    // The length of the number can change the width of a table.
+    execFileSync(
+      'pnpm',
+      [
+        'exec',
+        'prettier',
+        '--log-level',
+        'warn',
+        '--write',
+        ...written.map(({ path }) => path),
+      ],
+      { cwd: root, stdio: 'inherit' },
+    );
     process.stdout.write(
-      `Wrote ${value} to ${String(written.length)} files. Give the entry of ${value} in CHANGELOG.md its date.\n`,
+      `Wrote ${value} to ${String(written.length)} files. Two steps are left:\n` +
+        `- Give the entry of ${value} in CHANGELOG.md its date.\n` +
+        `- Write release_notes in ${pluginPath}. Start them with "${value}: ".\n`,
     );
   } else
     assert.fail(
