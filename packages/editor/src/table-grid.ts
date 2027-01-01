@@ -1256,21 +1256,6 @@ function changeInCellText(
   );
 }
 
-/**
- * A typed change without the separator that it writes again at its end.
- *
- * A browser can put a letter into the hidden separator after a cell. The
- * letter then comes with the pipe, which is no text of the person.
- */
-function withoutSeparator(state: EditorState, change: EditChange): EditChange {
-  const { from, to, insert } = change;
-  const old = state.doc.sliceString(from, to);
-  const at = insert.lastIndexOf('|');
-  if (at < 1 || !old.endsWith(insert.slice(at))) return change;
-  const kept = insert.length - at;
-  return { from, to: to - kept, insert: insert.slice(0, at) };
-}
-
 /** The cell of a grid row that a position belongs to, for an insertion. */
 function ownerCell(
   table: TableBox,
@@ -1446,8 +1431,7 @@ function tableEditFilter(
     null;
   // Typing with several carets writes into the cell of the main one alone, as
   // a spreadsheet writes into the active cell.
-  const types = transaction.isUserEvent('input.type');
-  const typing = types && all.length > 1;
+  const typing = transaction.isUserEvent('input.type') && all.length > 1;
 
   const kept: EditChange[] = [];
   const rewrites = new Map<TableBox, EditChange[]>();
@@ -1485,27 +1469,18 @@ function tableEditFilter(
         to: region.to,
         insert: change.insert,
       };
-      rewrites.set(table, [
-        ...(rewrites.get(table) ?? []),
-        types ? withoutSeparator(start, inside) : inside,
-      ]);
+      rewrites.set(table, [...(rewrites.get(table) ?? []), inside]);
       const from = Math.min(change.to, region.to + 1);
       if (change.to > from) kept.push({ from, to: change.to, insert: '' });
       continue;
     }
-    rewrites.set(table, [
-      ...(rewrites.get(table) ?? []),
-      types ? withoutSeparator(start, change) : change,
-    ]);
+    rewrites.set(table, [...(rewrites.get(table) ?? []), change]);
   }
 
   // The common case: every change of every table stays inside the text of
   // one cell, so nothing is rewritten.
   const plain = [...rewrites].every(([table, changes]) =>
-    changes.every(
-      (change) =>
-        all.includes(change) && changeInCellText(start, table, change),
-    ),
+    changes.every((change) => changeInCellText(start, table, change)),
   );
   const userEvent = transaction.annotation(Transaction.userEvent);
   if (

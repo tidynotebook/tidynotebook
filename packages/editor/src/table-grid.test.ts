@@ -601,19 +601,6 @@ await test('a pipe typed into a cell is escaped', () => {
   );
 });
 
-await test('a letter that comes with the separator after its cell adds no pipe', () => {
-  const doc =
-    '| a   | b        |\n| --- | -------- |\n| 1   | **bold** |\n\nOutro';
-  const pipe = doc.lastIndexOf('|');
-  const written =
-    '| a   | b         |\n| --- | --------- |\n| 1   | **bold**x‸ |\n\nOutro';
-  for (const to of [pipe + 1, pipe + 2])
-    assert.equal(
-      edited(`${doc}‸`, { from: pipe, to, insert: 'x|' }, 'input.type'),
-      written,
-    );
-});
-
 await test('a pasted line break in a cell becomes a space', () => {
   const doc = aligned;
   const at = doc.indexOf('a') + 1;
