@@ -23,7 +23,7 @@ await test('every message states that a program wrote it', () => {
   assert.deepEqual(
     envelopeOf('Tidy Notebook <no-reply@example.com>', message),
     {
-      from: 'Tidy Notebook <no-reply@example.com>',
+      from: { name: 'Tidy Notebook', address: 'no-reply@example.com' },
       to: 'a@example.com',
       subject: 'Subject',
       text: 'Text\n',
@@ -50,10 +50,41 @@ await test('a display-name sender keeps its name and mailbox through the mail li
   });
 });
 
+await test('each sign in the name of a sender stays, and the address is the same', async () => {
+  const transport = createTransport({ jsonTransport: true });
+  const address = 'no-reply@example.com';
+  for (const [sender, name] of [
+    [`Notes @ Home <${address}>`, 'Notes @ Home'],
+    [`notes@example.org <${address}>`, 'notes@example.org'],
+    [`"Team, Notes" <${address}>`, 'Team, Notes'],
+    [`Team, Notes <${address}>`, 'Team, Notes'],
+    [`Notes (Team) <${address}>`, 'Notes (Team)'],
+    [`Notes: Home <${address}>`, 'Notes: Home'],
+    [`Bjørn's नोट्स <${address}>`, "Bjørn's नोट्स"],
+    [`"The \\"best\\" notes" <${address}>`, 'The "best" notes'],
+    [`<${address}>`, ''],
+    [address, ''],
+  ] as const) {
+    const sent = await transport.sendMail({ ...envelopeOf(sender, message) });
+    assert.deepEqual(
+      sent.envelope,
+      { from: address, to: ['a@example.com'] },
+      sender,
+    );
+    const delivered: unknown = JSON.parse(String(sent.message));
+    assert.ok(delivered !== null && typeof delivered === 'object');
+    assert.deepEqual(
+      Object.getOwnPropertyDescriptor(delivered, 'from')?.value,
+      { address, name },
+      sender,
+    );
+  }
+});
+
 await test('the former product name in a sender uses the current display name', () => {
-  assert.equal(
+  assert.deepEqual(
     envelopeOf('tidy notebook <no-reply@example.com>', message).from,
-    'Tidy Notebook <no-reply@example.com>',
+    { name: 'Tidy Notebook', address: 'no-reply@example.com' },
   );
 });
 
