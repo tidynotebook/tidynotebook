@@ -236,6 +236,7 @@ const releaseAtEnd = ViewPlugin.fromClass(
       view.dom.addEventListener('pointerdown', this.point, true);
       view.dom.addEventListener('keydown', this.key, true);
       view.contentDOM.addEventListener('click', this.tap);
+      view.contentDOM.addEventListener('focus', this.followPage);
       view.dom.ownerDocument.addEventListener('selectionchange', this.told);
       this.page.addEventListener('mouseup', this.release, true);
       this.page.addEventListener('dragend', this.release, true);
@@ -244,6 +245,7 @@ const releaseAtEnd = ViewPlugin.fromClass(
 
     update({ selectionSet, transactions }: ViewUpdate): void {
       this.placed ||= transactions.some(worksInText);
+      this.followPage();
       if (!selectionSet) return;
       clearTimeout(this.timer);
       if (!this.pressed && this.mayFollow()) this.settle(restMs);
@@ -265,6 +267,7 @@ const releaseAtEnd = ViewPlugin.fromClass(
       this.view.dom.removeEventListener('pointerdown', this.point, true);
       this.view.dom.removeEventListener('keydown', this.key, true);
       this.view.contentDOM.removeEventListener('click', this.tap);
+      this.view.contentDOM.removeEventListener('focus', this.followPage);
       this.view.dom.ownerDocument.removeEventListener(
         'selectionchange',
         this.told,
@@ -282,10 +285,26 @@ const releaseAtEnd = ViewPlugin.fromClass(
     private readonly point = (event: PointerEvent): void => {
       const isTouch = event.pointerType === 'touch';
       this.setTouch(isTouch);
+      this.touched = isTouch ? this.pageCaret() : null;
+    };
+
+    // The editor puts its own caret on the page at the end of an update and of
+    // a focus, and that is no tap. A caret that stays there can be of a tap.
+    private readonly followPage = (): void => {
+      if (this.touched === null) return;
+      const before = this.pageCaret();
+      queueMicrotask(() => {
+        const now = this.pageCaret();
+        const moved = now.node !== before.node || now.offset !== before.offset;
+        if (this.touched !== null && moved) this.touched = now;
+      });
+    };
+
+    private pageCaret(): NonNullable<typeof this.touched> {
       const { focusNode = null, focusOffset = 0 } =
         this.page.getSelection() ?? {};
-      this.touched = isTouch ? { node: focusNode, offset: focusOffset } : null;
-    };
+      return { node: focusNode, offset: focusOffset };
+    }
 
     // Only a key with a modifier selects. The keys of a keyboard on the
     // screen have none, and the handles stay in use between them.
@@ -312,8 +331,8 @@ const releaseAtEnd = ViewPlugin.fromClass(
     };
 
     /**
-     * Takes the caret of a tap that the browser did not tell of yet. A key can
-     * come between the two, and a drawing would put the old caret back. Only a
+     * Takes the caret of a tap that the browser did not tell of yet. A key or
+     * an update can come between the two and put the old caret back. Only a
      * caret that moved since the touch counts: one in hidden text stands at the
      * edge of that text on the page, which is another place of the note.
      */
@@ -352,8 +371,9 @@ const releaseAtEnd = ViewPlugin.fromClass(
     // A tap at the place of the caret moves no selection. The editor leaves a
     // touch to the browser, which gives the focus only to a tap on text.
     private readonly tap = (): void => {
-      const { state, hasFocus } = this.view;
-      if (!isReading(state) || !hasFocus || !state.field(touchInput)) return;
+      if (!this.view.hasFocus || !this.view.state.field(touchInput)) return;
+      this.readTap();
+      if (!isReading(this.view.state)) return;
       this.placed = true;
       this.settle(restMs);
     };

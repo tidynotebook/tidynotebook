@@ -11,6 +11,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - API keys: a key can be **Read only**. A program with such a key can read, search and export your notes and to-dos, but it cannot change anything. ([PR 1388](https://github.com/tidynotebook/tidynotebook/pull/1388))
 
+### Fixed
+
+- The first letter after a tap goes to the place of the tap, also when the note still updates on a slow phone. Before, it could go to the start of the note. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
+- In Safari, text that you type at the end of the last cell of a table adds no `|` to the cell. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
+
 ### Operator changes
 
 - If you use `TIDYNOTEBOOK_SMTP_URL`, the server no longer starts when `TIDYNOTEBOOK_MAIL_FROM` holds no email address. Before, the server started, but it could not send an email. Set an address, such as `notes@example.com`, or a name and an address, such as `Tidy Notebook <notes@example.com>`. ([PR 1553](https://github.com/tidynotebook/tidynotebook/pull/1553))
