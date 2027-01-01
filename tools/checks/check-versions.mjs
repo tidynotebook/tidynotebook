@@ -232,7 +232,9 @@ export function patchFiles(text) {
  * @returns {string[]}
  */
 export function installCopyFailures(dockerfile, files) {
-  const [sources = []] = copiedBefore(dockerfile, 'install');
+  const lines = dockerfile.split('\n');
+  const install = runStep(lines, /\bpnpm\s+install\b/);
+  const sources = copySources(install === -1 ? [] : lines.slice(0, install));
   return files
     .filter((file) => !copiesFile(sources, file))
     .map(
@@ -242,85 +244,35 @@ export function installCopyFailures(dockerfile, files) {
 }
 
 /**
- * The instructions of a Dockerfile, each as one text. An instruction can go
- * over more than one line, with a backslash or as a heredoc.
+ * The first line of the `RUN` step that runs a command, or -1. A step can go
+ * over more than one line, with flags and variables before the command.
  *
- * @param {string} dockerfile
+ * @param {string[]} lines
+ * @param {RegExp} command
  */
-function instructionsOf(dockerfile) {
-  /** @type {string[]} */
-  const instructions = [];
-  /** @type {string[]} */
-  const heredocs = [];
-  let text = '';
-  for (const line of dockerfile.split('\n')) {
-    if (heredocs.length > 0) {
-      if (line.trim() === heredocs[0]) heredocs.shift();
-      else if (!/^\s*#/.test(line)) text += `\n${line}`;
-    } else {
-      if (/^\s*(?:#|$)/.test(line)) continue;
-      text += line.replace(/\\\s*$/, ' ');
-      if (/\\\s*$/.test(line)) continue;
-      if (/^\s*(?:RUN|COPY)\s/i.test(text))
-        for (const [, , end = ''] of text.matchAll(
-          /(?<=\s)\d*<<-?(["']?)([A-Za-z_]\w*)\1/g,
-        ))
-          heredocs.push(end);
-    }
-    if (heredocs.length > 0) continue;
-    instructions.push(text.trim());
-    text = '';
+function runStep(lines, command) {
+  let start = -1;
+  for (const [index, line] of lines.entries()) {
+    if (/^\s*#/.test(line)) continue;
+    if (start === -1 && /^\s*RUN\s/i.test(line)) start = index;
+    if (start !== -1 && command.test(line)) return start;
+    if (!/\\\s*$/.test(line)) start = -1;
   }
-  return instructions;
+  return -1;
 }
 
-const pnpmOptions = '(?:\\s+(?:(?:--filter|-F|--dir|-C)\\s+\\S+|-\\S+))*';
-
-/**
- * The files and folders that the stage holds before each `RUN` step that runs
- * a pnpm command, one list for each step.
- *
- * @param {string} dockerfile
- * @param {'install' | 'build'} command
- */
-function copiedBefore(dockerfile, command) {
-  const runs = new RegExp(
-    `\\bpnpm${pnpmOptions}(?:\\s+run${pnpmOptions})?\\s+${command}(?![\\w:-])`,
-  );
-  /** @type {string[][]} */
-  const steps = [];
-  /** @type {Map<string, string[]>} */
-  const stages = new Map();
+/** @param {string[]} lines */
+function copySources(lines) {
   /** @type {string[]} */
-  let sources = [];
-  for (const instruction of instructionsOf(dockerfile)) {
-    const from = /^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i.exec(
-      instruction,
-    );
-    if (from) {
-      sources = [...(stages.get(from[1]?.toLowerCase() ?? '') ?? [])];
-      if (from[2]) stages.set(from[2].toLowerCase(), sources);
-    }
-    sources.push(...copySources(instruction));
-    // The exec form is a JSON list of the words.
-    if (
-      /^RUN\s/i.test(instruction) &&
-      runs.test(instruction.replaceAll(/["',[\]]+/g, ' '))
-    )
-      steps.push([...sources]);
+  const sources = [];
+  for (const line of lines) {
+    const copy = /^\s*COPY\s+((?:--\S+\s+)*)(.+)$/i.exec(line);
+    if (!copy || copy[1]?.includes('--from=')) continue;
+    const words = (copy[2] ?? '').trim().split(/\s+/);
+    for (const word of words.slice(0, -1))
+      sources.push(word.replace(/^\.\//, '').replace(/\/$/, ''));
   }
-  return steps;
-}
-
-/** @param {string} instruction */
-function copySources(instruction) {
-  const copy = /^COPY\s+((?:--\S+\s+)*)(.+)$/i.exec(instruction);
-  if (!copy || copy[1]?.includes('--from=')) return [];
-  return (copy[2] ?? '')
-    .trim()
-    .split(/\s+/)
-    .slice(0, -1)
-    .map((word) => word.replace(/^\.\//, '').replace(/\/$/, ''));
+  return sources;
 }
 
 /** @param {string[]} sources @param {string} file */
@@ -329,6 +281,50 @@ function copiesFile(sources, file) {
     (source) =>
       source === '.' || file === source || file.startsWith(`${source}/`),
   );
+}
+
+/**
+ * The first line of the build step. A Dockerfile can build one package before
+ * it copies the others, so a build with options counts only without a plain one.
+ *
+ * @param {string[]} lines
+ */
+function buildStep(lines) {
+  const plain = runStep(lines, /\bpnpm\s+(?:run\s+)?build\b/);
+  return plain === -1 ? runStep(lines, /\bpnpm\s[^;&|]*\sbuild\b/) : plain;
+}
+
+/** @param {string} dockerfile */
+function buildCopySources(dockerfile) {
+  const lines = dockerfile.split('\n');
+  return copySources(lines.slice(0, Math.max(buildStep(lines), 0)));
+}
+
+/**
+ * The failures of a Dockerfile that this check cannot compare with the context:
+ * without them, the comparison passes and reads nothing.
+ *
+ * @param {string} dockerfile
+ */
+function unreadableFailures(dockerfile) {
+  const lines = dockerfile.split('\n');
+  let end = buildStep(lines);
+  if (end === -1)
+    return [
+      'Dockerfile has no RUN step with pnpm build that this check reads.',
+    ];
+  while (/\\\s*$|^\s*#/.test(lines[end] ?? '')) end += 1;
+  const copy =
+    /^\s*(?:ADD\s|COPY\s(?!.*--from=).*(?:["[*?$\\]|<<|\/\.{1,2}(?:[/\s]|$)))/i;
+  const mount =
+    /^(?!\s*#).*--mount=(?!\S*(?:from=|type=(?:cache|tmpfs|secret|ssh)))/;
+  return lines
+    .slice(0, end + 1)
+    .filter((line) => copy.test(line) || mount.test(line))
+    .map(
+      (line) =>
+        `Dockerfile has a form before the end of pnpm build that this check does not read: ${line.trim()}`,
+    );
 }
 
 /**
@@ -419,38 +415,9 @@ export async function contextImportFailures(
   context,
   readSource,
 ) {
-  const steps = copiedBefore(dockerfile, 'build');
-  if (steps.length === 0)
-    return [
-      'Dockerfile has no RUN step with pnpm build that this check can read, so it cannot compare the imports with the build context.',
-    ];
-  /** @type {Set<string>} */
-  const failures = new Set();
-  for (const sources of steps)
-    for (const failure of await stepImportFailures(
-      sources,
-      ignore,
-      files,
-      context,
-      readSource,
-    ))
-      failures.add(failure);
-  return [...failures];
-}
-
-/**
- * The failures of one build step, which has only the files of `sources`.
- *
- * @param {string[]} sources
- * @param {string} ignore
- * @param {readonly string[]} files
- * @param {ReadonlySet<string>} context
- * @param {(path: string) => Promise<string>} readSource
- */
-async function stepImportFailures(sources, ignore, files, context, readSource) {
   const { parseSync } = await import('oxc-parser');
-  /** @type {string[]} */
-  const failures = [];
+  const sources = buildCopySources(dockerfile);
+  const failures = unreadableFailures(dockerfile);
   const pending = [...files];
   const visited = new Set();
   for (const file of pending) {
@@ -513,7 +480,7 @@ async function stepImportFailures(sources, ignore, files, context, readSource) {
  * @param {string} dockerfile
  */
 function typeCheckedFiles(directory, members, context, dockerfile) {
-  const steps = copiedBefore(dockerfile, 'build');
+  const sources = buildCopySources(dockerfile);
   const compiler = join(
     dirname(fileURLToPath(import.meta.resolve('typescript/package.json'))),
     'bin/tsc',
@@ -534,11 +501,7 @@ function typeCheckedFiles(directory, members, context, dockerfile) {
         : ['tsconfig.build.json', 'tsconfig.json'];
     const config = names
       .map((name) => posix.join(folder, name))
-      .find(
-        (path) =>
-          context.has(path) &&
-          steps.some((sources) => copiesFile(sources, path)),
-      );
+      .find((path) => context.has(path) && copiesFile(sources, path));
     if (config === undefined) continue;
     const output = execFileSync(
       process.execPath,
