@@ -291,12 +291,31 @@ const releaseAtEnd = ViewPlugin.fromClass(
         )
           return;
         this.placed = true;
-        this.settleNow();
+        if (this.readsCaret()) this.settleNow();
+        else this.settle(restMs);
         return;
       }
       const isModifier = /^(Shift|Control|Alt|Meta)$/.test(event.key);
       if (!isModifier && event.keyCode !== composingKey) this.settleNow();
     };
+
+    /**
+     * Whether the editor knows the caret of the page. A browser tells of a tap
+     * after it moved the caret, and a key can come between the two. A drawing
+     * at that time would put the caret back.
+     */
+    private readsCaret(): boolean {
+      const { contentDOM, state } = this.view;
+      const selection = contentDOM.ownerDocument.getSelection();
+      const node = selection?.focusNode ?? null;
+      return (
+        selection === null ||
+        node === null ||
+        !contentDOM.contains(node) ||
+        this.view.posAtDOM(node, selection.focusOffset) ===
+          state.selection.main.head
+      );
+    }
 
     private readonly press = (): void => {
       this.pressed = true;

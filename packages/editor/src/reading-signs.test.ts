@@ -95,6 +95,24 @@ await test('a key acts on the signs that it shows', () => {
   view.destroy();
 });
 
+await test('a key directly after a tap leaves the caret of the tap', () => {
+  const view = openNote();
+  view.focus();
+  const line = view.contentDOM.querySelectorAll('.cm-line')[4]?.firstChild;
+  assert.ok(line != null);
+  // A browser moves its caret first, and tells the editor of it later.
+  const hold = (event: Event): void => event.stopImmediatePropagation();
+  window.addEventListener('selectionchange', hold, true);
+  const selection = document.getSelection();
+  selection?.collapse(line, 2);
+  press(view.contentDOM, { key: 'z' });
+  assert.ok(selection?.focusNode === line);
+  assert.equal(selection.focusOffset, 2);
+  assert.deepEqual(signs(view), []);
+  window.removeEventListener('selectionchange', hold, true);
+  view.destroy();
+});
+
 await test('a press of the pointer shows the signs after it ends', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const view = openNote();
@@ -165,9 +183,8 @@ await test('a press on a drawn formula or diagram opens its source', () => {
     drawn.dispatchEvent(
       new MouseEvent('mousedown', { bubbles: true, cancelable: true }),
     );
-    assert.equal(
-      view.contentDOM.querySelector('[data-notesapp-rich]'),
-      null,
+    assert.ok(
+      view.contentDOM.querySelector('[data-notesapp-rich]') === null,
       source,
     );
     view.destroy();
