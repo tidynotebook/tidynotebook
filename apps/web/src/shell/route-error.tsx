@@ -146,6 +146,7 @@ function RouteError({
         description={screen.description}
         actions={actions}
       />
+      <app-version />
     </Page>
   );
 }

@@ -10,8 +10,8 @@
  *
  * A report goes to the first-party ingest of this server, never to Sentry,
  * through the transport that product analytics uses. The server keeps a
- * closed list of fields, adds the account and the release, and applies the
- * daily limits. This module drops the message and the context of each error
+ * closed list of fields, adds the account, checks the build that the page
+ * names, and applies the daily limits. This module drops the message and the context of each error
  * before it leaves, so the two layers do not depend on each other.
  */
 import {
@@ -33,6 +33,7 @@ import {
   type ErrorEvent,
 } from '@sentry/browser';
 import { takeErrorBuffer, dropErrorBuffer } from './error-reports-start.ts';
+import { pageBuild } from './page-build.ts';
 
 /** The marker that replaces an error message, as on the server. */
 const removedMessage = '[removed]';
@@ -88,8 +89,14 @@ function issueKey(event: ErrorEvent): string {
 }
 
 /** One event, reduced to what the report needs, with no message. */
-export function scrubReport(event: ErrorEvent, pathname: string): ErrorEvent {
+export function scrubReport(
+  event: ErrorEvent,
+  pathname: string,
+  build: ReturnType<typeof pageBuild>,
+): ErrorEvent {
   return {
+    ...(build.commit ? { release: `core@${build.commit}` } : {}),
+    ...(build.version ? { tags: { app_version: build.version } } : {}),
     ...(event.event_id === undefined ? {} : { event_id: event.event_id }),
     ...(event.timestamp === undefined ? {} : { timestamp: event.timestamp }),
     ...(event.sdk === undefined ? {} : { sdk: event.sdk }),
@@ -209,7 +216,9 @@ export async function startErrorReports(): Promise<void> {
       frameContextLines: 0,
     },
     beforeSend: (event) =>
-      withinPageLimit(event) ? scrubReport(event, location.pathname) : null,
+      withinPageLimit(event)
+        ? scrubReport(event, location.pathname, pageBuild())
+        : null,
   });
   setCurrentClient(client);
   client.init();

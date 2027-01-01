@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultClientConditions } from 'vite';
+import { withBuild } from '../app-build.ts';
 import { appCachePrefix } from './page-store.ts';
 import {
   buildWorker,
@@ -121,12 +122,45 @@ await test('a new address names a new cache', () => {
   assert.notEqual(before.cacheName, after.cacheName);
 });
 
+/** The worker of a build whose web files are the same but for its version. */
+async function workerOf(version: string, commit: string): Promise<string> {
+  const html =
+    '<meta content="__TIDYNOTEBOOK_VERSION__" data-commit="__TIDYNOTEBOOK_COMMIT__">Version __TIDYNOTEBOOK_VERSION__';
+  const build = { version, commit };
+  const precache = derivePrecache(
+    bundleFiles(
+      { 'index.html': { type: 'asset', source: withBuild(html, build) } },
+      build,
+    ),
+  );
+  const { code } = await buildWorker(`${import.meta.dirname}/../..`, precache, [
+    'source',
+    ...defaultClientConditions,
+  ]);
+  return code;
+}
+
+await test('a build of another commit with the same web files has the same worker, so no tab gets an update notice', async () => {
+  const [first, second, released, next] = await Promise.all([
+    workerOf('0.39.0+main.aaaaaaaa', 'a'.repeat(40)),
+    workerOf('0.39.0+main.bbbbbbbb', 'b'.repeat(40)),
+    workerOf('0.39.0+cccccccc', 'c'.repeat(40)),
+    workerOf('0.39.1+dddddddd', 'd'.repeat(40)),
+  ]);
+  assert.equal(second, first);
+  assert.equal(released, first);
+  assert.notEqual(next, first);
+});
+
 await test('a bundle reports its chunks and its assets', () => {
-  const files = bundleFiles({
-    'assets/main-AbCdEfGh.js': { type: 'chunk', code: 'export const a = 1;' },
-    'index.html': { type: 'asset', source: '<!doctype html>' },
-    'icon-192.png': { type: 'asset', source: Uint8Array.from([1, 2, 3]) },
-  });
+  const files = bundleFiles(
+    {
+      'assets/main-AbCdEfGh.js': { type: 'chunk', code: 'export const a = 1;' },
+      'index.html': { type: 'asset', source: '<!doctype html>' },
+      'icon-192.png': { type: 'asset', source: Uint8Array.from([1, 2, 3]) },
+    },
+    { version: 'development', commit: null },
+  );
   assert.deepEqual(files.map((one) => one.url).sort(), [
     '/assets/main-AbCdEfGh.js',
     '/icon-192.png',

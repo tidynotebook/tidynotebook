@@ -1527,7 +1527,7 @@ export type EmptyTaskTrashInput = {
 export type EntityTagCondition = string;
 
 /**
- * A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account and the release itself, and sends the report to the error tracker of the installation within its daily limits.
+ * A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account itself, checks the release and the version of the page, and sends the report to the error tracker of the installation within its daily limits.
  */
 export type ErrorReportBatch = {
     kind: 'errors';

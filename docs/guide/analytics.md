@@ -96,6 +96,14 @@ Control itself.
 
 </details>
 
+## Which version sent an event
+
+Each event of the server has `app_version`. Here it is the full Git commit, with 40
+characters. A copy without a commit sends no `app_version`. In Sentry, `app_version` is
+[the text that a person sees](operations.md#send-errors-to-sentry), such as
+`0.39.0+f42ca30f`. The 8 characters at its end are the start of the same commit, so
+you can compare the two.
+
 ## Find the events of one account
 
 An event shows a code in place of the account. This command shows the code of one

@@ -28,13 +28,11 @@ await test('the browser DSN alone names the environment of its reports', () => {
   const settings = {
     TIDYNOTEBOOK_SENTRY_WEB_DSN: dsn,
     TIDYNOTEBOOK_SENTRY_ENVIRONMENT: 'staging',
-    TIDYNOTEBOOK_BUILD_COMMIT: 'b'.repeat(40),
   };
   assert.equal(readSentrySettings(settings), null);
   assert.deepEqual(readBrowserErrorSettings(settings), {
     dsn,
     environment: 'staging',
-    release: 'b'.repeat(40),
   });
   assert.equal(
     readBrowserErrorSettings({ TIDYNOTEBOOK_SENTRY_WEB_DSN: '' }),
@@ -60,12 +58,14 @@ await test('a full DSN reads with its defaults', () => {
     readSentrySettings({
       TIDYNOTEBOOK_SENTRY_DSN: dsn,
       TIDYNOTEBOOK_BUILD_COMMIT: 'a'.repeat(40),
+      TIDYNOTEBOOK_BUILD_VERSION: '0.39.0+aaaaaaaa',
     }),
     {
       dsn,
       environment: null,
       tracesSampleRate: 0.05,
       release: 'a'.repeat(40),
+      appVersion: '0.39.0+aaaaaaaa',
     },
   );
   assert.equal(
@@ -75,6 +75,18 @@ await test('a full DSN reads with its defaults', () => {
     })?.tracesSampleRate,
     0.25,
   );
+});
+
+await test('a server without a commit or with a wrong text says so', () => {
+  const version = (commit: string, text: string) =>
+    readSentrySettings({
+      TIDYNOTEBOOK_SENTRY_DSN: dsn,
+      TIDYNOTEBOOK_BUILD_COMMIT: commit,
+      TIDYNOTEBOOK_BUILD_VERSION: text,
+    })?.appVersion;
+  assert.equal(version('', ''), 'development');
+  assert.equal(version('a'.repeat(40), ''), 'unknown');
+  assert.equal(version('a'.repeat(40), '0.39.0+bbbbbbbb'), 'unknown');
 });
 
 await test('a wrong value names its variable and never the value', () => {

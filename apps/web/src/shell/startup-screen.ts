@@ -45,6 +45,7 @@ export function StartupScreen({
             ),
           ),
           problem.actions,
+          createElement('app-version'),
         );
   return createElement(
     Viewport,
