@@ -2,8 +2,11 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
-import { applyMoves } from '../features/folders/apply-moves.ts';
-import { presentPath, type PathMove } from '../lib/folder-moves.ts';
+import {
+  applyMoves,
+  type ChosenMoves,
+} from '../features/folders/apply-moves.ts';
+import { presentPath } from '../lib/folder-moves.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
 import {
   paletteNoteLabel,
@@ -49,6 +52,19 @@ export function noteStepAnnouncement(
 ): string {
   if (step === null) return '';
   return step.names ? step.label : `${step.placeholder}. ${resultCount(rows)}.`;
+}
+
+/** Writes the new name of a note. Gives back why it stopped, or `null`. */
+async function writeName(
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+  { moves }: Pick<ChosenMoves, 'moves'>,
+): Promise<string | null> {
+  if (store === null || accountId === null)
+    return 'Local storage is unavailable, so the name did not change.';
+  const chosen = { moves, folders: [], emptyFolders: [] };
+  return (await applyMoves(store, accountId, workspaceId, chosen)).problem;
 }
 
 export function usePaletteNote({
@@ -102,17 +118,6 @@ export function usePaletteNote({
     path: presentPath(files.notes, note),
   });
 
-  const write = async (moves: readonly PathMove[]): Promise<string | null> =>
-    store === null || accountId === null
-      ? 'Local storage is unavailable, so the name did not change.'
-      : (
-          await applyMoves(store, accountId, workspaceId, {
-            moves,
-            folders: [],
-            emptyFolders: files.emptyFolders,
-          })
-        ).problem;
-
   async function rename(note: NotePlace, typed: string): Promise<void> {
     const plan = renamePlan(
       { kind: 'note', ...(toldPlace.current ? placeOf(note) : note) },
@@ -125,7 +130,7 @@ export function usePaletteNote({
       return;
     }
     if (plan.kind === 'rename') {
-      const problem = await write(plan.moves);
+      const problem = await writeName(store, accountId, workspaceId, plan);
       if (problem !== null) {
         toldPlace.current = true;
         setMessage(problem);

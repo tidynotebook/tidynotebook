@@ -278,6 +278,26 @@ await test('a second action on a folder starts from the result of the first one'
   }
 });
 
+await test('a second action follows the folder also when another device uses its old path', async (t) => {
+  const { store, paths, applyFolder, list } = await device(t, [
+    'F/m.md',
+    'Z/x.md',
+  ]);
+  const notes = await list();
+  const moveFiles = store.moveFiles.bind(store);
+  t.mock
+    .method(store, 'moveFiles', moveFiles)
+    .mock.mockImplementationOnce(async (...args) => {
+      await moveFiles(...place, [{ fileId: 'Z/x.md', toPath: 'F/x.md' }]);
+      return moveFiles(...args);
+    });
+  await Promise.all([
+    applyFolder(notes, 'F', 'G/F'),
+    applyFolder(notes, 'F', 'H'),
+  ]);
+  assert.deepEqual(await paths(), ['F/x.md', 'G/H/m.md']);
+});
+
 await test('a list that is behind the last folder move still finds the folder', async (t) => {
   const { paths, applyFolder, list } = await device(t, ['F/m.md', 'X/F/a.md']);
   const notes = await list();

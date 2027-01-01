@@ -10,7 +10,7 @@ import {
 } from '../features/folders/apply-moves.ts';
 import { useDeleteNotice } from '../features/trash/delete-notice-context.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
-import type { PathMove } from '../lib/folder-moves.ts';
+
 import {
   dragItemOf,
   favouriteOf,
