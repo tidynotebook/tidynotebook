@@ -1,12 +1,15 @@
 /**
  * Prints the version of each platform: the files of this repository, the live
- * app and the live MCP server. It fails when their numbers differ.
+ * app, the live API description and the live MCP server. It fails when one
+ * number differs, or when one place gives no version.
  *
  *   node tools/release/platform-versions.mjs [--sign-in] [APP_URL MCP_URL]
  *
- * The MCP server tells its version only to a person who signed in. With
- * `--sign-in`, the command prints an address to open in a browser. It asks for
- * read access to notes, and gives the access back before it ends.
+ * The MCP server tells its version only to a person who signed in. Without
+ * `--sign-in`, it is the only place that can stay unread. With it, the command
+ * prints an address to open in a browser, asks for read access to notes, and
+ * revokes its token before it ends. The entry "Tidy Notebook version check"
+ * stays in Settings, API keys and apps, until the person revokes it.
  */
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
@@ -19,6 +22,8 @@ import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' 
 import { record, root } from '../workspace.mjs';
 import { appNumber, places } from './app-version.mjs';
 
+const apiDescription = 'https://docs.tidynotebook.com/api/openapi.json';
+const clientName = 'Tidy Notebook version check';
 const scope = 'notes:read';
 const answerMs = 30_000;
 const signInMs = 5 * 60_000;
@@ -45,7 +50,7 @@ export function serverVersion(body) {
   const { version } = record(
     record(record(JSON.parse(text)).result).serverInfo,
   );
-  return String(version);
+  return typeof version === 'string' ? version : null;
 }
 
 /** Gets one access token through the browser of the person.
@@ -64,7 +69,7 @@ async function signIn(auth, resource) {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            client_name: 'Tidy Notebook version check',
+            client_name: clientName,
             redirect_uris: [redirect],
             token_endpoint_auth_method: 'none',
             grant_types: ['authorization_code'],
@@ -163,6 +168,37 @@ async function liveServerVersion(auth, url) {
   }
 }
 
+/** @param {unknown} error */
+function reason(error) {
+  if (!(error instanceof Error)) return String(error);
+  const { cause } = error;
+  const code = record(cause ?? {}).code;
+  return typeof code === 'string'
+    ? `${error.message} (${code})`
+    : error.message;
+}
+
+/**
+ * What the command prints for one place, and whether the place has the
+ * expected number. No version and no answer are never the same as the
+ * expected number.
+ *
+ * @param {() => string | null | Promise<string | null>} read
+ * @param {string} expected
+ * @param {string} [hint] What a different number means for this place.
+ */
+export async function outcome(read, expected, hint = '') {
+  try {
+    const version = await read();
+    if (version === null || version === '')
+      return { text: 'no version', same: false };
+    const same = appVersionNumber(version) === expected;
+    return { text: same || !hint ? version : `${version} (${hint})`, same };
+  } catch (error) {
+    return { text: `not read: ${reason(error)}`, same: false };
+  }
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const withSignIn = args[0] === '--sign-in';
@@ -172,36 +208,62 @@ if (import.meta.main) {
     ...extra
   ] = args.slice(withSignIn ? 1 : 0);
   assert.ok(
-    extra.length === 0,
+    extra.length === 0 && !app.startsWith('-'),
     'Use node tools/release/platform-versions.mjs [--sign-in] [APP_URL MCP_URL].',
   );
-  /** @type {[string, string | null][]} */
-  const versions = places.map(({ path, pattern }) => [
-    path,
-    [...new Set(readFileSync(join(root, path), 'utf8').match(pattern))].join(
-      ', ',
-    ),
-  ]);
-  versions.push([app, pageVersion(await (await ask(app)).text())]);
-  versions.push([
-    server,
-    withSignIn
-      ? await liveServerVersion(`${new URL(app).origin}/api/auth`, server)
-      : null,
-  ]);
-  const width = Math.max(...versions.map(([name]) => name.length));
-  for (const [name, version] of versions)
-    process.stdout.write(
-      `${name.padEnd(width)}  ${version ?? (name === server ? 'not read, use --sign-in' : 'no version')}\n`,
-    );
   const expected = appNumber();
-  const different = versions.filter(
-    ([, version]) => version !== null && appVersionNumber(version) !== expected,
+  const width = Math.max(
+    ...[...places.map(({ path }) => path), app, apiDescription, server].map(
+      (name) => name.length,
+    ),
   );
+  /** @type {string[]} */
+  const different = [];
+  /** @param {string} name @param {string} text */
+  const print = (name, text) =>
+    process.stdout.write(`${name.padEnd(width)}  ${text}\n`);
+  /** @param {string} name @param {Parameters<typeof outcome>[0]} read @param {string} [hint] */
+  const compare = async (name, read, hint) => {
+    const { text, same } = await outcome(read, expected, hint);
+    print(name, text);
+    if (!same) different.push(name);
+  };
+
+  for (const { path, pattern } of places)
+    await compare(path, () =>
+      [...new Set(readFileSync(join(root, path), 'utf8').match(pattern))].join(
+        ', ',
+      ),
+    );
+  await compare(app, async () => pageVersion(await (await ask(app)).text()));
+  await compare(
+    apiDescription,
+    async () => {
+      const { version } = record(
+        record(await (await ask(apiDescription)).json()).info,
+      );
+      return typeof version === 'string' ? version : null;
+    },
+    'docs not deployed yet',
+  );
+  if (withSignIn) {
+    await compare(server, () =>
+      liveServerVersion(`${new URL(app).origin}/api/auth`, server),
+    );
+    process.stderr.write(
+      `To remove the access, open Settings, API keys and apps, and revoke "${clientName}".\n`,
+    );
+  } else print(server, 'not read, use --sign-in');
+
   if (different.length > 0) {
     process.stderr.write(
-      `These places do not have ${expected}: ${different.map(([name]) => name).join(', ')}\n`,
+      `These places do not have ${expected}: ${different.join(', ')}\n`,
     );
     process.exitCode = 1;
-  }
+  } else
+    process.stdout.write(
+      withSignIn
+        ? `All places have ${expected}.\n`
+        : `All places but the MCP server have ${expected}.\n`,
+    );
 }
