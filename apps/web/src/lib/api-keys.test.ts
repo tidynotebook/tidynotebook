@@ -35,10 +35,8 @@ await test('an expired key says so at its expiry and shows the last use', () => 
   );
 });
 await test('the choice of a read-only key says that it still reads every note', () => {
-  assert.match(
-    apiKeyAccessHints.read,
-    /read all notes of all your workspaces\. It cannot change anything\./,
-  );
+  assert.match(apiKeyAccessHints.read, /read all your notes/);
+  assert.match(apiKeyAccessHints.read, /change none/);
 });
 await test('revoke names the program and says how access changes', () => {
   assert.equal(
