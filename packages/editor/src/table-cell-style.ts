@@ -47,4 +47,8 @@ export const tableCellRules = {
     gridRow: '1',
     padding: '0',
   },
+  // The editor draws only the rows near the view, and it puts this class on a
+  // table whose last rows are not drawn. A scrollbar there takes height that
+  // the editor does not measure, so the rows below it jump.
+  '.cm-np-table.cm-wrapper-partial-bottom': { scrollbarWidth: 'none' },
 };
