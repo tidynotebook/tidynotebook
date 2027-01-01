@@ -24,6 +24,11 @@ await test('a start that stopped states the screen of an error', () => {
   assert.ok(markup.includes('Tidy Notebook stopped'), markup);
 });
 
+await test('each screen shows the version', () => {
+  for (const cause of ['load', 'stop'] as const)
+    assert.match(startFailureMarkup(cause), /<app-version><\/app-version>/);
+});
+
 await test('each screen offers Reload as the one button of the recipe', () => {
   for (const cause of ['load', 'stop'] as const) {
     const markup = startFailureMarkup(cause);

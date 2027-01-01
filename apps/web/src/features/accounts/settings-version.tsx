@@ -9,12 +9,14 @@ const resultMs = 2000;
 /** The version of the page below the list of Settings. A press copies it. */
 export function SettingsVersion(): ReactNode {
   const { version = '' } = pageBuild();
-  const [result, setResult] = useState('');
+  // Each copy makes a new object, so a second copy starts the time again.
+  const [copy, setCopy] = useState({ result: '' });
+  const { result } = copy;
   useEffect(() => {
-    if (result === '') return;
-    const timeout = window.setTimeout(() => setResult(''), resultMs);
+    if (copy.result === '') return;
+    const timeout = window.setTimeout(() => setCopy({ result: '' }), resultMs);
     return () => window.clearTimeout(timeout);
-  }, [result]);
+  }, [copy]);
   return (
     <Region
       scroll="none"
@@ -31,7 +33,7 @@ export function SettingsVersion(): ReactNode {
         className={`flex w-full cursor-pointer items-center rounded-md bg-transparent text-left text-secondary text-muted hover:bg-hover ${focusOutlineInset}`}
         onClick={() => {
           void copyText(version).then((done) =>
-            setResult(done ? 'Copied' : 'The version was not copied'),
+            setCopy({ result: done ? 'Copied' : 'The version was not copied' }),
           );
         }}
       >
