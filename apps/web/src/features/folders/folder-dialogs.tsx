@@ -287,12 +287,6 @@ export function MoveItemsDialog({
     setToldPlace(false);
   }, [open]);
 
-  const currentFolder = sharedFolder(items);
-  const choose = (folder: string): void => {
-    setTarget(folder);
-    setError(null);
-  };
-
   const rows = toldPlace
     ? items.map((item) =>
         item.kind === 'note'
@@ -300,6 +294,12 @@ export function MoveItemsDialog({
           : item,
       )
     : items;
+  const currentFolder = sharedFolder(rows);
+  const choose = (folder: string): void => {
+    setTarget(folder);
+    setError(null);
+  };
+
   const outcome = planMove(rows, target, area, emptyFolders);
   const message = error ?? outcome.problem;
   const move = (): void => {
