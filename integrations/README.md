@@ -105,19 +105,34 @@ agy plugin validate integrations/tidy-notebook
 
 - **Claude:** there is no file to upload. The
   [directory reads the plugin from GitHub](https://claude.com/docs/plugins/submit).
-  0.39.0 is the first submission of the plugin:
+  0.39.0 is the first submission of the plugin.
+
+  Before the tag, and after the merge of the release commit:
+
+  1. Open the [developer portal](https://claude.ai/directory/manage). Select
+     **Submit new**, then **Plugin bundle**. Use the repository
+     `tidynotebook/tidynotebook`, the plugin path `integrations/tidy-notebook`
+     and the branch `main`.
+  2. Select **Validate**. Correct each finding that blocks before you make the
+     tag. The tag cannot move, so a later correction needs a new release.
+
+  After the deployment of the release:
 
   1. Open the connector and select **Refresh from server**, so that its listing
      has all tools.
-  2. Select **Submit new**, then **Plugin bundle**. Use the repository
-     `tidynotebook/tidynotebook`, the plugin path `integrations/tidy-notebook`,
-     and the tag of the release in **Branch or tag**. The listing shows the
-     `plugin.json` and the `README.md` of this folder.
-  3. Turn off **Auto-publish passing versions**. In the settings of a submitted
-     plugin, its name is **Publish new versions automatically**.
-  4. When the version passes the scan, select **Publish**. The first version
+  2. Open the submission of the plugin. In **Branch or tag**, put the tag of the
+     release in place of `main`. Select **Validate** again.
+  3. In **Listing details**, compare the text with the `plugin.json` and the
+     `README.md` of this folder.
+  4. In **Data handling**, answer from the
+     [privacy notice](https://tidynotebook.com/privacy).
+  5. In **Compliance**, check the contact email and accept the statements.
+  6. In **Review and submit**, turn off **Auto-publish passing versions** and
+     submit. In the settings of a submitted plugin, the name of this switch is
+     **Publish new versions automatically**.
+  7. When the version passes the scan, select **Publish**. The first version
      does not go live without this step.
-  5. After the plugin is live,
+  8. After the plugin is live,
      [pair it with the connector](https://claude.com/docs/directory/publish#submit-your-plugin-and-your-mcp-server-as-a-connector).
 
   For each later version, put the new tag in **Tracked branch or tag**. You

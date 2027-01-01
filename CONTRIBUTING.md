@@ -70,7 +70,10 @@ A release has these steps:
 
 2. Wait until the **CI** and **Main image** workflows of this commit are
    complete.
-3. Check the release. The command prints the commands that make the tag. The tag
+3. When the plugin package changed, validate it in the Claude portal, as in
+   [integrations/README.md](integrations/README.md#upload-a-version). The tag
+   cannot move, so correct each finding before it.
+4. Check the release. The command prints the commands that make the tag. The tag
    must be on the commit that changes the number, and the release workflow
    refuses each other commit.
 
@@ -78,7 +81,7 @@ A release has these steps:
    node tools/release/core-release.mjs prepare v1.2.3
    ```
 
-4. After the **Release core** workflow, check the images. The command prints the
+5. After the **Release core** workflow, check the images. The command prints the
    commands that make the GitHub Release. Self-hosted servers get the release
    only after this step. Then run the command again.
 
@@ -86,7 +89,7 @@ A release has these steps:
    node tools/release/core-release.mjs verify v1.2.3
    ```
 
-5. After the deployment of the server and the docs, compare the version of all
+6. After the deployment of the server and the docs, compare the version of all
    places with the live ones. The MCP server tells its version only after a
    sign-in. Use a test account: the sign-in adds an entry to **API keys and
    apps** in its Settings. Revoke this entry after the check.
@@ -95,7 +98,7 @@ A release has these steps:
    node tools/release/platform-versions.mjs --sign-in
    ```
 
-6. Upload the plugins, as in
+7. Upload the plugins, as in
    [integrations/README.md](integrations/README.md#upload-a-version).
 
 ## Open a pull request
