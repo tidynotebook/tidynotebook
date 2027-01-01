@@ -249,6 +249,11 @@ const releaseAtEnd = ViewPlugin.fromClass(
       if (!this.pressed && this.mayFollow()) this.settle(restMs);
     }
 
+    // The editor puts its own caret back after it draws, and that is no tap.
+    docViewUpdate(): void {
+      if (this.touched !== null) this.touched = this.pageCaret();
+    }
+
     /** Hears a press that the editor takes as a place for the caret. */
     place(): void {
       this.placed = true;
@@ -282,10 +287,14 @@ const releaseAtEnd = ViewPlugin.fromClass(
     private readonly point = (event: PointerEvent): void => {
       const isTouch = event.pointerType === 'touch';
       this.setTouch(isTouch);
+      this.touched = isTouch ? this.pageCaret() : null;
+    };
+
+    private pageCaret(): NonNullable<typeof this.touched> {
       const { focusNode = null, focusOffset = 0 } =
         this.page.getSelection() ?? {};
-      this.touched = isTouch ? { node: focusNode, offset: focusOffset } : null;
-    };
+      return { node: focusNode, offset: focusOffset };
+    }
 
     // Only a key with a modifier selects. The keys of a keyboard on the
     // screen have none, and the handles stay in use between them.
@@ -312,8 +321,8 @@ const releaseAtEnd = ViewPlugin.fromClass(
     };
 
     /**
-     * Takes the caret of a tap that the browser did not tell of yet. A key can
-     * come between the two, and a drawing would put the old caret back. Only a
+     * Takes the caret of a tap that the browser did not tell of yet. A key or
+     * an update can come between the two and put the old caret back. Only a
      * caret that moved since the touch counts: one in hidden text stands at the
      * edge of that text on the page, which is another place of the note.
      */
@@ -352,8 +361,9 @@ const releaseAtEnd = ViewPlugin.fromClass(
     // A tap at the place of the caret moves no selection. The editor leaves a
     // touch to the browser, which gives the focus only to a tap on text.
     private readonly tap = (): void => {
-      const { state, hasFocus } = this.view;
-      if (!isReading(state) || !hasFocus || !state.field(touchInput)) return;
+      if (!this.view.hasFocus || !this.view.state.field(touchInput)) return;
+      this.readTap();
+      if (!isReading(this.view.state)) return;
       this.placed = true;
       this.settle(restMs);
     };

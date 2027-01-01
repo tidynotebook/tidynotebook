@@ -128,6 +128,43 @@ await test('a key directly after a tap acts at the place of the tap', () => {
   view.destroy();
 });
 
+await test('an update directly after a tap keeps the place of the tap', () => {
+  const view = openNote();
+  const line = view.contentDOM.querySelectorAll('.cm-line')[4]?.firstChild;
+  assert.ok(line != null);
+  beforeThePageTells(() => {
+    touch(view, 'pointerdown');
+    view.focus();
+    document.getSelection()?.collapse(line, 2);
+    touch(view, 'click');
+    // The editor answers a new focus with an update of its own.
+    view.dispatch({});
+  });
+  assert.equal(view.state.selection.main.head, text.indexOf('Some') + 2);
+  const selection = document.getSelection();
+  assert.ok(selection?.focusNode === line);
+  assert.equal(selection.focusOffset, 2);
+  view.destroy();
+});
+
+await test('a change of the note after a touch is no tap', () => {
+  const marked = 'The sum $alpha+^beta$ is here';
+  const at = marked.indexOf('^');
+  const view = openNote(marked.replace('^', ''), {});
+  view.dispatch({ selection: { anchor: at } });
+  beforeThePageTells(() => {
+    view.focus();
+    touch(view, 'pointerdown');
+    view.dispatch({ changes: { from: 0, insert: '**Now** ' } });
+    press(view.contentDOM, { key: 'Backspace' });
+  });
+  assert.equal(
+    view.state.doc.toString(),
+    '**Now** The sum $alphabeta$ is here',
+  );
+  view.destroy();
+});
+
 await test('a key acts at a last place in hidden text, with or without a touch', () => {
   const notes = [
     'The sum $alpha+^beta$ is here',
