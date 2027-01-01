@@ -7,9 +7,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
-### Changed
+### Operator changes
 
-- If you run your own server with `TIDYNOTEBOOK_SMTP_URL`, check `TIDYNOTEBOOK_MAIL_FROM` before you update. The server now does not start if this setting is not an address, such as `notes@example.com`, or a name and an address, such as `Tidy Notebook <notes@example.com>`. Before, the server started, but it could not send an email. ([PR 1553](https://github.com/tidynotebook/tidynotebook/pull/1553))
+- If you use `TIDYNOTEBOOK_SMTP_URL`, the server no longer starts when `TIDYNOTEBOOK_MAIL_FROM` holds no email address. Before, the server started, but it could not send an email. Set an address, such as `notes@example.com`, or a name and an address, such as `Tidy Notebook <notes@example.com>`. ([PR 1553](https://github.com/tidynotebook/tidynotebook/pull/1553))
 
 ## 0.39.0 - 2027-01-02
 

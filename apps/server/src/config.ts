@@ -18,6 +18,7 @@ import {
   readNotificationSettings,
   type NotificationSettings,
 } from './notifications/settings.ts';
+import { holdsSenderAddress } from './auth/mail-from.ts';
 import type { SchemaObject } from '@tidynotebook/api-contract';
 import { compileSchema, describeIssues } from '@tidynotebook/api-contract';
 import {
@@ -33,7 +34,6 @@ import {
   minProofDifficulty,
   legalDocumentNames,
   mailSecurities,
-  mailSender,
   readMailSettings,
   maxArchiveBytes,
   importPartBytes,
@@ -1509,11 +1509,11 @@ function readMail(
         ],
       };
     if (from === undefined) return { ok: false, issues: [missingSender] };
-    const sender = mailSender(from);
-    if (sender === null) return { ok: false, issues: [mailFieldIssues.sender] };
+    if (!holdsSenderAddress(from))
+      return { ok: false, issues: [mailFieldIssues.sender] };
     return {
       ok: true,
-      mail: { kind: 'url', smtpUrl: raw.TIDYNOTEBOOK_SMTP_URL, from: sender },
+      mail: { kind: 'url', smtpUrl: raw.TIDYNOTEBOOK_SMTP_URL, from },
     };
   }
   if (named.length === 0) return { ok: true, mail: null };
