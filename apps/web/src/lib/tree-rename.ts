@@ -10,7 +10,6 @@
  * The rules are pure, so `tree-rename.test.ts` states each one.
  */
 import {
-  folderGoneProblem,
   folderMoves,
   moveProblem,
   presentPath,
@@ -109,11 +108,10 @@ export function renamePlan(
       kind: 'refused',
       problem: `A folder named ${name} already exists there. Choose a different name.`,
     };
+  // A folder with no note here can still have one on the device, because the
+  // list is behind a move that just ended. So the write says if it is gone.
   const moves = folderMoves(area.notes, target.path, toFolder);
-  const stop =
-    moves.length > 0
-      ? moveProblem(moves, area.namesInUse)
-      : folderGoneProblem(target.path, folders);
+  const stop = moves.length > 0 ? moveProblem(moves, area.namesInUse) : null;
   if (stop !== null) return { kind: 'refused', problem: stop };
   return {
     kind: 'rename',

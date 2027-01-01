@@ -6,7 +6,10 @@
  * The device is injected, so a unit test drives it.
  */
 import type { DeleteOutcome } from '../features/editor/note-delete.ts';
-import type { PathMove } from '../lib/folder-moves.ts';
+import type {
+  ChosenMoves,
+  MoveResult,
+} from '../features/folders/apply-moves.ts';
 import { baseNameOf, displayNoteName } from '../lib/note-name.ts';
 import type { TreeTarget } from '../lib/tree-actions.ts';
 import { trashPlan, type TrashItem } from '../lib/tree-trash.ts';
@@ -15,11 +18,7 @@ import type { FilesValue } from './files-context.ts';
 /** The writes of the open workspace. */
 export type TreeDevice = {
   readonly trash: (items: readonly TrashItem[]) => Promise<DeleteOutcome>;
-  /** Gives back why the moves stopped, or `null`. */
-  readonly move: (
-    moves: readonly PathMove[],
-    inUse: FilesValue['namesInUse'],
-  ) => Promise<string | null>;
+  readonly move: (chosen: ChosenMoves) => Promise<MoveResult>;
   /** The text of a note, or `null` while the device does not hold it. */
   readonly read: (fileId: string) => Promise<string | null>;
   /** Writes a copy beside a note and gives back its identifier. */
@@ -35,7 +34,11 @@ export type TreeCommandPorts = {
   readonly device: TreeDevice | null;
   readonly files: Pick<
     FilesValue,
-    'notes' | 'namesInUse' | 'addEmptyFolder' | 'removeEmptyFolders'
+    | 'notes'
+    | 'namesInUse'
+    | 'emptyFolders'
+    | 'addEmptyFolder'
+    | 'removeEmptyFolders'
   >;
 };
 
@@ -70,10 +73,16 @@ export function createTreeCommands({ device, files }: TreeCommandPorts) {
     },
 
     /** Writes the paths of a rename. */
-    rename: async (moves: readonly PathMove[]): Promise<string | null> =>
+    rename: async (
+      chosen: Omit<ChosenMoves, 'emptyFolders'>,
+    ): Promise<MoveResult> =>
       device
-        ? device.move(moves, files.namesInUse)
-        : 'Local storage is unavailable, so the name did not change.',
+        ? device.move({ ...chosen, emptyFolders: files.emptyFolders })
+        : {
+            problem:
+              'Local storage is unavailable, so the name did not change.',
+            folders: [],
+          },
 
     /** Copies one note into a new note beside it. */
     async duplicate(

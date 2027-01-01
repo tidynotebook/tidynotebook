@@ -326,12 +326,14 @@ export function MoveItemsDialog({
   /** The dialog can close and open again for other rows during a write. */
   const opening = useRef(0);
   useEffect(() => {
-    opening.current += 1;
     if (!open) return;
     setTarget(startFolder(itemsRef.current));
     setError(null);
     setBusy(false);
     setToldPlace(false);
+    return () => {
+      opening.current += 1;
+    };
   }, [open]);
 
   const rows = toldPlace ? presentItems(items, area.notes) : items;
@@ -353,20 +355,17 @@ export function MoveItemsDialog({
     const started = opening.current;
     setBusy(true);
     void (async (): Promise<void> => {
-      const failure = await applyMoves(
-        store,
-        accountId,
-        workspaceId,
-        plan.moves,
-        area.namesInUse,
-      );
-      if (failure === null)
-        for (const rewrite of plan.folderMoves)
-          onFolderMoved(rewrite.from, rewrite.to);
+      const done = await applyMoves(store, accountId, workspaceId, {
+        moves: plan.moves,
+        folders: plan.folderMoves,
+        emptyFolders,
+      });
+      for (const rewrite of done.folders)
+        onFolderMoved(rewrite.from, rewrite.to);
       if (opening.current !== started) return;
       setBusy(false);
-      if (failure !== null) {
-        setError(failure);
+      if (done.problem !== null) {
+        setError(done.problem);
         setToldPlace(true);
         return;
       }

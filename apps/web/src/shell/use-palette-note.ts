@@ -105,7 +105,13 @@ export function usePaletteNote({
   const write = async (moves: readonly PathMove[]): Promise<string | null> =>
     store === null || accountId === null
       ? 'Local storage is unavailable, so the name did not change.'
-      : applyMoves(store, accountId, workspaceId, moves, files.namesInUse);
+      : (
+          await applyMoves(store, accountId, workspaceId, {
+            moves,
+            folders: [],
+            emptyFolders: files.emptyFolders,
+          })
+        ).problem;
 
   async function rename(note: NotePlace, typed: string): Promise<void> {
     const plan = renamePlan(

@@ -130,29 +130,20 @@ export function useTreeDrag({
       const plan = outcome.plan;
       if (plan === null) return;
       setProblem(null);
-      const moveFolders = (): void => {
-        for (const rewrite of plan.folderMoves)
-          moveEmptyFolders(rewrite.from, rewrite.to);
-      };
       if (folder !== '') openFolder(folder);
-      if (plan.moves.length === 0) {
-        moveFolders();
-        return;
-      }
       if (store === null || accountId === null) {
         setProblem('Local storage is unavailable, so nothing moved.');
         return;
       }
       void (async (): Promise<void> => {
-        const failure = await moves.applyMoves(
-          store,
-          accountId,
-          workspaceId,
-          plan.moves,
-          area.namesInUse,
-        );
-        if (failure === null) moveFolders();
-        else setProblem(failure);
+        const done = await moves.applyMoves(store, accountId, workspaceId, {
+          moves: plan.moves,
+          folders: plan.folderMoves,
+          emptyFolders,
+        });
+        for (const rewrite of done.folders)
+          moveEmptyFolders(rewrite.from, rewrite.to);
+        if (done.problem !== null) setProblem(done.problem);
       })();
     },
     [

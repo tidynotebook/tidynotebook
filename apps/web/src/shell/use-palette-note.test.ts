@@ -28,7 +28,10 @@ async function openActions(t: TestContext) {
   let query = '';
   let closed = false;
   const fakeStore: unknown = {
-    readWorkspaceFiles: async () => ({ files: [{ fileId: 'plan', path }] }),
+    readWorkspaceFiles: async () => ({
+      files: [{ fileId: 'plan', path, kind: 'note', deleted: false }],
+      heldPaths: [],
+    }),
     moveFiles: async (
       _account: string,
       _area: string,

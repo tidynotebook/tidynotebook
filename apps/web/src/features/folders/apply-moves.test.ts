@@ -11,7 +11,7 @@ import { contentDigest } from '@tidynotebook/core';
 import { openLocalStore, startDocument } from '@tidynotebook/storage-browser';
 import { LocalStorageError } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import type { PathMove } from '../../lib/folder-moves.ts';
+import { folderMoves, type PathMove } from '../../lib/folder-moves.ts';
 import { applyMoves, moveFailureMessage } from './apply-moves.ts';
 
 await test('a refused move of one note names that note', () => {
@@ -86,17 +86,40 @@ async function device(t: TestContext, paths: readonly string[]) {
   return {
     store,
     paths: async () => (await list()).map(({ path }) => path).sort(),
-    apply: async (...moves: readonly (readonly [string, string])[]) =>
-      applyMoves(
-        store,
-        ...place,
-        moves.map(([from, toPath]): PathMove => ({
+    apply: async (...moves: readonly (readonly [string, string])[]) => {
+      const { problem } = await applyMoves(store, ...place, {
+        moves: moves.map(([from, toPath]): PathMove => ({
           fileId: from,
           from,
           toPath,
         })),
-        await list(),
-      ),
+        folders: [],
+        emptyFolders: [],
+      });
+      return problem;
+    },
+    /** One folder action, planned from the list at this moment. */
+    applyFolder: (
+      notes: Awaited<ReturnType<typeof list>>,
+      from: string,
+      to: string,
+      emptyFolders: readonly string[] = [],
+    ) =>
+      applyMoves(store, ...place, {
+        moves: folderMoves(notes, from, to),
+        folders: [{ from, to }],
+        emptyFolders,
+      }),
+    list,
+    /** The first write takes longer than the next action of the person. */
+    slow: () => {
+      const moveFiles = store.moveFiles.bind(store);
+      const mock = t.mock.method(store, 'moveFiles', moveFiles);
+      mock.mock.mockImplementationOnce(async (...args) => {
+        await new Promise((done) => setTimeout(done, 20));
+        return moveFiles(...args);
+      });
+    },
   };
 }
 
@@ -177,13 +200,8 @@ await test('the last action of a person counts when it starts before the first o
     ['A/Plan.md', 'B/Plan.md', 'B/Plan.md'],
     ['One.md', 'Two.md', 'Two.md'],
   ] as const) {
-    const { store, paths, apply } = await device(t, ['Plan.md']);
-    const moveFiles = store.moveFiles.bind(store);
-    const slow = t.mock.method(store, 'moveFiles', moveFiles);
-    slow.mock.mockImplementationOnce(async (...args) => {
-      await new Promise((done) => setTimeout(done, 20));
-      return moveFiles(...args);
-    });
+    const { paths, apply, slow } = await device(t, ['Plan.md']);
+    slow();
     assert.deepEqual(
       await Promise.all([
         apply(['Plan.md', first]),
@@ -222,4 +240,139 @@ await test('a folder stays complete when another device moves one of its notes d
     'Two is now at C/Two, so nothing changed.',
   );
   assert.deepEqual(await paths(), ['A/One.md', 'C/Two.md']);
+});
+
+await test('a second action on a folder starts from the result of the first one', async (t) => {
+  for (const [first, second, result] of [
+    ['G/F', 'H', 'G/H'],
+    ['H', 'G/F', 'G/H'],
+    ['H', 'K', 'K'],
+    ['G/F', 'Z/F', 'Z/F'],
+  ] as const) {
+    const { paths, applyFolder, list, slow } = await device(t, [
+      'F/m.md',
+      'F/Sub/n.md',
+      'G/other.md',
+      'Z/other.md',
+    ]);
+    const notes = await list();
+    slow();
+    const done = await Promise.all([
+      applyFolder(notes, 'F', first),
+      applyFolder(notes, 'F', second),
+    ]);
+    assert.deepEqual(
+      done.map(({ problem }) => problem),
+      [null, null],
+    );
+    assert.deepEqual(done[1].folders, [{ from: first, to: result }]);
+    assert.deepEqual(
+      await paths(),
+      [
+        `${result}/m.md`,
+        `${result}/Sub/n.md`,
+        'G/other.md',
+        'Z/other.md',
+      ].sort(),
+    );
+  }
+});
+
+await test('a list that is behind the last folder move still finds the folder', async (t) => {
+  const { paths, applyFolder, list } = await device(t, ['F/m.md', 'X/F/a.md']);
+  const notes = await list();
+  await applyFolder(notes, 'F', 'H');
+  assert.equal((await applyFolder(notes, 'F', 'G/F')).problem, null);
+  assert.deepEqual(await paths(), ['G/H/m.md', 'X/F/a.md']);
+  // A folder that has this path again is the one that the person sees.
+  await applyFolder(await list(), 'X/F', 'F');
+  assert.equal((await applyFolder(await list(), 'F', 'Last')).problem, null);
+  assert.deepEqual(await paths(), ['G/H/m.md', 'Last/a.md']);
+});
+
+await test('a folder action takes the notes that the folder holds at its turn', async (t) => {
+  const { paths, apply, applyFolder, list, slow } = await device(t, [
+    'F/m.md',
+    'F/n.md',
+    'Z/other.md',
+  ]);
+  const notes = await list();
+  slow();
+  const [, second] = await Promise.all([
+    apply(['F/n.md', 'Z/n.md']),
+    applyFolder(notes, 'F', 'H'),
+  ]);
+  assert.equal(second.problem, null);
+  assert.deepEqual(await paths(), ['H/m.md', 'Z/n.md', 'Z/other.md']);
+});
+
+await test('a note goes into the folder that the person chose after a rename of that folder', async (t) => {
+  const { paths, apply, applyFolder, list, slow } = await device(t, [
+    'F/m.md',
+    'Plan.md',
+  ]);
+  const notes = await list();
+  slow();
+  await Promise.all([
+    applyFolder(notes, 'F', 'H'),
+    apply(['Plan.md', 'F/Plan.md']),
+  ]);
+  assert.deepEqual(await paths(), ['H/Plan.md', 'H/m.md']);
+});
+
+await test('two notes with one name do not go to one folder one after the other', async (t) => {
+  const { paths, apply, slow } = await device(t, ['A/P.md', 'B/P.md']);
+  slow();
+  const [first, second] = await Promise.all([
+    apply(['A/P.md', 'C/P.md']),
+    apply(['B/P.md', 'C/P.md']),
+  ]);
+  assert.equal(first, null);
+  assert.match(second ?? '', /^A note named C\/P already exists there\./);
+  assert.deepEqual(await paths(), ['B/P.md', 'C/P.md']);
+});
+
+await test('two folders with one name do not become one folder', async (t) => {
+  const { paths, applyFolder, list, slow } = await device(t, [
+    'A/F/m.md',
+    'B/F/n.md',
+  ]);
+  const notes = await list();
+  slow();
+  const [, second] = await Promise.all([
+    applyFolder(notes, 'A/F', 'C/F'),
+    applyFolder(notes, 'B/F', 'C/F'),
+  ]);
+  assert.match(
+    second.problem ?? '',
+    /^A folder named F already exists there\./,
+  );
+  assert.deepEqual(await paths(), ['B/F/n.md', 'C/F/m.md']);
+});
+
+await test('a folder does not go into a folder that it holds since the last action', async (t) => {
+  const { paths, applyFolder, list, slow } = await device(t, [
+    'F/m.md',
+    'G/n.md',
+  ]);
+  const notes = await list();
+  slow();
+  const [, second] = await Promise.all([
+    applyFolder(notes, 'F', 'G/F'),
+    applyFolder(notes, 'G', 'F/G'),
+  ]);
+  assert.match(second.problem ?? '', /^A folder cannot move into itself\./);
+  assert.deepEqual(await paths(), ['G/F/m.md', 'G/n.md']);
+});
+
+await test('only a folder that this device remembers can move without a note', async (t) => {
+  const { applyFolder } = await device(t, ['A/One.md']);
+  assert.deepEqual(await applyFolder([], 'Ideas', 'Thoughts'), {
+    problem: 'The folder Ideas is not there now, so nothing changed.',
+    folders: [],
+  });
+  assert.deepEqual(await applyFolder([], 'Ideas', 'Thoughts', ['Ideas']), {
+    problem: null,
+    folders: [{ from: 'Ideas', to: 'Thoughts' }],
+  });
 });

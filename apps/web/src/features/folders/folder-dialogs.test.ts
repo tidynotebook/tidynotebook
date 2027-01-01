@@ -48,13 +48,18 @@ async function openDialog(
 ) {
   let path = start;
   let closed = false;
+  let write: Promise<void> | null = null;
   const fake: unknown = {
-    readWorkspaceFiles: async () => ({ files: [{ fileId: 'plan', path }] }),
+    readWorkspaceFiles: async () => ({
+      files: [{ fileId: 'plan', path, kind: 'note', deleted: false }],
+      heldPaths: [],
+    }),
     moveFiles: async (
       _account: string,
       _area: string,
       moves: readonly { readonly toPath: string }[],
     ) => {
+      await write;
       path = moves[0]?.toPath ?? path;
       return moves;
     },
@@ -88,6 +93,13 @@ async function openDialog(
   return {
     path: () => path,
     closed: () => closed,
+    /** The next write waits until the answer is called. */
+    holdWrite: () => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      write = promise;
+      return () => act(async () => resolve());
+    },
+    unmount: () => act(async () => root.render(null)),
     text: () => document.body.textContent,
     movedElsewhere: async (next: string) => {
       path = next;
@@ -138,5 +150,18 @@ await test('a folder that another device renamed does not move, and the dialog s
     dialog.text(),
     /The folder A is not there now, so nothing changed\./,
   );
+  assert.ok(!dialog.closed());
+});
+
+await test('a move that ends after its dialog closed does not close the next dialog', async (t) => {
+  const dialog = await openDialog(t, 'A/Plan.md', (path) => [
+    { kind: 'note', fileId: 'plan', path },
+  ]);
+  const end = dialog.holdWrite();
+  await dialog.moveTo('B');
+  await dialog.press();
+  await dialog.unmount();
+  await end();
+  assert.equal(dialog.path(), 'B/Plan.md');
   assert.ok(!dialog.closed());
 });

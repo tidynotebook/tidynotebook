@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { onFolderMoved } from '../features/folders/move-signal.ts';
-import {
-  followFolder,
-  presentPath,
-  type PathMove,
-} from '../lib/folder-moves.ts';
+import type {
+  ChosenMoves,
+  MoveResult,
+} from '../features/folders/apply-moves.ts';
+import { followFolder, presentPath } from '../lib/folder-moves.ts';
 import {
   openRename,
   renameStep,
@@ -46,8 +46,9 @@ export function useTreeRename({
   readonly files: FilesValue;
   /** Every folder the tree can show, which a rename must not take. */
   readonly knownFolders: readonly string[];
-  /** Gives back why the write stopped, or `null`. */
-  readonly write: (moves: readonly PathMove[]) => Promise<string | null>;
+  readonly write: (
+    chosen: Omit<ChosenMoves, 'emptyFolders'>,
+  ) => Promise<MoveResult>;
   readonly folderMoved: (from: string, to: string) => void;
   /** Keeps the row of this folder in the tree while its name is a field. */
   readonly holdFolder: (folder: string | null) => void;
@@ -120,18 +121,18 @@ export function useTreeRename({
       kept(field.key);
       return;
     }
-    if (plan.moves.length > 0) {
-      const problem = await write(plan.moves);
-      if (problem !== null) {
-        refuse(problem);
-        const current = newest.current;
-        if (current?.id === started.id) show({ ...current, toldPlace: true });
-        return;
-      }
+    const { moves, folder } = plan;
+    const done = await write({ moves, folders: folder ? [folder] : [] });
+    if (done.problem !== null) {
+      refuse(done.problem);
+      const current = newest.current;
+      if (current?.id === started.id) show({ ...current, toldPlace: true });
+      return;
     }
-    if (plan.folder) folderMoved(plan.folder.from, plan.folder.to);
+    for (const { from, to } of done.folders) folderMoved(from, to);
     say(null);
-    kept(plan.folder ? folderRowKey(plan.folder.to) : field.key);
+    const [moved] = done.folders;
+    kept(moved ? folderRowKey(moved.to) : field.key);
   }
 
   return {

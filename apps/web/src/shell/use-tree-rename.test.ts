@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
+import type {
+  ChosenMoves,
+  MoveResult,
+} from '../features/folders/apply-moves.ts';
 import { tellFolderMoved } from '../features/folders/move-signal.ts';
-import type { PathMove } from '../lib/folder-moves.ts';
 import type { RenameTarget } from '../lib/tree-rename.ts';
 import { useFiles } from './files-context.ts';
 import { useTreeRename } from './use-tree-rename.ts';
@@ -33,8 +36,8 @@ async function openRenames(t: TestContext, start: string) {
   let heldFolder: string | null = null;
   let message: string | null = null;
   const writes: {
-    readonly moves: readonly PathMove[];
-    readonly end: (problem: string | null) => void;
+    readonly chosen: Omit<ChosenMoves, 'emptyFolders'>;
+    readonly end: (done: MoveResult) => void;
   }[] = [];
   let rename: ReturnType<typeof useTreeRename> | null = null;
   const holdFolder = (folder: string | null) => {
@@ -45,9 +48,9 @@ async function openRenames(t: TestContext, start: string) {
     rename = useTreeRename({
       files: { ...useFiles(), notes: [note], namesInUse: [note] },
       knownFolders,
-      write: (moves) =>
+      write: (chosen) =>
         new Promise((end) => {
-          writes.push({ moves, end });
+          writes.push({ chosen, end });
         }),
       folderMoved: () => {},
       holdFolder,
@@ -71,7 +74,8 @@ async function openRenames(t: TestContext, start: string) {
     field: () => current().field,
     held: () => heldFolder,
     message: () => message,
-    moves: () => writes.map(({ moves }) => moves.map(({ toPath }) => toPath)),
+    moves: () =>
+      writes.map(({ chosen }) => chosen.moves.map(({ toPath }) => toPath)),
     start: (key: string, target: RenameTarget) =>
       act(async () => current().start(key, target)),
     type: (value: string, then: 'enter' | 'blur') =>
@@ -80,7 +84,12 @@ async function openRenames(t: TestContext, start: string) {
         current().send({ kind: then });
       }),
     end: (index: number, problem: string | null = null) =>
-      act(async () => writes[index]?.end(problem)),
+      act(async () =>
+        writes[index]?.end({
+          problem,
+          folders: problem === null ? writes[index].chosen.folders : [],
+        }),
+      ),
     change: async (next: string, folders: readonly string[]) => {
       path = next;
       knownFolders = folders;
@@ -110,6 +119,7 @@ await test('a folder that another device renamed keeps its field, its words and 
   await tree.change('Thoughts/Plan.md', ['Thoughts']);
   assert.equal(tree.held(), 'Ideas');
   await tree.type('My ideas', 'enter');
+  await tree.end(0, 'The folder Ideas is not there now, so nothing changed.');
   assert.equal(
     tree.message(),
     'The folder Ideas is not there now, so nothing changed.',
@@ -117,7 +127,6 @@ await test('a folder that another device renamed keeps its field, its words and 
   assert.equal(tree.field()?.value, 'My ideas');
   assert.equal(tree.field()?.phase, 'editing');
   assert.equal(tree.held(), 'Ideas');
-  assert.deepEqual(tree.moves(), []);
 });
 
 await test('the next field of a folder follows the rename that this person started before', async (t) => {
