@@ -149,6 +149,23 @@ await test('an update directly after a tap keeps the place of the tap', async ()
   view.destroy();
 });
 
+await test('an update before the end of a tap keeps the place of the tap', async () => {
+  const view = openNote();
+  const line = view.contentDOM.querySelectorAll('.cm-line')[4]?.firstChild;
+  assert.ok(line != null);
+  await beforeThePageTells(async () => {
+    touch(view, 'pointerdown');
+    view.focus();
+    await Promise.resolve();
+    document.getSelection()?.collapse(line, 2);
+    view.dispatch({});
+    await Promise.resolve();
+    touch(view, 'click');
+  });
+  assert.equal(view.state.selection.main.head, text.indexOf('Some') + 2);
+  view.destroy();
+});
+
 await test('a caret that the editor puts back after a touch is no tap', async () => {
   const marked = 'The sum $alpha+^beta$ is here';
   const ways: readonly (readonly [string, (view: EditorView) => void])[] = [

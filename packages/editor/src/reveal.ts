@@ -289,11 +289,14 @@ const releaseAtEnd = ViewPlugin.fromClass(
     };
 
     // The editor puts its own caret on the page at the end of an update and of
-    // a focus, and that is no tap. The browser places the caret of a tap later.
+    // a focus, and that is no tap. A caret that stays there can be of a tap.
     private readonly followPage = (): void => {
       if (this.touched === null) return;
+      const before = this.pageCaret();
       queueMicrotask(() => {
-        if (this.touched !== null) this.touched = this.pageCaret();
+        const now = this.pageCaret();
+        const moved = now.node !== before.node || now.offset !== before.offset;
+        if (this.touched !== null && moved) this.touched = now;
       });
     };
 
