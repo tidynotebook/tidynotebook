@@ -784,11 +784,11 @@ await test('a deletion and a restore of this device keep the name that another d
   const [deletion] = await d.store.pending(...place);
   assert.ok(deletion);
   await d.store.acknowledge('me', [answer(deletion, '9', true, 'Other.md')]);
-  // The server finds the older name at the head that the restore names, so it
-  // reads no new name in it.
   const [restore] = await d.store.pending(...place);
-  assert.deepEqual(names(restore ? [restore] : []), ['Plan.md']);
-  assert.deepEqual(restore?.input.expectedHeads, { note: 'head' });
+  assert.deepEqual(names(restore ? [restore] : []), ['Other.md']);
+  assert.deepEqual(restore?.input.expectedHeads, {
+    note: deletion.input.revisions[0]?.id,
+  });
 });
 
 await test('a restore after the answer to a deletion takes the name that another device gave the note', async (t) => {

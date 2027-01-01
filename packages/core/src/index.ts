@@ -224,14 +224,7 @@ export type {
   SupersededHead,
 } from './files/model.ts';
 export { fail, isNoteRefusal, noteRefusals, ok } from './files/model.ts';
-export type { PathKind } from './files/path.ts';
-export {
-  cleanFolderPath,
-  isStoredFolderPath,
-  maxPathBytes,
-  maxSegmentBytes,
-  normalizePath,
-} from './files/path.ts';
+export * from './files/path.ts';
 export { validateGraph } from './files/graph.ts';
 export type { FileCursor } from './files/cursor.ts';
 export { decodeFileCursor, encodeFileCursor } from './files/cursor.ts';

@@ -1255,6 +1255,10 @@ const two = 'notes/two.md';
 const three = 'notes/three.md';
 const renamed = 'notes/renamed.md';
 
+/** Each of these is valid, and together they pass the limit of one path. */
+const deepFolder = `${'folder/'.repeat(137)}plans`;
+const longName = `notes/${'n'.repeat(200)}.md`;
+
 const queuedSaves: readonly {
   readonly name: string;
   readonly elsewhere?: readonly Move[];
@@ -1325,6 +1329,12 @@ const queuedSaves: readonly {
     elsewhere: [{ path: 'archive/renamed.md' }],
     saves: [{ path: 'plans/two.md' }],
     paths: ['plans/two.md'],
+  },
+  {
+    name: 'two parts that are too long together keep the place of this device',
+    elsewhere: [{ path: `${deepFolder}/one.md` }],
+    saves: [{ path: longName }, { path: longName }],
+    paths: [longName, longName],
   },
   {
     name: 'a move to Trash and back keeps the new name',

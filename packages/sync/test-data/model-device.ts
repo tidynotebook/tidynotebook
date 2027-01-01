@@ -6,10 +6,12 @@
  * what a refused save leaves behind. `packages/storage-browser` implements the
  * same rules with IndexedDB.
  */
-import type {
-  AcceptedChangeset,
-  ChangesetInput,
-  RevisionInput,
+import {
+  rebasedPath,
+  type AcceptedChangeset,
+  type ChangesetInput,
+  type PlacedPath,
+  type RevisionInput,
 } from '@tidynotebook/core';
 import type { Draft, QueueEntry, RemoteChange } from '../src/local-port.ts';
 import { supersededSaves } from '../src/parked.ts';
@@ -51,6 +53,8 @@ export class ModelDevice extends FakeStore {
   /** The newest revision of this device, which the next save follows. */
   readonly #localHeads = new Map<string, string>();
   readonly #parents = new Map<string, readonly string[]>();
+  /** The path of each waiting version that follows a placed one. */
+  readonly #places = new Map<string, string>();
   /** Runs before and after each write of an answer, where the tab can close. */
   aroundAnswer: () => Promise<void> = () => Promise.resolve();
   #nextId = 0;
@@ -96,8 +100,9 @@ export class ModelDevice extends FakeStore {
 
   /** The name of a note on this device, also when it still waits. */
   #pathOf(fileId: string): string {
+    const waiting = this.#waitingRevision(this.#localHeads.get(fileId));
     return (
-      this.#waitingRevision(this.#localHeads.get(fileId))?.path ??
+      (waiting && this.#pathOfVersion(waiting)) ??
       this.mirror.get(fileId)?.path ??
       `${fileId}.md`
     );
@@ -352,14 +357,7 @@ export class ModelDevice extends FakeStore {
       }
       this.#settleLocalHead(fileId);
       if (this.#leftOut.has(fileId)) this.#forgetUnlisted(fileId);
-      // A later save still carries the older name, and the server must see that
-      // it is no new name.
-      const named = entry.input.expectedHeads[fileId] ?? null;
-      const isPlaced = path !== revision.path;
-      this.#editFirstChild(id, (input) => ({
-        ...input,
-        expectedHeads: { [fileId]: isPlaced && named !== null ? named : id },
-      }));
+      this.#placeFollowers(revision, path);
     }
     this.#dropSuperseded(entry.input);
   }
@@ -494,6 +492,41 @@ export class ModelDevice extends FakeStore {
       else this.#localHeads.set(fileId, parent);
     }
     this.#settleLocalHead(fileId);
+  }
+
+  /** The path of a waiting version here. Its request can hold an older one. */
+  #pathOfVersion({ id, path }: RevisionInput): string {
+    return this.#places.get(id) ?? path;
+  }
+
+  /**
+   * The saves after an accepted one name it, and they take the folder and the
+   * name that they did not change from the place that the server gave it.
+   */
+  #placeFollowers(accepted: RevisionInput, path: string): void {
+    const placed = new Map<string, PlacedPath>([
+      [
+        accepted.id,
+        { submitted: this.#pathOfVersion(accepted), accepted: path },
+      ],
+    ]);
+    for (const [mutationId, entry] of this.entries) {
+      if (entry.state === 'conflict') continue;
+      const revisions = entry.input.revisions.map((revision) => {
+        const parent = placed.get(revision.parents[0] ?? '');
+        if (parent === undefined) return revision;
+        const submitted = this.#pathOfVersion(revision);
+        const next = rebasedPath(submitted, parent, 'note');
+        placed.set(revision.id, { submitted, accepted: next });
+        this.#places.set(revision.id, next);
+        return { ...revision, path: next };
+      });
+      if (!revisions.some(({ id }) => placed.has(id))) continue;
+      if (entry.state !== 'pending' || entry.digest !== null) continue;
+      const expectedHeads = { [accepted.fileId]: accepted.id };
+      const input = { ...entry.input, expectedHeads, revisions };
+      this.entries.set(mutationId, { ...entry, input });
+    }
   }
 
   #editFirstChild(

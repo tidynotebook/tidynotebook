@@ -56,7 +56,12 @@ import {
   type SupersededHead,
   type StoredRevisionInput,
 } from './model.ts';
-import { normalizePath, type PathKind } from './path.ts';
+import {
+  normalizePath,
+  rebasedPath,
+  type PathKind,
+  type PlacedPath,
+} from './path.ts';
 import type {
   HeadState,
   WorkspaceStore,
@@ -302,6 +307,7 @@ async function rebaseHeads(
         submitted: seen === null ? undefined : seenPaths.get(seen),
         accepted: heads.get(fileId)?.path,
       },
+      pathKind(revision),
     );
     placed.set(fileId, { submitted: revision.path, accepted: path });
     if (before === undefined && current !== seen)
@@ -329,49 +335,6 @@ async function rebaseHeads(
     },
     superseded,
   });
-}
-
-/** One version of a file: the path that the client named, and the stored one. */
-type PlacedPath = {
-  readonly submitted: string | undefined;
-  readonly accepted: string | undefined;
-};
-
-/**
- * The path that one revision of a rebased changeset takes.
- *
- * The path of a note is content: a rename is a revision like any other. A
- * stale save that kept its own path would therefore revert a rename made on
- * another device. The version before it decides the folder and the name, each
- * on its own, unless this save changed that part itself, which shows as a part
- * that differs from the path that the client gave that version. So a rename on
- * one device and a move on another one both stay. For the first save of a file,
- * that version is the head the client saw, and the current head stands in its
- * place. A client that sends several saves of one file repeats the old path in
- * each of them, so each later save follows the save before it.
- *
- * Without the path the client saw there is no way to tell a rename in this
- * save from a path that the client only carried along, so the submitted path
- * stays.
- */
-function rebasedPath(
-  path: string,
-  { submitted, accepted }: PlacedPath,
-): string {
-  if (submitted === undefined || accepted === undefined) return path;
-  const [folder, name] = pathParts(path);
-  const [seenFolder, seenName] = pathParts(submitted);
-  const [nowFolder, nowName] = pathParts(accepted);
-  return (
-    (folder === seenFolder ? nowFolder : folder) +
-    (name === seenName ? nowName : name)
-  );
-}
-
-/** The folder of a path with its last slash, and the name after it. */
-function pathParts(path: string): readonly [folder: string, name: string] {
-  const start = path.lastIndexOf('/') + 1;
-  return [path.slice(0, start), path.slice(start)];
 }
 
 /**

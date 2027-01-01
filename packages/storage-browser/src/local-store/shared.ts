@@ -780,6 +780,22 @@ export const savedPath = (
 /** Where the name of a path starts, after its folder. */
 const nameStart = (path: string): number => path.lastIndexOf('/') + 1;
 
+/** Whether `revisionId` is a version of this device that the server did not take. */
+const isWaiting = async (
+  ctx: LocalStoreContext,
+  { accountId, workspaceId }: FileRow,
+  revisionId: string | null,
+): Promise<boolean> => {
+  if (revisionId === null) return false;
+  const stored: unknown = await ctx.tables.checkpoints.get([
+    ctx.serverOrigin,
+    accountId,
+    workspaceId,
+    revisionId,
+  ]);
+  return stored !== undefined && !validateCheckpoint(stored).accepted;
+};
+
 /**
  * The path that a write of `draft` states.
  *
@@ -791,7 +807,9 @@ const nameStart = (path: string): number => path.lastIndexOf('/') + 1;
  * Work that builds on `base`, an older head of the server, keeps the path that
  * its editor knew. The server reads a newer path on an older head as a rename
  * of this device, which would undo the next rename of another device. The next
- * version of a note in Trash is its restore, which builds on the deletion.
+ * version of a note in Trash is its restore, which builds on the deletion. A
+ * version that waits on this device already has the newer path, so work on it
+ * takes that one.
  *
  * The caller runs inside a transaction that covers the drafts and the
  * checkpoints.
@@ -814,7 +832,8 @@ export const statedPath = async (
     file?.deleted === false &&
     saved === file.acceptedPath &&
     base !== file.acceptedHeadRevisionId;
-  if (onOlderHead && path === knownPath) return path;
+  if (onOlderHead && path === knownPath && !(await isWaiting(ctx, file, base)))
+    return path;
   return name === knownPath.slice(nameStart(knownPath))
     ? saved
     : saved.slice(0, nameStart(saved)) + name;

@@ -724,12 +724,6 @@
       "size": 41
     },
     {
-      "rule": "max-lines",
-      "file": "packages/core/src/index.ts",
-      "match": "File",
-      "size": 807
-    },
-    {
       "rule": "complexity",
       "file": "packages/core/src/tasks/commands.ts",
       "match": "function `applyEdit`",
@@ -805,7 +799,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 308
+      "size": 303
     },
     {
       "rule": "complexity",
