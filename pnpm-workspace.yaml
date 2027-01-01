@@ -14,7 +14,7 @@ allowBuilds:
 # reference and holds the exact version rule over the value below, so a range
 # still fails the gate.
 catalog:
-  '@aws-sdk/client-s3': 3.1194.0
+  '@aws-sdk/client-s3': 3.1198.0
   '@codemirror/lang-yaml': 6.1.4
   '@codemirror/language': 6.13.1
   '@codemirror/state': 6.7.6
@@ -27,11 +27,11 @@ catalog:
   '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   '@types/ws': 8.18.2
-  diff: 9.0.0
+  diff: 10.0.1
   drizzle-orm: 0.45.4
   fastify: 5.12.10
-  katex: 0.19.1
-  oxc-parser: 0.163.0
+  katex: 0.19.4
+  oxc-parser: 0.165.1
   pg: 8.23.1
   pg-connection-string: 2.14.1
   react: 19.3.1
@@ -70,8 +70,8 @@ overrides:
   '@esbuild-kit/core-utils>esbuild': 0.25.12
   # Both consumers call renderToString. The web app already uses this release
   # and its prefixed stylesheet. Test the consumer paths before removing these.
-  'mermaid>katex': 0.19.1
-  'micromark-extension-math>katex': 0.19.1
+  'mermaid>katex': 0.19.4
+  'micromark-extension-math>katex': 0.19.4
   # @hey-api/shared 0.5.0 is its latest release and pins cross-spawn 7.0.6
   # and semver 7.8.4. The MCP SDK path takes cross-spawn 7.1.2 through its
   # own range.

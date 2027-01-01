@@ -284,6 +284,7 @@ export const noDataCollection = {
   queues: false,
   stackFrameVariables: false,
   frameContextLines: 0,
+  hostName: false,
 };
 
 /** The shape of one stack frame that this module reads and writes. */
