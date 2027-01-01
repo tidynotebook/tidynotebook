@@ -314,7 +314,7 @@ export function createMcpProtocol(
       }
       return serve(
         request,
-        origin,
+        { origin, version: config.appVersion },
         grant,
         tools,
         callFor(request),
@@ -394,12 +394,15 @@ export function createToolHandler(
   };
 }
 
+/** What a signed-in client reads about the server. */
+type ServerBuild = { readonly origin: string; readonly version: string };
+
 /** Both protocol eras use this factory and only these tool handlers. */
 export function createMcpServer(
   grant: OAuthTokenIdentity,
   tools: readonly McpTool[],
   call: ContractCall,
-  origin: string,
+  { origin, version }: ServerBuild,
   onToolCalled?: ToolCallListener,
   doNotTrack = false,
   clientLeft?: () => boolean,
@@ -408,7 +411,7 @@ export function createMcpServer(
     {
       name: 'tidy notebook',
       title: productName,
-      version: '1',
+      version,
       ...(origin.startsWith('https://')
         ? {
             icons: [
@@ -440,7 +443,7 @@ export function createMcpServer(
 
 async function serve(
   request: FastifyRequest,
-  origin: string,
+  build: ServerBuild,
   grant: OAuthTokenIdentity,
   tools: readonly McpTool[],
   call: ContractCall,
@@ -453,7 +456,7 @@ async function serve(
       grant,
       tools,
       call,
-      origin,
+      build,
       onToolCalled,
       doNotTrack,
       hasLeft(request),
@@ -464,7 +467,7 @@ async function serve(
   headers.delete('authorization');
   headers.delete('cookie');
   headers.delete('content-length');
-  const web = new Request(new URL(request.url, origin), {
+  const web = new Request(new URL(request.url, build.origin), {
     method: request.method,
     headers,
     ...(Buffer.isBuffer(request.body) && request.method === 'POST'
