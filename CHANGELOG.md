@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.39.0 - 2027-01-02
+
 ### Added
 
 - See the version of the app below the list of **Settings**, in the menu of your account and on the page that shows when the app does not load. Select it in **Settings** to copy it for a report of a problem. See [Find the version of the app](docs/guide/troubleshooting.md#find-the-version-of-the-app). ([PR 1543](https://github.com/tidynotebook/tidynotebook/pull/1543))
