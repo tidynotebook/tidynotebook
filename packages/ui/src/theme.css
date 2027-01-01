@@ -974,6 +974,12 @@
   --spacing-frame-measure: 40rem;
   /* The longest words of the sync status. */
   --spacing-frame-status: min(10rem, 20vw);
+  /*
+   * How far the offline sign goes past the button that opens the drawer of a
+   * phone, so it is in the middle between the lines and the name. The lines
+   * grow with the text of the person, and the button does not.
+   */
+  --spacing-offline-sign: calc(0.1875rem + 2px);
   --grid-template-columns-frame-side: minmax(0, 1fr) var(--frame-side-width);
   --grid-template-columns-frame-both: var(--frame-sidebar-width) minmax(0, 1fr)
     var(--frame-side-width);

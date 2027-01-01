@@ -23,8 +23,10 @@ import { useSyncState } from '../app/sync.ts';
 import { useNoteSaveFact } from '../features/editor/note-save-context.ts';
 import { useLiveConnection } from '../features/editor/note-save-hooks.ts';
 import { useOnline } from '../features/editor/use-online.ts';
+import { PhoneOfflineSign } from './phone-offline-sign.tsx';
 import { useCalmSyncView } from './use-calm-sync.ts';
 import { useWaitingSaves } from './use-waiting-saves.ts';
+import { offlineNoteLine, showsOffline } from '../lib/offline-sign.ts';
 import { syncDotClassName } from '../lib/sync-state.ts';
 
 const SidebarAttention = lazy(async () => ({
@@ -34,9 +36,12 @@ const SidebarAttention = lazy(async () => ({
 export function SidebarStatus({
   workspaceId,
   footerRef,
+  opener,
 }: {
   readonly workspaceId: string;
   readonly footerRef: RefObject<HTMLDivElement | null>;
+  /** The button of the header that opens the drawer with this line. */
+  readonly opener: RefObject<HTMLElement | null>;
 }): ReactNode {
   const store = useLocalStore(),
     session = useSession(),
@@ -62,7 +67,7 @@ export function SidebarStatus({
   const titleId = useId();
   const connection =
     live === 'Offline'
-      ? 'Offline. Your edits merge when you reconnect.'
+      ? offlineNoteLine
       : live === 'Reconnecting'
         ? 'Reconnecting. Your edits are safe on this device.'
         : null;
@@ -98,6 +103,10 @@ export function SidebarStatus({
   );
   return (
     <>
+      <PhoneOfflineSign
+        offline={showsOffline({ online, state: sync.state, needsAttention })}
+        opener={opener}
+      />
       <div role="status" aria-live="polite" className="shrink-0">
         {details ? (
           <Region

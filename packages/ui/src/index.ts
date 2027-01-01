@@ -332,6 +332,7 @@ export {
 } from './icons.tsx';
 export {
   ChevronDownIcon,
+  CloudOffIcon,
   ExternalLinkIcon,
   FlagIcon,
   MinusIcon,

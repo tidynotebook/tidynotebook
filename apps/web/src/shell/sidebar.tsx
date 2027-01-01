@@ -107,7 +107,11 @@ function SidebarPanel({
         )}
       </Region>
       <Suspense fallback={null}>
-        <SidebarStatus workspaceId={workspaceId} footerRef={fixedBottom} />
+        <SidebarStatus
+          workspaceId={workspaceId}
+          footerRef={fixedBottom}
+          opener={sidebar.phoneButton}
+        />
       </Suspense>
       <div aria-hidden="true" className="h-0 shrink-0 coarse:h-safe" />
     </Panel>
