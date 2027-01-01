@@ -61,6 +61,77 @@ const reviewed = [
   'startSnapshot',
 ];
 
+/** The operations that take a key and that a read-only key cannot use. */
+const refusedToReadOnly = [
+  'abortWorkspaceImport',
+  'acceptLegalDocuments',
+  'appendToDailyNote',
+  'appendToNote',
+  'changeFavorites',
+  'commitChangeset',
+  'completeTask',
+  'completeWorkspaceImport',
+  'createFile',
+  'createPublishedLink',
+  'createTask',
+  'createWorkspace',
+  'deleteFile',
+  'deleteTheme',
+  'deleteWorkspace',
+  'dismissReport',
+  'emptyTaskTrash',
+  'finalizeAttachment',
+  'getInstallation',
+  'getLegalDocumentSettings',
+  'getMutationReceipt',
+  'importTheme',
+  'listAccounts',
+  'listApiKeys',
+  'listConnectedApps',
+  'listDeletedFiles',
+  'listInvitations',
+  'listPublishedLinks',
+  'listReports',
+  'listSessions',
+  'listTagRenameNotes',
+  'listTagRenames',
+  'mutateTasks',
+  'previewPurge',
+  'previewTagRename',
+  'purgeFiles',
+  'purgeTask',
+  'removeAccount',
+  'removeLegalDocument',
+  'removeOwnAccount',
+  'reopenTask',
+  'restoreFile',
+  'restoreRevision',
+  'restoreTask',
+  'revokeApiKey',
+  'revokeConnectedApp',
+  'revokeInvitation',
+  'revokePublishedLink',
+  'revokeSession',
+  'sendTestMessage',
+  'sendWorkspaceImportPart',
+  'startTagRename',
+  'startWorkspaceImport',
+  'stepTagRename',
+  'takeDownReportedLink',
+  'trashTask',
+  'updateDailyNoteSettings',
+  'updateFile',
+  'updateInstallation',
+  'updateLegalDocument',
+  'updatePreferences',
+  'updateProfile',
+  'updateTask',
+  'updateTemplateSettings',
+  'updateWorkspace',
+  'updateWorkspaceIcon',
+  'uploadAttachment',
+];
+
 /** The one operation of the list that is no GET. It stores a read point. */
 const storesReadPoint = 'startSnapshot';
 
@@ -79,6 +150,23 @@ await test('the list is the reviewed one, and each operation of it only reads', 
       ['get', 'head'].includes(operation.method) || id === storesReadPoint,
       `${id} is a ${operation.method}`,
     );
+  }
+});
+
+await test('each operation that takes a key is in exactly one of the two lists', () => {
+  assert.deepEqual(
+    keyOperations.map(({ id }) => id).sort(),
+    [...reviewed, ...refusedToReadOnly].sort(),
+    'Decide if a read-only key can use the new operation, and add it to one list.',
+  );
+});
+
+await test('an operation that returns work after a restore takes no key at all', () => {
+  const ids = keyOperations.map(({ id }) => id);
+  for (const id of ['checkVersions', 'returnTasks'] as const) {
+    assert.ok(operations.some((operation) => operation.id === id));
+    assert.equal(ids.includes(id), false, id);
+    assert.equal(readOnlyKeyKeeps(id), false, id);
   }
 });
 
