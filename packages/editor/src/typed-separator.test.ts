@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState } from '@codemirror/state';
-import { noteMarkdownExtensions } from './language.ts';
-import { parsedWhole } from './language.ts';
+import { noteMarkdownExtensions, parsedWhole } from './language.ts';
 import { tableGridEditing } from './table-grid.ts';
 import { typedSeparator } from './typed-separator.ts';
 
