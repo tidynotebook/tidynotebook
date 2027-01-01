@@ -56,8 +56,7 @@ node tools/release/connector-package.mjs --openai /tmp/tidy-notebook-openai.zip
 The command writes the ZIP and prints its SHA-256. The same source always gives
 the same bytes. The ZIP has one folder, `tidy-notebook/`, with
 `.codex-plugin/plugin.json`, `.mcp.json`, the skill and the logo files. The
-command refuses a file that does not belong there. Change the version in
-`plugin.json` for each upload.
+command refuses a file that does not belong there.
 
 OpenAI has no field for the tools in the manifest. The portal reads them from
 the MCP server. The skill names each tool, and a unit test compares those names
@@ -65,8 +64,7 @@ with the server.
 
 An upload does not change the MCP connection of the approved app. If the OAuth
 scopes in `mcp.json` differ from that app, also stage and publish the MCP
-update in the portal. The app that OpenAI approved with 0.2.6 has only the note
-scopes. So 0.2.7 needs this update, with `tasks:read` and `tasks:write`.
+update in the portal.
 
 The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission)
 covers identity verification, domain verification, scans and review. Enter
@@ -86,6 +84,50 @@ Then send the
 [Marketplace form](https://antigravity.google/docs/build-plugins/#publish-to-the-antigravity-marketplace).
 The form has no field for the package, so give the address of the folder on
 GitHub in the description. Google reviews each plugin.
+
+## Upload a version
+
+The plugins have the version of the app. Do not change it in a `plugin.json` by
+hand. `node tools/release/app-version.mjs write` changes it in the commit of a
+release, as in [CONTRIBUTING.md](../CONTRIBUTING.md#version). An upload uses the
+number of the release of that day, so a directory can skip numbers. The files
+had 0.2.7 before the first common version, 0.39.0.
+
+Upload from the tag of the release, after its server is live:
+
+```sh
+git switch --detach v0.39.0
+node tools/release/connector-package.mjs --check
+node tools/release/connector-package.mjs --openai /tmp/tidy-notebook-openai.zip
+claude plugin validate integrations/tidy-notebook
+agy plugin validate integrations/tidy-notebook
+```
+
+- **Claude:** there is no file to upload. The
+  [directory reads the plugin from GitHub](https://claude.com/docs/plugins/submit).
+  Use the repository `tidynotebook/tidynotebook`, the plugin path
+  `integrations/tidy-notebook`, and the tag of the release in **Tracked branch or
+  tag**. Change this field for each upload. Do not leave it empty: the directory
+  then follows `main`, and a commit that passes its scan can go live with no
+  manual step.
+- **OpenAI:** upload the ZIP. Then open the MCP server of the plugin and compare
+  its OAuth scopes with `mcp.json`. The app that OpenAI approved with 0.2.6 has
+  only the note scopes. So the next upload needs a staged MCP update with
+  `tasks:read` and `tasks:write`. Publish the update and the new version
+  together. All users must then connect again.
+- **Antigravity:** an installed client finds an update by the
+  [number in `plugin.json`](https://antigravity.google/docs/build-plugins/). The
+  documentation has no steps for an update of the Marketplace listing.
+
+Before the release, put the release notes for OpenAI in `release_notes` of
+`plugin.json`. Use the same text for Claude. The text of 0.39.0, for users who
+have 0.2.6:
+
+> Work with your tasks: find, add, change, complete and reopen them. List the
+> tags of a workspace and find the notes of one tag. Read many notes, sections
+> or outlines in one step. Each published link now needs a password, so create
+> links in the app. The version of the plugin is now the same as the version of
+> Tidy Notebook. Connect again to allow access to tasks.
 
 ## After a tool change
 

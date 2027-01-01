@@ -45,6 +45,42 @@ such a rewrite. A `repeatable read` transaction that started before the rewrite
 sees the table as empty after it. Add a new column or a new table, copy the rows
 in batches, and change the readers after that.
 
+## Version
+
+The app, the plugins, the MCP server and the API have one version. The `version`
+in the root `package.json` is the source. Only the commit of a release changes
+it, so the number in `main` is always the number of the last release. A unit
+test fails when one place has a different number.
+
+A release has these steps:
+
+1. Write the number in all places, and give the entry of the release in
+   `CHANGELOG.md` its date. Merge this as one pull request.
+
+   ```sh
+   node tools/release/app-version.mjs write 1.2.3
+   ```
+
+2. Merge nothing more until the **Main image** workflow of this commit is
+   complete. A newer commit of `main` cancels it.
+3. Check the release. The command prints the commands that make the tag. The tag
+   must be on the commit that changes the number, and the release workflow
+   refuses each other commit.
+
+   ```sh
+   node tools/release/core-release.mjs prepare v1.2.3
+   ```
+
+4. After the deployment, compare the version of all places with the live app and
+   the live MCP server. The MCP server tells its version only after a sign-in.
+
+   ```sh
+   node tools/release/platform-versions.mjs --sign-in
+   ```
+
+5. Upload the plugins, as in
+   [integrations/README.md](integrations/README.md#upload-a-version).
+
 ## Open a pull request
 
 Open the PR against `main`. Use a conventional commit title, fill in the PR
