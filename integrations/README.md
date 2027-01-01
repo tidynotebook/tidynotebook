@@ -116,10 +116,14 @@ agy plugin validate integrations/tidy-notebook
 
 If a directory refuses a file after the tag, correct the file on `main` and keep
 the number. Then make the tag `claude-plugin-1.2.3` on that commit, and upload
-to all directories from it. A tag cannot move. If this tag exists already, add
-`-2` to the name of the new tag, then `-3`. For 0.39.0, use
-`claude-plugin-0.39.0-2`: the older tags of that version do not have the folder
-`claude/tidy-notebook/`. Only a tag with the form `v1.2.3` starts a release.
+to all directories from it. Do this only while `main` still has the number
+1.2.3. After a newer release, upload that one. A tag cannot move. If this tag
+exists already, add `-2` to the name of the new tag, then `-3`.
+
+For 0.39.0, upload from the tag `claude-plugin-0.39.0-2`, which exists. The
+older tags of that version do not have the folder `claude/tidy-notebook/`.
+
+Only a tag with the form `v1.2.3` starts a release.
 Make no GitHub Release from a `claude-plugin-` tag, because that starts the
 **Release Compose file** workflow.
 

@@ -20,11 +20,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - While you are online, a note or a folder that you rename stays in the folder where it is now, and one that you move keeps the name that it has now. Before, a slow connection or a change on another device could put the old folder or the old name back. ([PR 1555](https://github.com/tidynotebook/tidynotebook/pull/1555))
 - The first letter after a tap goes to the place of the tap, also when the note still updates on a slow phone. Before, it could go to the start of the note. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
 - In Safari, text that you type at the end of the last cell of a table adds no `|` to the cell. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
+- Codex finds the server when you install the plugin from `integrations/tidy-notebook`. ([PR 1551](https://github.com/tidynotebook/tidynotebook/pull/1551))
 
 ### Operator changes
 
 - If you use `TIDYNOTEBOOK_SMTP_URL`, the server no longer starts when `TIDYNOTEBOOK_MAIL_FROM` holds no email address. Before, the server started, but it could not send an email. Set an address, such as `notes@example.com`, or a name and an address, such as `Tidy Notebook <notes@example.com>`. ([PR 1553](https://github.com/tidynotebook/tidynotebook/pull/1553))
 - If you go back to 0.39.0 after the update, that version refuses each read-only API key. The other keys still work. ([PR 1388](https://github.com/tidynotebook/tidynotebook/pull/1388))
+- The Compose file names a new image of PostgreSQL 18.7. The version of the database does not change. The first `docker compose up` after the update creates the PostgreSQL container again, so the database stops for a short time. The data stays. ([PR 1556](https://github.com/tidynotebook/tidynotebook/pull/1556))
 
 ## 0.39.0 - 2027-01-02
 
