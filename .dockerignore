@@ -24,5 +24,6 @@ tools/**/*.test.mjs
 # Connector tooling runs only in the source checkout.
 integrations
 tools/release/connector-package.mjs
+tools/release/platform-versions.mjs
 
 .local-app
