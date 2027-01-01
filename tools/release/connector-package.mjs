@@ -108,6 +108,7 @@ ${listing.defaultPrompt.map((prompt) => `- "${prompt}"`).join('\n')}
 - It has one skill, as plain text, and one connection to the ${listing.displayName} server at ${server.url}.
 - It runs no program on your computer and downloads none.
 - Each tool call sends its input to this server, for example a search text or the text of a note. The server uses only the access that you allow at the sign-in.
+- The hosted service records usage events. The event of a tool call has the name of the tool and its result: \`ok\`, \`refused\` or \`failed\`. An event can also say that a note or a task was made or changed through a connected app. An event has no text, no title and no input of the call, and a code replaces your account. To stop the events, turn off **Send usage analytics** in **Settings**, **Profile**.
 - ${listing.displayName} can send the reminder of a task to the channels that you set up in the app, for example Slack or Discord.
 
 ${links}
