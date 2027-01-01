@@ -10,6 +10,7 @@ await test('key creation has a closed input and returns the secret once', () => 
   const input = requestValidator(create.id, 'body');
   assert.ok(input);
   assert.equal(input({ name: 'My program', expiresInDays: 90 }), true);
+  assert.equal(input({ name: 'My program', readOnly: true }), true);
   for (const body of [
     { name: '' },
     { name: '   ' },
@@ -17,6 +18,7 @@ await test('key creation has a closed input and returns the secret once', () => 
     { name: 'Program', expiresInDays: 0 },
     { name: 'Program', expiresInDays: 366 },
     { name: 'Program', expiresInDays: 1.5 },
+    { name: 'Program', readOnly: 'yes' },
     { name: 'Program', accountId: 'another account' },
   ])
     assert.equal(input(body), false, JSON.stringify(body));
@@ -32,6 +34,7 @@ await test('key creation has a closed input and returns the secret once', () => 
     createdAt: '2026-10-07T00:00:00.000Z',
     expiresAt: '2027-01-05T00:00:00.000Z',
     lastUsedAt: null,
+    readOnly: true,
   };
   assert.equal(created({ key, token: `tnk_${'a'.repeat(43)}` }), true);
   assert.equal(created({ key }), false);

@@ -28,6 +28,7 @@ import {
   consentPendingKeeps,
   consentRequired,
   lockedAccountKeeps,
+  readOnlyKeyKeeps,
   sessionGrants,
   verifyActor,
 } from '@tidynotebook/core';
@@ -50,7 +51,7 @@ import {
   attemptAddress,
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
-import { type TidyNotebookAuth } from './better-auth.ts';
+import { ReadOnlyKeyError } from '../plugins/forbidden.ts';
 import { rethrowAuthError } from './storage-failure.ts';
 import { toRequestHeaders } from './protocol/web-request.ts';
 import { isApiKeySecret } from './api-key-secrets.ts';
@@ -118,11 +119,15 @@ function activeGrantId(delegation?: ToolDelegation): string | undefined {
 
 /** Only a session of the application acts as the person. */
 export function writerOf(
-  sessionId: string | null,
+  credential: {
+    readonly sessionId: string | null;
+    readonly readOnly?: boolean;
+  },
   appGrantId?: string,
-): Pick<Actor, 'appGrantId' | 'actsAs'> {
+): Pick<Actor, 'appGrantId' | 'actsAs' | 'readOnly'> {
   if (appGrantId !== undefined) return { appGrantId };
-  return sessionId === null ? {} : { actsAs: 'person' };
+  if (credential.sessionId !== null) return { actsAs: 'person' };
+  return credential.readOnly === true ? { readOnly: true } : {};
 }
 
 function allowsDelegatedOperation(
@@ -227,8 +232,15 @@ export type OperatorAccess = {
 
 /** What the identity adapter needs from the composition. */
 export type IdentityDependencies = {
-  readonly auth: TidyNotebookAuth;
-  readonly identity: IdentityStoreHandle;
+  readonly auth: {
+    readonly api: {
+      getSession(input: { headers: Headers }): Promise<unknown>;
+    };
+  };
+  readonly identity: Pick<
+    IdentityStoreHandle,
+    'accountAccess' | 'apiKeyIdentity' | 'sessionStanding'
+  >;
   /** The served origins of the deployment, from `config.servedOrigins`. */
   readonly servedOrigins: readonly ServedOrigin[];
   /** The operator API, or nothing for a composition that serves none. */
@@ -350,6 +362,19 @@ export function refuseLocked(
 }
 
 /**
+ * Refuses an operation of a read-only API key that is not on the list of such
+ * a key. The list is the first guard, and the actor of the key is the second:
+ * neither one needs the other to stop a change.
+ */
+export function refuseReadOnlyKey(
+  actor: Pick<Actor, 'readOnly'>,
+  operationId: string,
+): void {
+  if (actor.readOnly === true && !readOnlyKeyKeeps(operationId))
+    throw new ReadOnlyKeyError();
+}
+
+/**
  * Returns the account that one session serves.
  *
  * Every account comes in through the registration path, so an identity user
@@ -462,21 +487,25 @@ function headerValue(value: unknown): string | undefined {
   return undefined;
 }
 
+/** The account facts that a credential proves, before the memberships. */
+type ProvedCredential = Omit<
+  ResolvedActor,
+  'actor' | 'welcomeWorkspaceId' | 'consent'
+> & { readonly accountId: string; readonly readOnly?: boolean };
+
 /** Builds the identity adapter of a deployment. */
 export function createIdentityAdapter(
   dependencies: IdentityDependencies,
 ): IdentityAdapter {
   /** Both credentials read the same current membership and build the same actor. */
   async function withAccount(
-    input: Omit<ResolvedActor, 'actor' | 'welcomeWorkspaceId' | 'consent'> & {
-      readonly accountId: string;
-    },
+    input: ProvedCredential,
     delegation?: ToolDelegation,
   ): Promise<ResolvedActor | null> {
     const { memberships, consent } = await dependencies.identity.accountAccess(
       input.accountId,
     );
-    const writer = writerOf(input.sessionId, activeGrantId(delegation));
+    const writer = writerOf(input, activeGrantId(delegation));
     const grants = sessionGrants(memberships, input.standing);
     const verified = verifyActor(input.accountId, grants, writer);
     if (!verified.ok) return null;
@@ -647,6 +676,7 @@ export function createIdentityAdapter(
       );
     if (resolved.sessionId !== null)
       requireWriteOrigin(dependencies.servedOrigins, request);
+    refuseReadOnlyKey(resolved.actor, operation.id);
     refuseLocked(resolved.standing, operation.id);
     await refuseWithoutConsent(resolved, operation.id);
     actors.set(request, resolved);

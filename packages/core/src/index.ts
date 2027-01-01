@@ -98,10 +98,8 @@ export {
   removalStep,
   runRemovals,
 } from './identity/removal.ts';
-export {
-  lockedAccountKeeps,
-  lockedAccountOperations,
-} from './identity/locked.ts';
+export * from './identity/locked.ts';
+export * from './identity/read-only-key.ts';
 export {
   applyControlsChange,
   controlsEndedTrial,

@@ -1,7 +1,7 @@
 type: object
 description: One key of the account. No secret or digest is included.
 additionalProperties: false
-required: [keyId, name, createdAt, expiresAt, lastUsedAt]
+required: [keyId, name, createdAt, expiresAt, lastUsedAt, readOnly]
 properties:
   keyId:
     allOf:
@@ -32,3 +32,9 @@ properties:
     description: Last use of the key, or null when it has not been used.
     format: date-time
     maxLength: 64
+  readOnly:
+    type: boolean
+    readOnly: true
+    description: >-
+      True when the key can only read. It can read all notes and to-dos of all
+      workspaces of the account. The access of a key never changes.

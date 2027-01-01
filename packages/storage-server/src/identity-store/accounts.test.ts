@@ -7,6 +7,7 @@ import {
   type Preferences,
   type RegistrationGround,
 } from '@tidynotebook/core';
+import pg from 'pg';
 import {
   actorOf,
   addMember,
@@ -85,6 +86,7 @@ void test('a disabled account loses each way to sign in', async () => {
       name: 'Script',
       tokenDigest: digestOf('dana'),
       expiresInDays: 1,
+      readOnly: false,
     }),
   );
   assert.equal(await identities.sessionAccount('dana'), accountId);
@@ -168,6 +170,7 @@ void test('an API key signs in its own account until it is revoked', async () =>
     name: 'Script',
     tokenDigest,
     expiresInDays: 1,
+    readOnly: false,
   });
   const made = await identities.account(own(account), (tx) =>
     tx.createApiKey(key(keyId, digestOf('kim'))),
@@ -179,6 +182,7 @@ void test('an API key signs in its own account until it is revoked', async () =>
     standing: 'active',
     email: account.email,
     name: 'kim',
+    readOnly: false,
   });
   assert.equal(await identities.apiKeyIdentity(digestOf('unknown')), null);
 
@@ -204,6 +208,50 @@ void test('an API key signs in its own account until it is revoked', async () =>
   );
   assert.equal(await identities.apiKeyIdentity(digestOf('1')), null);
   assert.ok(await identities.apiKeyIdentity(digestOf('2')));
+});
+
+void test('a read-only key stays read-only, and an older server finds no account for it', async () => {
+  const account = await signUp(database, 'rhea');
+  const make = (name: string, readOnly: boolean) =>
+    identities.account(own(account), (tx) =>
+      tx.createApiKey({
+        keyId: randomUUID(),
+        name,
+        tokenDigest: digestOf(name),
+        expiresInDays: 1,
+        readOnly,
+      }),
+    );
+  assert.equal((await make('reads', true))?.readOnly, true);
+  assert.equal((await make('changes', false))?.readOnly, false);
+  const listed = await identities.account(own(account), (tx) => tx.apiKeys());
+  assert.deepEqual(
+    Object.fromEntries(listed.map(({ name, readOnly }) => [name, readOnly])),
+    { reads: true, changes: false },
+  );
+
+  const older = new pg.Client({ connectionString: database.appUrl });
+  await older.connect();
+  try {
+    for (const [name, readOnly] of [
+      ['reads', true],
+      ['changes', false],
+    ] as const) {
+      const identity = await identities.apiKeyIdentity(digestOf(name));
+      assert.equal(identity?.accountId, account.accountId);
+      assert.equal(identity.readOnly, readOnly);
+      const { rows } = await older.query(
+        'select account_id from notesapp_api_key_identity($1)',
+        [digestOf(name)],
+      );
+      assert.deepEqual(
+        rows,
+        readOnly ? [] : [{ account_id: account.accountId }],
+      );
+    }
+  } finally {
+    await older.end();
+  }
 });
 
 void test('an invitation makes one account for its own address', async () => {

@@ -13,6 +13,7 @@ import {
 } from '../task-archive.ts';
 import { operational } from '../workspace-store/errors.ts';
 import { WorkspaceUnavailableError } from '../workspace-store/index.ts';
+import { changesNothing } from '../workspace-store/transaction.ts';
 
 export type WorkspaceClientOptions = {
   readonly readOnly?: true;
@@ -67,7 +68,9 @@ export function workspaceClients(
       ));
     async function transact(): Promise<T> {
       signal?.throwIfAborted();
-      await client.query(options.readOnly ? 'begin read only' : 'begin');
+      await client.query(
+        changesNothing(actor, options) ? 'begin read only' : 'begin',
+      );
       signal?.throwIfAborted();
       if (readFence) {
         held = true;
