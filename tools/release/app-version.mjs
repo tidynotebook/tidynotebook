@@ -59,19 +59,6 @@ export const places = [
   { path: 'docs/guide/encrypted-backups.md', pattern: guide, count: 1 },
 ];
 
-// The plugins had their own number until the first common release, 0.39.0.
-// The Claude directory can follow main, so their files change in the commit
-// of that release and not before it.
-const lastOwnPluginVersion = { app: '0.38.40', plugin: '0.2.7' };
-
-/** The number that a file must name. @param {string} path @param {string} version */
-function expectedIn(path, version) {
-  return version === lastOwnPluginVersion.app &&
-    path.startsWith('integrations/')
-    ? lastOwnPluginVersion.plugin
-    : version;
-}
-
 const pluginPath = 'integrations/tidy-notebook/plugin.json';
 
 /** Whether the notes that OpenAI shows name the version that they tell about.
@@ -194,16 +181,12 @@ export function versionFailures(version, textOf = read) {
   const failures = [];
   for (const { path, pattern, count } of places) {
     const found = textOf(path).match(pattern) ?? [];
-    const expected = expectedIn(path, version);
-    if (found.length !== count || found.some((one) => one !== expected))
+    if (found.length !== count || found.some((one) => one !== version))
       failures.push(
-        `${path} must name ${expected} ${String(count)} time(s), and names: ${found.join(', ') || 'none'}.`,
+        `${path} must name ${version} ${String(count)} time(s), and names: ${found.join(', ') || 'none'}.`,
       );
   }
-  if (
-    expectedIn(pluginPath, version) === version &&
-    !notesName(version, textOf(pluginPath))
-  )
+  if (!notesName(version, textOf(pluginPath)))
     failures.push(
       `release_notes in ${pluginPath} must start with "${version}: " and tell what is new.`,
     );

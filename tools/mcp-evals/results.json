@@ -23,7 +23,7 @@
     "complete_task": "2361b3968fd9bea3",
     "delete_task": "71d10e510f516783",
     "list_changes": "13cec920b2fddc01",
-    "list_published_links": "3851c177f59c7cbb",
+    "list_published_links": "5865841bd27a8dc1",
     "revoke_published_link": "c14acd9d4f9e0035"
   },
   "tasks": {
@@ -188,5 +188,5 @@
       "passed": 3
     }
   },
-  "seal": "dbf8fbf2d0b67b62"
+  "seal": "dd18d9456eca4e9b"
 }
