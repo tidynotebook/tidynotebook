@@ -4,6 +4,8 @@ import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
+import { SessionContext, type SessionValue } from '../app/session-context.ts';
+import { readCachedAccount } from '../lib/cached-account.ts';
 
 const window = new Window({ url: 'http://localhost/' });
 const matchMedia = () => ({
@@ -32,6 +34,8 @@ const { RouteBoundary } = await import('./route-error.tsx');
 const { webLogger } = await import('../logging.ts');
 const { SettingsVersion } =
   await import('../features/accounts/settings-version.tsx');
+const { SettingsModal } =
+  await import('../features/accounts/account-settings.tsx');
 
 const version = '0.39.0+main.f42ca30f';
 document.documentElement.dataset['version'] = version;
@@ -58,6 +62,49 @@ await test('Settings shows the version, and a press copies it', async (t) => {
   await act(async () => button.click());
   assert.deepEqual(copied, [version]);
   assert.equal(button.textContent, 'Copied');
+});
+
+await test('the list of Settings ends with the version', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => new Promise(() => {}));
+  const session: SessionValue = {
+    status: 'signed-in',
+    account: readCachedAccount(
+      JSON.stringify({
+        accountId: 'me',
+        preferences: { appearance: 'system' },
+      }),
+    ),
+    error: null,
+    confirmed: true,
+    ended: false,
+    refresh: () => {},
+    recheck: () => {},
+    signOut: () => Promise.resolve(),
+    adoptPreferences: () => {},
+    adoptProfileName: () => {},
+  };
+  await draw(
+    t,
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(
+        SessionContext.Provider,
+        { value: session },
+        createElement(SettingsModal, {
+          workspaceId: 'notes',
+          initial: 'M',
+          value: '',
+          onChoose: () => {},
+          onClose: () => {},
+          returnFocus: undefined,
+          onImport: undefined,
+        }),
+      ),
+    ),
+  );
+  const navigation = document.querySelector('.ui-settings-navigation');
+  assert.equal(navigation?.lastElementChild?.textContent, `Version ${version}`);
 });
 
 await test('a second copy shows its result for the full time', async (t) => {

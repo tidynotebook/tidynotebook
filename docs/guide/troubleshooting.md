@@ -21,8 +21,8 @@ An example is `0.39.0+f42ca30f`: the number of the release, then the first
 characters of its code version. With `main.` after the plus sign, the copy is not a
 release. It can have changes that come after the release with that number.
 
-A page that stays open keeps its version when the server gets a new one. Load the
-page again to see the new version.
+A page that stays open keeps its version when the server gets a new one. With a
+connection, load the page again to see the new version.
 
 ## You do not get an email
 

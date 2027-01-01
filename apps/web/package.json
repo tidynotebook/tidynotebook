@@ -37,12 +37,12 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "fake-indexeddb": "6.2.9",
     "happy-dom": "21.0.4",
     "tailwindcss": "4.3.5",
     "type-fest": "6.0.3",
     "typescript": "catalog:toolchain",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   }
 }

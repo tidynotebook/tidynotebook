@@ -95,9 +95,27 @@ ${listing.defaultPrompt.map((prompt) => `- "${prompt}"`).join('\n')}
 ${links}
 `;
 
-const readme = `# ${listing.displayName}
+const hostedUsageEvents = `The hosted service records usage events. The event of a tool call has the name of the tool and its result: \`ok\`, \`refused\` or \`failed\`. An event can also say that a note or a task was made or changed through a connected app. An event has no text, no title and no input of the call, and a code replaces your account. To stop the events, turn off **Send usage analytics** in **Settings**, **Profile**.`;
+
+/**
+ * @param {string} url
+ * @param {string} usageEvents
+ */
+const readme = (url, usageEvents) => `# ${listing.displayName}
 
 ${listing.longDescription}
+
+## Examples
+
+${listing.defaultPrompt.map((prompt) => `- "${prompt}"`).join('\n')}
+
+## What the plugin runs and sends
+
+- It has one skill, as plain text, and one connection to the ${listing.displayName} server at ${url}.
+- It runs no program on your computer and downloads none.
+- Each tool call sends its input to this server, for example a search text or the text of a note. The server uses only the access that you allow at the sign-in.
+- ${usageEvents}
+- ${listing.displayName} can send the reminder of a task to the channels that you set up in the app, for example Slack or Discord.
 
 ${links}
 `;
@@ -111,7 +129,7 @@ const files = {
   }),
   '.antigravity-plugin/README.md': antigravityReadme,
   'mcp_config.json': jsonText(antigravityMcp(server.url)),
-  'README.md': readme,
+  'README.md': readme(server.url, hostedUsageEvents),
 };
 
 const icons = [
@@ -227,6 +245,13 @@ if (mode === '--write') {
   await writeFile(
     join(output, 'mcp_config.json'),
     jsonText(antigravityMcp(url.href)),
+  );
+  await writeFile(
+    join(output, 'README.md'),
+    readme(
+      url.href,
+      'The person who runs this server decides if it records usage events.',
+    ),
   );
 } else {
   throw new Error(

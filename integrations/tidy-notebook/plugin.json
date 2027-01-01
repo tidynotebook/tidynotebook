@@ -35,7 +35,7 @@
           "Show my tasks that are due today."
         ],
         "websiteURL": "https://tidynotebook.com",
-        "supportURL": "https://tidynotebook.com",
+        "supportURL": "https://docs.tidynotebook.com/troubleshooting/",
         "privacyPolicyURL": "https://tidynotebook.com/privacy",
         "termsOfServiceURL": "https://tidynotebook.com/terms",
         "logo": "./assets/notebook-light.png",

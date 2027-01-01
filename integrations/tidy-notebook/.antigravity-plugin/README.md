@@ -25,4 +25,4 @@ To remove the access, open **Settings** in Tidy Notebook, then **API keys and ap
 - "Save these meeting notes in Tidy Notebook."
 - "Show my tasks that are due today."
 
-[Guide](https://docs.tidynotebook.com/mcp/) | [Support](https://tidynotebook.com) | [Privacy](https://tidynotebook.com/privacy) | [Terms](https://tidynotebook.com/terms)
+[Guide](https://docs.tidynotebook.com/mcp/) | [Support](https://docs.tidynotebook.com/troubleshooting/) | [Privacy](https://tidynotebook.com/privacy) | [Terms](https://tidynotebook.com/terms)
