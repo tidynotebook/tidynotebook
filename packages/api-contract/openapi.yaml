@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: Tidy Notebook API
-  version: 0.38.40
+  version: 0.39.0
   summary: Application HTTP contract for Tidy Notebook.
   description: >-
     This document is the authoritative HTTP interface of Tidy Notebook. It lists

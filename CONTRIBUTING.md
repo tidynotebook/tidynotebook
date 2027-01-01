@@ -70,6 +70,8 @@ A release has these steps:
 
 2. Wait until the **CI** and **Main image** workflows of this commit are
    complete.
+   Merge nothing else into `main` until the comparison in step 6 passes. It
+   accepts only the build of the release, and not a later build of `main`.
 3. When the plugin package changed, validate it in the Claude portal, as in
    [integrations/README.md](integrations/README.md#upload-a-version). The tag
    cannot move, so correct each finding before it.
