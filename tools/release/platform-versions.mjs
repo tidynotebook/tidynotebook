@@ -1,7 +1,8 @@
 /**
  * Prints the version of each platform: the files of this repository, the live
  * app, the live API description and the live MCP server. It fails when one
- * number differs, or when one place gives no version.
+ * number differs, when one place gives no version, or when the app and the MCP
+ * server are not the same build of the release.
  *
  *   node tools/release/platform-versions.mjs [--sign-in] [APP_URL MCP_URL]
  *
@@ -17,7 +18,10 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { appVersionNumber } from '../../packages/core/src/app-version.ts';
+import {
+  appVersionNumber,
+  appVersionPattern,
+} from '../../packages/core/src/app-version.ts';
 import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' };
 import { record, root } from '../workspace.mjs';
 import { appNumber, places } from './app-version.mjs';
@@ -179,21 +183,49 @@ function reason(error) {
 }
 
 /**
- * What the command prints for one place, and whether the place has the
- * expected number. No version and no answer are never the same as the
- * expected number.
+ * Why a file does not have the version, or `null` when it has.
+ *
+ * @param {readonly string[]} found @param {number} count @param {string} expected
+ */
+export function fileProblem(found, count, expected) {
+  if (found.some((one) => one !== expected)) return `expected ${expected}`;
+  return found.length === count
+    ? null
+    : `${String(found.length)} of ${String(count)} places`;
+}
+
+/**
+ * Why a live server is not the release, or `null` when it is.
+ *
+ * @param {string} version
+ * @param {string} expected
+ * @param {string | null} [other] The version text of the other live server.
+ */
+export function buildProblem(version, expected, other = null) {
+  if (!appVersionPattern.test(version)) return 'not a version text';
+  if (appVersionNumber(version) !== expected) return `expected ${expected}`;
+  if (version.includes('+main.')) return 'a build of main, not the release';
+  return other === null || other === version
+    ? null
+    : `not the same build as ${other}`;
+}
+
+/**
+ * What the command prints for one place, and its version when it is correct.
+ * No version and no answer are never correct.
  *
  * @param {() => string | null | Promise<string | null>} read
- * @param {string} expected
- * @param {string} [hint] What a different number means for this place.
+ * @param {(version: string) => string | null} problemOf
  */
-export async function outcome(read, expected, hint = '') {
+export async function outcome(read, problemOf) {
   try {
     const version = await read();
     if (version === null || version === '')
       return { text: 'no version', same: false };
-    const same = appVersionNumber(version) === expected;
-    return { text: same || !hint ? version : `${version} (${hint})`, same };
+    const problem = problemOf(version);
+    return problem === null
+      ? { text: version, same: true }
+      : { text: `${version} (${problem})`, same: false };
   } catch (error) {
     return { text: `not read: ${reason(error)}`, same: false };
   }
@@ -208,7 +240,7 @@ if (import.meta.main) {
     ...extra
   ] = args.slice(withSignIn ? 1 : 0);
   assert.ok(
-    extra.length === 0 && !app.startsWith('-'),
+    extra.length === 0 && ![app, server].some((url) => url.startsWith('-')),
     'Use node tools/release/platform-versions.mjs [--sign-in] [APP_URL MCP_URL].',
   );
   const expected = appNumber();
@@ -222,20 +254,31 @@ if (import.meta.main) {
   /** @param {string} name @param {string} text */
   const print = (name, text) =>
     process.stdout.write(`${name.padEnd(width)}  ${text}\n`);
-  /** @param {string} name @param {Parameters<typeof outcome>[0]} read @param {string} [hint] */
-  const compare = async (name, read, hint) => {
-    const { text, same } = await outcome(read, expected, hint);
+  /** @param {string} name @param {Parameters<typeof outcome>} place */
+  const compare = async (name, ...place) => {
+    const { text, same } = await outcome(...place);
     print(name, text);
     if (!same) different.push(name);
   };
 
-  for (const { path, pattern } of places)
-    await compare(path, () =>
-      [...new Set(readFileSync(join(root, path), 'utf8').match(pattern))].join(
-        ', ',
-      ),
+  for (const { path, pattern, count } of places) {
+    const found = readFileSync(join(root, path), 'utf8').match(pattern) ?? [];
+    await compare(
+      path,
+      () => [...new Set(found)].join(', '),
+      () => fileProblem(found, count, expected),
     );
-  await compare(app, async () => pageVersion(await (await ask(app)).text()));
+  }
+  /** @type {string | null} */
+  let appText = null;
+  await compare(
+    app,
+    async () => {
+      appText = pageVersion(await (await ask(app)).text());
+      return appText;
+    },
+    (version) => buildProblem(version, expected),
+  );
   await compare(
     apiDescription,
     async () => {
@@ -244,11 +287,13 @@ if (import.meta.main) {
       );
       return typeof version === 'string' ? version : null;
     },
-    'docs not deployed yet',
+    (version) => (version === expected ? null : 'docs not deployed yet'),
   );
   if (withSignIn) {
-    await compare(server, () =>
-      liveServerVersion(`${new URL(app).origin}/api/auth`, server),
+    await compare(
+      server,
+      () => liveServerVersion(`${new URL(app).origin}/api/auth`, server),
+      (version) => buildProblem(version, expected, appText),
     );
     process.stderr.write(
       `To remove the access, open Settings, API keys and apps, and revoke "${clientName}".\n`,
