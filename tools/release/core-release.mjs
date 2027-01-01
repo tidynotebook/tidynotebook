@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { changelogEntry, releaseNotes } from './release-notes.mjs';
 import { hasPassingCheck } from '../ci/ci-scope.mjs';
 import { assetName, namesVersion } from './release-compose.mjs';
+import { makesRelease, manifestNumber } from './app-version.mjs';
 import { record } from '../workspace.mjs';
 
 import { image, repository, versionFromRef } from './core-image.mjs';
@@ -46,17 +47,61 @@ function sourceSha(value) {
   return value;
 }
 
-/** @param {string} sha */
-function changelog(sha) {
-  const file = api('contents/CHANGELOG.md?ref=' + sha);
+/** @param {string} path @param {string} sha */
+function fileAt(path, sha) {
+  const file = api('contents/' + path + '?ref=' + sha);
   assert.equal(file.encoding, 'base64');
   assert.equal(typeof file.content, 'string');
   return Buffer.from(String(file.content), 'base64').toString('utf8');
 }
 
+/** The most commits of main that can follow the commit of a release. */
+const searchedCommits = 50;
+
+/**
+ * The commit of main that changes the version to the one of the release. Each
+ * later commit of main is a build of main and no release.
+ *
+ * @param {string} version
+ * @param {string} newest
+ * @param {(sha: string) => string | null} [numberAt]
+ * @param {(sha: string) => string} [parentOf]
+ */
+export function releaseCommit(
+  version,
+  newest,
+  numberAt = (sha) => manifestNumber(fileAt('package.json', sha)),
+  parentOf = (sha) => {
+    const { parents } = api('commits/' + sha);
+    assert.ok(Array.isArray(parents) && parents.length > 0);
+    return sourceSha(record(parents[0]).sha);
+  },
+) {
+  let sha = newest;
+  for (let step = 0; step < searchedCommits; step += 1) {
+    assert.equal(
+      numberAt(sha),
+      version,
+      `package.json on main does not name ${version}. Run node tools/release/app-version.mjs write ${version} in the release notes pull request.`,
+    );
+    const parent = parentOf(sha);
+    if (numberAt(parent) !== version) {
+      assert.ok(
+        makesRelease(version, numberAt(parent)),
+        'The version must be higher than the one before it.',
+      );
+      return sha;
+    }
+    sha = parent;
+  }
+  return assert.fail(
+    `The last ${String(searchedCommits)} commits of main do not change the version to ${version}.`,
+  );
+}
+
 /** @param {string} version @param {string} sha */
 function notes(version, sha) {
-  const text = changelog(sha);
+  const text = fileAt('CHANGELOG.md', sha);
   const entry = changelogEntry(text, version);
   assert.ok(entry?.date, 'Commit dated release notes to main first.');
   const body = releaseNotes(text, version);
@@ -149,7 +194,7 @@ export function nativeImages(index) {
 
 /** @param {string} tag @param {string} version */
 async function prepare(tag, version) {
-  const sha = sourceSha(api('commits/main').sha);
+  const sha = releaseCommit(version, sourceSha(api('commits/main').sha));
   const runs = api(
     'actions/workflows/ci.yml/runs?head_sha=' +
       sha +
@@ -165,7 +210,7 @@ async function prepare(tag, version) {
       sha,
       runs,
     ),
-    'Push CI must pass on the current main commit.',
+    'Push CI must pass on the commit of the release.',
   );
   /** @type {unknown} */
   const refs = JSON.parse(
@@ -183,13 +228,9 @@ async function prepare(tag, version) {
   );
   assert.equal(access.visibility, 'public');
   assert.equal(record(access.repository).full_name, repository);
-  const compose = record(
-    api('contents/deploy/compose.yaml?ref=' + sha),
-  ).content;
-  assert.ok(typeof compose === 'string');
   assert.ok(
-    namesVersion(Buffer.from(compose, 'base64').toString('utf8'), version),
-    `deploy/compose.yaml on main does not name ${version}. Run node tools/release/release-compose.mjs write ${version} in the release notes pull request.`,
+    namesVersion(fileAt('deploy/compose.yaml', sha), version),
+    `deploy/compose.yaml on main does not name ${version}. Run node tools/release/app-version.mjs write ${version} in the release notes pull request.`,
   );
   notes(version, sha);
   await requireUnusedVersion(version);

@@ -21,7 +21,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
+          # The version text compares the commit with its first parent.
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -31,6 +34,10 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: node tools/release/release-compose.mjs check "${TAG#v}"
+      - name: Require the tag on the commit that changes the version
+        env:
+          SOURCE_SHA: ${{ steps.checkout.outputs.commit }}
+        run: node tools/release/app-version.mjs text "$SOURCE_SHA" "$GITHUB_REF"
 
   build_amd64:
     name: Build and push amd64
@@ -48,6 +55,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
         with:
+          # The version text compares the commit with its first parent.
+          fetch-depth: 2
           persist-credentials: false
       - id: image
         uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
@@ -71,6 +80,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
         with:
+          # The version text compares the commit with its first parent.
+          fetch-depth: 2
           persist-credentials: false
       - id: image
         uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
