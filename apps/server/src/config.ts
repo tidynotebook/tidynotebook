@@ -12,6 +12,7 @@ import {
   SentrySettingsError,
   type BrowserErrorSettings,
   sentryVariables,
+  buildVersion,
 } from './telemetry/settings.ts';
 import {
   readNotificationSettings,
@@ -67,6 +68,7 @@ import {
 import { readEdgeProof, type EdgeGateConfig } from './edge-gate.ts';
 import { readStopSettings, type StopSettings } from './stop-settings.ts';
 import { readTrustedProxies } from './trusted-proxies.ts';
+import { readWriterIdentity, type WriterIdentity } from './writer-identity.ts';
 import {
   analyticsSchemaProperties,
   analyticsVariables,
@@ -348,11 +350,9 @@ export type ServerConfig = StopSettings & {
    * setup does not change.
    */
   readonly setupCode: string | null;
-  readonly hostedPlanWriterIdentity: {
-    readonly replicaId: string | null;
-    readonly deploymentId: string | null;
-    readonly buildCommit: string | null;
-  };
+  /** The version text of the build, which the page shows too. */
+  readonly appVersion: string;
+  readonly hostedPlanWriterIdentity: WriterIdentity;
   /**
    * The account portal of the operator, as a full address with no query, or
    * `null`. `openAccountPortal` answers a path of it with a handoff token, and
@@ -918,12 +918,6 @@ const configSchema: SchemaObject = {
 
 const validate = compileSchema<RawConfig>(configSchema);
 
-function hostedWriterIdentifier(value: string | undefined): string | null {
-  return value !== undefined && /^[A-Za-z0-9._:-]{1,128}$/.test(value)
-    ? value
-    : null;
-}
-
 /** Whether a host name always means the computer that reads it. */
 function isThisComputer(host: string): boolean {
   return (
@@ -1211,17 +1205,8 @@ export function loadServerConfig(
       raw.TIDYNOTEBOOK_SETUP_CODE,
       secretSource(environment, 'TIDYNOTEBOOK_SETUP_CODE'),
     ),
-    hostedPlanWriterIdentity: {
-      replicaId: hostedWriterIdentifier(environment['RAILWAY_REPLICA_ID']),
-      deploymentId: hostedWriterIdentifier(
-        environment['RAILWAY_DEPLOYMENT_ID'],
-      ),
-      buildCommit: /^[a-f0-9]{40}$/.test(
-        environment['TIDYNOTEBOOK_BUILD_COMMIT'] ?? '',
-      )
-        ? (environment['TIDYNOTEBOOK_BUILD_COMMIT'] ?? null)
-        : null,
-    },
+    appVersion: buildVersion(environment),
+    hostedPlanWriterIdentity: readWriterIdentity(environment),
     accountPortal,
     hostedPlanDisplay,
     registrationPolicy,

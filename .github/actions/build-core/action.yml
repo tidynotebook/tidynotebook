@@ -35,7 +35,7 @@ runs:
         NAME: ${{ inputs.name }}
       shell: bash
       run: |
-        version="$(node tools/release/app-version.mjs "$SOURCE_SHA" "$GITHUB_REF")"
+        version="$(node tools/release/app-version.mjs text "$SOURCE_SHA" "$GITHUB_REF")"
         metadata="$RUNNER_TEMP/core-image.json"
         output="type=image,name=$NAME,push=true,oci-mediatypes=true"
         if [[ "$NAME" != *:* ]]; then

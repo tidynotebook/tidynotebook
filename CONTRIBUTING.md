@@ -45,6 +45,62 @@ such a rewrite. A `repeatable read` transaction that started before the rewrite
 sees the table as empty after it. Add a new column or a new table, copy the rows
 in batches, and change the readers after that.
 
+## Version
+
+The app, the plugins, the MCP server and the API have one version. The `version`
+in the root `package.json` is the source. Only the commit of a release changes
+it, so the number in `main` is always the number of the last release. A unit
+test fails when one place has a different number.
+
+A release has these steps:
+
+1. Write the number in all places:
+
+   ```sh
+   node tools/release/app-version.mjs write 1.2.3
+   ```
+
+   Then give the entry of the release in `CHANGELOG.md` its date, and write
+   `release_notes` in `integrations/tidy-notebook/plugin.json`. The notes start
+   with `1.2.3: `. Check the plugins, and merge all this as one pull request:
+
+   ```sh
+   node tools/release/connector-package.mjs --check
+   ```
+
+2. Wait until the **CI** and **Main image** workflows of this commit are
+   complete.
+3. When the plugin package changed, validate it in the Claude portal, as in
+   [integrations/README.md](integrations/README.md#upload-a-version). The tag
+   cannot move, so correct each finding before it.
+4. Check the release. The command prints the commands that make the tag. The tag
+   must be on the commit that changes the number, and the release workflow
+   refuses each other commit.
+
+   ```sh
+   node tools/release/core-release.mjs prepare v1.2.3
+   ```
+
+5. After the **Release core** workflow, check the images. The command prints the
+   commands that make the GitHub Release. Self-hosted servers get the release
+   only after this step. Then run the command again.
+
+   ```sh
+   node tools/release/core-release.mjs verify v1.2.3
+   ```
+
+6. After the deployment of the server and the docs, compare the version of all
+   places with the live ones. The MCP server tells its version only after a
+   sign-in. Use a test account: the sign-in adds an entry to **API keys and
+   apps** in its Settings. Revoke this entry after the check.
+
+   ```sh
+   node tools/release/platform-versions.mjs --sign-in
+   ```
+
+7. Upload the plugins, as in
+   [integrations/README.md](integrations/README.md#upload-a-version).
+
 ## Open a pull request
 
 Open the PR against `main`. Use a conventional commit title, fill in the PR
