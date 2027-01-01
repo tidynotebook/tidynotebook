@@ -131,7 +131,7 @@ await test('Bearer discovery and token refusal have distinct challenges', async 
   }
 });
 
-await test('both MCP protocols advertise icons from the configured HTTPS origin', async (t) => {
+await test('both MCP protocols advertise the version of the app and icons from the configured HTTPS origin', async (t) => {
   for (const origin of [
     'https://mcp.notes.invalid:8443',
     'http://mcp.notes.invalid',
@@ -141,6 +141,8 @@ await test('both MCP protocols advertise icons from the configured HTTPS origin'
       const config = loadServerConfig({
         ...environment,
         TIDYNOTEBOOK_MCP_ORIGIN: origin,
+        TIDYNOTEBOOK_BUILD_COMMIT: 'f42ca30f'.repeat(5),
+        TIDYNOTEBOOK_BUILD_VERSION: '0.39.0+f42ca30f',
       });
       const protocol = createMcpProtocol({
         config,
@@ -166,7 +168,7 @@ await test('both MCP protocols advertise icons from the configured HTTPS origin'
       const httpsInfo = {
         name: 'tidy notebook',
         title: 'Tidy Notebook',
-        version: '1',
+        version: '0.39.0+f42ca30f',
         icons: [
           {
             src: `${origin}/apple-touch-icon.png`,
@@ -500,7 +502,7 @@ await test('all registered note and task handlers send no notification before or
             },
           };
         },
-        'http://localhost',
+        { origin: 'http://localhost', version: 'development' },
       );
       const [client, transport] = InMemoryTransport.createLinkedPair();
       client.onmessage = (message) => {

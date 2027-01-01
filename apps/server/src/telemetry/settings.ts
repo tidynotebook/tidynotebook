@@ -113,7 +113,7 @@ function buildRelease(
 }
 
 /** The version text of the build, or `unknown` when it is not valid. */
-function buildVersion(
+export function buildVersion(
   environment: Readonly<Record<string, string | undefined>>,
 ): string {
   return (
