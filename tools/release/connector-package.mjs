@@ -22,7 +22,7 @@ if (server === undefined) {
 }
 const documentationUrl = 'https://docs.tidynotebook.com/mcp/';
 
-/** The Claude directory reads the icon at this path only. */
+/** The check of the Claude directory asks for the icon at this path. */
 const claudeIcon = '.claude-plugin/icon.png';
 const claude = {
   name: plugin.name,

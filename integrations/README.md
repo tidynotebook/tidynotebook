@@ -98,10 +98,11 @@ release, as in [CONTRIBUTING.md](../CONTRIBUTING.md#version). An upload uses the
 number of the release of that day, so a directory can skip numbers. The files
 had 0.2.7 before the first common version, 0.39.0.
 
-Upload from the tag of the release, after its server is live:
+Upload after the server of the release is live. Use the release tag, or the
+`claude-plugin-` tag if there is one:
 
 ```sh
-git switch --detach v0.39.0
+git switch --detach v0.39.0 # or claude-plugin-0.39.0
 node tools/release/connector-package.mjs --check
 node tools/release/connector-package.mjs --openai /tmp/tidy-notebook-openai.zip
 claude plugin validate integrations/tidy-notebook
@@ -111,6 +112,8 @@ agy plugin validate integrations/tidy-notebook
 If a directory refuses a file after the tag, correct the file on `main` and keep
 the number. Then make the tag `claude-plugin-0.39.0` on that commit, and upload
 to all directories from it. Only a tag with the form `v0.39.0` starts a release.
+Make no GitHub Release from a `claude-plugin-` tag, because that starts the
+**Release Compose file** workflow.
 
 - **Claude:** there is no file to upload. The
   [directory reads the plugin from GitHub](https://claude.com/docs/plugins/submit).
@@ -123,14 +126,16 @@ to all directories from it. Only a tag with the form `v0.39.0` starts a release.
      `tidynotebook/tidynotebook`, the plugin path `integrations/tidy-notebook`
      and the branch `main`.
   2. Select **Validate**. Correct each finding that blocks before you make the
-     tag. The tag cannot move, so a later correction needs a new release.
+     tag. The tag cannot move, so a later correction needs a `claude-plugin-`
+     tag.
 
   After the deployment of the release:
 
   1. Open the connector and select **Refresh from server**, so that its listing
      has all tools.
-  2. Open the submission of the plugin. In **Branch or tag**, put the tag of the
-     release in place of `main`. Select **Validate** again.
+  2. Open the submission of the plugin. In **Branch or tag**, put the release
+     tag, or the `claude-plugin-` tag if there is one, in place of `main`. Select
+     **Validate** again.
   3. In **Listing details**, compare the text with the `plugin.json` and the
      `README.md` of this folder.
   4. In **Data handling**, answer from the
