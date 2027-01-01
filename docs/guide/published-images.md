@@ -6,13 +6,13 @@ server to one exact image. To install the newest release, see
 
 ## Names
 
-Each release has one version number, for example `0.39.0`:
+Each release has one version number, for example `0.40.0`:
 
 | What                         | Name                                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------------------- |
-| Release on GitHub            | `v0.39.0`                                                                             |
-| Docker image                 | `ghcr.io/tidynotebook/tidynotebook:0.39.0`                                            |
-| Compose file of this release | `https://github.com/tidynotebook/tidynotebook/releases/download/v0.39.0/compose.yaml` |
+| Release on GitHub            | `v0.40.0`                                                                             |
+| Docker image                 | `ghcr.io/tidynotebook/tidynotebook:0.40.0`                                            |
+| Compose file of this release | `https://github.com/tidynotebook/tidynotebook/releases/download/v0.40.0/compose.yaml` |
 | Newest Compose file          | `https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml`  |
 
 Do not use the image tag `latest`. It exists, but it stays on an old release.
@@ -44,7 +44,7 @@ You need [`gh`](https://cli.github.com/), the command line tool of GitHub.
 1. **Read the digest**
 
    ```bash
-   docker buildx imagetools inspect ghcr.io/tidynotebook/tidynotebook:0.39.0
+   docker buildx imagetools inspect ghcr.io/tidynotebook/tidynotebook:0.40.0
    ```
 
    Copy the value after `Digest`. It starts with `sha256:`.
@@ -58,7 +58,7 @@ You need [`gh`](https://cli.github.com/), the command line tool of GitHub.
    digest=sha256:<hex>
    gh attestation verify "oci://ghcr.io/tidynotebook/tidynotebook@$digest" \
      --repo tidynotebook/tidynotebook &&
-     echo "TIDYNOTEBOOK_IMAGE=ghcr.io/tidynotebook/tidynotebook:0.39.0@$digest" >> .env &&
+     echo "TIDYNOTEBOOK_IMAGE=ghcr.io/tidynotebook/tidynotebook:0.40.0@$digest" >> .env &&
      docker compose up -d
    ```
 
