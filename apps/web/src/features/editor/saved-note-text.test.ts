@@ -32,7 +32,7 @@ const text = [
   'Text # no heading',
 ].join('\n');
 
-await test('the saved text has the lines and the headings of the editor', () => {
+await test('the saved text has the lines and the headings of the editor, with no sign', () => {
   const place = document.createElement('div');
   document.body.append(place);
   const root = createRoot(place);
@@ -55,7 +55,7 @@ await test('the saved text has the lines and the headings of the editor', () => 
       line.textContent,
     ]),
     [
-      ['cm-np-h1', '# One'],
+      ['cm-np-h1', 'One'],
       ['cm-np-h6', 'Six'],
     ],
   );
