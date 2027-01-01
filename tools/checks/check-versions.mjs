@@ -233,9 +233,7 @@ export function patchFiles(text) {
  */
 export function installCopyFailures(dockerfile, files) {
   const lines = dockerfile.split('\n');
-  const install = lines.findIndex((line) =>
-    /^\s*RUN\s+(?:--\S+\s+)*pnpm\s+install\b/i.test(line),
-  );
+  const install = runStep(lines, /\bpnpm\s+install\b/);
   const sources = copySources(install === -1 ? [] : lines.slice(0, install));
   return files
     .filter((file) => !copiesFile(sources, file))
@@ -243,6 +241,24 @@ export function installCopyFailures(dockerfile, files) {
       (file) =>
         `Dockerfile installs before it copies ${file}; copy it before pnpm install.`,
     );
+}
+
+/**
+ * The first line of the `RUN` step that runs a command, or -1. A step can go
+ * over more than one line, with flags and variables before the command.
+ *
+ * @param {string[]} lines
+ * @param {RegExp} command
+ */
+function runStep(lines, command) {
+  let start = -1;
+  for (const [index, line] of lines.entries()) {
+    if (/^\s*#/.test(line)) continue;
+    if (start === -1 && /^\s*RUN\s/i.test(line)) start = index;
+    if (start !== -1 && command.test(line)) return start;
+    if (!/\\\s*$/.test(line)) start = -1;
+  }
+  return -1;
 }
 
 /** @param {string[]} lines */
@@ -270,9 +286,7 @@ function copiesFile(sources, file) {
 /** @param {string} dockerfile */
 function buildCopySources(dockerfile) {
   const lines = dockerfile.split('\n');
-  const build = lines.findIndex((line) =>
-    /^\s*RUN\s+(?:--\S+\s+)*pnpm\s+build\b/i.test(line),
-  );
+  const build = runStep(lines, /\bpnpm\s+build\b/);
   return copySources(build === -1 ? [] : lines.slice(0, build));
 }
 
