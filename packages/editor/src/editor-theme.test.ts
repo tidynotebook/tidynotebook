@@ -9,7 +9,13 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { menuSurfaceStyle } from '@tidynotebook/ui';
+import {
+  contrastRatio,
+  derivedValue,
+  menuSurfaceStyle,
+  mixHexColors,
+  themes,
+} from '@tidynotebook/ui';
 import {
   editorTheme,
   gripPointerQuery,
@@ -260,6 +266,42 @@ await test('an HTML tag reads as a quiet mark and never in the code colours', ()
   assert.equal(tag.fontFamily, undefined);
   assert.equal(rule('.cm-np-html *').color, 'inherit');
   assert.equal(rule('.cm-np-marker').color, tag.color);
+});
+
+await test('a mark reads at 4.5 to 1 on the page, a highlight and a selection', () => {
+  const inkOf = (selector: string) =>
+    Object.entries(noteSurfaceStyle()).find(([name]) =>
+      name.split(', ').includes(selector),
+    )?.[1];
+  const muted = { color: 'var(--notes-text-muted)' };
+  const strong = { color: 'var(--notes-text-strong)' };
+  for (const mark of ['.cm-np-marker', '.cm-np-html']) {
+    assert.deepEqual(inkOf(mark), muted);
+    for (const filled of [
+      `.cm-np-html-mark ${mark}`,
+      `.cm-searchMatch ${mark}`,
+      `${mark} .cm-searchMatch`,
+      `${mark}::selection`,
+    ])
+      assert.deepEqual(inkOf(filled), strong, filled);
+  }
+  for (const { id, tokens } of themes) {
+    for (const fill of [tokens.background, tokens.surface, tokens.surfaceHover])
+      assert.ok(contrastRatio(tokens.textMuted, fill) >= 4.5, id);
+    const highlight = derivedValue(tokens, 'markSurface');
+    for (const [share, page] of [
+      [0, highlight],
+      [0.22, tokens.background],
+      [0.22, tokens.surfaceHover],
+      [0.4, tokens.background],
+    ] as const) {
+      const fill = mixHexColors(tokens.focus, page, share) ?? page;
+      // The text of this palette itself has less contrast on a strong match.
+      const least =
+        id === 'solarized-dark' || id === 'tokyo-night-day' ? 4 : 4.5;
+      assert.ok(contrastRatio(tokens.textStrong, fill) >= least, id);
+    }
+  }
 });
 
 await test('the task box normally uses the note theme', () => {

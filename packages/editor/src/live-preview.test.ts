@@ -213,6 +213,27 @@ function hangingLabels(
   return labels;
 }
 
+await test('each mark that the caret opens is quiet', () => {
+  for (const [doc, caret, marks] of [
+    ['a [[Note|name]] b', 10, ['[[Note|', ']]']],
+    ['a [[Note]] b', 5, ['[[', ']]']],
+    ['a $x^2$ b', 4, ['$', '$']],
+    ['$$\nx\n$$', 3, ['$$', '$$']],
+    ['a\n\n---', 5, ['---']],
+    ['Title\n===', 7, ['===']],
+    ['a \\* b', 3, ['\\']],
+    ['a\\\nb', 1, ['\\']],
+  ] as const) {
+    const found = describe(doc, { from: caret, to: caret });
+    let at = 0;
+    for (const mark of marks) {
+      const from = doc.indexOf(mark, at);
+      at = from + mark.length;
+      assert.ok(has(found, 'mark', 'cm-np-marker', from, at), `${mark} ${doc}`);
+    }
+  }
+});
+
 await test('every heading level gets its own line class', () => {
   const doc = '# a\n\n## b\n\n### c\n\n#### d\n\n##### e\n\n###### f\n';
   const found = describe(doc);
