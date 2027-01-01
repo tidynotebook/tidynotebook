@@ -3,6 +3,7 @@ import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
+import openaiConnection from '../../integrations/openai-connection.json' with { type: 'json' };
 import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' };
 import plugin from '../../integrations/tidy-notebook/plugin.json' with { type: 'json' };
 import { checkPluginArchive, writeArchive } from './plugin-archive.mjs';
@@ -21,6 +22,8 @@ if (server === undefined) {
 }
 const documentationUrl = 'https://docs.tidynotebook.com/mcp/';
 
+/** The check of the Claude directory asks for the icon at this path. */
+const claudeIcon = '.claude-plugin/icon.png';
 const claude = {
   name: plugin.name,
   displayName: listing.displayName,
@@ -31,7 +34,7 @@ const claude = {
   repository: plugin.repository,
   license: plugin.license,
   keywords: plugin.keywords,
-  icon: listing.logo,
+  icon: `./${claudeIcon}`,
   documentationUrl,
   supportUrl: listing.supportURL,
   privacyPolicyUrl: listing.privacyPolicyURL,
@@ -163,7 +166,7 @@ const openaiArchive = async () => {
   };
   const connection = {
     mcpServers: {
-      [plugin.name]: { url: server.url, extensions: server.extensions },
+      [plugin.name]: { url: server.url, extensions: openaiConnection },
     },
   };
   const entries = await readdir(join(source, 'skills'), {
@@ -202,6 +205,7 @@ if (mode === '--write') {
     await mkdir(dirname(join(source, path)), { recursive: true });
     await writeFile(join(source, path), content);
   }
+  await cp(join(source, listing.logo), join(source, claudeIcon));
 } else if (mode === '--check') {
   for (const [path, content] of Object.entries(files)) {
     if ((await readFile(join(source, path), 'utf8')) !== content) {
@@ -212,6 +216,12 @@ if (mode === '--write') {
   }
   for (const icon of [...icons, antigravityLogo]) {
     await readFile(join(source, icon));
+  }
+  const logo = await readFile(join(source, listing.logo));
+  if (!logo.equals(await readFile(join(source, claudeIcon)))) {
+    throw new Error(
+      `${claudeIcon} differs from ${listing.logo}. Run node tools/release/connector-package.mjs --write.`,
+    );
   }
 } else if (mode === '--openai' && destination) {
   const archive = await openaiArchive();
