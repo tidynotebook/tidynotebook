@@ -17,7 +17,7 @@ export const apiKeyAccessChoices = [
 
 export const apiKeyAccessHints: Readonly<Record<ApiKeyAccess, string>> = {
   change: 'The program can read, change, and delete your notes.',
-  read: 'The program can still read all notes of all your workspaces. It cannot change anything.',
+  read: 'The program can read all your notes and change none.',
 };
 
 export function apiKeyFacts(key: ApiKey, now: number): string {
