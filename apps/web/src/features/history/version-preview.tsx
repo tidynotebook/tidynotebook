@@ -108,10 +108,6 @@ export default function VersionPreview({
         },
       },
     });
-    // The live preview shows the marks of the line that holds the caret. The
-    // caret of a preview stands at the end, so the first line, which is
-    // most often the heading, reads as the note reads.
-    view.dispatch({ selection: { anchor: view.state.doc.length } });
     viewRef.current = view;
     return () => {
       viewRef.current = null;

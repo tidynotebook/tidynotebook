@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkPluginArchive, writeArchive } from './plugin-archive.mjs';
 import antigravity from '../../integrations/tidy-notebook/.antigravity-plugin/plugin.json' with { type: 'json' };
+import openaiConnection from '../../integrations/openai-connection.json' with { type: 'json' };
+import claude from '../../integrations/tidy-notebook/.claude-plugin/plugin.json' with { type: 'json' };
 import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' };
 import plugin from '../../integrations/tidy-notebook/plugin.json' with { type: 'json' };
 
@@ -17,6 +19,28 @@ const script = fileURLToPath(
 
 await test('the committed packages use the shared connector metadata', () => {
   execFileSync(process.execPath, [script, '--check']);
+});
+
+// The Claude directory refuses a file of another client that has more than the
+// address of a remote server. It reads "pass" before a code word as the
+// password program of that name.
+await test('the package keeps the known rules of the Claude directory', async () => {
+  assert.deepEqual(mcp, {
+    $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
+    mcpServers: {
+      'tidy-notebook': {
+        type: 'streamable-http',
+        url: 'https://mcp.tidynotebook.com/mcp',
+      },
+    },
+  });
+  const skill = await readFile(
+    new URL('skills/tidy-notebook/SKILL.md', source),
+    'utf8',
+  );
+  assert.doesNotMatch(skill, /\bpass\b[^`.]*`/iu);
+  assert.equal(claude.icon, './.claude-plugin/icon.png');
+  await readFile(new URL(claude.icon, source));
 });
 
 await test('the support link opens a page of the guide', async () => {
@@ -66,7 +90,7 @@ await test('a local copy points every client at the given server', async () => {
 });
 
 await test('the OpenAI package declares dynamic registration and the production OAuth endpoints', () => {
-  const { auth } = mcp.mcpServers['tidy-notebook'].extensions['com.openai'];
+  const { auth } = openaiConnection['com.openai'];
   assert.equal(
     auth.authorizationUrl,
     'https://app.tidynotebook.com/api/auth/oauth2/authorize',
@@ -132,9 +156,9 @@ await test('the OpenAI ZIP holds one plugin folder in the Codex format', async (
         extensions: { 'com.openai': submission },
       },
     );
-    const { url, extensions: connection } = mcp.mcpServers['tidy-notebook'];
+    const { url } = mcp.mcpServers['tidy-notebook'];
     assert.deepEqual(JSON.parse(String(files.get('.mcp.json'))), {
-      mcpServers: { 'tidy-notebook': { url, extensions: connection } },
+      mcpServers: { 'tidy-notebook': { url, extensions: openaiConnection } },
     });
   } finally {
     await rm(directory, { recursive: true, force: true });

@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Tidy Notebook sync notices
-  version: 0.38.40
+  version: 0.39.0
   description: >-
     This document is the authoritative message contract of the sync notice
     stream. It describes the server: the server receives what the client

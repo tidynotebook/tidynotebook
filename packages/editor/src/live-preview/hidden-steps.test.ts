@@ -123,7 +123,7 @@ await test('a key ends the wait after a click, so it meets the open source', () 
 
 await test('a composition that stops without its event leaves no source in the line', () => {
   const view = openNote('## One');
-  view.dispatch({ selection: { anchor: 2 } });
+  view.dispatch({ selection: { anchor: 2 }, userEvent: 'select' });
   const composes = () => view.dom.hasAttribute('data-composes-source');
   const start = () => {
     view.contentDOM.dispatchEvent(

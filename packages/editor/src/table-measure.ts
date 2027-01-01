@@ -95,6 +95,76 @@ type CellBounds = {
 
 const words = new Intl.Segmenter(undefined, { granularity: 'word' });
 
+/** Signs that a line can end beside, such as 東 and an emoji. */
+const wideSign =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef\p{Emoji_Presentation}]|\p{Extended_Pictographic}\ufe0f/u;
+
+/** Whether a line can end between two parts of a text with no space. */
+function endsBetween(before: string, next: string, isWord: boolean): boolean {
+  if (wideSign.test(before) || wideSign.test(next))
+    return (
+      !/[\p{Ps}\p{Pi}"']$/u.test(before) && !/^[\p{Pe}\p{Pf}\p{Po}]/u.test(next)
+    );
+  return (
+    isWord &&
+    (/[\p{L}\p{N}\u2012-\u2014]$/u.test(before) ||
+      (before.endsWith('-') && !/^\d/.test(next)))
+  );
+}
+
+/**
+ * The parts of a text that a line keeps whole, as offsets.
+ *
+ * The signs beside a word stay with it, such as in `(Due date):` and in
+ * `garden/tools`. A line can end after a hyphen, but not before a digit, as in
+ * a date, after a dash, and between two words with nothing between them, as in
+ * Japanese.
+ */
+export function wholeWords(text: string): readonly PreviewRange[] {
+  const parts: { from: number; to: number }[] = [];
+  let open: { from: number; to: number } | null = null;
+  let hasWord = false;
+  let before = '';
+  for (const { index, segment, isWordLike = false } of words.segment(text)) {
+    if (segment.trim() === '' || segment === '\u200b') {
+      open = null;
+      continue;
+    }
+    if (open === null || endsBetween(before, segment, isWordLike && hasWord)) {
+      open = { from: index, to: index };
+      parts.push(open);
+      hasWord = false;
+    }
+    open.to = index + segment.length;
+    hasWord ||= isWordLike;
+    before = segment;
+  }
+  return parts;
+}
+
+/**
+ * The width that the longest part of a text needs.
+ *
+ * A part that is wider than `room`, such as an address, would make the column
+ * too wide for a phone. Only its words stay whole.
+ */
+export function leastWidth(
+  text: string,
+  room: number,
+  width: (from: number, to: number) => number,
+): number {
+  const widths = wholeWords(text).flatMap(({ from, to }) => {
+    const whole = width(from, to);
+    if (whole <= room) return whole;
+    return Array.from(
+      words.segment(text.slice(from, to)),
+      ({ index, segment }) =>
+        width(from + index, from + index + segment.length),
+    );
+  });
+  return Math.max(0, ...widths);
+}
+
 const pixels = (...values: readonly string[]): number =>
   values.reduce((sum, value) => sum + (parseFloat(value) || 0), 0);
 
@@ -260,7 +330,7 @@ export class TableMeasure {
             doc,
             tree,
             fonts,
-            rows: this.#rows(probe, tree, table.rows, noSelection),
+            rows: this.#rows(probe, tree, table.rows, noSelection, maximum / 2),
           };
         kept.set(table.from, measured);
         // Only a row that the selection touches can show a source.
@@ -268,7 +338,7 @@ export class TableMeasure {
         const touched = table.rows.filter(
           (row) => span.from <= row.to && span.to >= row.lineFrom,
         );
-        const widths = this.#rows(probe, tree, touched, selection);
+        const widths = this.#rows(probe, tree, touched, selection, maximum / 2);
         const open = new Map(touched.map((row, index) => [row, widths[index]]));
         const columns =
           table.rows.find((row) => row.kind === 'delimiter')?.cells.length ?? 0;
@@ -303,6 +373,7 @@ export class TableMeasure {
     tree: Tree,
     rows: readonly TableRowBox[],
     selection: RevealRange,
+    wordRoom: number,
   ): readonly (readonly CellWidth[])[] {
     return drawnRows(this.#view.state, tree, rows, selection).map(
       (cells, index) =>
@@ -310,9 +381,7 @@ export class TableMeasure {
           const header = rows[index]?.kind === 'header';
           const width = (from: number, to: number): number =>
             this.#width(probe, cell, header, from, to);
-          let minimum = 0;
-          for (const { index: from, segment } of words.segment(cell.text))
-            minimum = Math.max(minimum, width(from, from + segment.length));
+          const minimum = leastWidth(cell.text, wordRoom, width);
           return { natural: width(0, cell.text.length), minimum };
         }),
     );
