@@ -12,11 +12,8 @@
  * context exports no name that builds an actor and no name that opens a link
  * record without its four checks, so the reader path stays closed.
  */
-export {
-  productName,
-  productNameUnbroken,
-  productShortName,
-} from './product.ts';
+export * from './product.ts';
+export * from './app-version.ts';
 export { serverBoundaries } from './server-paths.ts';
 export {
   adoptLegacyEnvironment,
