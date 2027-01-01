@@ -7,7 +7,7 @@
  * command finds the row from the places of its letters. Where a row starts
  * inside a bold text or a link, the part before it keeps both of its marks.
  */
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import {
   EditorSelection,
   Prec,
@@ -16,9 +16,10 @@ import {
   type EditorState,
   type Extension,
   type SelectionRange,
+  type Text,
 } from '@codemirror/state';
 import { EditorView, keymap, type Command } from '@codemirror/view';
-import type { SyntaxNode } from '@lezer/common';
+import type { SyntaxNode, Tree } from '@lezer/common';
 import { footnoteReferenceNode } from '../footnote-syntax.ts';
 import { namesTarget } from '../link-target.ts';
 import { inlineMathNode } from '../math-syntax.ts';
@@ -28,6 +29,9 @@ import { shownText, type Span } from './marks.ts';
 
 /** From this length, the editor can leave a part of a line undrawn. */
 const longLine = 4000;
+
+/** How long a parse for this key can take. The editor itself stops at 20 ms. */
+const parseMs = 200;
 
 /** The start of the row of `range`, or `null` when the page does not show it. */
 function rowStart(view: EditorView, range: SelectionRange): number | null {
@@ -93,8 +97,7 @@ const pairNames = new Set([
 ]);
 
 /** The constructs with a mark on each side near `from` to `to`, inner first. */
-function pairsNear(state: EditorState, from: number, to: number): Pair[] {
-  const { doc } = state;
+function pairsNear(tree: Tree, doc: Text, from: number, to: number): Pair[] {
   const pairs: Pair[] = [];
   const add = (name: string, first: number, last: number, text: Span) =>
     pairs.push({
@@ -105,7 +108,7 @@ function pairsNear(state: EditorState, from: number, to: number): Pair[] {
       open: doc.sliceString(first, text.from),
       close: doc.sliceString(text.to, last),
     });
-  syntaxTree(state).iterate({
+  tree.iterate({
     from,
     to,
     enter: ({ node }) => {
@@ -125,10 +128,10 @@ function pairsNear(state: EditorState, from: number, to: number): Pair[] {
 }
 
 /** Whether Markdown reads `name` from `from` to `to`. */
-function isRead(state: EditorState, name: string, from: number, to: number) {
+function isRead(tree: Tree, name: string, from: number, to: number): boolean {
   // A tag is a tag at each place.
   if (name === 'HTMLTag') return true;
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1);
+  let node: SyntaxNode | null = tree.resolveInner(from, 1);
   while (node !== null && (node.name !== name || node.to !== to))
     node = node.parent;
   return node?.from === from;
@@ -155,7 +158,12 @@ const hasSameMarks = (one?: Pair, other?: Pair): boolean =>
  * become one. A caret in an opening mark edits that mark, so it deletes as in
  * plain text.
  */
-function inPairs(state: EditorState, from: number, to: number): Deletion {
+function inPairs(
+  state: EditorState,
+  tree: Tree,
+  from: number,
+  to: number,
+): Deletion {
   const { doc } = state;
   const hasText = (first: number, last: number): boolean =>
     first < last && doc.sliceString(first, last).trim() !== '';
@@ -166,8 +174,10 @@ function inPairs(state: EditorState, from: number, to: number): Deletion {
   let end = to;
   const before: Pair[] = [];
   const after: Pair[] = [];
-  for (const pair of pairsNear(state, from, to)) {
+  let edited: Pair | undefined;
+  for (const pair of pairsNear(tree, doc, from, to)) {
     const { text } = pair;
+    if (text.from === to && from <= pair.from) edited = pair;
     if (end <= text.from || start > text.to || !hasText(text.from, text.to))
       continue;
     const keepsStart = hasText(text.from, start);
@@ -182,6 +192,8 @@ function inPairs(state: EditorState, from: number, to: number): Deletion {
     before.pop();
     after.pop();
   }
+  // The deleted opening mark at the caret leaves its partner for this part.
+  if (after.length === 0 && hasSameMarks(before.at(-1), edited)) before.pop();
 
   /** Writes the lost marks, or takes away their partners in `bare`. */
   const write = (ended: Pair[], begun: Pair[], bare: Span[]) => {
@@ -204,6 +216,11 @@ function inPairs(state: EditorState, from: number, to: number): Deletion {
       ...bare,
     ]);
     const next = state.update({ changes }).state;
+    const parsed = ensureSyntaxTree(
+      next,
+      next.doc.lineAt(changes.mapPos(last, 1)).to,
+      parseMs,
+    );
     let close = changes.mapPos(closeAt, -1);
     let open = changes.mapPos(openAt, 1);
     return {
@@ -211,12 +228,13 @@ function inPairs(state: EditorState, from: number, to: number): Deletion {
       caret: changes.mapPos(end, 1),
       isSame: next.doc.eq(doc),
       isValid:
-        ended.every(({ name, from: at, close: mark }) =>
-          isRead(next, name, changes.mapPos(at, 1), (close += mark.length)),
+        parsed === null ||
+        (ended.every(({ name, from: at, close: mark }) =>
+          isRead(parsed, name, changes.mapPos(at, 1), (close += mark.length)),
         ) &&
-        begun.every(({ name, to: at, open: mark }) =>
-          isRead(next, name, (open -= mark.length), changes.mapPos(at, -1)),
-        ),
+          begun.every(({ name, to: at, open: mark }) =>
+            isRead(parsed, name, (open -= mark.length), changes.mapPos(at, -1)),
+          )),
     };
   };
   let result = write(before, after, []);
@@ -239,8 +257,9 @@ function deletionAt(view: EditorView, range: SelectionRange): Deletion | null {
   const { state } = view;
   const { head } = range;
   const line = state.doc.lineAt(head);
+  const tree = ensureSyntaxTree(state, line.to, parseMs) ?? syntaxTree(state);
   for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(head, -1);
+    let node: SyntaxNode | null = tree.resolveInner(head, -1);
     node !== null;
     node = node.parent
   )
@@ -254,14 +273,19 @@ function deletionAt(view: EditorView, range: SelectionRange): Deletion | null {
       head,
     );
   if (start > line.from) {
-    const first = syntaxTree(state).resolveInner(start);
-    return inPairs(state, first.name === 'Escape' ? first.from : start, head);
+    const first = tree.resolveInner(start);
+    return inPairs(
+      state,
+      tree,
+      first.name === 'Escape' ? first.from : start,
+      head,
+    );
   }
   // The editor keeps the indentation of a nested item, and so does this.
   const text = line.from + (/^[ \t]*/.exec(line.text)?.[0].length ?? 0);
   const isKept = view.moveToLineBoundary(range, false).head >= text;
   if (isKept && head <= text) return null;
-  return inPairs(state, isKept ? text : line.from, head);
+  return inPairs(state, tree, isKept ? text : line.from, head);
 }
 
 /** Deletes from the caret to the start of the row that the person sees. */

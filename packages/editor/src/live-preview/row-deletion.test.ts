@@ -130,6 +130,13 @@ await test('a mark is written only where Markdown reads it', () => {
     ['a ~~one-¦two~~ b ~~so‸me~~ c', 'a ~~one-‸me~~ c'],
     ['**中文¦中文** 中文 **中‸文** 中文', '**中文‸文** 中文'],
     ['`中文¦中文` 中文 `中‸文` 中文', '`中文‸文` 中文'],
+    // Also where the key deletes the opening mark of the second part.
+    ['a **one ¦two** b **‸some** c', 'a **one ‸some** c'],
+    ['a **one-¦two** b **‸some** c', 'a **one-‸some** c'],
+    ['a ==one ¦two== b ==‸some== c', 'a ==one ‸some== c'],
+    ['a `one ¦two` b `‸some` c', 'a `one ‸some` c'],
+    ['a <u>one ¦two</u> b <u>‸some</u> c', 'a <u>one ‸some</u> c'],
+    ['a **one ¦two** b *‸some* c', 'a **one** ‸some* c'],
     ['a **one-¦two** b *so‸me* c', 'a one-‸me c'],
     // A closing mark after a hyphen and before a letter is no mark.
     ['a **one-¦two** ‸and', 'a one-‸and'],
@@ -141,6 +148,19 @@ await test('a mark is written only where Markdown reads it', () => {
     ],
   ] as const)
     assert.equal(afterKey(text), expected);
+});
+
+await test('a slow parser takes no mark away', (t) => {
+  for (const step of [30, 1000]) {
+    const list = '- item\n'.repeat(2000);
+    const view = openRows(`${list}- a **one ¦two** three‸`);
+    let now = Date.now();
+    const clock = t.mock.method(Date, 'now', () => (now += step));
+    deleteToRowStart(view);
+    clock.mock.restore();
+    assert.equal(view.state.doc.line(2001).text, '- a **one** ', `${step} ms`);
+    view.destroy();
+  }
 });
 
 await test('a construct that starts on a line before ends there', () => {
