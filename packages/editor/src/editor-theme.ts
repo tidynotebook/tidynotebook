@@ -53,10 +53,35 @@ const forcedStyle = {
   '.cm-content .cm-np-task:checked + .cm-np-task-mark': { display: 'none' },
 };
 
-/** A mark of the notation, such as a marker of Markdown or an HTML tag. */
-const quietMark = {
-  color: 'var(--notes-text-muted)',
-  opacity: 'var(--opacity-note-mark)',
+const markClasses = [
+  '.cm-np-marker',
+  '.cm-np-html',
+  '.cm-np-hang-source',
+  '.cm-np-footnote',
+  '.cm-np-code-info',
+];
+
+/** A list of selectors with one for each class of a mark of the notation. */
+const eachMark = (...shapes: ReadonlyArray<(mark: string) => string>): string =>
+  markClasses.flatMap((mark) => shapes.map((shape) => shape(mark))).join(', ');
+
+/**
+ * The marks of the notation, such as a marker of Markdown or an HTML tag.
+ *
+ * They read in the quiet text colour, which keeps 4.5 to 1 on the page and on
+ * each surface of every palette. It does not on a selection, a highlight and a
+ * find match, so a mark takes the ink of the note there.
+ */
+const markStyle = {
+  '.cm-np-marker': { color: 'var(--notes-text-muted)' },
+  '.cm-np-html': { color: 'var(--notes-text-muted)' },
+  [eachMark(
+    (mark) => `.cm-np-html-mark ${mark}`,
+    (mark) => `.cm-searchMatch ${mark}`,
+    (mark) => `${mark} .cm-searchMatch`,
+    (mark) => `${mark}::selection`,
+    (mark) => `${mark} *::selection`,
+  )]: { color: 'var(--notes-text-strong)' },
 };
 
 /**
@@ -96,7 +121,6 @@ export const editorThemeVariables: readonly string[] = [
   '--container-note',
   '--spacing-note-block',
   '--text-note-mono',
-  '--opacity-note-mark',
   '--container-table-cell',
   '--container-table-cell-min',
   '--text-note-script',
@@ -484,7 +508,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       textDecoration: 'line-through',
       color: 'var(--notes-text-muted)',
     },
-    '.cm-np-marker': quietMark,
 
     // A code span is a word inside a sentence, so it takes the quietest tint
     // of the palette, the small radius of a keyboard hint, and just enough
@@ -1026,9 +1049,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // marker of the note, and never in the colours of code: the grammar
     // parses a tag as HTML, and the highlighter of `language.ts` would paint
     // its name and its brackets.
-    '.cm-np-html': quietMark,
     '.cm-np-html *': { color: 'inherit', fontStyle: 'inherit' },
     ...inlineHtmlRules(),
+    ...markStyle,
 
     // The space above and below a picture, a diagram and display math is a
     // padding of the widget and never a margin. The editor measures the box
