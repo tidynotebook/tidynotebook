@@ -18,64 +18,65 @@ await test('each measurement gives the editor another theme', () => {
   }
 });
 
-/** The fonts of a page in Safari, which sends no `loadingdone` event. */
+/** The fonts of a page in Safari, which tells only that a load starts. */
 class SafariFonts extends EventTarget {
   status = 'loaded';
-  ready: Promise<undefined> = Promise.resolve(undefined);
   readonly faces: { readonly family: string; status: string }[] = [];
 
   [Symbol.iterator]() {
     return this.faces[Symbol.iterator]();
   }
 
-  /** Starts a load. The answer ends it, with a new face or with none. */
-  start(family?: string): () => void {
-    const { promise, resolve } = Promise.withResolvers<undefined>();
-    const face = { family: family ?? '', status: 'loading' };
-    if (family !== undefined) this.faces.push(face);
+  /** Starts the load of a face. The answer ends it. */
+  load(family: string): () => void {
+    const face = { family, status: 'error' };
+    this.faces.push(face);
     this.status = 'loading';
-    this.ready = promise;
     this.dispatchEvent(new Event('loading'));
     return () => {
       face.status = 'loaded';
       this.status = 'loaded';
-      resolve(undefined);
     };
   }
 }
 
-await test('a measurement that makes Safari send `loading` starts no other one', async () => {
+await test('each new font is heard, also when no event tells of its end', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const fonts = new SafariFonts();
   Object.assign(globalThis, { document: { fonts } });
   let heard = 0;
-  const stop = watchFonts(() => {
-    heard += 1;
-    if (heard < 20) fonts.start()();
-  });
-  fonts.start('Note')();
-  for (let turn = 0; turn < 60; turn += 1) await Promise.resolve();
-  assert.equal(heard, 1);
-  stop();
-});
-
-await test('each new font is heard with no `loadingdone` event, as in Safari', async () => {
-  const fonts = new SafariFonts();
-  const start = (): (() => void) => fonts.start(String(fonts.faces.length));
-  Object.assign(globalThis, { document: { fonts } });
-  let heard = 0;
-  const endFirst = start();
+  const endFirst = fonts.load('First');
   const stop = watchFonts(() => {
     heard += 1;
   });
+  t.mock.timers.tick(1000);
+  assert.equal(heard, 0, 'a load that did not end');
   endFirst();
-  await fonts.ready;
+  t.mock.timers.tick(100);
   assert.equal(heard, 1, 'a load from before the editor');
-  start()();
-  await fonts.ready;
+  const endSecond = fonts.load('Second');
+  t.mock.timers.tick(700);
+  endSecond();
+  t.mock.timers.tick(1000);
   assert.equal(heard, 2, 'a later load');
-  const endLast = start();
+  const endLast = fonts.load('Last');
   stop();
   endLast();
-  await fonts.ready;
+  t.mock.timers.tick(1000);
   assert.equal(heard, 2, 'a load after the end');
+});
+
+await test('a measurement that makes Safari send `loading` starts no other one', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const fonts = new SafariFonts();
+  Object.assign(globalThis, { document: { fonts } });
+  let heard = 0;
+  const stop = watchFonts(() => {
+    heard += 1;
+    if (heard < 20) fonts.dispatchEvent(new Event('loading'));
+  });
+  fonts.load('Note')();
+  t.mock.timers.tick(5000);
+  assert.equal(heard, 1);
+  stop();
 });

@@ -48,31 +48,35 @@ const loadedFaces = (fonts: FontFaceSet): readonly string[] =>
       [family, style, weight, unicodeRange].join(),
     );
 
+/** How often a page that loads fonts is asked for a new one. */
+const loadingFontsMs = 100;
+
 /**
  * Calls `loaded` after a font loads for the first time, until the answer runs.
  *
- * Safari sends no `loadingdone` event, so this waits for the `ready` promise
- * that comes with each `loading`. Safari also sends `loading` for each new
- * style of the page, with no new font. An answer to that one would never end,
- * because a measurement gives the page a new style.
+ * Safari sends no `loadingdone` event, and its `ready` promise ends before the
+ * load. So this looks at the fonts while the page loads some. Safari also sends
+ * `loading` for each new style of the page, with no new font. An answer to that
+ * one would never end, because a measurement gives the page a new style.
  */
 export function watchFonts(loaded: () => void): () => void {
   const fonts = 'fonts' in document ? document.fonts : undefined;
   if (typeof fonts?.addEventListener !== 'function') return () => {};
   const known = new Set(loadedFaces(fonts));
-  let isWatched = true;
-  const wait = (): void => {
-    void fonts.ready.then(() => {
-      const added = loadedFaces(fonts).filter((face) => !known.has(face));
-      added.forEach((face) => known.add(face));
-      if (isWatched && added.length > 0) loaded();
-    });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const look = (): void => {
+    clearTimeout(timer);
+    if (fonts.status === 'loading') timer = setTimeout(look, loadingFontsMs);
+    const added = loadedFaces(fonts).filter((face) => !known.has(face));
+    added.forEach((face) => known.add(face));
+    if (added.length > 0) loaded();
   };
-  fonts.addEventListener('loading', wait);
-  if (fonts.status === 'loading') wait();
+  const events = ['loading', 'loadingdone'];
+  events.forEach((name) => fonts.addEventListener(name, look));
+  look();
   return () => {
-    isWatched = false;
-    fonts.removeEventListener('loading', wait);
+    clearTimeout(timer);
+    events.forEach((name) => fonts.removeEventListener(name, look));
   };
 }
 
