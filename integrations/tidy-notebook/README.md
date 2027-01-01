@@ -15,4 +15,4 @@ Connect your Tidy Notebook account to work with your notes and tasks. Search not
 - Each tool call sends its input to this server, for example a search text or the text of a note. The server uses only the access that you allow at the sign-in.
 - Tidy Notebook can send the reminder of a task to the channels that you set up in the app, for example Slack or Discord.
 
-[Guide](https://docs.tidynotebook.com/mcp/) | [Support](https://tidynotebook.com) | [Privacy](https://tidynotebook.com/privacy) | [Terms](https://tidynotebook.com/terms)
+[Guide](https://docs.tidynotebook.com/mcp/) | [Support](https://docs.tidynotebook.com/troubleshooting/) | [Privacy](https://tidynotebook.com/privacy) | [Terms](https://tidynotebook.com/terms)

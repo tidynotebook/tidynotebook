@@ -19,6 +19,15 @@ await test('the committed packages use the shared connector metadata', () => {
   execFileSync(process.execPath, [script, '--check']);
 });
 
+await test('the support link opens a page of the guide', async () => {
+  const { supportURL } = plugin.extensions['com.openai'].interface;
+  const page = /^https:\/\/docs\.tidynotebook\.com\/([a-z-]+)\/$/.exec(
+    supportURL,
+  )?.[1];
+  assert.ok(page, supportURL);
+  await readFile(new URL(`../../docs/guide/${page}.md`, import.meta.url));
+});
+
 await test('the Antigravity package has the fields that its Marketplace requires', async () => {
   assert.match(antigravity.name, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   assert.match(antigravity.version, /^\d+\.\d+\.\d+$/);
