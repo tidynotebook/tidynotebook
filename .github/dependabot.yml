@@ -37,6 +37,10 @@ updates:
       # corrected version passes them.
       - dependency-name: mdast-util-to-markdown
         versions: ['2.1.3', '2.2.x']
+      # This version makes a note jump in a scroll up through a long table. The
+      # next version needs the theme rule of the branch of PR 1554.
+      - dependency-name: '@codemirror/view'
+        versions: ['6.44.5']
       # A patch in `patches/` holds for one exact version, so a bump of one of
       # these fails the whole update. A person moves the patch and the version.
       - dependency-name: mermaid
