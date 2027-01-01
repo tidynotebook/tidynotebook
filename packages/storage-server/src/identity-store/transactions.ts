@@ -5,6 +5,7 @@
 import {
   WorkspaceInvitationsOff,
   WorkspaceMemberLimitExceeded,
+  type Actor,
 } from '@tidynotebook/core';
 import type pg from 'pg';
 import { openTransaction, type OpeningPart } from '../pool.ts';
@@ -21,6 +22,13 @@ export type IdentityTransactions = ReturnType<typeof identityTransactions>;
 export const actorSetting = (account: string): string =>
   `select set_config('notesapp.account_id', ${account}, true),
             set_config('notesapp.notification_services', 'on', true)`;
+
+/** PostgreSQL refuses every write in a transaction of a read-only actor. */
+export function accessOf(
+  actor: Pick<Actor, 'readOnly'> | null,
+): 'read' | 'write' {
+  return actor?.readOnly === true ? 'read' : 'write';
+}
 
 export function identityTransactions(pool: pg.Pool) {
   async function withClient<T>(

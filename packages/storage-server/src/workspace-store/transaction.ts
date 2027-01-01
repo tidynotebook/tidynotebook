@@ -87,6 +87,21 @@ export function workspaceStoreInTransaction(
 }
 
 /**
+ * Whether PostgreSQL must refuse every write of a transaction. It does so for
+ * each transaction of a read-only actor, whatever the use case asks for, except
+ * the one that stores the read point of a sync.
+ */
+export function changesNothing(
+  actor: Pick<Actor, 'readOnly'>,
+  options: Pick<TransactOptions, 'readOnly' | 'readPoint'>,
+): boolean {
+  return (
+    options.readOnly === true ||
+    (actor.readOnly === true && options.readPoint !== true)
+  );
+}
+
+/**
  * Runs `run` inside one workspace transaction over a pooled connection.
  *
  * Uses a pool connection or borrows the caller's connection. Before running
@@ -134,7 +149,7 @@ export async function runTransaction<Built, T>(
         ...(options.isolation === 'repeatable-read'
           ? ['isolation level repeatable read']
           : []),
-        ...(options.readOnly === true ? ['read only'] : []),
+        ...(changesNothing(actor, options) ? ['read only'] : []),
       ].join(' ');
       // The feed trigger marks the hints of this transaction, and the commit
       // below sends them after it, so saves of different workspaces do not

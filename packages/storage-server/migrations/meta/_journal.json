@@ -750,6 +750,13 @@
       "when": 1798730658495,
       "tag": "0106_workspace_icon_free_color",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798823415861,
+      "tag": "0107_api_key_access",
+      "breakpoints": true
     }
   ]
 }

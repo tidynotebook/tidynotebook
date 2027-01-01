@@ -5,10 +5,12 @@ CREATE OR REPLACE FUNCTION public.notesapp_api_key_identity(p_digest text)
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 BEGIN
+  -- Only a server version that knows no read-only key calls this function, and
+  -- it would let the key write. So a read-only key has no identity here.
   RETURN QUERY WITH used AS (
     UPDATE public.api_keys k SET last_used_at = now()
     FROM public.accounts a
-    WHERE k.token_digest = p_digest AND k.expires_at > now()
+    WHERE k.token_digest = p_digest AND k.expires_at > now() AND NOT k.read_only
       AND a.id = k.account_id AND a.state = 'enabled' AND a.removed_at IS NULL
     RETURNING k.account_id
   ) SELECT a.id, ai.auth_user_id, public.notesapp_effective_standing(a), u.email, u.name

@@ -159,7 +159,8 @@ If this does not help, remove the connection and
 ## A program gets an error from the API
 
 - **401:** the API key is wrong, too old or revoked. Also check the address.
-- **403:** your role in the workspace does not permit this.
+- **403:** your role in the workspace does not permit this, or the key is
+  [read-only](api.md#read-only-keys).
 
 The answer also has a `code`. Find it in [API errors](problems.md).
 
