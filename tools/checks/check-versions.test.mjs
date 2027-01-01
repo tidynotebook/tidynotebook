@@ -525,6 +525,74 @@ await test('the checker finds the build step of the Dockerfile of this repositor
   );
 });
 
+await test('the checker reads each form of a build step', async () => {
+  const file = 'tools/a.mjs';
+  /** @param {string} dockerfile */
+  const failuresOf = (dockerfile) =>
+    contextImportFailures(
+      dockerfile,
+      'docs',
+      [file],
+      new Set([file]),
+      async () => "import '../docs/b.mjs';",
+    );
+  const refused = [
+    `${file} imports docs/b.mjs, which .dockerignore keeps out of the image build.`,
+  ];
+  for (const step of [
+    'RUN pnpm build',
+    'RUN pnpm run build',
+    'RUN pnpm -r --if-present run build',
+    'RUN pnpm --config.a=false --filter "@tidynotebook/web..." run build',
+    'RUN ["pnpm", "run", "build"]',
+    'RUN --network=none \\\n  # A comment.\n  A="$B" \\\n  pnpm build',
+    'RUN set -e; \\\n  echo start; \\\n  pnpm run build; \\\n  echo end',
+    'RUN <<EOF\nset -e\npnpm build\nEOF',
+    "RUN --network=none <<-'END' sh\n\tpnpm run build\n\tEND",
+  ])
+    assert.deepEqual(
+      await failuresOf(`FROM node\nCOPY tools ./tools\n${step}`),
+      refused,
+      step,
+    );
+
+  assert.deepEqual(
+    await failuresOf(
+      [
+        'FROM node AS base',
+        'COPY packages ./packages',
+        'RUN pnpm --filter core build',
+        'FROM base',
+        'COPY tools ./tools',
+        'RUN pnpm build',
+      ].join('\n'),
+    ),
+    refused,
+    'the second build step',
+  );
+
+  for (const other of [
+    '# RUN pnpm build',
+    'RUN pnpm build-storybook',
+    'RUN pnpm run build:docs',
+    'RUN <<EOF\n# pnpm build\nEOF',
+    'CMD pnpm build',
+  ])
+    assert.match(
+      (await failuresOf(`FROM node\nCOPY tools ./tools\n${other}`)).join(),
+      /^Dockerfile has no RUN step with pnpm build/,
+      other,
+    );
+});
+
+await test('the checker refuses a Dockerfile with no build step', () => {
+  const result = check({
+    Dockerfile: dockerfile(image).replace('RUN pnpm build', 'RUN make'),
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /Dockerfile has no RUN step with pnpm build/);
+});
+
 await test('the image context resolves TypeScript and Vite worker imports to their source files', async () => {
   const files = new Map([
     [
