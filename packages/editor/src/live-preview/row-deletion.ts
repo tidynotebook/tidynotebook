@@ -12,6 +12,7 @@ import {
   EditorSelection,
   Prec,
   findClusterBreak,
+  type ChangeSpec,
   type EditorState,
   type Extension,
   type SelectionRange,
@@ -71,7 +72,12 @@ function rowStart(view: EditorView, range: SelectionRange): number | null {
   return isKnown ? start : null;
 }
 
-type Pair = Span & { readonly text: Span };
+type Pair = Span & {
+  readonly name: string;
+  readonly text: Span;
+  readonly open: string;
+  readonly close: string;
+};
 
 const pairNames = new Set([
   'Emphasis',
@@ -90,6 +96,15 @@ const pairNames = new Set([
 function pairsNear(state: EditorState, from: number, to: number): Pair[] {
   const { doc } = state;
   const pairs: Pair[] = [];
+  const add = (name: string, first: number, last: number, text: Span) =>
+    pairs.push({
+      name,
+      from: first,
+      to: last,
+      text,
+      open: doc.sliceString(first, text.from),
+      close: doc.sliceString(text.to, last),
+    });
   syntaxTree(state).iterate({
     from,
     to,
@@ -98,105 +113,124 @@ function pairsNear(state: EditorState, from: number, to: number): Pair[] {
         pairNames.has(node.name) &&
         (node.name !== 'Link' || namesTarget(node))
       )
-        pairs.push({
-          from: node.from,
-          to: node.to,
-          text: shownText(doc, node),
-        });
+        add(node.name, node.from, node.to, shownText(doc, node));
       for (const tag of node.getChildren('HTMLTag')) {
         const close = tag.from < to ? closingTag(doc, tag) : null;
         if (close !== null)
-          pairs.push({
-            from: tag.from,
-            to: close.to,
-            text: { from: tag.to, to: close.from },
-          });
+          add(tag.name, tag.from, close.to, { from: tag.to, to: close.from });
       }
     },
   });
   return pairs.sort((a, b) => b.from - a.from || a.to - b.to);
 }
 
-/** The start of the letter before `at`, which can have more than one unit. */
-function letterBefore({ doc }: EditorState, at: number): number {
-  const line = doc.lineAt(at);
-  return at === line.from
-    ? Math.max(0, at - 1)
-    : line.from + findClusterBreak(line.text, at - line.from, false);
+/** Whether Markdown reads `name` from `from` to `to`. */
+function isRead(state: EditorState, name: string, from: number, to: number) {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1);
+  while (node !== null && (node.name !== name || node.to !== to))
+    node = node.parent;
+  return node?.from === from;
 }
 
-/** The start of the drawn picture or widget that holds `at`, or `at`. */
-function beforeAtom(view: EditorView, at: number): number {
-  let start = at;
-  for (const rangesOf of view.state.facet(EditorView.atomicRanges))
-    rangesOf(view).between(at, at, (from, to) => {
-      if (from < at && at < to) start = Math.min(start, from);
-    });
-  return start;
-}
-
-type Deletion = Span & { readonly insert: string; readonly caret: number };
+type Deletion = { readonly changes: ChangeSpec; readonly caret: number };
 
 const plainDeletion = (from: number, to: number): Deletion => ({
-  from,
-  to,
-  insert: '',
+  changes: { from, to },
   caret: from,
 });
+
+/** The space before a text, also over the start of a quoted line. */
+const leadingSpace = /^[^\S\n]*(?:\n[\s>]*)?/;
+
+const hasSameMarks = (one?: Pair, other?: Pair): boolean =>
+  one !== undefined && one.open === other?.open && one.close === other.close;
 
 /**
  * The deletion of `from` to `to` that leaves no mark without its partner.
  *
  * A construct that loses all of its text goes as a whole. One that keeps a part
- * keeps both marks. A caret in an opening mark edits that mark, so it deletes as
- * in plain text.
+ * gets the lost mark again beside that part, and two parts with the same marks
+ * become one. A caret in an opening mark edits that mark, so it deletes as in
+ * plain text.
  */
 function inPairs(state: EditorState, from: number, to: number): Deletion {
   const { doc } = state;
+  const hasText = (first: number, last: number): boolean =>
+    first < last && doc.sliceString(first, last).trim() !== '';
+  const line = doc.lineAt(from);
+  // A line that gets empty ends the paragraph, and each construct in it.
+  const isDivided = to === line.to && !hasText(line.from, from);
   let start = from;
   let end = to;
-  let closing = '';
-  let opening = '';
-  for (const { from: first, to: last, text } of pairsNear(state, from, to)) {
-    if (text.from === text.to) continue;
-    const keepsStart = text.from < start;
-    const keepsEnd = end < text.to;
-    if (end <= text.from || start > text.to || (keepsStart && keepsEnd))
+  const before: Pair[] = [];
+  const after: Pair[] = [];
+  for (const pair of pairsNear(state, from, to)) {
+    const { text } = pair;
+    if (end <= text.from || start > text.to || !hasText(text.from, text.to))
       continue;
-    if (keepsStart) {
-      closing += doc.sliceString(text.to, last);
-      end = Math.max(end, last);
-    } else {
-      start = Math.min(start, first);
-      if (keepsEnd) opening = doc.sliceString(first, text.from) + opening;
-      else end = Math.max(end, last);
-    }
+    const keepsStart = hasText(text.from, start);
+    const keepsEnd = hasText(end, text.to);
+    if (keepsStart && keepsEnd && !isDivided) continue;
+    if (keepsStart) before.push(pair);
+    else start = Math.min(start, pair.from);
+    if (keepsEnd) after.push(pair);
+    else end = Math.max(end, pair.to);
   }
-  // A mark beside a space on the side of its text is no mark.
-  if (closing !== '') {
-    const before = doc.sliceString(doc.lineAt(start).from, start);
-    const space = before.slice(before.trimEnd().length);
-    start -= space.length;
-    closing += space;
+  while (!isDivided && hasSameMarks(before.at(-1), after.at(-1))) {
+    before.pop();
+    after.pop();
   }
-  const caret = start + closing.length;
-  if (opening !== '') {
-    const after = doc.sliceString(end, doc.lineAt(end).to);
-    const space = after.slice(0, after.length - after.trimStart().length);
-    end += space.length;
-    opening = space + opening;
-    if (space === '')
-      return {
-        from: start,
-        to: end,
-        insert: closing + opening,
-        caret: caret + opening.length,
-      };
+
+  /** Writes the lost marks, or takes away their partners in `bare`. */
+  const write = (ended: Pair[], begun: Pair[], bare: Span[]) => {
+    // A mark beside a space on the side of its text is no mark.
+    const first = Math.min(start, ...ended.map((pair) => pair.from));
+    const last = Math.max(end, ...begun.map((pair) => pair.to));
+    const closeAt = first + doc.sliceString(first, start).trimEnd().length;
+    const space = leadingSpace.exec(doc.sliceString(end, last));
+    const openAt = end + (space?.[0].length ?? 0);
+    const changes = state.changes([
+      { from: closeAt, insert: ended.map((pair) => pair.close).join('') },
+      { from: start, to: end },
+      {
+        from: openAt,
+        insert: begun
+          .map((pair) => pair.open)
+          .reverse()
+          .join(''),
+      },
+      ...bare,
+    ]);
+    const next = state.update({ changes }).state;
+    let close = changes.mapPos(closeAt, -1);
+    let open = changes.mapPos(openAt, 1);
+    return {
+      changes,
+      caret: changes.mapPos(end, 1),
+      isSame: next.doc.eq(doc),
+      isValid:
+        ended.every(({ name, from: at, close: mark }) =>
+          isRead(next, name, changes.mapPos(at, 1), (close += mark.length)),
+        ) &&
+        begun.every(({ name, to: at, open: mark }) =>
+          isRead(next, name, (open -= mark.length), changes.mapPos(at, -1)),
+        ),
+    };
+  };
+  let result = write(before, after, []);
+  if (!result.isValid) {
+    // The address of a link is never lost while a part of its text stays.
+    const isLink = (pair: Pair): boolean => pair.open !== pair.close;
+    result = write(before.filter(isLink), after.filter(isLink), [
+      ...before
+        .filter((pair) => !isLink(pair))
+        .map((pair) => ({ from: pair.from, to: pair.text.from })),
+      ...after
+        .filter((pair) => !isLink(pair))
+        .map((pair) => ({ from: pair.text.to, to: pair.to })),
+    ]);
   }
-  const insert = closing + opening;
-  return insert === doc.sliceString(start, end)
-    ? plainDeletion(from, to)
-    : { from: start, to: end, insert, caret };
+  return result.isSame ? plainDeletion(from, to) : result;
 }
 
 function deletionAt(view: EditorView, range: SelectionRange): Deletion | null {
@@ -213,8 +247,14 @@ function deletionAt(view: EditorView, range: SelectionRange): Deletion | null {
   if (start === null || head === line.from) return null;
   // The caret stands at the start of its row.
   if (start === head)
-    return plainDeletion(beforeAtom(view, letterBefore(state, head)), head);
-  if (start > line.from) return inPairs(state, beforeAtom(view, start), head);
+    return plainDeletion(
+      line.from + findClusterBreak(line.text, head - line.from, false),
+      head,
+    );
+  if (start > line.from) {
+    const first = syntaxTree(state).resolveInner(start);
+    return inPairs(state, first.name === 'Escape' ? first.from : start, head);
+  }
   // The editor keeps the indentation of a nested item, and so does this.
   const text = line.from + (/^[ \t]*/.exec(line.text)?.[0].length ?? 0);
   const isKept = view.moveToLineBoundary(range, false).head >= text;
@@ -222,33 +262,17 @@ function deletionAt(view: EditorView, range: SelectionRange): Deletion | null {
   return inPairs(state, isKept ? text : line.from, head);
 }
 
-/** Where the editor itself deletes to. */
-function edgeBefore(view: EditorView, range: SelectionRange): number {
-  const edge = view.moveToLineBoundary(range, false).head;
-  return beforeAtom(
-    view,
-    edge < range.head ? edge : letterBefore(view.state, range.head),
-  );
-}
-
 /** Deletes from the caret to the start of the row that the person sees. */
 export const deleteToRowStart: Command = (view) => {
   const { state } = view;
   if (state.readOnly) return false;
-  let isOwn = false;
+  let isOwn = true;
   const changes = state.changeByRange((range) => {
+    const { from, to } = range;
     const deletion = range.empty ? deletionAt(view, range) : null;
-    isOwn ||= deletion !== null;
-    const { from, to, insert, caret } =
-      deletion ??
-      plainDeletion(
-        range.empty ? edgeBefore(view, range) : range.from,
-        range.to,
-      );
-    return {
-      changes: { from, to, insert },
-      range: EditorSelection.cursor(caret, -1),
-    };
+    isOwn &&= !range.empty || deletion !== null;
+    const { changes, caret } = deletion ?? plainDeletion(from, to);
+    return { changes, range: EditorSelection.cursor(caret, -1) };
   });
   if (!isOwn) return false;
   view.dispatch(

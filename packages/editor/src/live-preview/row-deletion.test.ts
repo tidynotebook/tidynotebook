@@ -99,6 +99,7 @@ await test('on a later row the key deletes that row only', () => {
     // At the start of a row there is only the letter before it.
     ['- one two ¦‸three', '- one two‸three'],
     ['one 👩‍👧¦‸two', 'one ‸two'],
+    ['one ¦\\*two three‸', 'one ‸'],
   ] as const)
     assert.equal(afterKey(text), expected);
 });
@@ -119,6 +120,40 @@ await test('a construct that loses a part of its text keeps both marks', () => {
     ['a **two‸ three** four', '‸ **three** four'],
   ] as const)
     assert.equal(afterKey(text), expected);
+});
+
+await test('a mark is written only where Markdown reads it', () => {
+  for (const [text, expected] of [
+    // Two parts with the same marks become one.
+    ['a **one-¦two** b **so‸me** c', 'a **one-‸me** c'],
+    ['a ~~one-¦two~~ b ~~so‸me~~ c', 'a ~~one-‸me~~ c'],
+    ['**中文¦中文** 中文 **中‸文** 中文', '**中文‸文** 中文'],
+    ['`中文¦中文` 中文 `中‸文` 中文', '`中文‸文` 中文'],
+    ['a **one-¦two** b *so‸me* c', 'a one-‸me c'],
+    // A closing mark after a hyphen and before a letter is no mark.
+    ['a **one-¦two** ‸and', 'a one-‸and'],
+    ['a **one-¦two** ‸', 'a **one-**‸'],
+    ['**中文¦中文** ‸中文', '**中文**‸中文'],
+    [
+      'a **[one-¦two](https://e.example) b** ‸c',
+      'a [one-](https://e.example)‸c',
+    ],
+  ] as const)
+    assert.equal(afterKey(text), expected);
+});
+
+await test('a construct that starts on a line before ends there', () => {
+  for (const [text, expected, edge] of [
+    ['**one\n¦two** three‸', '**one**\n‸'],
+    ['**one\ntwo\n¦three** four‸', '**one\ntwo**\n‸'],
+    ['> ==one\n¦> two== three‸', '> ==one==\n‸'],
+    ['- **one\n  two** three‸', '- **one**\n  ‸', 2],
+    ['a **one‸\ntwo** b', '‸\n**two** b'],
+    ['> a [one‸\n> two](https://e.example)', '‸\n> [two](https://e.example)'],
+    ['a **one\n¦two‸\nthree** b', 'a **one**\n‸\n**three** b'],
+    ['a **one\n¦two‸ three** b', 'a **one\n‸ three** b'],
+  ] as const)
+    assert.equal(afterKey(text, edge), expected);
 });
 
 await test('the editor acts where the page does not show the row', () => {
