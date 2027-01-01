@@ -126,6 +126,31 @@ await test('the release attribute keeps its build commit', () => {
   );
 });
 
+await test('the version and the commit leave only in their own fields and only in their exact forms', () => {
+  const commit = '0123456789abcdef'.repeat(2) + '01234567';
+  const version = `0.39.0+main.${commit.slice(0, 8)}`;
+  assert.deepEqual(
+    scrubAttributes({ 'service.version': commit, app_version: version }),
+    { 'service.version': commit, app_version: version },
+  );
+  assert.deepEqual(
+    scrubAttributes({ 'service.version': version, app_version: commit }),
+    { 'service.version': '[removed]', app_version: '[removed]' },
+  );
+  assert.deepEqual(scrubAttributes({ kind: commit, job: `${commit}aa` }), {
+    kind: '[redacted]',
+    job: '[redacted]',
+  });
+  for (const [value, kept] of [
+    [version, version],
+    [commit, '[removed]'],
+    ['Plan for Monday', '[removed]'],
+  ] as const)
+    assert.deepEqual(scrubEvent({ tags: { app_version: value } }).tags, {
+      app_version: kept,
+    });
+});
+
 await test('span attributes keep the listed names only', () => {
   assert.deepEqual(
     scrubAttributes({

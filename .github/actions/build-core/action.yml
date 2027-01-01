@@ -35,7 +35,7 @@ runs:
         NAME: ${{ inputs.name }}
       shell: bash
       run: |
-        version="${GITHUB_REF_NAME#v}"
+        version="$(node tools/release/app-version.mjs "$SOURCE_SHA" "$GITHUB_REF")"
         metadata="$RUNNER_TEMP/core-image.json"
         output="type=image,name=$NAME,push=true,oci-mediatypes=true"
         if [[ "$NAME" != *:* ]]; then
@@ -43,6 +43,7 @@ runs:
         fi
         docker buildx build --platform "linux/$ARCH" \
           --build-arg "SOURCE_COMMIT=$SOURCE_SHA" \
+          --build-arg "APP_VERSION=$version" \
           --provenance=false --sbom=false \
           --output "$output" \
           --label "org.opencontainers.image.source=https://github.com/tidynotebook/tidynotebook" \

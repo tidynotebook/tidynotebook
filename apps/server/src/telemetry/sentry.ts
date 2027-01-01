@@ -380,6 +380,11 @@ export async function startSentry(
     ...(settings.release === null
       ? {}
       : { release: `core@${settings.release}` }),
+    // A tag is in the errors. An attribute is in the spans, logs and metrics.
+    initialScope: {
+      tags: { app_version: settings.appVersion },
+      attributes: { app_version: settings.appVersion },
+    },
     dataCollection: noDataCollection,
     tracesSampler: createTracesSampler(settings.tracesSampleRate),
     // The Fastify integration captures a handler error before the error

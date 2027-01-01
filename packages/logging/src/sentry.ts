@@ -355,6 +355,12 @@ export type ScrubRules = {
    */
   readonly release?: RegExp;
   /**
+   * The exact form of each attribute that names a build. A value of the form
+   * stays, also when `redactText` takes it for a secret. Each other value of
+   * the attribute is removed, so no token can leave in it.
+   */
+  readonly buildForms?: Readonly<Record<string, RegExp>>;
+  /**
    * The code of a fault that only this service knows. It answers a code that
    * the service writes itself, never a value that it reads from the error.
    */
@@ -399,6 +405,20 @@ export function faultKey(event: ScrubbableEvent): string {
   );
 }
 
+/** What leaves of an attribute that names a build, or `undefined` for each
+ * other attribute. */
+function buildAttribute(
+  service: ScrubRules,
+  name: string,
+  value: string,
+): string | undefined {
+  const form = service.buildForms?.[name];
+  if (form !== undefined) return form.test(value) ? value : removedMessage;
+  return name === 'sentry.release' && service.release?.test(value) === true
+    ? value
+    : undefined;
+}
+
 /** Builds the scrubbing of one service. */
 export function createScrubber(service: ScrubRules) {
   const names: ReadonlySet<string> = new Set([
@@ -410,8 +430,8 @@ export function createScrubber(service: ScrubRules) {
   function scrubAttribute(name: string, value: unknown): unknown {
     if (typeof value !== 'string') return value;
     if (name === 'http.route') return value;
-    if (name === 'sentry.release' && service.release?.test(value) === true)
-      return value;
+    const build = buildAttribute(service, name, value);
+    if (build !== undefined) return build;
     if (name === 'url') return service.path(value) ?? removedMessage;
     if (name === 'sentry.segment.name') return scrubSpanName(value);
     return redactText(value);

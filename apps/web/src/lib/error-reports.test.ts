@@ -61,7 +61,14 @@ await test('a page path keeps only its words', () => {
 });
 
 await test('a report loses the message, the context and the query', () => {
-  assert.deepEqual(scrubReport(errorEvent('TypeError', 7), '/w/0b6f2d1c'), {
+  const build = {
+    version: '0.39.0+main.aaaaaaaa',
+    commit: 'a'.repeat(40),
+  };
+  const report = scrubReport(errorEvent('TypeError', 7), '/w/0b6f2d1c', build);
+  assert.deepEqual(report, {
+    release: `core@${build.commit}`,
+    tags: { app_version: build.version },
     type: undefined,
     event_id: 'e'.repeat(32),
     timestamp: 1,

@@ -28,6 +28,30 @@ await test('a service lets out the shared names and its own names only', () => {
   });
 });
 
+await test('a build attribute leaves only in its exact form', () => {
+  const commit = 'a1'.repeat(20);
+  const { scrubAttributes } = createScrubber({
+    attributes: ['service.version', 'own'],
+    path: () => null,
+    buildForms: { 'service.version': /^[0-9a-f]{40}$/ },
+  });
+  const typed = { value: commit, type: 'string' };
+  assert.deepEqual(
+    [
+      scrubAttributes({ 'service.version': commit, own: commit }),
+      scrubAttributes({ 'service.version': typed }),
+      scrubAttributes({ 'service.version': `${commit}a1` }),
+      scrubAttributes({ 'service.version': 'my secret' }),
+    ],
+    [
+      { 'service.version': commit, own: '[redacted]' },
+      { 'service.version': typed },
+      { 'service.version': '[removed]' },
+      { 'service.version': '[removed]' },
+    ],
+  );
+});
+
 const { scrubEvent } = createScrubber({
   attributes: [],
   path: () => null,

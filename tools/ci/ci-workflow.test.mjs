@@ -277,6 +277,11 @@ await test('release tag builds reach the registry by digest and publish one sign
     /if \[\[ "\$NAME" != \*:\* \]\]; then\n\s*output\+=",push-by-digest=true/,
   );
   assert.doesNotMatch(commands, /--load|docker (?:save|load)|node --test/);
+  assert.match(
+    commands,
+    /version="\$\(node tools\/release\/app-version\.mjs "\$SOURCE_SHA" "\$GITHUB_REF"\)"/,
+  );
+  assert.match(commands, /--build-arg "APP_VERSION=\$version"/);
 
   const publish = record(jobs.publish);
   assert.deepEqual(publish.needs, ['build_amd64', 'build_arm64']);

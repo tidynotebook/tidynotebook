@@ -1,5 +1,5 @@
 /** What the server lets out to Sentry beside the shared rules. */
-import { isOperationalError } from '@tidynotebook/core';
+import { appVersionPattern, isOperationalError } from '@tidynotebook/core';
 import { logContextSchema, logEventCatalog } from '@tidynotebook/logging';
 import { createScrubber } from '@tidynotebook/logging/sentry';
 import { redactPath } from '../request-log.ts';
@@ -34,6 +34,7 @@ export const {
     'kind',
     'job',
     'http.status_class',
+    'app_version',
     ...Object.values(logContextSchema).map((field) => field.attribute),
     ...Object.values(logEventCatalog).flatMap(
       (definition): readonly string[] => definition.fields,
@@ -41,6 +42,10 @@ export const {
   ],
   path: templatePath,
   release: /^core@[0-9a-f]{40}$/,
+  buildForms: {
+    [logContextSchema.release.attribute]: /^[0-9a-f]{40}$/,
+    app_version: appVersionPattern,
+  },
   faultCode: (error) =>
     isOperationalError(error)
       ? {
