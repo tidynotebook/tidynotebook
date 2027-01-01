@@ -61,8 +61,8 @@ const problem = (
 function rebasedPath(
   path: string,
   seen: {
-    readonly submitted: string | undefined;
-    readonly accepted: string | undefined;
+    readonly submitted?: string | undefined;
+    readonly accepted?: string | undefined;
   },
 ): string {
   const { submitted, accepted } = seen;
