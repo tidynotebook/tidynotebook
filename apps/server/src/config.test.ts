@@ -224,6 +224,35 @@ await test('a mail transport needs a sender address', () => {
   assert.equal(loadServerConfig(valid).mail, null);
 });
 
+await test('the sender of a mail server as one URL is checked', () => {
+  const smtpUrl = 'smtps://user:secret@mail.invalid';
+  const mail = (from: string) =>
+    environment({
+      TIDYNOTEBOOK_SMTP_URL: smtpUrl,
+      TIDYNOTEBOOK_MAIL_FROM: from,
+    });
+  // Regression: the server started with this sender, and then each message
+  // failed.
+  assert.throws(
+    () => loadServerConfig(mail('not an address')),
+    (error: unknown) =>
+      error instanceof ConfigError &&
+      error.issues.length === 1 &&
+      error.issues.every(
+        (issue) =>
+          issue.startsWith('TIDYNOTEBOOK_MAIL_FROM: ') &&
+          !issue.includes('not an address') &&
+          !issue.includes('secret'),
+      ),
+  );
+  for (const from of ['me@example.com', 'Notes @ home <me@example.com>'])
+    assert.deepEqual(loadServerConfig(mail(from)).mail, {
+      kind: 'url',
+      smtpUrl,
+      from,
+    });
+});
+
 /** The mail server of a Proton account, as separate fields. */
 const mailFields: Readonly<Record<string, string>> = {
   TIDYNOTEBOOK_SMTP_HOST: 'smtp.protonmail.ch',

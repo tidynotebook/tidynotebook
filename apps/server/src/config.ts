@@ -33,6 +33,7 @@ import {
   minProofDifficulty,
   legalDocumentNames,
   mailSecurities,
+  mailSender,
   readMailSettings,
   maxArchiveBytes,
   importPartBytes,
@@ -1511,9 +1512,11 @@ function readMail(
           'TIDYNOTEBOOK_MAIL_FROM: a mail transport also needs a sender address.',
         ],
       };
+    const sender = mailSender(from);
+    if (sender === null) return { ok: false, issues: [mailFieldIssues.sender] };
     return {
       ok: true,
-      mail: { kind: 'url', smtpUrl: raw.TIDYNOTEBOOK_SMTP_URL, from },
+      mail: { kind: 'url', smtpUrl: raw.TIDYNOTEBOOK_SMTP_URL, from: sender },
     };
   }
   if (named.length === 0) return { ok: true, mail: null };
