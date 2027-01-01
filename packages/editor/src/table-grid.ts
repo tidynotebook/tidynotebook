@@ -56,7 +56,7 @@ import { delimiterRow, lastDash } from './table-dashes.ts';
 import { parsePastEnd, tableTree } from './table-parse.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
-import { pageFonts, textMoved } from './text-metrics.ts';
+import { textMoved, watchFonts } from './text-metrics.ts';
 import { canBreakTable } from './commands.ts';
 import { contentText } from './heading-text.ts';
 import {
@@ -2168,12 +2168,8 @@ const gridView = ViewPlugin.fromClass(
     /** The selection whose open sources the columns make room for. */
     private opened: ReturnType<typeof revealSelection>;
     private openedInTable = true;
-    private readonly fonts: FontFaceSet | undefined;
+    private readonly stopFonts: () => void;
     private alive = true;
-    private readonly fontsChanged = (): void => {
-      this.measure.clear();
-      if (this.alive) this.schedule();
-    };
 
     private readonly view: EditorView;
 
@@ -2181,7 +2177,6 @@ const gridView = ViewPlugin.fromClass(
       this.view = view;
       this.measure = new TableMeasure(view);
       this.opened = revealSelection(view.state);
-      this.fonts = pageFonts();
       this.parts = gridParts(
         view.state,
         view.visibleRanges,
@@ -2194,10 +2189,10 @@ const gridView = ViewPlugin.fromClass(
           capture: true,
           passive: true,
         });
-      if (this.fonts !== undefined) {
-        this.fonts.addEventListener('loadingdone', this.fontsChanged);
-        void this.fonts.ready.then(this.fontsChanged);
-      }
+      this.stopFonts = watchFonts(() => {
+        this.measure.clear();
+        this.schedule();
+      });
       this.schedule();
     }
 
@@ -2317,7 +2312,7 @@ const gridView = ViewPlugin.fromClass(
       this.tables.clear();
       this.layouts = new Map();
       this.measure.clear();
-      this.fonts?.removeEventListener('loadingdone', this.fontsChanged);
+      this.stopFonts();
     }
 
     private restoreScroll(): void {
@@ -2373,7 +2368,6 @@ const gridView = ViewPlugin.fromClass(
       this.view.requestMeasure({
         key: this,
         read: (view) => {
-          if (this.fonts?.status === 'loading') return null;
           const { state } = view;
           const tables = new Map<number, TableBox>();
           let tree = syntaxTree(state);

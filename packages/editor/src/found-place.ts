@@ -1,10 +1,14 @@
+import { ensureSyntaxTree } from '@codemirror/language';
 import {
+  RangeSet,
   StateEffect,
   StateField,
   type EditorState,
   type TransactionSpec,
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { buildPreview } from './live-preview.ts';
+import { showSourceAtCaret } from './reveal.ts';
 
 type PlaceRange = { readonly from: number; readonly to: number };
 
@@ -50,8 +54,47 @@ export function markOfPlace(
   };
 }
 
-/** Marks one place of the note and brings it to the middle of the view. */
+/** How long the parser may read on to a place that a search found. */
+const parseMs = 200;
+
+/** Whether a note that a person only reads shows nothing of a place. */
+export function isHiddenPlace(state: EditorState, place: PlaceRange): boolean {
+  const to = Math.min(place.to, state.doc.length);
+  const from = Math.min(place.from, to);
+  const tree = ensureSyntaxTree(state, to, parseMs);
+  if (tree === null) return true;
+  const lines = {
+    from: state.doc.lineAt(from).from,
+    to: state.doc.lineAt(to).to,
+  };
+  const { decorations } = buildPreview(
+    state,
+    [lines],
+    { from: -1, to: -1 },
+    tree,
+  );
+  // The pictures and the formulas of the note stand in the state.
+  const drawn = state
+    .facet(EditorView.decorations)
+    .filter((set) => typeof set !== 'function');
+  let isHidden = true;
+  RangeSet.spans([decorations, ...drawn], from, to, {
+    span: (start, end) => {
+      if (end > start) isHidden = false;
+    },
+    point: () => {},
+  });
+  return isHidden;
+}
+
+/**
+ * Marks one place of the note and brings it to the middle of the view. A place
+ * in hidden text, such as the address of a link, shows its source.
+ */
 export function showFoundPlace(view: EditorView, range: PlaceRange): void {
   const change = markOfPlace(view.state, range);
-  if (change !== null) view.dispatch(change);
+  if (change === null) return;
+  view.dispatch(change);
+  if (isHiddenPlace(view.state, range))
+    view.dispatch({ effects: showSourceAtCaret });
 }
