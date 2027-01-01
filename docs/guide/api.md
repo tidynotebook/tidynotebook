@@ -1,6 +1,7 @@
 # API keys
 
-Use an API key to let your own program or script read and change your notes.
+Use an API key to let your own program or script read and change your notes, or
+only read them.
 
 To connect an AI agent, you do not need a key. See
 [Connect an AI agent](mcp.md).
@@ -9,17 +10,32 @@ To connect an AI agent, you do not need a key. See
 
 1. Open **Settings**, then **API keys and apps**.
 2. Select **Create API key**.
-3. Enter the name of your program, choose when the key expires, and select
+3. Enter the name of your program. In **Access**, choose **Read only** if the
+   program does not change anything. Choose when the key expires, and select
    **Create key**.
 4. Select **Copy key**, and put the key in a safe place. The app shows it only one
    time.
 
-A key can do almost everything that you can do, and it can also delete notes
-permanently. A key cannot open **Billing**. Keep it like a password. Do not put
-it in your source code.
+A key with **Read and change** can do almost everything that you can do, and it
+can also delete notes permanently. A key cannot open **Billing**. Keep it like a
+password. Do not put it in your source code.
 
 A key cannot change the notes in a folder that you made
 [read-only for AI apps](mcp.md#keep-a-folder-read-only-for-agents).
+
+### Read-only keys
+
+A key with **Read only** can read your notes, their history and your to-dos,
+search them, and export them. Use it for a backup, a search or a report. It
+cannot change anything. If a program tries to, the server refuses with **403**
+and the code [`read_only_key`](problems.md#read_only_key).
+
+A read-only key can still read **all** notes of all your workspaces. It can also
+read the email address, the name and the role of your account. Keep it as safe
+as any other key.
+
+You cannot change the access of a key later. Make a new key, and stop the old
+one.
 
 You can have up to 25 keys. You can make an API key only in **Settings**.
 
@@ -112,7 +128,8 @@ notes are much larger now, the answer has the code `tag_rename_storage`. Free
 some storage, and send the step again.
 
 If you get **401**, the key is wrong or too old, or API keys cannot do this. If
-you get **403**, your role in the workspace does not permit this.
+you get **403**, your role in the workspace does not permit this, or the key can
+only read. The `code` in the answer tells you which one.
 
 ## Add a line to a note
 

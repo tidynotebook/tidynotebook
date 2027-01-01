@@ -615,10 +615,14 @@ export type ApiKey = {
      * Last use of the key, or null when it has not been used.
      */
     readonly lastUsedAt: string | null;
+    /**
+     * True when the key can only read. It can read all notes and to-dos of all workspaces of the account. The access of a key never changes.
+     */
+    readonly readOnly: boolean;
 };
 
 /**
- * The name and lifetime of a full account key.
+ * The name, lifetime and access of a key.
  */
 export type ApiKeyCreateInput = {
     /**
@@ -629,6 +633,10 @@ export type ApiKeyCreateInput = {
      * Lifetime in whole days. The default is 90 days.
      */
     expiresInDays?: number;
+    /**
+     * Set true for a key that can only read. It can read all notes and to-dos of all workspaces of the account, and export them. It can also read the email address, name and role of the account. Each other operation that takes an API key answers 403 with the code read_only_key. An operation that needs a session answers 401, as for every key.
+     */
+    readOnly?: boolean;
 };
 
 /**
@@ -6788,7 +6796,7 @@ export type GetRootMcpMetadataErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -6845,7 +6853,7 @@ export type GetMcpMetadataErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -6908,7 +6916,7 @@ export type GetAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -6955,7 +6963,7 @@ export type ListConnectedAppsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7011,7 +7019,7 @@ export type RevokeConnectedAppErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7076,7 +7084,7 @@ export type ListConnectedAppChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7134,7 +7142,7 @@ export type AcceptLegalDocumentsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7193,7 +7201,7 @@ export type ListApiKeysErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7243,7 +7251,7 @@ export type CreateApiKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7311,7 +7319,7 @@ export type RevokeApiKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7366,7 +7374,7 @@ export type ListNotificationChannelsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7420,7 +7428,7 @@ export type CreateNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7482,7 +7490,7 @@ export type RegisterPushChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7545,7 +7553,7 @@ export type GetPushKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7599,7 +7607,7 @@ export type TestNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7667,7 +7675,7 @@ export type DeleteNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7730,7 +7738,7 @@ export type UpdateNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7793,7 +7801,7 @@ export type GetHostedPlanErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7851,7 +7859,7 @@ export type OpenAccountPortalErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7918,7 +7926,7 @@ export type UpdatePreferencesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -7980,7 +7988,7 @@ export type RemoveOwnAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8043,7 +8051,7 @@ export type ListSessionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8090,7 +8098,7 @@ export type RevokeOtherSessionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8142,7 +8150,7 @@ export type RevokeSessionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8196,7 +8204,7 @@ export type ImportThemeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8264,7 +8272,7 @@ export type DeleteThemeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8324,7 +8332,7 @@ export type ListMyWorkspaceInvitesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8440,7 +8448,7 @@ export type DeclineWorkspaceInviteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8495,7 +8503,7 @@ export type ListAccountsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8551,7 +8559,7 @@ export type RemoveAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -8618,7 +8626,7 @@ export type UpdateAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9397,7 +9405,7 @@ export type UpdateProfileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9498,7 +9506,7 @@ export type IngestClientBatchErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9563,7 +9571,7 @@ export type GetInstallationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9617,7 +9625,7 @@ export type UpdateInstallationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9689,7 +9697,7 @@ export type RemoveLegalDocumentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9749,7 +9757,7 @@ export type GetLegalDocumentSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9808,7 +9816,7 @@ export type UpdateLegalDocumentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9875,7 +9883,7 @@ export type RemoveMailSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9933,7 +9941,7 @@ export type UpdateMailSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -9996,7 +10004,7 @@ export type SendTestMessageErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -10051,7 +10059,7 @@ export type ListInvitationsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -10105,7 +10113,7 @@ export type CreateInvitationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -10177,7 +10185,7 @@ export type RevokeInvitationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -10545,7 +10553,7 @@ export type SetOperatorAccountControlsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -10620,7 +10628,7 @@ export type SetOperatorHostedPlanErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11202,7 +11210,7 @@ export type GetSignUpChallengeErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11298,7 +11306,7 @@ export type SignUpAccountErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11527,7 +11535,7 @@ export type ListReportsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11583,7 +11591,7 @@ export type DismissReportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11643,7 +11651,7 @@ export type TakeDownReportedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11777,7 +11785,7 @@ export type CreateOwnerErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11847,7 +11855,7 @@ export type OpenSyncNoticesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11933,7 +11941,7 @@ export type ListWorkspacesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -11983,7 +11991,7 @@ export type CreateWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12055,7 +12063,7 @@ export type DeleteWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12122,7 +12130,7 @@ export type UpdateWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12190,7 +12198,7 @@ export type ReadWorkspaceAccessErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12249,7 +12257,7 @@ export type UploadAttachmentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12340,7 +12348,7 @@ export type FinalizeAttachmentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12432,7 +12440,7 @@ export type GetAttachmentRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12513,7 +12521,7 @@ export type ListWorkspaceChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12603,7 +12611,7 @@ export type CommitChangesetErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12687,7 +12695,7 @@ export type GetDailyNoteSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12750,7 +12758,7 @@ export type UpdateDailyNoteSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12825,7 +12833,7 @@ export type AppendToDailyNoteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12910,7 +12918,7 @@ export type ExportWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -12983,7 +12991,7 @@ export type InspectWorkspaceExportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13054,7 +13062,7 @@ export type ListFavoritesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13122,7 +13130,7 @@ export type ChangeFavoritesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13219,7 +13227,7 @@ export type ListFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13282,7 +13290,7 @@ export type CreateFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13377,7 +13385,7 @@ export type DeleteFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13478,7 +13486,7 @@ export type GetFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13553,7 +13561,7 @@ export type UpdateFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13648,7 +13656,7 @@ export type AppendToNoteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13741,7 +13749,7 @@ export type ListBacklinksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13805,7 +13813,7 @@ export type ExportNoteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13886,7 +13894,7 @@ export type ListHistoryErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -13957,7 +13965,7 @@ export type RestoreRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14044,7 +14052,7 @@ export type UpdateWorkspaceIconErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14115,7 +14123,7 @@ export type StartWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14195,7 +14203,7 @@ export type AbortWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14259,7 +14267,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14350,7 +14358,7 @@ export type SendWorkspaceImportPartErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14430,7 +14438,7 @@ export type ListWorkspaceInvitesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14639,7 +14647,7 @@ export type RevokeWorkspaceInviteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14703,7 +14711,7 @@ export type ReadWorkspaceInviteLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14768,7 +14776,7 @@ export type ListWorkspaceMembersErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14832,7 +14840,7 @@ export type RemoveWorkspaceMemberErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14899,7 +14907,7 @@ export type UpdateWorkspaceMemberRoleErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -14967,7 +14975,7 @@ export type LeaveWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15040,7 +15048,7 @@ export type GetMutationReceiptErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15104,7 +15112,7 @@ export type ListPublishedLinksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15167,7 +15175,7 @@ export type CreatePublishedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15243,7 +15251,7 @@ export type RevokePublishedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15306,7 +15314,7 @@ export type PurgeFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15385,7 +15393,7 @@ export type PreviewPurgeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15462,7 +15470,7 @@ export type RemoveReadOnlyFolderErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15522,7 +15530,7 @@ export type ListReadOnlyFoldersErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15585,7 +15593,7 @@ export type AddReadOnlyFolderErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15670,7 +15678,7 @@ export type GetRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15739,7 +15747,7 @@ export type SearchFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15816,7 +15824,7 @@ export type GetChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15889,7 +15897,7 @@ export type GetSnapshotRevisionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -15956,7 +15964,7 @@ export type StartSnapshotErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16045,7 +16053,7 @@ export type GetSnapshotPageErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16118,7 +16126,7 @@ export type CheckVersionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16188,7 +16196,7 @@ export type ListTagRenamesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16251,7 +16259,7 @@ export type StartTagRenameErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16336,7 +16344,7 @@ export type ListTagRenameNotesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16403,7 +16411,7 @@ export type StepTagRenameErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16488,7 +16496,7 @@ export type ListTagsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16561,7 +16569,7 @@ export type ListTaggedNotesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16634,7 +16642,7 @@ export type PreviewTagRenameErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16743,7 +16751,7 @@ export type ListTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16814,7 +16822,7 @@ export type CreateTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16899,7 +16907,7 @@ export type ListTaskAssigneesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -16978,7 +16986,7 @@ export type MutateTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17061,7 +17069,7 @@ export type ListCompletionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17134,7 +17142,7 @@ export type CountTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17245,7 +17253,7 @@ export type ReturnTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17333,7 +17341,7 @@ export type EmptyTaskTrashErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17413,7 +17421,7 @@ export type GetTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17488,7 +17496,7 @@ export type UpdateTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17571,7 +17579,7 @@ export type CompleteTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17654,7 +17662,7 @@ export type PurgeTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17737,7 +17745,7 @@ export type ReopenTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17820,7 +17828,7 @@ export type RestoreTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17903,7 +17911,7 @@ export type TrashTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -17979,7 +17987,7 @@ export type GetTemplateSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -18042,7 +18050,7 @@ export type UpdateTemplateSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -18135,7 +18143,7 @@ export type ListDeletedFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
@@ -18202,7 +18210,7 @@ export type RestoreFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
      */
     403: ProblemDetails;
     /**
