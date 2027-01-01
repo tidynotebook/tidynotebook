@@ -41,10 +41,27 @@ export function textMoved(update: ViewUpdate): boolean {
   );
 }
 
-/** The fonts of the page, where the browser tells that one arrived. */
-export function pageFonts(): FontFaceSet | undefined {
+/**
+ * Calls `loaded` after each load of fonts, until the answer runs.
+ *
+ * Safari sends no `loadingdone` event. In every browser, `loading` comes with a
+ * new `ready` promise, which ends with that load.
+ */
+export function watchFonts(loaded: () => void): () => void {
   const fonts = 'fonts' in document ? document.fonts : undefined;
-  return typeof fonts?.addEventListener === 'function' ? fonts : undefined;
+  if (typeof fonts?.addEventListener !== 'function') return () => {};
+  let isWatched = true;
+  const wait = (): void => {
+    void fonts.ready.then(() => {
+      if (isWatched) loaded();
+    });
+  };
+  fonts.addEventListener('loading', wait);
+  if (fonts.status === 'loading') wait();
+  return () => {
+    isWatched = false;
+    fonts.removeEventListener('loading', wait);
+  };
 }
 
 function noteText(): string {
@@ -66,12 +83,11 @@ export function textMetrics(): Extension {
         measure();
       });
       styles.observe(document.documentElement, { attributeFilter: ['style'] });
-      const fonts = pageFonts();
-      fonts?.addEventListener('loadingdone', measure);
+      const stopFonts = watchFonts(measure);
       return {
         destroy() {
           styles.disconnect();
-          fonts?.removeEventListener('loadingdone', measure);
+          stopFonts();
         },
       };
     }),

@@ -348,11 +348,17 @@ const steadyLineStyle = {
   '.cm-np-code-fence-quiet': {
     color: 'var(--notes-text-muted)',
   },
-  // CodeMirror puts an empty box of 1em next to the marks that it hides. The
-  // box stands on the baseline, so in a large heading it went above the line
-  // and made it taller. The text below then moved when the caret showed the
-  // marks.
-  '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
+  // CodeMirror puts an empty picture of 1em on each side of the text that it
+  // hides. A line can end beside a picture, so a word that is wider than its
+  // line started on the line below, and a picture on the baseline of a large
+  // heading made the line taller. Outside the flow it does neither.
+  '.cm-line .cm-widgetBuffer': { position: 'absolute' },
+  // A line with nothing but hidden text, such as an empty heading or item, keeps
+  // the height of a line. The word joiner has no width and permits no line end.
+  // It stands only at the start of a line: before the first word of a later row,
+  // it would hide that row from the Down key.
+  ':is(.cm-line, .cm-np-list-body) > .cm-widgetBuffer:first-child + span:empty:not([class])::before':
+    { content: '"\\2060"' },
   ...hangingSourceStyle,
 };
 

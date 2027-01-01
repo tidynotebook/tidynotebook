@@ -95,6 +95,42 @@ type CellBounds = {
 
 const words = new Intl.Segmenter(undefined, { granularity: 'word' });
 
+/**
+ * The parts of a text that a line keeps whole, as offsets.
+ *
+ * The signs beside a word stay with it, such as in `(Due date):`. A line can
+ * end after a hyphen or a slash, and between two words with nothing between
+ * them, as in Japanese. It ends at no sign before a digit, as in a date.
+ */
+export function wholeWords(
+  text: string,
+): readonly { readonly from: number; readonly to: number }[] {
+  const parts: { from: number; to: number }[] = [];
+  let open: { from: number; to: number } | null = null;
+  let hasWord = false;
+  let before = '';
+  for (const { index, segment, isWordLike = false } of words.segment(text)) {
+    if (segment.trim() === '') {
+      open = null;
+      continue;
+    }
+    const isNext =
+      isWordLike &&
+      hasWord &&
+      (/[\p{L}\p{N}]$/u.test(before) ||
+        (/[-/]$/.test(before) && !/^\d/.test(segment)));
+    if (open === null || isNext) {
+      open = { from: index, to: index };
+      parts.push(open);
+      hasWord = false;
+    }
+    open.to = index + segment.length;
+    hasWord ||= isWordLike;
+    before = segment;
+  }
+  return parts;
+}
+
 const pixels = (...values: readonly string[]): number =>
   values.reduce((sum, value) => sum + (parseFloat(value) || 0), 0);
 
@@ -311,8 +347,8 @@ export class TableMeasure {
           const width = (from: number, to: number): number =>
             this.#width(probe, cell, header, from, to);
           let minimum = 0;
-          for (const { index: from, segment } of words.segment(cell.text))
-            minimum = Math.max(minimum, width(from, from + segment.length));
+          for (const { from, to } of wholeWords(cell.text))
+            minimum = Math.max(minimum, width(from, to));
           return { natural: width(0, cell.text.length), minimum };
         }),
     );

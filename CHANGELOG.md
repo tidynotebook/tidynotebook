@@ -110,6 +110,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A note that you only open and read shows no Markdown signs. They show when you click or tap in the text, move the cursor or type. One and two `#` signs beside a heading are larger. ([PR 1540](https://github.com/tidynotebook/tidynotebook/pull/1540))
+- In a table, each cell starts on the first line of its row, and a column has room for its longest word, such as `Deadline`. In Safari and on an iPhone, the columns also get their width when a font loads late. ([PR 1540](https://github.com/tidynotebook/tidynotebook/pull/1540))
+- A long word or address at the start of a heading, a quote, a list item or a paragraph starts on the first line, also when it is bold or a link. ([PR 1540](https://github.com/tidynotebook/tidynotebook/pull/1540))
 - The text of a note stays in place when you put the cursor in a list item, a task, a quote or a heading, or select it. A selected list keeps its numbers, bullets and check boxes, a selected bold word or link keeps its look, and a copy still takes the Markdown. In a heading, **Home** goes to the start of the words first, and a second press goes before the `#` marks. ([PR 1535](https://github.com/tidynotebook/tidynotebook/pull/1535))
 - On a phone, a crossed cloud beside the menu button shows that the device is offline. Before, you had to open the sidebar to see it. ([PR 1539](https://github.com/tidynotebook/tidynotebook/pull/1539))
 - The Markdown signs at the cursor, such as `#`, `**` and `[[`, are easier to read in each theme. ([PR 1538](https://github.com/tidynotebook/tidynotebook/pull/1538))

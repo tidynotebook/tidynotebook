@@ -7,6 +7,8 @@
  */
 const cell = {
   display: 'block',
+  // The pictures of hidden text (`steadyLineStyle`) scroll with their cell.
+  position: 'relative',
   boxSizing: 'border-box',
   minWidth: 'var(--container-table-cell-min)',
   maxWidth: 'calc(var(--container-table-cell) + var(--spacing) * 6 + 2px)',
