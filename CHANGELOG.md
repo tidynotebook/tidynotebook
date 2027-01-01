@@ -111,6 +111,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- The sender name of the mail settings keeps words in parentheses, such as `Notes (Team)`. Before, the emails came without them. ([PR 1547](https://github.com/tidynotebook/tidynotebook/pull/1547))
 - The text of a note stays in place when you put the cursor in a list item, a task, a quote or a heading, or select it. A selected list keeps its numbers, bullets and check boxes, a selected bold word or link keeps its look, and a copy still takes the Markdown. In a heading, **Home** goes to the start of the words first, and a second press goes before the `#` marks. ([PR 1535](https://github.com/tidynotebook/tidynotebook/pull/1535))
 - On a phone, a crossed cloud beside the menu button shows that the device is offline. Before, you had to open the sidebar to see it. ([PR 1539](https://github.com/tidynotebook/tidynotebook/pull/1539))
 - The Markdown signs at the cursor, such as `#`, `**` and `[[`, are easier to read in each theme. ([PR 1538](https://github.com/tidynotebook/tidynotebook/pull/1538))
@@ -332,6 +333,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
+- The mail library has a new major version. If you use `TIDYNOTEBOOK_SMTP_URL`, `smtp://` with port 465 now uses TLS from the start. `TIDYNOTEBOOK_MAIL_FROM` must hold a correct address, because the library no longer repairs a wrong one. ([PR 1547](https://github.com/tidynotebook/tidynotebook/pull/1547))
 - With Sentry on, each error, request time, log and metric has the tag `app_version` with the version that a person sees in the app, such as `0.39.0+f42ca30f`. An error in the browser now has the release and the version of the open page, and not those of the server. The attribute `service.version` of a log no longer arrives as `[redacted]`. See [Operations](docs/guide/operations.md#send-errors-to-sentry). ([PR 1543](https://github.com/tidynotebook/tidynotebook/pull/1543))
 - With Sentry on, the server sends one named report for an outage that lasts, and at most 50 errors a day. ([PR 1514](https://github.com/tidynotebook/tidynotebook/pull/1514))
 - After an update, the server is now ready in a few seconds, also with many notes. In a test with 20,000 notes, the start took 4 seconds and not 101 seconds. Before, the server read each note at each start. Now it updates the search data and the tags of old notes in the background when people use a workspace, and the workspaces take turns. After the restore of an old backup, a search can miss notes until this work ends. ([PR 1297](https://github.com/tidynotebook/tidynotebook/pull/1297), [PR 1314](https://github.com/tidynotebook/tidynotebook/pull/1314))
