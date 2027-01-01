@@ -229,11 +229,12 @@ function checkPreconditions(
  * - A deletion boundary is never crossed downwards. When the changeset
  *   carries a deletion and the head moved past the precondition, the deletion
  *   would remove text that the client never saw.
- * - The path of the head survives. A rebased update keeps the path of the
- *   current head, so a rename made elsewhere is not reverted. The submitted
- *   path wins only when the client changed it in this save, which shows as a
- *   submitted path that differs from the path of the head the client saw. A
- *   later save of the same file follows the save before it in the same way.
+ * - The path of the head survives. A rebased update keeps the folder and the
+ *   name of the current head, so a move or a rename made elsewhere is not
+ *   reverted. The submitted folder or name wins only when the client changed
+ *   that part in this save, which shows as a part that differs from the path
+ *   of the head the client saw. A later save of the same file follows the save
+ *   before it in the same way.
  *
  * Every file whose head moved is reported in `superseded`, so the answer of an
  * accepted rebase says which head became a history entry.
@@ -341,9 +342,10 @@ type PlacedPath = {
  *
  * The path of a note is content: a rename is a revision like any other. A
  * stale save that kept its own path would therefore revert a rename made on
- * another device. The version before it decides the path, unless this save
- * renamed the file itself, which shows as a submitted path that differs from
- * the path that the client gave that version. For the first save of a file,
+ * another device. The version before it decides the folder and the name, each
+ * on its own, unless this save changed that part itself, which shows as a part
+ * that differs from the path that the client gave that version. So a rename on
+ * one device and a move on another one both stay. For the first save of a file,
  * that version is the head the client saw, and the current head stands in its
  * place. A client that sends several saves of one file repeats the old path in
  * each of them, so each later save follows the save before it.
@@ -352,8 +354,24 @@ type PlacedPath = {
  * save from a path that the client only carried along, so the submitted path
  * stays.
  */
-function rebasedPath(path: string, before: PlacedPath): string {
-  return path === before.submitted ? (before.accepted ?? path) : path;
+function rebasedPath(
+  path: string,
+  { submitted, accepted }: PlacedPath,
+): string {
+  if (submitted === undefined || accepted === undefined) return path;
+  const [folder, name] = pathParts(path);
+  const [seenFolder, seenName] = pathParts(submitted);
+  const [nowFolder, nowName] = pathParts(accepted);
+  return (
+    (folder === seenFolder ? nowFolder : folder) +
+    (name === seenName ? nowName : name)
+  );
+}
+
+/** The folder of a path with its last slash, and the name after it. */
+function pathParts(path: string): readonly [folder: string, name: string] {
+  const start = path.lastIndexOf('/') + 1;
+  return [path.slice(0, start), path.slice(start)];
 }
 
 /**

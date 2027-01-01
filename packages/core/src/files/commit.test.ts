@@ -1299,6 +1299,34 @@ const queuedSaves: readonly {
     paths: ['archive/one.md', 'archive/one.md'],
   },
   {
+    name: 'a rename here and a move elsewhere both stay',
+    elsewhere: [{ path: 'archive/one.md' }],
+    saves: [{ path: two }, { path: two }],
+    paths: ['archive/two.md', 'archive/two.md'],
+  },
+  {
+    name: 'a rename away and back stays in the folder of the move elsewhere',
+    elsewhere: [{ path: 'archive/one.md' }],
+    saves: [{ path: two }, { path: one }],
+    paths: ['archive/two.md', 'archive/one.md'],
+  },
+  {
+    name: 'a move here and a rename elsewhere both stay',
+    saves: [{ path: 'archive/one.md' }, { path: 'archive/one.md' }],
+    paths: ['archive/renamed.md', 'archive/renamed.md'],
+  },
+  {
+    name: 'a move to the top folder here and a rename elsewhere both stay',
+    saves: [{ path: 'one.md' }, { path: 'two.md' }],
+    paths: ['renamed.md', 'two.md'],
+  },
+  {
+    name: 'the folder and the name of this device win when both changed here',
+    elsewhere: [{ path: 'archive/renamed.md' }],
+    saves: [{ path: 'plans/two.md' }],
+    paths: ['plans/two.md'],
+  },
+  {
     name: 'a move to Trash and back keeps the new name',
     saves: [{ path: one }, { path: one, deleted: true }, { path: one }],
     paths: [renamed, renamed, renamed],
@@ -1364,7 +1392,7 @@ await test('each file of a changeset keeps its own names', async () => {
   );
   assert.deepEqual(
     files.map((file) => state.files.get(file.fileId)?.path),
-    ['new/a.md', 'old/mine.md', 'old/c.md'],
+    ['new/a.md', 'new/mine.md', 'old/c.md'],
   );
 });
 

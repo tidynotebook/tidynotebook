@@ -57,6 +57,24 @@ const problem = (
   problem: { status, code, fileIds },
 });
 
+/** The path of a save: the folder and the name that it did not change follow the server. */
+function rebasedPath(
+  path: string,
+  seen: {
+    readonly submitted: string | undefined;
+    readonly accepted: string | undefined;
+  },
+): string {
+  const { submitted, accepted } = seen;
+  if (submitted === undefined || accepted === undefined) return path;
+  const folder = (value: string) => value.slice(0, value.lastIndexOf('/') + 1);
+  const name = (value: string) => value.slice(value.lastIndexOf('/') + 1);
+  return (
+    folder(folder(path) === folder(submitted) ? accepted : path) +
+    name(name(path) === name(submitted) ? accepted : path)
+  );
+}
+
 /** The bytes of one request body, which its digest stands for. */
 function digestOf(input: ChangesetInput): string {
   return JSON.stringify(input, (_key, value: unknown) =>
@@ -141,11 +159,8 @@ export class ModelServer {
         submitted: this.#revisions.get(expectedHeads[fileId] ?? '')?.path,
         accepted: before?.path,
       };
-      // A save that only carries an older name keeps the newer one.
-      const path =
-        revision.path === seen.submitted
-          ? (seen.accepted ?? revision.path)
-          : revision.path;
+      // A save that only carries an older folder or name keeps the newer one.
+      const path = rebasedPath(revision.path, seen);
       placed.set(fileId, { submitted: revision.path, accepted: path });
       const next: ServerFile = {
         fileId,
