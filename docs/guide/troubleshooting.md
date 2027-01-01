@@ -18,8 +18,8 @@ right, and on the page that you see when the app does not load. So a picture of
 that menu or page shows it.
 
 An example is `0.39.0+f42ca30f`: the number of the release, then the first
-characters of its code version. With `main.` after the plus sign, the copy is
-newer than that release.
+characters of its code version. With `main.` after the plus sign, the copy is not a
+release. It can have changes that come after the release with that number.
 
 A page that stays open keeps its version when the server gets a new one. Load the
 page again to see the new version.
