@@ -721,17 +721,16 @@ class RichWidgetType extends WidgetType {
       if (target instanceof HTMLElement && target.closest('button, a') !== null)
         return;
       event.preventDefault();
-      this.openSource(view);
+      // The cursor goes to the start of the source that the widget replaced.
+      view.dispatch({
+        selection: { anchor: this.widget.from },
+        userEvent: 'select',
+      });
+      view.focus();
+      this.resolvers.onOpenSource?.(this.widget);
     });
     this.fill(container);
     return container;
-  }
-
-  /** Puts the cursor at the start of the source this widget replaced. */
-  private openSource(view: EditorView): void {
-    view.dispatch({ selection: { anchor: this.widget.from } });
-    view.focus();
-    this.resolvers.onOpenSource?.(this.widget);
   }
 
   /** Renders one view model into `parent`. */

@@ -118,6 +118,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A note that you only open and read shows no Markdown signs. They show when you click or tap in the text, move the cursor or type. One and two `#` signs beside a heading are larger. ([PR 1544](https://github.com/tidynotebook/tidynotebook/pull/1544))
+- In a table, each cell starts on the first line of its row, and a column has room for its longest word, such as `Deadline`. In Safari and on an iPhone, the columns also get their width when a font loads late. ([PR 1544](https://github.com/tidynotebook/tidynotebook/pull/1544))
+- A long word or address at the start of a heading, a quote, a list item or a paragraph starts on the first line, also when it is bold or a link. ([PR 1544](https://github.com/tidynotebook/tidynotebook/pull/1544))
 - The sender name of the mail settings keeps words in parentheses, such as `Notes (Team)`. Before, the emails came without them. ([PR 1547](https://github.com/tidynotebook/tidynotebook/pull/1547))
 - On a phone, a swipe on the list of notes closes the sidebar, and a page scrolls again after you go back. ([PR 1525](https://github.com/tidynotebook/tidynotebook/pull/1525))
 - The last words that you type stay when you reload the page immediately after, and the server gets them, and a new name of the note, when the note opens again. ([PR 1121](https://github.com/tidynotebook/tidynotebook/pull/1121), [PR 1503](https://github.com/tidynotebook/tidynotebook/pull/1503))
