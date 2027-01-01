@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "tidy-notebook",
-  "version": "0.2.7",
+  "version": "0.39.0",
   "description": "Find, read, and update your Tidy Notebook notes and tasks through a connected account.",
   "author": {
     "name": "Tidy Notebook",
@@ -99,7 +99,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "First release. Connect with OAuth to find, read, create, update and restore notes and tasks. Choose the access to notes and to tasks on the consent screen. List or revoke published links when your plan includes publishing and your workspace role permits it."
+        "release_notes": "0.39.0: Work with your tasks: find, add, change, complete and reopen them. List the tags of a workspace and find the notes of one tag. Read many notes, sections or outlines in one step. Each published link now needs a password, so create links in the app. The plugin now has the same version as Tidy Notebook. Connect again to allow access to tasks."
       }
     }
   }
