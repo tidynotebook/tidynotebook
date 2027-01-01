@@ -41,10 +41,43 @@ export function textMoved(update: ViewUpdate): boolean {
   );
 }
 
-/** The fonts of the page, where the browser tells that one arrived. */
-export function pageFonts(): FontFaceSet | undefined {
+const loadedFaces = (fonts: FontFaceSet): readonly string[] =>
+  Array.from(fonts)
+    .filter(({ status }) => status === 'loaded')
+    .map(({ family, style, weight, unicodeRange }) =>
+      [family, style, weight, unicodeRange].join(),
+    );
+
+/** How often a page that loads fonts is asked for a new one. */
+const loadingFontsMs = 100;
+
+/**
+ * Calls `loaded` after a font loads for the first time, until the answer runs.
+ *
+ * Safari sends no `loadingdone` event, and its `ready` promise ends before the
+ * load. So this looks at the fonts while the page loads some. Safari also sends
+ * `loading` for each new style of the page, with no new font. An answer to that
+ * one would never end, because a measurement gives the page a new style.
+ */
+export function watchFonts(loaded: () => void): () => void {
   const fonts = 'fonts' in document ? document.fonts : undefined;
-  return typeof fonts?.addEventListener === 'function' ? fonts : undefined;
+  if (typeof fonts?.addEventListener !== 'function') return () => {};
+  const known = new Set(loadedFaces(fonts));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const look = (): void => {
+    clearTimeout(timer);
+    if (fonts.status === 'loading') timer = setTimeout(look, loadingFontsMs);
+    const added = loadedFaces(fonts).filter((face) => !known.has(face));
+    added.forEach((face) => known.add(face));
+    if (added.length > 0) loaded();
+  };
+  const events = ['loading', 'loadingdone'];
+  events.forEach((name) => fonts.addEventListener(name, look));
+  look();
+  return () => {
+    clearTimeout(timer);
+    events.forEach((name) => fonts.removeEventListener(name, look));
+  };
 }
 
 function noteText(): string {
@@ -66,12 +99,11 @@ export function textMetrics(): Extension {
         measure();
       });
       styles.observe(document.documentElement, { attributeFilter: ['style'] });
-      const fonts = pageFonts();
-      fonts?.addEventListener('loadingdone', measure);
+      const stopFonts = watchFonts(measure);
       return {
         destroy() {
           styles.disconnect();
-          fonts?.removeEventListener('loadingdone', measure);
+          stopFonts();
         },
       };
     }),
