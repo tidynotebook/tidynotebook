@@ -14,11 +14,11 @@ allowBuilds:
 # reference and holds the exact version rule over the value below, so a range
 # still fails the gate.
 catalog:
-  '@aws-sdk/client-s3': 3.1194.0
+  '@aws-sdk/client-s3': 3.1198.0
   '@codemirror/lang-yaml': 6.1.4
   '@codemirror/language': 6.13.1
   '@codemirror/state': 6.7.6
-  '@codemirror/view': 6.44.3
+  '@codemirror/view': 6.44.5
   '@lezer/common': 1.5.7
   '@lezer/highlight': 1.2.5
   '@types/mdast': 4.0.4
@@ -27,11 +27,11 @@ catalog:
   '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   '@types/ws': 8.18.2
-  diff: 9.0.0
+  diff: 10.0.1
   drizzle-orm: 0.45.4
   fastify: 5.12.10
-  katex: 0.19.1
-  oxc-parser: 0.163.0
+  katex: 0.19.4
+  oxc-parser: 0.165.1
   pg: 8.23.1
   pg-connection-string: 2.14.1
   react: 19.3.1
