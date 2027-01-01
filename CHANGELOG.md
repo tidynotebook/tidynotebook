@@ -11,6 +11,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - API keys: a key can be **Read only**. A program with such a key can read, search and export your notes and to-dos, but it cannot change anything. ([PR 1388](https://github.com/tidynotebook/tidynotebook/pull/1388))
 
+### Changed
+
+- The plugin files for Claude are now in `integrations/claude/tidy-notebook`. If you installed the plugin in Claude Code from `integrations/tidy-notebook` in this repository, install it again from the new folder. ([PR 1561](https://github.com/tidynotebook/tidynotebook/pull/1561))
+
 ### Fixed
 
 - When you rename a note with no connection and another device moves it at that time, the note keeps the new name and the new folder. The same is true for a move with no connection and a rename on another device. Before, the older folder or the older name came back.
