@@ -232,6 +232,12 @@ await test('release tag builds reach the registry by digest and publish one sign
     compose.steps.map((step) => String(record(step).run)).join('\n'),
     /node tools\/release\/release-compose\.mjs check "\$\{TAG#v\}"/,
   );
+  // The version text needs the first parent of the built commit.
+  for (const name of ['compose', 'build_amd64', 'build_arm64']) {
+    const { steps } = record(jobs[name]);
+    assert.ok(Array.isArray(steps));
+    assert.equal(record(record(steps[0]).with)['fetch-depth'], 2, name);
+  }
   for (const [name, raw] of Object.entries(jobs)) {
     if (name === 'compose') continue;
     const job = record(raw);
@@ -279,7 +285,7 @@ await test('release tag builds reach the registry by digest and publish one sign
   assert.doesNotMatch(commands, /--load|docker (?:save|load)|node --test/);
   assert.match(
     commands,
-    /version="\$\(node tools\/release\/app-version\.mjs "\$SOURCE_SHA" "\$GITHUB_REF"\)"/,
+    /version="\$\(node tools\/release\/app-version\.mjs text "\$SOURCE_SHA" "\$GITHUB_REF"\)"/,
   );
   assert.match(commands, /--build-arg "APP_VERSION=\$version"/);
 
@@ -329,7 +335,8 @@ await test('a main commit gets an attested image outside the release package', a
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   const publish = record(record(workflow.jobs).publish);
   assert.ok(Array.isArray(publish.steps));
-  const [, image, attest, , retry] = publish.steps.map(record);
+  const [checkout, image, attest, , retry] = publish.steps.map(record);
+  assert.equal(record(checkout?.with)['fetch-depth'], 2);
   const { image: releases } = await import('../release/core-image.mjs');
   assert.deepEqual(image?.with, {
     arch: 'amd64',

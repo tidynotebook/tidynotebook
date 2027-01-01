@@ -3,51 +3,103 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { root } from '../workspace.mjs';
-import { image } from './core-image.mjs';
 import {
-  repositoryVersionFailures,
+  makesRelease,
+  places,
   versionFailures,
   versionOfBuild,
+  withVersion,
+  appNumber,
 } from './app-version.mjs';
 
 const commit = 'f42ca30f112233445566778899aabbccddeeff00';
+const releaseSource = { version: '0.39.0', parentVersion: '0.38.40' };
+const laterSource = { version: '0.39.0', parentVersion: '0.39.0' };
 
-/** @param {string} version */
-function files(version) {
-  return {
-    compose: `image: ${image}:${version}\nimage: ${image}:${version}\n`,
-    changelog: `## Unreleased\n\n## ${version} - 2027-01-02\n\n## 0.1.0 - 2026-01-01\n`,
-  };
+/** The files of this repository with a number in each place.
+ * @param {string} version @param {string} [dated] */
+function filesAt(version, dated = version) {
+  const texts = new Map(
+    places.map((place) => [
+      place.path,
+      withVersion(place, readFileSync(join(root, place.path), 'utf8'), version),
+    ]),
+  );
+  texts.set(
+    'CHANGELOG.md',
+    `## Unreleased\n\n## ${dated} - 2027-01-02\n\n## 0.1.0 - 2026-01-01\n`,
+  );
+  /** @param {string} path */
+  return (path) => texts.get(path) ?? '';
 }
 
-await test('only a release tag makes the text of a release', () => {
+await test('the source decides the text, so the hosted and the released image of one commit agree', () => {
   assert.equal(
-    versionOfBuild('0.39.0', commit, 'refs/tags/v0.39.0'),
+    versionOfBuild(releaseSource, commit, 'refs/heads/main'),
     '0.39.0+f42ca30f',
   );
   assert.equal(
-    versionOfBuild('0.39.0', commit, 'refs/heads/main'),
+    versionOfBuild(releaseSource, commit, 'refs/tags/v0.39.0'),
+    '0.39.0+f42ca30f',
+  );
+  assert.equal(
+    versionOfBuild(laterSource, commit, 'refs/heads/main'),
     '0.39.0+main.f42ca30f',
   );
 });
 
-await test('a tag of another number is refused', () => {
+await test('only a higher number makes a release', () => {
+  assert.equal(makesRelease('0.100.0', '0.99.9'), true);
+  assert.equal(makesRelease('0.38.40', null), false);
+  assert.equal(makesRelease('0.38.40', '0.39.0'), false);
+  assert.equal(makesRelease(null, '0.39.0'), false);
+});
+
+await test('a tag of another number or on a later commit is refused', () => {
   assert.throws(
-    () => versionOfBuild('0.39.0', commit, 'refs/tags/v0.39.1'),
+    () => versionOfBuild(releaseSource, commit, 'refs/tags/v0.39.1'),
     /must name the version/,
+  );
+  assert.throws(
+    () => versionOfBuild(laterSource, commit, 'refs/tags/v0.39.0'),
+    /must be on the commit of main that changes the version/,
   );
 });
 
-await test('each place must name the version of package.json', () => {
-  assert.deepEqual(versionFailures('0.39.0', files('0.39.0')), []);
-  const failures = versionFailures('0.39.0', files('0.38.40'));
-  assert.equal(failures.length, 2);
-  assert.match(failures[0] ?? '', /compose\.yaml/);
-  assert.match(failures[1] ?? '', /0\.38\.40; package\.json says 0\.39\.0/);
+await test('one command gives each place the new number', () => {
+  assert.deepEqual(versionFailures('0.39.0', filesAt('0.39.0')), []);
+  const stale = versionFailures('0.39.1', filesAt('0.39.0'));
+  assert.equal(stale.length, places.length + 1);
+});
+
+await test('the plugins keep their own number only until the first common release', () => {
+  const plugins = places
+    .map(({ path }) => path)
+    .filter((path) => path.startsWith('integrations/'));
+  assert.equal(plugins.length, 3);
+  /** @param {string} version */
+  const withOldPlugins = (version) => {
+    const common = filesAt(version);
+    const old = filesAt('0.2.7');
+    return versionFailures(version, (path) =>
+      (plugins.includes(path) ? old : common)(path),
+    );
+  };
+  assert.deepEqual(withOldPlugins('0.38.40'), []);
+  assert.equal(withOldPlugins('0.39.0').length, plugins.length);
+});
+
+await test('a place that loses its number is refused', () => {
+  const [place] = places;
+  assert.ok(place);
+  assert.throws(() => withVersion(place, '{}', '0.39.0'), /must name/);
+  const text = '{\n  "version": "0.38.40",\n}';
+  for (const version of ['v1.2.3', '1.2.3-rc.1', '01.2.3'])
+    assert.throws(() => withVersion(place, text, version));
 });
 
 await test('this repository names one version', () => {
-  assert.deepEqual(repositoryVersionFailures(), []);
+  assert.deepEqual(versionFailures(appNumber()), []);
 });
 
 await test('the server of the image gets the version', () => {

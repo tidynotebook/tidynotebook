@@ -3,8 +3,16 @@ import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { image } from './core-release.mjs';
-import { composeFor, composePath, namesVersion } from './release-compose.mjs';
+import { places, withVersion } from './app-version.mjs';
+import { composePath, namesVersion } from './release-compose.mjs';
 import { root } from '../workspace.mjs';
+
+/** @param {string} text @param {string} version */
+function composeFor(text, version) {
+  const place = places.find(({ path }) => path === 'deploy/compose.yaml');
+  assert.ok(place);
+  return withVersion(place, text, version);
+}
 
 await test('the release Compose file names the release image in both services', async () => {
   const text = await readFile(composePath, 'utf8');
@@ -28,7 +36,7 @@ await test('a version that is not a stable release is refused', async () => {
 });
 
 await test('a Compose file without both image pins is refused', () => {
-  assert.throws(() => composeFor(`image: ${image}:1.2.3\n`, '1.2.4'), /twice/);
+  assert.throws(() => composeFor(`image: ${image}:1.2.3\n`, '1.2.4'), /2 time/);
   assert.equal(namesVersion(`image: ${image}:1.2.3\n`, '1.2.3'), false);
 });
 
