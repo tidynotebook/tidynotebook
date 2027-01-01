@@ -291,8 +291,9 @@ export const expectedHeadOfParent = async (
  * The accepted revision that a new save on `parentId` names.
  *
  * A parent that still waits in the queue is sent first, so the new save names
- * the same head. That head can be older than the last accepted version of this
- * chain: `acknowledge` keeps it for a save that states an older name.
+ * the same head. `acknowledge` moves it to the accepted save before it. It can
+ * still be older than that save, because a save that already left keeps its
+ * request.
  *
  * The caller runs inside a transaction that covers the checkpoints and the
  * queue.

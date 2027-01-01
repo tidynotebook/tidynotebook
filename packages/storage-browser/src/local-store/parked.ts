@@ -85,7 +85,7 @@ export async function placeOfNextSave(
  * A save that waits with no frozen digest and names a parked revision as a
  * parent takes the nearest revision of its chain that is not parked, and the
  * head that the parked save named, which can be older than that parent (see
- * `advanceFollowers` in `queue.ts`). Its checkpoint names the same parent,
+ * `advanceFollowers` in `placed-saves.ts`). Its checkpoint names the same parent,
  * so the local record states the request. The save after a parked restore is
  * the restore from then on. A save whose digest is frozen keeps
  * its body. The caller has already marked the save parked, and runs inside a

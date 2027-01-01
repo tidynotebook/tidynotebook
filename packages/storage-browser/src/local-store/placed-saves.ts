@@ -25,9 +25,19 @@ const pathAfter = (path: string, place: PlacedPath, kind: PathKind): string => {
 export type AcceptedSave = {
   readonly entry: QueueRow;
   readonly checkpoint: CheckpointRow;
-  /** The path that the server stored with the save. */
-  readonly placedPath: string;
+  /** The path of the save in the answer of the server, or `null` without one. */
+  readonly answered: string | null;
   readonly before: FileRow | null;
+};
+
+/**
+ * The path that the server stored with the save. The feed proves a save whose
+ * answer is lost, and the path is then the one that the feed brought.
+ */
+const placeOf = ({ checkpoint, answered, before }: AcceptedSave): string => {
+  const isHead = before?.acceptedHeadRevisionId === checkpoint.revisionId;
+  const served = isHead ? (before.acceptedPath ?? before.trashPath) : undefined;
+  return answered ?? served ?? checkpoint.path.normalize('NFC');
 };
 
 /**
@@ -121,7 +131,8 @@ export async function advanceFollowers(
   rebasedQueue: Map<string, QueueRow>,
   changes: LocalChange[],
 ): Promise<void> {
-  const { entry, checkpoint, placedPath, before } = save;
+  const { entry, checkpoint, before } = save;
+  const placedPath = placeOf(save);
   const { fileId, revisionId } = checkpoint;
   const named = entry.input.expectedHeads[fileId] ?? null;
   const previousHead = before?.acceptedHeadRevisionId ?? null;

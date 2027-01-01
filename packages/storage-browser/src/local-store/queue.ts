@@ -577,8 +577,8 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
       await tables.acceptedFiles.put(next);
       noteMove(file, next, changes, trashed);
-      const placedPath = servedPathOf(result, checkpoint);
-      const save = { entry, checkpoint, placedPath, before: file };
+      const answered = revisionOf(result, checkpoint)?.path ?? null;
+      const save = { entry, checkpoint, answered, before: file };
       await advanceFollowers(ctx, save, laterQueue, rebasedQueue, changes);
       await settleDrafts(ctx, checkpoint, file, next, isRead, trashed);
     }

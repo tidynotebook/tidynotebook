@@ -458,6 +458,29 @@ await test('a rename between the answer and the next read keeps the folder of th
   assert.deepEqual(await waiting(), [[first, 'archive/title.md']]);
 });
 
+await test('a save that only the feed proves gives its place to the save after it', async (t) => {
+  const { store, save, waiting } = await savedNote(t);
+  const first = await save('mine.md');
+  await save('mine.md');
+  const [sent] = await store.pending(accountId, workspaceId);
+  assert.ok(sent);
+  const file = {
+    fileId,
+    path: 'archive/mine.md',
+    fileKind: 'note',
+    deleted: false,
+    revisionId: first,
+    digest: await contentDigest('text 1'),
+    text: 'text 1',
+    document: null,
+  } as const;
+  const change = { file, purgedFileId: null };
+  await store.applyRemoteChanges(accountId, workspaceId, [change], '8', null);
+  // `settleByFeed` of the engine knows no path.
+  await store.acknowledge(accountId, [{ ...resultOf(sent), revisions: [] }]);
+  assert.deepEqual(await waiting(), [[first, 'archive/mine.md']]);
+});
+
 await test('two parts that are too long together keep the place of this device', async (t) => {
   const { save, accept, waiting } = await savedNote(t);
   const first = await save();
