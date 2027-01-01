@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   apiKeyAccessHints,
   apiKeyFacts,
+  apiKeyRequest,
   apiKeyRevokeText,
   apiKeyRowFacts,
 } from './api-keys.ts';
@@ -51,4 +52,13 @@ await test('the list marks a read-only key and no other key', () => {
     'Read only',
     ...facts,
   ]);
+});
+
+await test('only the request for a read-only key names the access, because an older server refuses the field', () => {
+  const request = { name: 'Backup', expiresInDays: 30 };
+  assert.deepEqual(apiKeyRequest('Backup', '30', 'change'), request);
+  assert.deepEqual(apiKeyRequest('Backup', '30', 'read'), {
+    ...request,
+    readOnly: true,
+  });
 });

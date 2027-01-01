@@ -20,6 +20,22 @@ export const apiKeyAccessHints: Readonly<Record<ApiKeyAccess, string>> = {
   read: 'The program can read all your notes and change none.',
 };
 
+/**
+ * The request for a new key. An older server refuses a field that it does not
+ * know, so only a read-only key names its access.
+ */
+export function apiKeyRequest(
+  name: string,
+  days: string,
+  access: ApiKeyAccess,
+) {
+  return {
+    name,
+    expiresInDays: Number(days),
+    ...(access === 'read' ? { readOnly: true } : {}),
+  };
+}
+
 export function apiKeyFacts(key: ApiKey, now: number): string {
   const expiry =
     Date.parse(key.expiresAt) <= now

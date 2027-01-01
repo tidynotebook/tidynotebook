@@ -34,6 +34,7 @@ import {
   apiKeyAccessChoices,
   apiKeyAccessHints,
   apiKeyExpiryChoices,
+  apiKeyRequest,
   apiKeyRevokeText,
   apiKeyRowFacts,
   type ApiKeyAccess,
@@ -252,11 +253,7 @@ function CreateKeyDialog({
     setError('');
     try {
       const result = await createApiKey({
-        body: {
-          name,
-          expiresInDays: Number(days),
-          readOnly: access === 'read',
-        },
+        body: apiKeyRequest(name, days, access),
       });
       if (result.data === undefined)
         setFailure(
