@@ -232,6 +232,17 @@ await test('release tag builds reach the registry by digest and publish one sign
     compose.steps.map((step) => String(record(step).run)).join('\n'),
     /node tools\/release\/release-compose\.mjs check "\$\{TAG#v\}"/,
   );
+  assert.ok(
+    compose.steps
+      .map(record)
+      .some(
+        ({ run, env }) =>
+          run ===
+            'node tools/release/app-version.mjs text "$SOURCE_SHA" "$GITHUB_REF"' &&
+          record(env).SOURCE_SHA === '${{ steps.checkout.outputs.commit }}',
+      ),
+    'The tag must be on the commit that changes the version before a build.',
+  );
   // The version text needs the first parent of the built commit.
   for (const name of ['compose', 'build_amd64', 'build_arm64']) {
     const { steps } = record(jobs[name]);
@@ -332,6 +343,10 @@ await test('release tag builds reach the registry by digest and publish one sign
 await test('a main commit gets an attested image outside the release package', async () => {
   const workflow = await loadYaml('.github/workflows/main-image.yml');
   assert.deepEqual(workflow.on, { push: { branches: ['main'] } });
+  assert.deepEqual(workflow.concurrency, {
+    group: 'main-image-${{ github.sha }}',
+    'cancel-in-progress': false,
+  });
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   const publish = record(record(workflow.jobs).publish);
   assert.ok(Array.isArray(publish.steps));
