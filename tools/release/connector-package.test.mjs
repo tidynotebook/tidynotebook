@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkPluginArchive, writeArchive } from './plugin-archive.mjs';
 import antigravity from '../../integrations/tidy-notebook/.antigravity-plugin/plugin.json' with { type: 'json' };
 import openaiConnection from '../../integrations/openai-connection.json' with { type: 'json' };
-import claude from '../../integrations/tidy-notebook/.claude-plugin/plugin.json' with { type: 'json' };
+import claude from '../../integrations/claude/tidy-notebook/.claude-plugin/plugin.json' with { type: 'json' };
 import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' };
 import plugin from '../../integrations/tidy-notebook/plugin.json' with { type: 'json' };
 
 const source = new URL('../../integrations/tidy-notebook/', import.meta.url);
+const claudeFolder = new URL(
+  '../../integrations/claude/tidy-notebook/',
+  import.meta.url,
+);
 const script = fileURLToPath(
   new URL('./connector-package.mjs', import.meta.url),
 );
@@ -21,26 +25,38 @@ await test('the committed packages use the shared connector metadata', () => {
   execFileSync(process.execPath, [script, '--check']);
 });
 
-// The Claude directory refuses a file of another client that has more than the
-// address of a remote server. It reads "pass" before a code word as the
-// password program of that name.
+// The Claude directory refuses each image that is not the icon, and a text that
+// names an image. It reads "pass" before a code word as the password program of
+// that name.
 await test('the package keeps the known rules of the Claude directory', async () => {
-  assert.deepEqual(mcp, {
-    $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
-    mcpServers: {
-      'tidy-notebook': {
-        type: 'streamable-http',
-        url: 'https://mcp.tidynotebook.com/mcp',
-      },
-    },
+  const entries = await readdir(claudeFolder, {
+    recursive: true,
+    withFileTypes: true,
   });
-  const skill = await readFile(
-    new URL('skills/tidy-notebook/SKILL.md', source),
-    'utf8',
+  assert.deepEqual(
+    entries
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) =>
+        relative(
+          fileURLToPath(claudeFolder),
+          join(entry.parentPath, entry.name),
+        ),
+      )
+      .sort(),
+    [
+      '.claude-plugin/icon.png',
+      '.claude-plugin/plugin.json',
+      '.mcp.json',
+      'README.md',
+      'skills/tidy-notebook/SKILL.md',
+    ],
   );
-  assert.doesNotMatch(skill, /\bpass\b[^`.]*`/iu);
   assert.equal(claude.icon, './.claude-plugin/icon.png');
-  await readFile(new URL(claude.icon, source));
+  for (const path of ['README.md', 'skills/tidy-notebook/SKILL.md']) {
+    const text = await readFile(new URL(path, claudeFolder), 'utf8');
+    assert.doesNotMatch(text, /\.(?:png|jpe?g|gif|webp|svg|ico|woff2?)\b/iu);
+    assert.doesNotMatch(text, /\bpass\b[^`.]*`/iu);
+  }
 });
 
 await test('the support link opens a page of the guide', async () => {
