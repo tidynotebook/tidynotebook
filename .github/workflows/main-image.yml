@@ -1,8 +1,8 @@
 name: Main image
 
 # Builds the image of each main commit for hosted use. It has its own package,
-# so the package of the releases holds only releases. A newer commit cancels
-# the build of an older one.
+# so the package of the releases holds only releases. Each commit has its own
+# image tag, and no commit cancels the build of another one.
 on:
   push:
     branches: [main]
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: main-image
-  cancel-in-progress: true
+  group: main-image-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -28,6 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The version text compares the commit with its first parent.
+          fetch-depth: 2
           persist-credentials: false
       - id: image
         uses: ./.github/actions/build-core # zizmor: ignore[self-repository]

@@ -262,7 +262,7 @@ export type OperationEntry = {
 };
 
 /** Version of the contract document that produced this index. */
-export const contractVersion = '0.1.0';
+export const contractVersion = '0.38.40';
 
 /**
  * The schemas that more than one operation slot states.

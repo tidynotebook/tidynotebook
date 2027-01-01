@@ -13,7 +13,7 @@
   "keywords": ["notes", "tasks", "markdown", "search", "tidy-notebook"],
   "icon": "./assets/notebook-light.png",
   "documentationUrl": "https://docs.tidynotebook.com/mcp/",
-  "supportUrl": "https://tidynotebook.com",
+  "supportUrl": "https://docs.tidynotebook.com/troubleshooting/",
   "privacyPolicyUrl": "https://tidynotebook.com/privacy",
   "termsOfServiceUrl": "https://tidynotebook.com/terms"
 }
