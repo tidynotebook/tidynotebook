@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.39.0 - 2027-01-02
+
 ### Added
 
 - See the version of the app below the list of **Settings**, in the menu of your account and on the page that shows when the app does not load. Select it in **Settings** to copy it for a report of a problem. See [Find the version of the app](docs/guide/troubleshooting.md#find-the-version-of-the-app). ([PR 1543](https://github.com/tidynotebook/tidynotebook/pull/1543))
@@ -68,6 +70,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- A to-do opens in its place in the list. Its name, its description and its details stay where they were. Arrows show the priority: three for P1, two for P2, one for P3 and a flat line for P4. A deadline with a time for a person in a different time zone shows that zone. ([PR 1523](https://github.com/tidynotebook/tidynotebook/pull/1523))
+- Show and hide a password with the eye in its field. The secrets of the mail and notification settings have it too. ([PR 1527](https://github.com/tidynotebook/tidynotebook/pull/1527))
+- Change your name and the name format of daily notes directly in **Settings**. The app saves the change when you press <kbd>Enter</kbd> or leave the field, and <kbd>Esc</kbd> brings the saved value back. ([PR 1528](https://github.com/tidynotebook/tidynotebook/pull/1528))
+- Text, buttons and dialogs stay in place while a page loads, and when an error or a message shows. A button keeps its width while it works. The button of the side panel is now at the left of **Search**, and **Tags** is always in the sidebar. ([PR 1516](https://github.com/tidynotebook/tidynotebook/pull/1516), [PR 1517](https://github.com/tidynotebook/tidynotebook/pull/1517), [PR 1518](https://github.com/tidynotebook/tidynotebook/pull/1518), [PR 1519](https://github.com/tidynotebook/tidynotebook/pull/1519), [PR 1520](https://github.com/tidynotebook/tidynotebook/pull/1520), [PR 1521](https://github.com/tidynotebook/tidynotebook/pull/1521), [PR 1524](https://github.com/tidynotebook/tidynotebook/pull/1524), [PR 1526](https://github.com/tidynotebook/tidynotebook/pull/1526), [PR 1529](https://github.com/tidynotebook/tidynotebook/pull/1529), [PR 1530](https://github.com/tidynotebook/tidynotebook/pull/1530), [PR 1531](https://github.com/tidynotebook/tidynotebook/pull/1531), [PR 1532](https://github.com/tidynotebook/tidynotebook/pull/1532))
 - Choose any colour for a workspace. **Edit workspace** has a colour area, a slider for the hue and a field for a hex value, in place of a row of fixed colours. **Automatic** goes back to the colour that the app chooses. The API accepts a colour as `#rrggbb`. See [Workspaces](docs/guide/workspaces.md). ([PR 1534](https://github.com/tidynotebook/tidynotebook/pull/1534))
 - An import has a limit of sends for each account, and the page says how long to wait. ([PR 1505](https://github.com/tidynotebook/tidynotebook/pull/1505))
 - **Fold this section**, **Fold all sections** and **Open all sections** are in the search only when they change something. ([PR 1449](https://github.com/tidynotebook/tidynotebook/pull/1449))
@@ -116,6 +122,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - In a table, each cell starts on the first line of its row, and a column has room for its longest word, such as `Deadline`. In Safari and on an iPhone, the columns also get their width when a font loads late. ([PR 1544](https://github.com/tidynotebook/tidynotebook/pull/1544))
 - A long word or address at the start of a heading, a quote, a list item or a paragraph starts on the first line, also when it is bold or a link. ([PR 1544](https://github.com/tidynotebook/tidynotebook/pull/1544))
 - The sender name of the mail settings keeps words in parentheses, such as `Notes (Team)`. Before, the emails came without them. ([PR 1547](https://github.com/tidynotebook/tidynotebook/pull/1547))
+- On a phone, a swipe on the list of notes closes the sidebar, and a page scrolls again after you go back. ([PR 1525](https://github.com/tidynotebook/tidynotebook/pull/1525))
+- The last words that you type stay when you reload the page immediately after, and the server gets them, and a new name of the note, when the note opens again. ([PR 1121](https://github.com/tidynotebook/tidynotebook/pull/1121), [PR 1503](https://github.com/tidynotebook/tidynotebook/pull/1503))
 - The text of a note stays in place when you put the cursor in a list item, a task, a quote or a heading, or select it. A selected list keeps its numbers, bullets and check boxes, a selected bold word or link keeps its look, and a copy still takes the Markdown. In a heading, **Home** goes to the start of the words first, and a second press goes before the `#` marks. ([PR 1535](https://github.com/tidynotebook/tidynotebook/pull/1535))
 - On a phone, a crossed cloud beside the menu button shows that the device is offline. Before, you had to open the sidebar to see it. ([PR 1539](https://github.com/tidynotebook/tidynotebook/pull/1539))
 - The Markdown signs at the cursor, such as `#`, `**` and `[[`, are easier to read in each theme. ([PR 1538](https://github.com/tidynotebook/tidynotebook/pull/1538))

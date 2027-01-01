@@ -95,7 +95,7 @@ ${listing.defaultPrompt.map((prompt) => `- "${prompt}"`).join('\n')}
 ${links}
 `;
 
-const hostedUsageEvents = `The hosted service records usage events. The event of a tool call has the name of the tool and its result: \`ok\`, \`refused\` or \`failed\`. An event can also say that a note or a task was made or changed through a connected app. An event has no text, no title and no input of the call, and a code replaces your account. To stop the events, turn off **Send usage analytics** in **Settings**, **Profile**.`;
+const hostedUsageEvents = `The hosted service records usage events. The event of a tool call has the name of the tool and its result: \`ok\`, \`refused\` or \`failed\`. An event can also say that a note or a task was made or changed through a connected app. An event has no text and no title. For a new task, it also says if the task has a due date and an assignee. A code replaces your account. To stop the events, turn off **Send usage analytics** in **Settings**, **Profile**.`;
 
 /**
  * @param {string} url
