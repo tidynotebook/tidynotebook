@@ -39,6 +39,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 
 import { FolderField, FolderTreePicker } from './folder-tree-picker.tsx';
 import { applyMoves } from './apply-moves.ts';
+import { onFolderMoved as hearFolderMoves } from './move-signal.ts';
 import { RecentTargets } from './recent-targets.tsx';
 import { useRecentTargets } from './use-recent-targets.ts';
 import {
@@ -46,6 +47,7 @@ import {
   type CreateFolderReveal,
 } from './created-folder-reveal.ts';
 import {
+  followFolder,
   planMove,
   presentPath,
   type DragItem,
@@ -222,6 +224,34 @@ function presentItems(
   );
 }
 
+/**
+ * The rows of a move as the person saw them when the dialog opened. So the
+ * move of another device while it is open is a conflict, and the dialog says
+ * so. A move of this person that ends later takes its folder along.
+ */
+function useOpenedItems(
+  open: boolean,
+  items: readonly DragItem[],
+): readonly DragItem[] {
+  const [opened, setOpened] = useState({ open, items });
+  if (opened.open !== open) setOpened({ open, items });
+  useEffect(
+    () =>
+      hearFolderMoves(({ folder }) =>
+        setOpened((current) => ({
+          ...current,
+          items: current.items.map((item) =>
+            item.kind === 'folder'
+              ? { ...item, folder: followFolder(item.folder, folder) }
+              : item,
+          ),
+        })),
+      ),
+    [],
+  );
+  return opened.open === open ? opened.items : items;
+}
+
 /** The folders of a move, and whether a folder is one of them or inside one. */
 function useMovedFolders(items: readonly DragItem[]) {
   const movedFolders = items.flatMap((item) =>
@@ -257,7 +287,7 @@ export function MoveItemsDialog({
   area,
   folders,
   emptyFolders,
-  items,
+  items: liveItems,
   onFolderMoved,
   returnFocus,
 }: {
@@ -289,13 +319,14 @@ export function MoveItemsDialog({
   const [busy, setBusy] = useState(false);
   /** The person read where a note is now, so the next try starts there. */
   const [toldPlace, setToldPlace] = useState(false);
+  const items = useOpenedItems(open, liveItems);
   const { movedFolders, isDisabled } = useMovedFolders(items);
-
-  // The dialog reads the rows when it opens, so a change of the tree behind
-  // it does not move the choice that the person is making.
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  /** The dialog can close and open again for other rows during a write. */
+  const opening = useRef(0);
   useEffect(() => {
+    opening.current += 1;
     if (!open) return;
     setTarget(startFolder(itemsRef.current));
     setError(null);
@@ -319,6 +350,7 @@ export function MoveItemsDialog({
       return;
     }
     const plan = outcome.plan;
+    const started = opening.current;
     setBusy(true);
     void (async (): Promise<void> => {
       const failure = await applyMoves(
@@ -328,14 +360,16 @@ export function MoveItemsDialog({
         plan.moves,
         area.namesInUse,
       );
+      if (failure === null)
+        for (const rewrite of plan.folderMoves)
+          onFolderMoved(rewrite.from, rewrite.to);
+      if (opening.current !== started) return;
       setBusy(false);
       if (failure !== null) {
         setError(failure);
         setToldPlace(true);
         return;
       }
-      for (const rewrite of plan.folderMoves)
-        onFolderMoved(rewrite.from, rewrite.to);
       add(target);
       onClose();
     })();

@@ -41,27 +41,60 @@ export type PathMove = {
   readonly toPath: string;
 };
 
-/** The value of one part of a path, or `null` when both sides changed it. */
-function mergedPart(from: string, to: string, present: string): string | null {
-  if (to === from) return present;
-  return present === from || present === to ? to : null;
-}
+/** The path that this device gave a note, and the paths that it had before. */
+export type OwnPlace = {
+  readonly path: string;
+  readonly before: readonly string[];
+};
 
 /**
  * The path that a planned move gives a note that is at `present` now.
  *
  * Another device, an app or an earlier move can change the path after the plan.
  * A rename changes only the name and a move changes only the folder, so the
- * other change stays. Answers `null` when both changed the same part.
+ * other change stays. Answers `null` when both changed the same part. The last
+ * action of one person counts, so a part that `own` changed is no conflict.
  */
 export function moveFromPresent(
   { from, toPath }: PathMove,
   present: string,
+  own?: OwnPlace,
 ): string | null {
-  const [folder, name] = [folderOf, baseNameOf].map((part) =>
-    mergedPart(part(from), part(toPath), part(present)),
-  );
+  const [folder, name] = [folderOf, baseNameOf].map((part) => {
+    const now = part(present);
+    const to = part(toPath);
+    if (to === part(from)) return now;
+    const free =
+      now === part(from) ||
+      now === to ||
+      (own !== undefined &&
+        now === part(own.path) &&
+        own.before.some((path) => part(path) === part(from)));
+    return free ? to : null;
+  });
   return folder == null || name == null ? null : joinNotePath(folder, name);
+}
+
+/** The path of a folder after the person moved `from` to `to`. */
+export function followFolder(
+  folder: string,
+  { from, to }: { readonly from: string; readonly to: string },
+): string {
+  return folder === from ? to : (rewriteFolder(folder, from, to) ?? folder);
+}
+
+/**
+ * States that a folder left its place, or `null` while this device holds it. A
+ * folder is a part of the paths of its notes, or a folder that this device
+ * remembers, so without both of them there is nothing to move.
+ */
+export function folderGoneProblem(
+  folder: string,
+  known: readonly string[],
+): string | null {
+  return known.some((path) => isInside(path, folder))
+    ? null
+    : `The folder ${folderName(folder)} is not there now, so nothing changed.`;
 }
 
 /** The path of a note in the list, or `path` when the list has no such note. */
@@ -210,10 +243,11 @@ export function planDrop(
       problem: `A folder named ${toName} already exists there. Choose a different name.`,
     };
   const moves = folderMoves(notes, item.folder, target);
-  if (moves.length > 0) {
-    const problem = moveProblem(moves, area.namesInUse);
-    if (problem !== null) return { plan: null, problem };
-  }
+  const problem =
+    moves.length > 0
+      ? moveProblem(moves, area.namesInUse)
+      : folderGoneProblem(item.folder, emptyFolders);
+  if (problem !== null) return { plan: null, problem };
   return {
     plan: { moves, folderMove: { from: item.folder, to: target } },
     problem: null,

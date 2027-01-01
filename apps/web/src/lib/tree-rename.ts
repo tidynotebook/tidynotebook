@@ -10,6 +10,7 @@
  * The rules are pure, so `tree-rename.test.ts` states each one.
  */
 import {
+  folderGoneProblem,
   folderMoves,
   moveProblem,
   presentPath,
@@ -109,10 +110,11 @@ export function renamePlan(
       problem: `A folder named ${name} already exists there. Choose a different name.`,
     };
   const moves = folderMoves(area.notes, target.path, toFolder);
-  if (moves.length > 0) {
-    const clash = moveProblem(moves, area.namesInUse);
-    if (clash !== null) return { kind: 'refused', problem: clash };
-  }
+  const stop =
+    moves.length > 0
+      ? moveProblem(moves, area.namesInUse)
+      : folderGoneProblem(target.path, folders);
+  if (stop !== null) return { kind: 'refused', problem: stop };
   return {
     kind: 'rename',
     moves,

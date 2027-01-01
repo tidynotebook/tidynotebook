@@ -1,4 +1,9 @@
-import type { MouseEvent, ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { workspacePresenceColor } from '@tidynotebook/core';
 import {
   Badge,
@@ -29,6 +34,7 @@ import {
 } from '../lib/tree-row.ts';
 import type { ActionableRow, TreeRowEntry } from '../lib/tree-rows.ts';
 import { isRowSelected } from '../lib/tree-selection.ts';
+import type { TreeMessage } from '../lib/tree-state.ts';
 import { preloadNoteOnFocus, preloadNoteOnPointer } from '../note-modules.ts';
 import { anchorOf } from './tree-anchor.ts';
 import type { NoteTreeModel } from './use-note-tree.ts';
@@ -74,18 +80,27 @@ function EmptyFolderRow({ level }: { readonly level: number }) {
 /** The name of a row while a rename edits it. */
 function NameField({
   renaming,
+  message,
   label,
   local,
   send,
 }: {
   readonly renaming: RenameField;
+  /** What the tree says now below its rows, for example why a name stays. */
+  readonly message: TreeMessage | null;
   readonly label: string;
   readonly local: boolean;
   readonly send: (event: RenameEvent) => void;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  // The message takes height from the list, which can hide the field.
+  useLayoutEffect(() => {
+    if (message !== null) input.current?.scrollIntoView({ block: 'nearest' });
+  }, [message]);
   return (
     <input
-      className={inlineFieldClassName({ badge: local })}
+      ref={input}
+      className={`scroll-mb-12 ${inlineFieldClassName({ badge: local })}`}
       value={renaming.value}
       readOnly={renaming.phase !== 'editing'}
       aria-label={label}
@@ -212,11 +227,13 @@ function RowName({
   row,
   local,
   renaming,
+  message,
   send,
 }: {
   readonly row: ActionableRow;
   readonly local: boolean;
   readonly renaming: RenameField | null;
+  readonly message: TreeMessage | null;
   readonly send: (event: RenameEvent) => void;
 }) {
   const icon = (
@@ -249,6 +266,7 @@ function RowName({
         </span>
         <NameField
           renaming={renaming}
+          message={message}
           local={local}
           label={
             row.kind === 'folder' ? 'Name of the folder' : 'Name of the note'
@@ -408,6 +426,7 @@ function ActionRow({
             row={row}
             local={local}
             renaming={renaming}
+            message={tree.message}
             send={rename.send}
           />
         </Inline>

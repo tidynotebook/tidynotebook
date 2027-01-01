@@ -40,6 +40,8 @@ export type NoteTreeProps = {
   readonly nodes: readonly TreeNode[];
   /** Every folder the tree can show, which a rename must not take. */
   readonly knownFolders: readonly string[];
+  /** Keeps the row of one folder in `nodes`, also when its notes left. */
+  readonly holdFolder: (folder: string | null) => void;
   readonly activeFileId: string | null;
   readonly takeSidebarAnchor?: (() => SidebarScrollAnchor | null) | undefined;
   /** The folder that a create action uses as its parent. */
@@ -147,6 +149,7 @@ export function useNoteTree(props: NoteTreeProps) {
       if (openFolders.has(from)) openFolder(to);
       if (selectedFolder === from) onSelectFolder(to);
     },
+    holdFolder: props.holdFolder,
     say: (problem) =>
       say(problem === null ? null : { tone: 'problem', text: problem }),
     focusRow,
