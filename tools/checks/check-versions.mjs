@@ -283,11 +283,48 @@ function copiesFile(sources, file) {
   );
 }
 
+/**
+ * The first line of the build step. A Dockerfile can build one package before
+ * it copies the others, so a build with options counts only without a plain one.
+ *
+ * @param {string[]} lines
+ */
+function buildStep(lines) {
+  const plain = runStep(lines, /\bpnpm\s+(?:run\s+)?build\b/);
+  return plain === -1 ? runStep(lines, /\bpnpm\s[^;&|]*\sbuild\b/) : plain;
+}
+
 /** @param {string} dockerfile */
 function buildCopySources(dockerfile) {
   const lines = dockerfile.split('\n');
-  const build = runStep(lines, /\bpnpm\s+build\b/);
-  return copySources(build === -1 ? [] : lines.slice(0, build));
+  return copySources(lines.slice(0, Math.max(buildStep(lines), 0)));
+}
+
+/**
+ * The failures of a Dockerfile that this check cannot compare with the context:
+ * without them, the comparison passes and reads nothing.
+ *
+ * @param {string} dockerfile
+ */
+function unreadableFailures(dockerfile) {
+  const lines = dockerfile.split('\n');
+  let end = buildStep(lines);
+  if (end === -1)
+    return [
+      'Dockerfile has no RUN step with pnpm build that this check reads.',
+    ];
+  while (/\\\s*$|^\s*#/.test(lines[end] ?? '')) end += 1;
+  const copy =
+    /^\s*(?:ADD\s|COPY\s(?!.*--from=).*(?:["[*?$\\]|<<|\/\.{1,2}(?:[/\s]|$)))/i;
+  const mount =
+    /^(?!\s*#).*--mount=(?!\S*(?:from=|type=(?:cache|tmpfs|secret|ssh)))/;
+  return lines
+    .slice(0, end + 1)
+    .filter((line) => copy.test(line) || mount.test(line))
+    .map(
+      (line) =>
+        `Dockerfile has a form before the end of pnpm build that this check does not read: ${line.trim()}`,
+    );
 }
 
 /**
@@ -380,8 +417,7 @@ export async function contextImportFailures(
 ) {
   const { parseSync } = await import('oxc-parser');
   const sources = buildCopySources(dockerfile);
-  /** @type {string[]} */
-  const failures = [];
+  const failures = unreadableFailures(dockerfile);
   const pending = [...files];
   const visited = new Set();
   for (const file of pending) {
