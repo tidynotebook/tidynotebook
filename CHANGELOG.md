@@ -11,6 +11,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - API keys: a key can be **Read only**. A program with such a key can read, search and export your notes and to-dos, but it cannot change anything. ([PR 1388](https://github.com/tidynotebook/tidynotebook/pull/1388))
 
+### Changed
+
+- The plugin files for Claude are now in `integrations/claude/tidy-notebook`. If you installed the plugin in Claude Code from `integrations/tidy-notebook` in this repository, install it again from the new folder. ([PR 1561](https://github.com/tidynotebook/tidynotebook/pull/1561))
+
 ### Operator changes
 
 - If you use `TIDYNOTEBOOK_SMTP_URL`, the server no longer starts when `TIDYNOTEBOOK_MAIL_FROM` holds no email address. Before, the server started, but it could not send an email. Set an address, such as `notes@example.com`, or a name and an address, such as `Tidy Notebook <notes@example.com>`. ([PR 1553](https://github.com/tidynotebook/tidynotebook/pull/1553))

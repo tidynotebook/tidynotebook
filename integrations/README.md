@@ -1,9 +1,11 @@
 # Tidy Notebook plugins
 
-All clients use the same package folder, `tidy-notebook/`. It holds one skill
-and the logo files.
+The folder `tidy-notebook/` holds one skill, the logo files and the files of
+Codex, OpenAI and Antigravity. The release tool makes the folder
+`claude/tidy-notebook/` for Claude.
 
-- Claude Code reads `.claude-plugin/plugin.json` and `.mcp.json`.
+- Claude reads `.claude-plugin/plugin.json` and `.mcp.json` in
+  `claude/tidy-notebook/`.
 - Codex reads the portable `plugin.json` and `mcp.json` from a local copy.
 - Antigravity reads `.antigravity-plugin/plugin.json` and `mcp_config.json`. Its
   Marketplace shows `.antigravity-plugin/README.md`.
@@ -12,12 +14,15 @@ and the logo files.
 
 Edit the portable files, then run `node tools/release/connector-package.mjs --write`
 from the repository root. The unit check compares the files of Claude and
-Antigravity with the shared metadata.
+Antigravity with the shared metadata. Do not edit `claude/tidy-notebook/` by
+hand: the command deletes the folder and makes it again.
 
-The Claude directory reads each file of the plugin folder. It refuses an
-`mcp.json` that has more than the type and the address of a server. So the OAuth
-settings of the OpenAI package are in `openai-connection.json`, outside that
-folder. The hosted OpenAI package requests note and task access and the refresh
+The Claude directory reads each file of the plugin folder. It refuses an image
+or a font that is not the icon, and a text that names an image file. After the
+first version is live, an update must keep the icon as it is or remove it.
+
+The OAuth settings of the OpenAI package are in `openai-connection.json`. The
+hosted OpenAI package requests note and task access and the refresh
 scope. It uses OAuth dynamic client registration. The consent
 screen lets the user choose which access to grant.
 
@@ -48,7 +53,7 @@ The hosted package also includes the OpenAI review portal's OAuth settings.
 
 ## Prepare the hosted packages
 
-For Claude, use `integrations/tidy-notebook` as the plugin path in the
+For Claude, use `integrations/claude/tidy-notebook` as the plugin path in the
 [Claude developer portal](https://claude.ai/directory/manage). Submit the
 hosted MCP connector separately and pair it with the plugin.
 
@@ -105,7 +110,7 @@ Upload after the server of the release is live. Use the release tag, or the
 git switch --detach v0.39.0 # or claude-plugin-0.39.0
 node tools/release/connector-package.mjs --check
 node tools/release/connector-package.mjs --openai /tmp/tidy-notebook-openai.zip
-claude plugin validate integrations/tidy-notebook
+claude plugin validate integrations/claude/tidy-notebook
 agy plugin validate integrations/tidy-notebook
 ```
 
@@ -123,8 +128,8 @@ Make no GitHub Release from a `claude-plugin-` tag, because that starts the
 
   1. Open the [developer portal](https://claude.ai/directory/manage). Select
      **Submit new**, then **Plugin bundle**. Use the repository
-     `tidynotebook/tidynotebook`, the plugin path `integrations/tidy-notebook`
-     and the branch `main`.
+     `tidynotebook/tidynotebook`, the plugin path
+     `integrations/claude/tidy-notebook` and the branch `main`.
   2. Select **Validate**. Correct each finding that blocks before you make the
      tag. The tag cannot move, so a later correction needs a `claude-plugin-`
      tag.
@@ -137,7 +142,7 @@ Make no GitHub Release from a `claude-plugin-` tag, because that starts the
      tag, or the `claude-plugin-` tag if there is one, in place of `main`. Select
      **Validate** again.
   3. In **Listing details**, compare the text with the `plugin.json` and the
-     `README.md` of this folder.
+     `README.md` of `claude/tidy-notebook/`.
   4. In **Data handling**, answer from the
      [privacy notice](https://tidynotebook.com/privacy).
   5. In **Compliance**, check the contact email and accept the statements.
