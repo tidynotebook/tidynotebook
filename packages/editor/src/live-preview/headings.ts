@@ -115,7 +115,10 @@ function drawHeaderMark(
   node: SyntaxNodeRef,
   parent: string,
 ): boolean {
-  if (!parent.startsWith('ATXHeading')) return false;
+  if (!parent.startsWith('ATXHeading')) {
+    draw.dim(node.from, node.to);
+    return false;
+  }
   const line = draw.doc.lineAt(node.from);
   const source = draw.showsLines(node.from, node.to);
   if (node.from === node.node.parent?.from) {
@@ -155,6 +158,7 @@ export const headingNodes = (draw: PreviewCanvas): NodeDrawers => ({
     const fences = frontMatterFences(node.node);
     for (const fence of fences === null ? [] : [fences.open, fences.close]) {
       draw.lineClass(fence.from, fence.from, 'cm-np-code-fence');
+      draw.dim(fence.from, fence.to);
       if (!draw.showsLines(fence.from, fence.from))
         draw.lineClass(fence.from, fence.from, 'cm-np-code-fence-quiet');
     }
@@ -173,7 +177,8 @@ export const headingNodes = (draw: PreviewCanvas): NodeDrawers => ({
   HorizontalRule: (node) => {
     draw.report({ kind: 'thematic-break' });
     draw.lineClass(node.from, node.to, 'cm-np-rule-line');
-    if (!draw.showsLines(node.from, node.to))
+    if (draw.showsLines(node.from, node.to)) draw.dim(node.from, node.to);
+    else
       draw.add(
         Decoration.replace({ widget: new RuleWidget() }).range(
           node.from,

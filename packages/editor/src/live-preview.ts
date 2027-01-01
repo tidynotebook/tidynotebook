@@ -54,6 +54,7 @@ import { codeNodes } from './live-preview/code.ts';
 import { emphasisNodes } from './live-preview/emphasis.ts';
 import { footnoteNodes } from './live-preview/footnotes.ts';
 import { headingNodes, typedLine } from './live-preview/headings.ts';
+import { rowDeletion } from './live-preview/row-deletion.ts';
 import { hiddenSteps } from './live-preview/hidden-steps.ts';
 import { htmlNodes } from './live-preview/html.ts';
 import { linkNodes } from './live-preview/links.ts';
@@ -312,6 +313,7 @@ export function livePreview(): Extension {
         typedLine,
         revealHold,
         hangingSourceInput,
+        rowDeletion,
         Prec.lowest(
           EditorView.decorations.of(
             (view) => view.plugin(self)?.decorations ?? Decoration.none,

@@ -1,18 +1,12 @@
 /**
- * Clicks on a source that hangs in the margin, text composed in it, and the key
- * that deletes to the start of the row.
+ * Clicks on a source that hangs in the margin, and text composed in it.
  *
  * The source stands outside the box of its line. The editor finds a place in a
  * line by the order of its parts from left to right, and in a numbered item it
  * takes the number for the closest part. The browser knows the character.
  */
-import {
-  EditorSelection,
-  Prec,
-  type Extension,
-  type SelectionRange,
-} from '@codemirror/state';
-import { EditorView, keymap, type Command } from '@codemirror/view';
+import { EditorSelection, type Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 
 function clickedPlace(view: EditorView, event: MouseEvent): number | null {
   const { target, clientX, clientY } = event;
@@ -75,53 +69,4 @@ const sourceClicks = EditorView.mouseSelectionStyle.of((view, event) => {
   };
 });
 
-/** The quote marks and the heading mark that can hang at the start of a line. */
-const hangingMarks = /^[ \t]*(?=[>#])(?:>[ \t]*)*(?:#{1,6}(?=[ \t]|$)[ \t]*)?/;
-
-/**
- * Deletes to the start of the row, with the marks that hang before its text.
- *
- * The editor finds the start of the row at the first letter that it draws, and
- * the marks in the margin and the hidden marks of a bold word or a link stand
- * before it. A later row of the line goes to the next binding.
- */
-export const deleteWithMarks: Command = (view) => {
-  const { state } = view;
-  if (state.readOnly) return false;
-  let hasMarks = false;
-  const changes = state.changeByRange((range) => {
-    const { head, empty } = range;
-    const line = state.doc.lineAt(head);
-    let { from } = range;
-    if (empty) {
-      const rowStart = (at: SelectionRange): number =>
-        view.moveToLineBoundary(at, false).head;
-      from = rowStart(range);
-      const marks = hangingMarks.exec(line.text)?.[0].length ?? 0;
-      const text = EditorSelection.cursor(line.from + marks, 1);
-      if (marks > 0 && from > line.from && from === rowStart(text)) {
-        from = line.from;
-        hasMarks = true;
-      }
-      if (from >= head) from = Math.max(0, head - 1);
-    }
-    return {
-      changes: { from, to: range.to },
-      range: EditorSelection.cursor(from, -1),
-    };
-  });
-  if (!hasMarks) return false;
-  view.dispatch(
-    state.update(changes, {
-      scrollIntoView: true,
-      userEvent: 'delete.backward',
-    }),
-  );
-  return true;
-};
-
-export const hangingSourceInput: Extension = [
-  sourceClicks,
-  composedSource,
-  Prec.high(keymap.of([{ mac: 'Cmd-Backspace', run: deleteWithMarks }])),
-];
+export const hangingSourceInput: Extension = [sourceClicks, composedSource];

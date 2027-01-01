@@ -28,23 +28,21 @@ function addressMark(draw: PreviewCanvas, node: SyntaxNodeRef): void {
 }
 
 function drawWikiLink(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
-  if (draw.showsMarks(node.node)) {
-    linkMark(draw, node.node);
-  } else {
-    const link = readWikiLink(draw.doc.sliceString(node.from, node.to), 0);
-    if (link) {
-      const from = node.from + link.labelFrom;
-      const to = node.from + link.labelTo;
-      draw.hideMark(node.from, from);
-      draw.add(
-        Decoration.mark({
-          class: 'cm-np-link',
-          attributes: { role: 'link' },
-        }).range(from, to),
-      );
-      draw.hideMark(to, node.to);
-    }
-  }
+  const source = draw.showsMarks(node.node);
+  if (source) linkMark(draw, node.node);
+  const link = readWikiLink(draw.doc.sliceString(node.from, node.to), 0);
+  if (link === null) return false;
+  const from = node.from + link.labelFrom;
+  const to = node.from + link.labelTo;
+  draw.marker(node.from, from, source);
+  if (!source)
+    draw.add(
+      Decoration.mark({
+        class: 'cm-np-link',
+        attributes: { role: 'link' },
+      }).range(from, to),
+    );
+  draw.marker(to, node.to, source);
   return false;
 }
 

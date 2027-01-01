@@ -230,8 +230,9 @@ export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
     // in a cell. A draft table shows its source.
     Escape: (node, parent) => {
       const isInDraft = draft && parent === 'TableCell';
-      if (!isInDraft && !draw.showsMarks(node.node))
-        draw.hide(node.from, node.from + 1);
+      if (isInDraft) return false;
+      if (draw.showsMarks(node.node)) draw.dim(node.from, node.from + 1);
+      else draw.hide(node.from, node.from + 1);
       return false;
     },
     TableDelimiter: (node, parent) => {

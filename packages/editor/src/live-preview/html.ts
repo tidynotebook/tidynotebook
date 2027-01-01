@@ -1,3 +1,4 @@
+import type { Text } from '@codemirror/state';
 import { NodeProp, type SyntaxNode, type SyntaxNodeRef } from '@lezer/common';
 import { previewHtmlTag } from '@tidynotebook/markdown';
 import { showsMarks } from '../reveal.ts';
@@ -22,6 +23,22 @@ const htmlBlockMarks: ReadonlySet<string> = new Set([
   'ProcessingInst',
 ]);
 
+/** The closing tag of a drawn inline element, or `null`. */
+export function closingTag(doc: Text, open: SyntaxNode): SyntaxNode | null {
+  const tag = previewHtmlTag(doc.sliceString(open.from, open.to));
+  if (tag === null || tag.closing) return null;
+  let depth = 0;
+  for (let next = open.nextSibling; next !== null; next = next.nextSibling) {
+    if (next.name !== 'HTMLTag') continue;
+    const other = previewHtmlTag(doc.sliceString(next.from, next.to));
+    if (other === null || other.name !== tag.name) continue;
+    if (!other.closing) depth += 1;
+    else if (depth > 0) depth -= 1;
+    else return next;
+  }
+  return null;
+}
+
 /**
  * Draws one inline HTML element between its two tags.
  *
@@ -42,33 +59,20 @@ function inlineHtml(
   const tag = previewHtmlTag(draw.doc.sliceString(open.from, open.to));
   if (tag === null) return false;
   if (tag.closing) return drawnClosingTags.has(open.from);
-  let depth = 0;
-  for (let next = open.nextSibling; next !== null; next = next.nextSibling) {
-    if (next.name !== 'HTMLTag') continue;
-    const other = previewHtmlTag(draw.doc.sliceString(next.from, next.to));
-    if (other === null || other.name !== tag.name) continue;
-    if (!other.closing) {
-      depth += 1;
-      continue;
-    }
-    if (depth > 0) {
-      depth -= 1;
-      continue;
-    }
-    drawnClosingTags.add(next.from);
-    draw.mark(open.to, next.from, `cm-np-html-${tag.name}`);
-    if (
-      showsMarks(draw.selection, { from: open.from, to: next.to }, [open, next])
-    ) {
-      draw.mark(open.from, open.to, 'cm-np-html');
-      draw.mark(next.from, next.to, 'cm-np-html');
-    } else {
-      draw.hideMark(open.from, open.to);
-      draw.hideMark(next.from, next.to);
-    }
-    return true;
+  const close = closingTag(draw.doc, open);
+  if (close === null) return false;
+  drawnClosingTags.add(close.from);
+  draw.mark(open.to, close.from, `cm-np-html-${tag.name}`);
+  if (
+    showsMarks(draw.selection, { from: open.from, to: close.to }, [open, close])
+  ) {
+    draw.mark(open.from, open.to, 'cm-np-html');
+    draw.mark(close.from, close.to, 'cm-np-html');
+  } else {
+    draw.hideMark(open.from, open.to);
+    draw.hideMark(close.from, close.to);
   }
-  return false;
+  return true;
 }
 
 /**

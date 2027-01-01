@@ -5,10 +5,10 @@ import { readWikiLink } from '@tidynotebook/markdown';
 import { showsMarks, type RevealRange } from '../reveal.ts';
 import { wikiLinkNode } from '../wiki-link-syntax.ts';
 
-type Span = { readonly from: number; readonly to: number };
+export type Span = { readonly from: number; readonly to: number };
 
 /** The text that an inline node shows while its marks are hidden. */
-function shownText(doc: Text, node: SyntaxNode): Span {
+export function shownText(doc: Text, node: SyntaxNode): Span {
   const nothing = { from: node.to, to: node.to };
   if (node.name === 'Image') return nothing;
   if (node.name === wikiLinkNode) {

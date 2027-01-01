@@ -10,7 +10,6 @@ import {
 import { EditorView, runScopeHandlers, type Command } from '@codemirror/view';
 import { Window } from 'happy-dom';
 import { createEditor } from '../create-editor.ts';
-import { deleteWithMarks } from '../hanging-source.ts';
 
 const page = new Window({ url: 'https://notes.test/' });
 Object.assign(globalThis, {
@@ -73,15 +72,12 @@ function textAfter(view: EditorView, command: Command): string {
   return text;
 }
 
-/**
- * A page without layout has no rows, so each line is one row. It starts at its
- * text, after the `marks` that hang beside it.
- */
-function withRows(view: EditorView, marks = 0): EditorView {
+/** A page without layout has no rows, so each line is one row. */
+function withRows(view: EditorView): EditorView {
   return Object.assign(view, {
     moveToLineBoundary: ({ head }: SelectionRange, forward: boolean) => {
       const { from, to } = view.state.doc.lineAt(head);
-      return EditorSelection.cursor(forward ? to : from + marks);
+      return EditorSelection.cursor(forward ? to : from);
     },
   });
 }
@@ -106,49 +102,6 @@ await test('each delete key changes the same Markdown as in a plain editor', () 
     note.destroy();
     plain.destroy();
   }
-});
-
-await test('a delete to the start of a row takes the marks that hang before it', () => {
-  for (const [doc, marks] of [
-    ['## Buy milk today', 3],
-    ['> quoted text', 2],
-    ['> > ## Both', 7],
-    // The row starts at the first letter, after marks that are hidden.
-    ['## **bold** word', 5],
-    ['> [label](https://example.com) text', 3],
-    ['> - [ ] task in quote', 3],
-  ] as const) {
-    const note = withRows(openNote(doc), marks);
-    const plain = withRows(new EditorView({ doc, parent: parentBox() }));
-    for (let at = 0; at <= doc.length; at += 1) {
-      note.dispatch({ selection: { anchor: at } });
-      plain.dispatch({ selection: { anchor: at } });
-      const expected = textAfter(plain, commands.deleteLineBoundaryBackward);
-      const isDone = { value: false };
-      const text = textAfter(note, (view) => {
-        isDone.value = deleteWithMarks(view);
-        return isDone.value;
-      });
-      assert.equal(isDone.value, true);
-      assert.equal(text, expected, `${doc} at ${String(at)}`);
-    }
-    note.destroy();
-    plain.destroy();
-  }
-  // A later row of a line that wraps keeps its own start.
-  const wrapped = openNote('## **bold** word and more');
-  Object.assign(wrapped, {
-    moveToLineBoundary: ({ head }: SelectionRange) =>
-      EditorSelection.cursor(head < 17 ? 5 : 17),
-  });
-  wrapped.dispatch({ selection: { anchor: 20 } });
-  assert.equal(deleteWithMarks(wrapped), false);
-  wrapped.destroy();
-  // The indentation of an item is no mark, and its row starts after it.
-  const item = withRows(openNote('- one\n  - two'), 2);
-  item.dispatch({ selection: { anchor: item.state.doc.length } });
-  assert.equal(deleteWithMarks(item), false);
-  item.destroy();
 });
 
 await test('a key ends the wait after a click, so it meets the open source', () => {
