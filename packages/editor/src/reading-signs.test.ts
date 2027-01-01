@@ -53,10 +53,12 @@ const touch = (view: EditorView, type: string): void => {
 };
 
 /** Runs without the event that tells the editor of a caret of the page. */
-function beforeThePageTells(run: () => void): void {
+async function beforeThePageTells(
+  run: () => void | Promise<void>,
+): Promise<void> {
   const hold = (event: Event): void => event.stopImmediatePropagation();
   window.addEventListener('selectionchange', hold, true);
-  run();
+  await run();
   window.removeEventListener('selectionchange', hold, true);
 }
 
@@ -109,13 +111,13 @@ await test('a key acts on the signs that it shows', () => {
   view.destroy();
 });
 
-await test('a key directly after a tap acts at the place of the tap', () => {
+await test('a key directly after a tap acts at the place of the tap', async () => {
   const note = 'The sum $alpha+beta$ is here\n\nSome words';
   const view = openNote(note, {});
   view.dispatch({ selection: { anchor: note.indexOf('beta') } });
   const line = view.contentDOM.querySelectorAll('.cm-line')[2]?.firstChild;
   assert.ok(line != null);
-  beforeThePageTells(() => {
+  await beforeThePageTells(() => {
     view.focus();
     touch(view, 'pointerdown');
     document.getSelection()?.collapse(line, 2);
@@ -128,11 +130,11 @@ await test('a key directly after a tap acts at the place of the tap', () => {
   view.destroy();
 });
 
-await test('an update directly after a tap keeps the place of the tap', () => {
+await test('an update directly after a tap keeps the place of the tap', async () => {
   const view = openNote();
   const line = view.contentDOM.querySelectorAll('.cm-line')[4]?.firstChild;
   assert.ok(line != null);
-  beforeThePageTells(() => {
+  await beforeThePageTells(() => {
     touch(view, 'pointerdown');
     view.focus();
     document.getSelection()?.collapse(line, 2);
@@ -147,25 +149,34 @@ await test('an update directly after a tap keeps the place of the tap', () => {
   view.destroy();
 });
 
-await test('a change of the note after a touch is no tap', () => {
+await test('a caret that the editor puts back after a touch is no tap', async () => {
   const marked = 'The sum $alpha+^beta$ is here';
-  const at = marked.indexOf('^');
-  const view = openNote(marked.replace('^', ''), {});
-  view.dispatch({ selection: { anchor: at } });
-  beforeThePageTells(() => {
-    view.focus();
-    touch(view, 'pointerdown');
-    view.dispatch({ changes: { from: 0, insert: '**Now** ' } });
-    press(view.contentDOM, { key: 'Backspace' });
-  });
-  assert.equal(
-    view.state.doc.toString(),
-    '**Now** The sum $alphabeta$ is here',
-  );
-  view.destroy();
+  const ways: readonly (readonly [string, (view: EditorView) => void])[] = [
+    [
+      '**Now** ',
+      (view) => view.dispatch({ changes: { from: 0, insert: '**Now** ' } }),
+    ],
+    ['', (view) => view.focus()],
+  ];
+  for (const [added, act] of ways) {
+    const view = openNote(marked.replace('^', ''), {});
+    view.dispatch({ selection: { anchor: marked.indexOf('^') } });
+    await beforeThePageTells(async () => {
+      if (added !== '') view.focus();
+      touch(view, 'pointerdown');
+      act(view);
+      await Promise.resolve();
+      press(view.contentDOM, { key: 'Backspace' });
+    });
+    assert.equal(
+      view.state.doc.toString(),
+      `${added}The sum $alphabeta$ is here`,
+    );
+    view.destroy();
+  }
 });
 
-await test('a key acts at a last place in hidden text, with or without a touch', () => {
+await test('a key acts at a last place in hidden text, with or without a touch', async () => {
   const notes = [
     'The sum $alpha+^beta$ is here',
     'See [the shed](https://shed.example/long^path) now',
@@ -183,7 +194,7 @@ await test('a key acts at a last place in hidden text, with or without a touch',
       for (const isTouched of [false, true]) {
         const view = openNote(marked.replace('^', ''), {});
         view.dispatch({ selection: { anchor: marked.indexOf('^') } });
-        beforeThePageTells(() => {
+        await beforeThePageTells(() => {
           view.focus();
           // A touch that scrolls moves no caret.
           if (isTouched) touch(view, 'pointerdown');

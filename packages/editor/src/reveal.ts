@@ -236,6 +236,7 @@ const releaseAtEnd = ViewPlugin.fromClass(
       view.dom.addEventListener('pointerdown', this.point, true);
       view.dom.addEventListener('keydown', this.key, true);
       view.contentDOM.addEventListener('click', this.tap);
+      view.contentDOM.addEventListener('focus', this.followPage);
       view.dom.ownerDocument.addEventListener('selectionchange', this.told);
       this.page.addEventListener('mouseup', this.release, true);
       this.page.addEventListener('dragend', this.release, true);
@@ -244,14 +245,10 @@ const releaseAtEnd = ViewPlugin.fromClass(
 
     update({ selectionSet, transactions }: ViewUpdate): void {
       this.placed ||= transactions.some(worksInText);
+      this.followPage();
       if (!selectionSet) return;
       clearTimeout(this.timer);
       if (!this.pressed && this.mayFollow()) this.settle(restMs);
-    }
-
-    // The editor puts its own caret back after it draws, and that is no tap.
-    docViewUpdate(): void {
-      if (this.touched !== null) this.touched = this.pageCaret();
     }
 
     /** Hears a press that the editor takes as a place for the caret. */
@@ -270,6 +267,7 @@ const releaseAtEnd = ViewPlugin.fromClass(
       this.view.dom.removeEventListener('pointerdown', this.point, true);
       this.view.dom.removeEventListener('keydown', this.key, true);
       this.view.contentDOM.removeEventListener('click', this.tap);
+      this.view.contentDOM.removeEventListener('focus', this.followPage);
       this.view.dom.ownerDocument.removeEventListener(
         'selectionchange',
         this.told,
@@ -288,6 +286,15 @@ const releaseAtEnd = ViewPlugin.fromClass(
       const isTouch = event.pointerType === 'touch';
       this.setTouch(isTouch);
       this.touched = isTouch ? this.pageCaret() : null;
+    };
+
+    // The editor puts its own caret on the page at the end of an update and of
+    // a focus, and that is no tap. The browser places the caret of a tap later.
+    private readonly followPage = (): void => {
+      if (this.touched === null) return;
+      queueMicrotask(() => {
+        if (this.touched !== null) this.touched = this.pageCaret();
+      });
     };
 
     private pageCaret(): NonNullable<typeof this.touched> {
