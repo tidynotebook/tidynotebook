@@ -111,6 +111,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - The text of a note stays in place when you put the cursor in a list item, a task, a quote or a heading, or select it. A selected list keeps its numbers, bullets and check boxes, a selected bold word or link keeps its look, and a copy still takes the Markdown. In a heading, **Home** goes to the start of the words first, and a second press goes before the `#` marks. ([PR 1535](https://github.com/tidynotebook/tidynotebook/pull/1535))
+- On a phone, a crossed cloud beside the menu button shows that the device is offline. Before, you had to open the sidebar to see it. ([PR 1539](https://github.com/tidynotebook/tidynotebook/pull/1539))
 - The Markdown signs at the cursor, such as `#`, `**` and `[[`, are easier to read in each theme. ([PR 1538](https://github.com/tidynotebook/tidynotebook/pull/1538))
 - On a Mac, **Cmd + Backspace** deletes only the row that you see, also in a list item that wraps, and leaves no part of a Markdown sign. ([PR 1538](https://github.com/tidynotebook/tidynotebook/pull/1538))
 - A new reminder at a fixed time starts with the next time that is not over. Before, the form could open with an error. ([PR 1537](https://github.com/tidynotebook/tidynotebook/pull/1537))

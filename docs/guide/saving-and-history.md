@@ -14,6 +14,8 @@ message shows only when something waits:
 - **Waiting to upload**, or a number of **changes waiting**: your text is on this
   device and is not on the server yet.
 - **Offline:** you have no connection. Your text is safe on this device.
+  On a phone, a crossed cloud also shows beside the menu button. Tap it to open the
+  sidebar.
 - **Save problem:** the server did not accept a change. Select the message to see
   what to do. See [Fix a problem](troubleshooting.md#a-save-needs-attention).
 

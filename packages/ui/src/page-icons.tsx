@@ -115,3 +115,14 @@ export function FlagIcon(props: IconProps): ReactNode {
     </IconFrame>
   );
 }
+
+/** A cloud with a line through it, for a device with no connection. */
+export function CloudOffIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2" />
+      <path d="M21.5 16.5A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 10 5.1" />
+      <path d="m2 2 20 20" />
+    </IconFrame>
+  );
+}
