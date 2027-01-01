@@ -104,10 +104,10 @@ number of the release of that day, so a directory can skip numbers. The files
 had 0.2.7 before the first common version, 0.39.0.
 
 Upload after the server of the release is live. Use the release tag, or the
-`claude-plugin-` tag if there is one:
+newest `claude-plugin-` tag of that version if there is one:
 
 ```sh
-git switch --detach v0.39.0 # or claude-plugin-0.39.0
+git switch --detach v1.2.3 # or claude-plugin-1.2.3
 node tools/release/connector-package.mjs --check
 node tools/release/connector-package.mjs --openai /tmp/tidy-notebook-openai.zip
 claude plugin validate integrations/claude/tidy-notebook
@@ -115,16 +115,24 @@ agy plugin validate integrations/tidy-notebook
 ```
 
 If a directory refuses a file after the tag, correct the file on `main` and keep
-the number. Then make the tag `claude-plugin-0.39.0` on that commit, and upload
-to all directories from it. Only a tag with the form `v0.39.0` starts a release.
+the number. Then make the tag `claude-plugin-1.2.3` on that commit, and upload
+to all directories from it. Do this only while `main` still has the number
+1.2.3. After a newer release, upload that one. A tag cannot move. If this tag
+exists already, add `-2` to the name of the new tag, then `-3`.
+
+For 0.39.0, upload from the tag `claude-plugin-0.39.0-2`, which exists. The
+older tags of that version do not have the folder `claude/tidy-notebook/`.
+
+Only a tag with the form `v1.2.3` starts a release.
 Make no GitHub Release from a `claude-plugin-` tag, because that starts the
 **Release Compose file** workflow.
 
 - **Claude:** there is no file to upload. The
   [directory reads the plugin from GitHub](https://claude.com/docs/plugins/submit).
-  0.39.0 is the first submission of the plugin.
+  The plugin is live since 0.39.0. The portal does not let you change the plugin
+  path of a submission, so a new path needs a new submission.
 
-  Before the tag, and after the merge of the release commit:
+  For a new submission, before the tag and after the merge of the release commit:
 
   1. Open the [developer portal](https://claude.ai/directory/manage). Select
      **Submit new**, then **Plugin bundle**. Use the repository
@@ -139,7 +147,8 @@ Make no GitHub Release from a `claude-plugin-` tag, because that starts the
   1. Open the connector and select **Refresh from server**, so that its listing
      has all tools.
   2. Open the submission of the plugin. In **Branch or tag**, put the release
-     tag, or the `claude-plugin-` tag if there is one, in place of `main`. Select
+     tag, or the newest `claude-plugin-` tag of that version if there is one, in
+     place of `main`. Select
      **Validate** again.
   3. In **Listing details**, compare the text with the `plugin.json` and the
      `README.md` of `claude/tidy-notebook/`.

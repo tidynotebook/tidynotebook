@@ -21,7 +21,7 @@ Node.js, GnuPG, `tar` and `flock`.
    Put your version after the `v`.
 
    ```bash
-   git clone --depth 1 --branch v0.39.0 https://github.com/tidynotebook/tidynotebook.git ~/tidynotebook-tools
+   git clone --depth 1 --branch v0.40.0 https://github.com/tidynotebook/tidynotebook.git ~/tidynotebook-tools
    ```
 
 3. **Save two keys in a safe place**
