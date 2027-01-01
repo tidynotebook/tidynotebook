@@ -152,7 +152,10 @@ export function usePaletteNote({
         );
         return;
       case 'rename':
-        show({ kind: 'rename', note }, paletteNoteLabel(path).name);
+        show(
+          { kind: 'rename', note: { fileId, path } },
+          paletteNoteLabel(path).name,
+        );
         return;
       case 'copy-link':
         void copyNoteLink(
