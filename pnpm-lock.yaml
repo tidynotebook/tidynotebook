@@ -269,7 +269,7 @@ catalogs:
 
 overrides:
   lodash-es@4.17.23: 4.18.1
-  js-yaml@4.2.0: 4.3.2
+  js-yaml@4.2.0: 4.3.3
   '@esbuild-kit/core-utils>esbuild': 0.25.12
   mermaid>katex: 0.19.4
   micromark-extension-math>katex: 0.19.4
@@ -498,8 +498,8 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
       nodemailer:
-        specifier: 10.6.8
-        version: 10.6.8
+        specifier: 11.4.1
+        version: 11.4.1
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -3560,8 +3560,8 @@ packages:
   jose@6.2.11:
     resolution: {integrity: sha512-A5NPn7g8EAzGU3IzRs+Yiq8K5n3ypYS75M5+KKiVHdUexfpWK1kP4ZMq7QnTGDoMj6TJ1dtcEJjW60yZDXS4hg==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   json-schema-ref-resolver@3.0.0:
@@ -3855,8 +3855,8 @@ packages:
     cpu: [x64, arm64]
     os: [win32]
 
-  nodemailer@10.6.8:
-    resolution: {integrity: sha512-Z4WeCSM29G73P3h4ootS2M78AmFIqj5Th4mPT4oiJCZQr+UARQjS41qrqVGvdnt6roD341TXliqT0tuqD1Gg1A==}
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
     engines: {node: '>=20.0.0'}
 
   ohash@2.0.12:
@@ -5102,7 +5102,7 @@ snapshots:
     dependencies:
       '@jsdevtools/ono': 7.1.3
       '@types/json-schema': 7.0.15
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
 
   '@hey-api/openapi-ts@0.99.0(typescript@6.0.3)':
     dependencies:
@@ -6774,7 +6774,7 @@ snapshots:
 
   jose@6.2.11: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -7272,7 +7272,7 @@ snapshots:
   napi-windows-process-start-time@0.1.0:
     optional: true
 
-  nodemailer@10.6.8: {}
+  nodemailer@11.4.1: {}
 
   ohash@2.0.12: {}
 
