@@ -14,6 +14,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - While you are online, a note or a folder that you rename stays in the folder where it is now, and one that you move keeps the name that it has now. Before, a slow connection or a change on another device could put the old folder or the old name back. ([PR 1555](https://github.com/tidynotebook/tidynotebook/pull/1555))
+- The first letter after a tap goes to the place of the tap, also when the note still updates on a slow phone. Before, it could go to the start of the note. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
+- In Safari, text that you type at the end of the last cell of a table adds no `|` to the cell. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
 
 ### Operator changes
 
