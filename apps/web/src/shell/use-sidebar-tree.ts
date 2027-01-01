@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { buildNoteTree, showsSameInTree } from '../lib/note-list.ts';
 import { useSameItems } from './use-same-items.ts';
 import { useTreeDrag } from './tree-drag.ts';
@@ -37,14 +37,21 @@ export function useSidebarTree({
     moveEmptyFolders,
     openFolder: folders.openFolder,
   });
+  const [heldFolder, holdFolder] = useState<string | null>(null);
   const nodes = useMemo(
-    () => buildNoteTree(notes, emptyFolders, noteOrder.order),
-    [notes, emptyFolders, noteOrder.order],
+    () =>
+      buildNoteTree(
+        notes,
+        heldFolder === null ? emptyFolders : [...emptyFolders, heldFolder],
+        noteOrder.order,
+      ),
+    [notes, emptyFolders, heldFolder, noteOrder.order],
   );
   return {
     noteOrder,
     drag,
     nodes,
+    holdFolder,
     ...useFollowedNote(workspaceId, fileId, openNotePath, folders),
   };
 }

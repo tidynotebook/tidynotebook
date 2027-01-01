@@ -37,7 +37,7 @@ await test('a note renamed in place keeps its folder', () => {
     ),
     {
       kind: 'rename',
-      moves: [{ fileId: 'a', toPath: 'Work/Roadmap.md' }],
+      moves: [{ fileId: 'a', from: 'Work/Plan.md', toPath: 'Work/Roadmap.md' }],
       folder: null,
     },
   );
@@ -72,9 +72,9 @@ await test('a folder renamed in place renames the path of every note inside', ()
     {
       kind: 'rename',
       moves: [
-        { fileId: 'a', toPath: 'Jobs/Plan.md' },
-        { fileId: 'b', toPath: 'Jobs/Budget.md' },
-        { fileId: 'c', toPath: 'Jobs/Deep/Q1.md' },
+        { fileId: 'a', from: 'Work/Plan.md', toPath: 'Jobs/Plan.md' },
+        { fileId: 'b', from: 'Work/Budget.md', toPath: 'Jobs/Budget.md' },
+        { fileId: 'c', from: 'Work/Deep/Q1.md', toPath: 'Jobs/Deep/Q1.md' },
       ],
       folder: { from: 'Work', to: 'Jobs' },
     },
@@ -91,7 +91,9 @@ await test('a folder keeps its parent and refuses a name its parent holds', () =
     ),
     {
       kind: 'rename',
-      moves: [{ fileId: 'c', toPath: 'Work/Shallow/Q1.md' }],
+      moves: [
+        { fileId: 'c', from: 'Work/Deep/Q1.md', toPath: 'Work/Shallow/Q1.md' },
+      ],
       folder: { from: 'Work/Deep', to: 'Work/Shallow' },
     },
   );
@@ -159,4 +161,16 @@ await test('a note name that the server still holds for another note is refused'
     ).kind,
     'rename',
   );
+});
+
+await test('a rename stays in the folder that holds the note now', () => {
+  const target = { kind: 'note', fileId: 'a', path: 'Ideas/Plan.md' } as const;
+  assert.deepEqual(renamePlan(target, 'Roadmap', area(notes), folders), {
+    kind: 'rename',
+    moves: [{ fileId: 'a', from: 'Work/Plan.md', toPath: 'Work/Roadmap.md' }],
+    folder: null,
+  });
+  assert.deepEqual(renamePlan(target, 'Plan', area(notes), folders), {
+    kind: 'unchanged',
+  });
 });

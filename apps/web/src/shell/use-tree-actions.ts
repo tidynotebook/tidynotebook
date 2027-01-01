@@ -3,10 +3,14 @@ import { useNavigate } from 'react-router';
 import { useLocalStore } from '../app/store.ts';
 import { useRequestSync } from '../app/sync.ts';
 import { deleteNotes } from '../features/editor/note-delete.ts';
-import { applyMoves } from '../features/folders/apply-moves.ts';
+import {
+  applyMoves,
+  type ChosenMoves,
+  type MoveResult,
+} from '../features/folders/apply-moves.ts';
 import { useDeleteNotice } from '../features/trash/delete-notice-context.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
-import type { PathMove } from '../lib/folder-moves.ts';
+
 import {
   dragItemOf,
   favouriteOf,
@@ -74,7 +78,7 @@ export function useTreeActions({
     if (store === null || accountId === null) return null;
     return {
       trash: (items) => deleteNotes(store, accountId, workspaceId, items),
-      move: (moves) => applyMoves(store, accountId, workspaceId, moves),
+      move: (chosen) => applyMoves(store, accountId, workspaceId, chosen),
       read: async (fileId) =>
         (await store.readCachedNote(accountId, workspaceId, fileId))?.text ??
         null,
@@ -153,11 +157,13 @@ export function useTreeActions({
   }
 
   return {
-    renameFiles: async (moves: readonly PathMove[]): Promise<string | null> => {
+    renameFiles: async (
+      chosen: Omit<ChosenMoves, 'emptyFolders'>,
+    ): Promise<MoveResult> => {
       writing.current = true;
-      const problem = await commands.rename(moves);
+      const done = await commands.rename(chosen);
       writing.current = false;
-      return problem;
+      return done;
     },
     /** Runs one action. The first target counts for an action of one row. */
     run(action: TreeAction, targets: readonly TreeTarget[]): void {

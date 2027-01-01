@@ -189,3 +189,22 @@ for (const action of ['move', 'deletion'])
       Array(5).fill(undefined),
     );
   });
+
+await test('no file of a move changes when one file left the path that its move starts from', async (t) => {
+  const stated = moves.map((move) => ({
+    ...move,
+    from: [`Large/${move.fileId}.md`],
+  }));
+  const other = [{ fileId: 'note-3', toPath: 'Last.md' }];
+  for (const order of ['before', 'during'] as const) {
+    const { store, paths } = await folder(t);
+    const first = store.moveFiles(...place, other);
+    if (order === 'before') await first;
+    const [, moved] = await Promise.all([
+      first,
+      store.moveFiles(...place, stated),
+    ]);
+    assert.deepEqual(moved, [], order);
+    assert.ok(!(await paths()).some((path) => path.startsWith('Huge/')), order);
+  }
+});

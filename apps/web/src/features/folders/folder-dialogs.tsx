@@ -39,6 +39,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 
 import { FolderField, FolderTreePicker } from './folder-tree-picker.tsx';
 import { applyMoves } from './apply-moves.ts';
+import { onFolderMoved as hearFolderMoves } from './move-signal.ts';
 import { RecentTargets } from './recent-targets.tsx';
 import { useRecentTargets } from './use-recent-targets.ts';
 import {
@@ -46,7 +47,9 @@ import {
   type CreateFolderReveal,
 } from './created-folder-reveal.ts';
 import {
+  followFolder,
   planMove,
+  presentPath,
   type DragItem,
   type MoveArea,
 } from '../../lib/folder-moves.ts';
@@ -211,6 +214,60 @@ function sharedFolder(items: readonly DragItem[]): string | undefined {
     : undefined;
 }
 
+/** The rows of a move, each note at the place that it has now. */
+function presentItems(
+  items: readonly DragItem[],
+  notes: MoveArea['notes'],
+): readonly DragItem[] {
+  return items.map((item) =>
+    item.kind === 'note' ? { ...item, path: presentPath(notes, item) } : item,
+  );
+}
+
+/**
+ * The rows of a move as the person saw them when the dialog opened. So the
+ * move of another device while it is open is a conflict, and the dialog says
+ * so. A move of this person that ends later takes its folder along.
+ */
+function useOpenedItems(
+  open: boolean,
+  items: readonly DragItem[],
+): readonly DragItem[] {
+  const [opened, setOpened] = useState({ open, items });
+  if (opened.open !== open) setOpened({ open, items });
+  useEffect(
+    () =>
+      hearFolderMoves(({ folder }) =>
+        setOpened((current) => ({
+          ...current,
+          items: current.items.map((item) =>
+            item.kind === 'folder'
+              ? { ...item, folder: followFolder(item.folder, folder) }
+              : item,
+          ),
+        })),
+      ),
+    [],
+  );
+  return opened.open === open ? opened.items : items;
+}
+
+/** The folders of a move, and whether a folder is one of them or inside one. */
+function useMovedFolders(items: readonly DragItem[]) {
+  const movedFolders = items.flatMap((item) =>
+    item.kind === 'folder' ? [item.folder] : [],
+  );
+  const movedKey = movedFolders.join('\n');
+  const isDisabled = useCallback(
+    (folder: string): boolean =>
+      movedKey
+        .split('\n')
+        .some((moved) => moved !== '' && isInsideFolder(folder, moved)),
+    [movedKey],
+  );
+  return { movedFolders, isDisabled };
+}
+
 /**
  * Moves one note, one folder or a selection of rows into a folder that
  * already exists, or into a new one that New folder here names.
@@ -230,7 +287,7 @@ export function MoveItemsDialog({
   area,
   folders,
   emptyFolders,
-  items,
+  items: liveItems,
   onFolderMoved,
   returnFocus,
 }: {
@@ -260,36 +317,33 @@ export function MoveItemsDialog({
   const moveButton = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const movedFolders = items.flatMap((item) =>
-    item.kind === 'folder' ? [item.folder] : [],
-  );
-  const movedKey = movedFolders.join('\n');
-  const isDisabled = useCallback(
-    (folder: string): boolean =>
-      movedKey
-        .split('\n')
-        .some((moved) => moved !== '' && isInsideFolder(folder, moved)),
-    [movedKey],
-  );
-
-  // The dialog reads the rows when it opens, so a change of the tree behind
-  // it does not move the choice that the person is making.
+  /** The person read where a note is now, so the next try starts there. */
+  const [toldPlace, setToldPlace] = useState(false);
+  const items = useOpenedItems(open, liveItems);
+  const { movedFolders, isDisabled } = useMovedFolders(items);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  /** The dialog can close and open again for other rows during a write. */
+  const opening = useRef(0);
   useEffect(() => {
     if (!open) return;
     setTarget(startFolder(itemsRef.current));
     setError(null);
     setBusy(false);
+    setToldPlace(false);
+    return () => {
+      opening.current += 1;
+    };
   }, [open]);
 
-  const currentFolder = sharedFolder(items);
+  const rows = toldPlace ? presentItems(items, area.notes) : items;
+  const currentFolder = sharedFolder(rows);
   const choose = (folder: string): void => {
     setTarget(folder);
     setError(null);
   };
 
-  const outcome = planMove(items, target, area, emptyFolders);
+  const outcome = planMove(rows, target, area, emptyFolders);
   const message = error ?? outcome.problem;
   const move = (): void => {
     if (busy || outcome.plan === null || outcome.problem !== null) return;
@@ -298,21 +352,23 @@ export function MoveItemsDialog({
       return;
     }
     const plan = outcome.plan;
+    const started = opening.current;
     setBusy(true);
     void (async (): Promise<void> => {
-      const failure = await applyMoves(
-        store,
-        accountId,
-        workspaceId,
-        plan.moves,
-      );
+      const done = await applyMoves(store, accountId, workspaceId, {
+        moves: plan.moves,
+        folders: plan.folderMoves,
+        emptyFolders,
+      });
+      for (const rewrite of done.folders)
+        onFolderMoved(rewrite.from, rewrite.to);
+      if (opening.current !== started) return;
       setBusy(false);
-      if (failure !== null) {
-        setError(failure);
+      if (done.problem !== null) {
+        setError(done.problem);
+        setToldPlace(true);
         return;
       }
-      for (const rewrite of plan.folderMoves)
-        onFolderMoved(rewrite.from, rewrite.to);
       add(target);
       onClose();
     })();

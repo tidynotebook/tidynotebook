@@ -347,7 +347,10 @@ export type LocalFileKind = 'note' | 'attachment';
 export type FileMove = {
   readonly fileId: string;
   readonly toPath: string;
-  /** The file moves only from one of these paths. Absent, from each path. */
+  /**
+   * The file moves only from one of these paths. Absent, from each path. When
+   * one file of a set is at another path, no file of the set moves.
+   */
   readonly from?: readonly string[];
 };
 

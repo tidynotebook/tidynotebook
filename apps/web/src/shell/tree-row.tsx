@@ -85,7 +85,8 @@ function NameField({
 }) {
   return (
     <input
-      className={inlineFieldClassName({ badge: local })}
+      // While the name is written, a drag starts on the row and not in the field.
+      className={`read-only:pointer-events-none ${inlineFieldClassName({ badge: local })}`}
       value={renaming.value}
       readOnly={renaming.phase !== 'editing'}
       aria-label={label}
@@ -325,7 +326,7 @@ function ActionRow({
       tabIndex={row.key === tree.tabStop ? 0 : -1}
       className={`flex ${treeItemClassName}`}
 
-      draggable={!readOnly && renaming === null}
+      draggable={!readOnly && renaming?.phase !== 'editing'}
       onFocus={(event) => {
         tree.entered(row.key, event.currentTarget);
         if (row.kind === 'note' && event.target === event.currentTarget)

@@ -11,9 +11,11 @@
  * without a built storage package. `folders.tsx` performs the writes.
  */
 import type { NameInUse, NoteSummary } from './note-list.ts';
+import type { FolderMove } from './read-only-folders.ts';
 import {
   baseNameOf,
   displayNoteName,
+  folderOf,
   joinNotePath,
   noteNameProblem,
   rewriteFolder,
@@ -35,8 +37,124 @@ export type MoveArea = {
 /** One note that moves, with the path it moves to. */
 export type PathMove = {
   readonly fileId: string;
+  /** The path that the person saw when they chose the new one. */
+  readonly from: string;
   readonly toPath: string;
 };
+
+/** The path that this device gave a note, and the paths that it had before. */
+export type OwnPlace = {
+  readonly path: string;
+  readonly before: readonly string[];
+};
+
+/**
+ * The path that a planned move gives a note that is at `present` now.
+ *
+ * Another device, an app or an earlier move can change the path after the plan.
+ * A rename changes only the name and a move changes only the folder, so the
+ * other change stays. Answers `null` when both changed the same part. The last
+ * action of one person counts, so a part that `own` changed is no conflict.
+ */
+export function moveFromPresent(
+  { from, toPath }: PathMove,
+  present: string,
+  own?: OwnPlace,
+): string | null {
+  const [folder, name] = [folderOf, baseNameOf].map((part) => {
+    const now = part(present);
+    const to = part(toPath);
+    if (to === part(from)) return now;
+    const free =
+      now === part(from) ||
+      now === to ||
+      (own !== undefined &&
+        now === part(own.path) &&
+        own.before.some((path) => part(path) === part(from)));
+    return free ? to : null;
+  });
+  return folder == null || name == null ? null : joinNotePath(folder, name);
+}
+
+/** The path of a folder after the person moved `from` to `to`. */
+export function followFolder(
+  folder: string,
+  { from, to }: { readonly from: string; readonly to: string },
+): string {
+  return folder === from ? to : (rewriteFolder(folder, from, to) ?? folder);
+}
+
+/**
+ * Where a folder is now that the person saw at `folder`.
+ *
+ * `moved` holds the folder moves of this person in their order, and the first
+ * `seen` of them ended before the person acted. The list on the screen can be
+ * behind them, so they count only when nothing is at `folder` now.
+ */
+export function folderAfterMoves(
+  folder: string,
+  moved: readonly FolderMove[],
+  seen: number,
+  isThere: boolean,
+): string {
+  const last = isThere
+    ? -1
+    : moved.slice(0, seen).findLastIndex(({ from }) => isInside(folder, from));
+  return moved.slice(last === -1 ? seen : last).reduce(followFolder, folder);
+}
+
+/**
+ * The path that a folder action gives a folder that is at `present` now. As
+ * for a note, a rename changes only the name and a move only the parent.
+ * `placeOf` gives the present path of the folder that the person chose.
+ */
+export function folderFromPresent(
+  { from, to }: FolderMove,
+  present: string,
+  placeOf: (folder: string) => string,
+): string {
+  return joinNotePath(
+    folderOf(to) === folderOf(from) ? folderOf(present) : placeOf(folderOf(to)),
+    folderName(folderName(to) === folderName(from) ? present : to),
+  );
+}
+
+/** States why a folder cannot take a path, or `null` when it can. */
+export function folderMoveProblem(
+  { from, to }: FolderMove,
+  notes: readonly { readonly path: string }[],
+): string | null {
+  if (to !== from && isInside(to, from)) return intoItself;
+  if (to.toLowerCase() === from.toLowerCase()) return null;
+  return notes.some(
+    ({ path }) =>
+      !isInside(path, from) && isInside(path.toLowerCase(), to.toLowerCase()),
+  )
+    ? folderTaken(folderName(to))
+    : null;
+}
+
+/**
+ * States that a folder left its place, or `null` while this device holds it. A
+ * folder is a part of the paths of its notes, or a folder that this device
+ * remembers, so without both of them there is nothing to move.
+ */
+export function folderGoneProblem(
+  folder: string,
+  known: readonly string[],
+): string | null {
+  return known.some((path) => isInside(path, folder))
+    ? null
+    : `The folder ${folderName(folder)} is not there now, so nothing changed.`;
+}
+
+/** The path of a note in the list, or `path` when the list has no such note. */
+export function presentPath(
+  notes: readonly NoteSummary[],
+  { fileId, path }: { readonly fileId: string; readonly path: string },
+): string {
+  return notes.find((note) => note.fileId === fileId)?.path ?? path;
+}
 
 /**
  * States why a set of moves cannot run, or `null` when it can.
@@ -74,7 +192,7 @@ export function moveProblem(
 
 /** The moves that a folder rename or a folder move implies. */
 export function folderMoves(
-  notes: readonly NoteSummary[],
+  notes: readonly NameInUse[],
   fromFolder: string,
   toFolder: string,
 ): readonly PathMove[] {
@@ -82,7 +200,7 @@ export function folderMoves(
   for (const note of notes) {
     const toPath = rewriteFolder(note.path, fromFolder, toFolder);
     if (toPath === null || toPath === note.path) continue;
-    moves.push({ fileId: note.fileId, toPath });
+    moves.push({ fileId: note.fileId, from: note.path, toPath });
   }
   return moves;
 }
@@ -123,8 +241,13 @@ function folderName(folder: string): string {
   return folder.split('/').at(-1) ?? folder;
 }
 
-/** Whether `inner` is the folder `outer` itself or a folder inside it. */
-function isInside(inner: string, outer: string): boolean {
+const intoItself = 'A folder cannot move into itself. Choose another folder.';
+
+const folderTaken = (name: string): string =>
+  `A folder named ${name} already exists there. Choose a different name.`;
+
+/** Whether `inner` is the folder `outer` itself or a path inside it. */
+export function isInside(inner: string, outer: string): boolean {
   return inner === outer || inner.startsWith(`${outer}/`);
 }
 
@@ -144,9 +267,12 @@ export function planDrop(
 ): DropOutcome {
   const { notes } = area;
   if (item.kind === 'note') {
-    const toPath = joinNotePath(toFolder, baseNameOf(item.path));
-    if (toPath === item.path) return { plan: null, problem: null };
-    const moves: readonly PathMove[] = [{ fileId: item.fileId, toPath }];
+    // The note keeps the name that it has now.
+    const name = baseNameOf(presentPath(notes, item));
+    const from = joinNotePath(folderOf(item.path), name);
+    const toPath = joinNotePath(toFolder, name);
+    if (toPath === from) return { plan: null, problem: null };
+    const moves: readonly PathMove[] = [{ fileId: item.fileId, from, toPath }];
     const problem = moveProblem(moves, area.namesInUse);
     if (problem !== null) return { plan: null, problem };
     return { plan: { moves, folderMove: null }, problem: null };
@@ -157,7 +283,7 @@ export function planDrop(
   if (isInside(toFolder, item.folder))
     return {
       plan: null,
-      problem: 'A folder cannot move into itself. Choose another folder.',
+      problem: intoItself,
     };
   const toName = folderName(item.folder);
   const target = joinNotePath(toFolder, toName);
@@ -170,13 +296,14 @@ export function planDrop(
   if (occupied)
     return {
       plan: null,
-      problem: `A folder named ${toName} already exists there. Choose a different name.`,
+      problem: folderTaken(toName),
     };
   const moves = folderMoves(notes, item.folder, target);
-  if (moves.length > 0) {
-    const problem = moveProblem(moves, area.namesInUse);
-    if (problem !== null) return { plan: null, problem };
-  }
+  const problem =
+    moves.length > 0
+      ? moveProblem(moves, area.namesInUse)
+      : folderGoneProblem(item.folder, emptyFolders);
+  if (problem !== null) return { plan: null, problem };
   return {
     plan: { moves, folderMove: { from: item.folder, to: target } },
     problem: null,

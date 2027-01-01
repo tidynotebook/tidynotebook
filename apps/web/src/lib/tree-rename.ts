@@ -12,6 +12,7 @@
 import {
   folderMoves,
   moveProblem,
+  presentPath,
   type MoveArea,
   type PathMove,
 } from './folder-moves.ts';
@@ -64,17 +65,19 @@ export function renamePlan(
 ): RenameOutcome {
   const name = cleanNoteBaseName(typed);
   if (target.kind === 'note') {
-    const folder = folderOf(target.path);
+    // The note stays in the folder that holds it now.
+    const folder = folderOf(presentPath(area.notes, target));
+    const from = joinNotePath(folder, baseNameOf(target.path));
     const problem =
       noteBaseNameProblem(name) ?? noteNameProblem(joinNotePath(folder, name));
     if (problem !== null) return { kind: 'refused', problem };
     const path = joinNotePath(folder, storageNotePath(name));
-    if (path === target.path) return { kind: 'unchanged' };
+    if (path === from) return { kind: 'unchanged' };
     const clash = duplicateNameProblem(path, area.namesInUse, target.fileId);
     if (clash !== null) return { kind: 'refused', problem: clash };
     return {
       kind: 'rename',
-      moves: [{ fileId: target.fileId, toPath: path }],
+      moves: [{ fileId: target.fileId, from, toPath: path }],
       folder: null,
     };
   }
@@ -105,11 +108,11 @@ export function renamePlan(
       kind: 'refused',
       problem: `A folder named ${name} already exists there. Choose a different name.`,
     };
+  // A folder with no note here can still have one on the device, because the
+  // list is behind a move that just ended. So the write says if it is gone.
   const moves = folderMoves(area.notes, target.path, toFolder);
-  if (moves.length > 0) {
-    const clash = moveProblem(moves, area.namesInUse);
-    if (clash !== null) return { kind: 'refused', problem: clash };
-  }
+  const stop = moves.length > 0 ? moveProblem(moves, area.namesInUse) : null;
+  if (stop !== null) return { kind: 'refused', problem: stop };
   return {
     kind: 'rename',
     moves,
