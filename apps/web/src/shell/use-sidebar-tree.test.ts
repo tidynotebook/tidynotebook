@@ -76,6 +76,7 @@ async function openTree(
     readListedDates: async () => null,
     moveFiles: async (_account: string, _area: string, moves: unknown) => {
       moved.push(moves);
+      return moves;
     },
   };
   assert.ok(isStore(fake));

@@ -161,9 +161,9 @@ async function stateOfDraft(
   };
 }
 
-/** Whether a move has nothing to do for a file with this path. */
-const staysInPlace = (path: string, { toPath, from }: FileMove): boolean =>
-  path === toPath || from?.includes(path) === false;
+/** Whether a file left the paths that its move starts from. */
+const leftItsPlace = (path: string, { toPath, from }: FileMove): boolean =>
+  path !== toPath && from?.includes(path) === false;
 
 /** The action of one move, or `null` when the file stays where it is. */
 async function plannedMove(
@@ -175,7 +175,7 @@ async function plannedMove(
   // at a new path would undo the deletion.
   if (state.deleted)
     throw new LocalStorageError('stale', 'a file of this move is in Trash');
-  if (staysInPlace(state.path, move)) return null;
+  if (state.path === move.toPath) return null;
   // A move writes a version that keeps the text, so this device must
   // hold the body. Without it the move would have to guess the content.
   const { text } = state;
@@ -439,6 +439,23 @@ const namesFile = (file: FileRow | null, draft: DraftRow): boolean =>
     canHoldLostWords(draft)
   );
 
+/** The actions of a set of moves: all of them, or none when one file left its place. */
+async function plannedMoves(
+  states: readonly FileState[],
+  moves: readonly FileMove[],
+  newId: () => string,
+): Promise<readonly PlannedAction[]> {
+  const planned: PlannedAction[] = [];
+  let refused = false;
+  for (const [index, state] of states.entries()) {
+    const move = moves[index];
+    const action = move && (await plannedMove(state, move, newId));
+    if (action) planned.push(action);
+    if (move && leftItsPlace(state.path, move)) refused = true;
+  }
+  return refused ? [] : planned;
+}
+
 export function createFileActionsSlice(
   ctx: LocalStoreContext,
 ): FileActionsSlice {
@@ -565,17 +582,22 @@ export function createFileActionsSlice(
     });
   };
 
-  /** The ground of one action, or `null` when another tab moved the file. */
+  /**
+   * The ground of one action, `null` when another tab gave the file its new
+   * path, or `refused` when another tab changed the file so that its move
+   * cannot run.
+   */
   const groundOf = async (
     partition: AccountRow,
     action: PlannedAction,
-  ): Promise<Ground | null> => {
+  ): Promise<Ground | null | 'refused'> => {
     const { move, state } = action;
     const { accountId, workspaceId } = partition;
     if (move !== undefined) {
       const now = await readState(accountId, workspaceId, state.fileId);
-      if (now !== null && (now.deleted || staysInPlace(now.path, move)))
-        return null;
+      if (now !== null && (now.deleted || leftItsPlace(now.path, move)))
+        return 'refused';
+      if (now?.path === move.toPath) return null;
     }
     return readGround(ctx, partition, action);
   };
@@ -619,8 +641,10 @@ export function createFileActionsSlice(
               nextQueueSequence(ctx, accountId, workspaceId),
               Promise.all(planned.map((action) => groundOf(partition, action))),
             ]);
+          const ready = grounds.filter((ground) => ground !== 'refused');
+          if (ready.length < grounds.length) return [];
           const clientTime = nowIso();
-          const rows = grounds
+          const rows = ready
             .filter((ground) => ground !== null)
             .map((ground, index) =>
               rowsOfAction(ground, {
@@ -676,12 +700,7 @@ export function createFileActionsSlice(
         workspaceId,
         moves.map((move) => move.fileId),
       );
-      const planned: PlannedAction[] = [];
-      for (const [index, state] of states.entries()) {
-        const move = moves[index];
-        const action = move && (await plannedMove(state, move, newId));
-        if (action) planned.push(action);
-      }
+      const planned = await plannedMoves(states, moves, newId);
       if (planned.length === 0) return [];
       const queued = await commit(
         accountId,

@@ -203,6 +203,7 @@ function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
                 <NoteTree
                   workspaceId={workspaceId}
                   nodes={nodes}
+                  holdFolder={tree.holdFolder}
                   knownFolders={folders.known}
                   activeFileId={fileId}
                   takeSidebarAnchor={tree.takeAnchor}

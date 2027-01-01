@@ -1,10 +1,32 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Stack } from '@tidynotebook/ui';
 import { treeItemsClassName, treeMessageClassName } from '../lib/tree-row.ts';
+import type { TreeMessage } from '../lib/tree-state.ts';
 import { SidebarMessage } from './sidebar-message.tsx';
 import { TreeMenu } from './tree-menu.tsx';
 import { TreeRow } from './tree-row.tsx';
 import { useNoteTree, type NoteTreeProps } from './use-note-tree.ts';
+
+/** What the tree says below its rows. It lies over the end of a long list. */
+function MessageLine({ message }: { readonly message: TreeMessage }) {
+  const line = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const field = line.current?.parentElement?.querySelector<HTMLElement>(
+      '[role="tree"] input',
+    );
+    if (!line.current || !field) return;
+    // The list keeps some space below this line.
+    field.style.scrollMarginBottom = `calc(${String(line.current.offsetHeight)}px + 1rem)`;
+    field.scrollIntoView({ block: 'nearest' });
+  }, [message]);
+  return (
+    <div ref={line} className={treeMessageClassName}>
+      <SidebarMessage live tone={message.tone}>
+        {message.text}
+      </SidebarMessage>
+    </div>
+  );
+}
 
 /**
  * The tree of the sidebar: one list of rows with a selection.
@@ -47,15 +69,7 @@ export function NoteTree(props: NoteTreeProps): ReactNode {
           <TreeRow key={row.key} tree={tree} row={row} />
         ))}
       </Stack>
-      {message === null ? null : (
-        <SidebarMessage
-          live
-          tone={message.tone}
-          className={treeMessageClassName}
-        >
-          {message.text}
-        </SidebarMessage>
-      )}
+      {message === null ? null : <MessageLine message={message} />}
       <TreeMenu tree={tree} />
     </>
   );

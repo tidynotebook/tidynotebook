@@ -1,5 +1,10 @@
-import { useRef, useState } from 'react';
-import type { PathMove } from '../lib/folder-moves.ts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { onFolderMoved } from '../features/folders/move-signal.ts';
+import type {
+  ChosenMoves,
+  MoveResult,
+} from '../features/folders/apply-moves.ts';
+import { followFolder, presentPath } from '../lib/folder-moves.ts';
 import {
   openRename,
   renameStep,
@@ -17,8 +22,14 @@ import type { FilesValue } from './files-context.ts';
 
 /** The row that a rename in place edits, and its field. */
 type Renaming = {
+  /** Two renames of one row have one key, so each rename has its own number. */
+  readonly id: number;
+  /** The folder of the row, or `null` for the row of a note. */
+  readonly rowFolder: string | null;
   readonly target: RenameTarget;
   readonly field: RenameField;
+  /** The person read where the note is now, so the next try starts there. */
+  readonly toldPlace: boolean;
 };
 
 /** The one name of the tree that is a field, and the write that keeps it. */
@@ -27,6 +38,7 @@ export function useTreeRename({
   knownFolders,
   write,
   folderMoved,
+  holdFolder,
   say,
   focusRow,
   focusWhenShown,
@@ -34,9 +46,12 @@ export function useTreeRename({
   readonly files: FilesValue;
   /** Every folder the tree can show, which a rename must not take. */
   readonly knownFolders: readonly string[];
-  /** Gives back why the write stopped, or `null`. */
-  readonly write: (moves: readonly PathMove[]) => Promise<string | null>;
+  readonly write: (
+    chosen: Omit<ChosenMoves, 'emptyFolders'>,
+  ) => Promise<MoveResult>;
   readonly folderMoved: (from: string, to: string) => void;
+  /** Keeps the row of this folder in the tree while its name is a field. */
+  readonly holdFolder: (folder: string | null) => void;
   readonly say: (problem: string | null) => void;
   readonly focusRow: (key: string) => void;
   readonly focusWhenShown: (key: string) => void;
@@ -46,25 +61,45 @@ export function useTreeRename({
   // events before React renders again: Escape gives the focus back, and the
   // blur that follows must read the field that Escape closed.
   const newest = useRef<Renaming | null>(null);
+  const lastId = useRef(0);
   function show(next: Renaming | null): void {
     newest.current = next;
     setRenaming(next);
   }
+  useEffect(
+    () =>
+      // An earlier move of this person can end while the field is open.
+      onFolderMoved(({ folder }) => {
+        const current = newest.current;
+        if (current?.target.kind !== 'folder') return;
+        const path = followFolder(current.target.path, folder);
+        newest.current = { ...current, target: { kind: 'folder', path } };
+        setRenaming(newest.current);
+      }),
+    [],
+  );
+  // While the name is written, the row has the notes of the folder or the
+  // folder has its new row, so a held row would show the folder two times.
+  const held = renaming?.field.phase === 'editing' ? renaming.rowFolder : null;
+  useLayoutEffect(() => holdFolder(held), [held, holdFolder]);
   function step(current: Renaming, event: RenameEvent) {
     const { field, effect } = renameStep(current.field, event);
     show(field.phase === 'closed' ? null : { ...current, field });
     return { field, effect };
   }
 
+  const placeOf = ({ target, toldPlace }: Renaming): RenameTarget =>
+    toldPlace && target.kind === 'note'
+      ? { ...target, path: presentPath(files.notes, target) }
+      : target;
+
   /** Writes the name that the field keeps, and reports how the keep ended. */
-  async function keep(target: RenameTarget, field: RenameField): Promise<void> {
+  async function keep(started: Renaming, field: RenameField): Promise<void> {
     const report = (event: RenameEvent): RenameEffect => {
       // A keep reports to its own field. A rename that a person started on
-      // another row while this one wrote is not this field.
+      // this row or another one while this one wrote is not this field.
       const current = newest.current;
-      return current?.field.key === field.key
-        ? step(current, event).effect
-        : 'none';
+      return current?.id === started.id ? step(current, event).effect : 'none';
     };
     const refuse = (problem: string): void => {
       say(problem);
@@ -77,7 +112,7 @@ export function useTreeRename({
     const kept = (key: string): void => {
       if (report({ kind: 'kept' }) === 'give-back') focusWhenShown(key);
     };
-    const plan = renamePlan(target, field.value, files, knownFolders);
+    const plan = renamePlan(placeOf(started), field.value, files, knownFolders);
     if (plan.kind === 'refused') {
       refuse(plan.problem);
       return;
@@ -86,23 +121,32 @@ export function useTreeRename({
       kept(field.key);
       return;
     }
-    if (plan.moves.length > 0) {
-      const problem = await write(plan.moves);
-      if (problem !== null) {
-        refuse(problem);
-        return;
-      }
+    const { moves, folder } = plan;
+    const done = await write({ moves, folders: folder ? [folder] : [] });
+    if (done.problem !== null) {
+      refuse(done.problem);
+      const current = newest.current;
+      if (current?.id === started.id) show({ ...current, toldPlace: true });
+      return;
     }
-    if (plan.folder) folderMoved(plan.folder.from, plan.folder.to);
+    for (const { from, to } of done.folders) folderMoved(from, to);
     say(null);
-    kept(plan.folder ? folderRowKey(plan.folder.to) : field.key);
+    const [moved] = done.folders;
+    kept(moved ? folderRowKey(moved.to) : field.key);
   }
 
   return {
     field: renaming?.field ?? null,
     start: (key: string, target: RenameTarget): void => {
       say(null);
-      show({ target, field: openRename(key, renameStartName(target)) });
+      lastId.current += 1;
+      show({
+        id: lastId.current,
+        rowFolder: target.kind === 'folder' ? target.path : null,
+        target,
+        field: openRename(key, renameStartName(target)),
+        toldPlace: false,
+      });
     },
     /**
      * Sends one event to the field. Each event acts once, so the blur that
@@ -115,7 +159,7 @@ export function useTreeRename({
       if (effect === 'give-back') {
         say(null);
         focusRow(field.key);
-      } else if (effect === 'keep') void keep(current.target, field);
+      } else if (effect === 'keep') void keep(current, field);
       else if (event.kind === 'type') say(null);
     },
   };

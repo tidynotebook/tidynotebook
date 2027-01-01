@@ -22,7 +22,7 @@ function commandsOf(change: Partial<TreeDevice> | null) {
         log.push('trash ' + items.map((item) => item.fileId).join(' '));
         return { ok: true, deleted: [] };
       },
-      move: async () => null,
+      move: async () => ({ problem: null, folders: [] }),
       read: async () => 'text',
       copy: async () => 'copy',
       ...change,
@@ -30,6 +30,7 @@ function commandsOf(change: Partial<TreeDevice> | null) {
     files: {
       notes: [note('p', 'Work/Plan.md'), note('q', 'Work/Old/Notes.md')],
       namesInUse: [],
+      emptyFolders: [],
       addEmptyFolder: (folder) => log.push('keep ' + folder),
       removeEmptyFolders: (folder) => log.push('drop ' + folder),
     },
@@ -72,7 +73,7 @@ await test('each command without a store states that nothing changed', async () 
   for (const problem of [
     trash.problem,
     copy.problem,
-    await commands.rename([]),
+    (await commands.rename({ moves: [], folders: [] })).problem,
   ])
     assert.match(problem ?? '', /^Local storage is unavailable/);
   assert.deepEqual(log, []);
