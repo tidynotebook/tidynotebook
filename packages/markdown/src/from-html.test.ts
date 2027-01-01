@@ -59,7 +59,7 @@ const cases: readonly (readonly [string, string, string])[] = [
   [
     'the spaces at the ends of marked words go out of the marks',
     'a<b> b </b>c <b><i>d </i></b>e',
-    'a **b** c ***d*** e\n',
+    'a **b** c **_d_** e\n',
   ],
   [
     'a mark around an empty line goes away',
@@ -208,7 +208,7 @@ await test('a word beside a marked sign keeps its letters', () => {
   for (const [html, markdown] of [
     ['Customer<b>:</b> Ann', 'Customer: Ann'],
     ['<b>Note:</b>text', '**Note**:text'],
-    ['1<b><i>(a)</i></b>2 <b>(b)</b>', '1(***a***)2 **(b)**'],
+    ['1<b><i>(a)</i></b>2 <b>(b)</b>', '1(**_a_**)2 **(b)**'],
     ['word<b><code>x</code></b> <b><code>y</code></b>', 'word`x` **`y`**'],
   ] as const)
     assert.equal(markdownFromHtml(`<p>${html}</p>`), `${markdown}\n`);

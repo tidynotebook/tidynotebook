@@ -135,8 +135,9 @@ function written(tree: MarkdownRoot, dollars: boolean): string {
               .replace(/(?:\\?=){2,}/g, (run) =>
                 '\\='.repeat(run.split('=').length - 1),
               )
-              .replace(/(?<=[\p{L}\p{N}])(?:\\_)+/gu, (run) =>
-                underscore.repeat(run.length / 2),
+              // The writer puts a backslash only before some of them.
+              .replace(/(?<=[\p{L}\p{N}])(?:\\?_)+/gu, (run) =>
+                underscore.repeat(run.split('_').length - 1),
               ),
           // Two spaces are not visible in the note, and a backslash is.
           break: (...facts: Parameters<typeof writers.break>) =>
