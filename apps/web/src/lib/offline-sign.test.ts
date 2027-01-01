@@ -1,28 +1,54 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  connectionView,
   followOffline,
+  offlineNoteLine,
   offlineSignDelayMs,
-  showsOffline,
+  reconnectingNoteLine,
 } from './offline-sign.ts';
 
 const facts = {
   online: true,
   state: { kind: 'in-step' },
+  live: null,
   needsAttention: false,
 } as const;
+const waiting = { kind: 'waiting' } as const;
+const quiet = { offline: false, line: null };
 
 await test('the sign means only that the device is offline', () => {
-  assert.equal(showsOffline(facts), false);
-  assert.equal(showsOffline({ ...facts, state: { kind: 'sending' } }), false);
-  assert.equal(showsOffline({ ...facts, online: false }), true);
-  assert.equal(showsOffline({ ...facts, state: { kind: 'waiting' } }), true);
+  assert.deepEqual(connectionView(facts), quiet);
+  assert.deepEqual(connectionView({ ...facts, live: 'Live' }), quiet);
+  assert.deepEqual(
+    connectionView({ ...facts, state: { kind: 'sending' } }),
+    quiet,
+  );
+  assert.equal(connectionView({ ...facts, online: false }).offline, true);
+  assert.equal(connectionView({ ...facts, state: waiting }).offline, true);
+});
+
+await test('the drawer of an open note says the same as the sign', () => {
+  const offline = { offline: true, line: offlineNoteLine };
+  const note = { ...facts, live: 'Reconnecting' } as const;
+  assert.deepEqual(connectionView({ ...note, online: false }), offline);
+  assert.deepEqual(connectionView({ ...note, state: waiting }), offline);
+  // The room of the note opens again, and sync still reaches the server.
+  assert.deepEqual(connectionView(note), {
+    offline: false,
+    line: reconnectingNoteLine,
+  });
 });
 
 await test('a problem takes the place of the sign', () => {
-  assert.equal(
-    showsOffline({ ...facts, online: false, needsAttention: true }),
-    false,
+  assert.deepEqual(
+    connectionView({
+      online: false,
+      state: waiting,
+      live: 'Offline',
+      needsAttention: true,
+    }),
+    quiet,
   );
 });
 

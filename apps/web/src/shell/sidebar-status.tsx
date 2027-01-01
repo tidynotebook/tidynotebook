@@ -26,7 +26,7 @@ import { useOnline } from '../features/editor/use-online.ts';
 import { PhoneOfflineSign } from './phone-offline-sign.tsx';
 import { useCalmSyncView } from './use-calm-sync.ts';
 import { useWaitingSaves } from './use-waiting-saves.ts';
-import { offlineNoteLine, showsOffline } from '../lib/offline-sign.ts';
+import { connectionView } from '../lib/offline-sign.ts';
 import { syncDotClassName } from '../lib/sync-state.ts';
 
 const SidebarAttention = lazy(async () => ({
@@ -65,14 +65,13 @@ export function SidebarStatus({
   );
   const [open, setOpen] = useState(false);
   const titleId = useId();
-  const connection =
-    live === 'Offline'
-      ? offlineNoteLine
-      : live === 'Reconnecting'
-        ? 'Reconnecting. Your edits are safe on this device.'
-        : null;
   const needsAttention = store.error !== null || footer.dot === 'attention';
-  const connectionLine = needsAttention ? null : connection;
+  const { offline, line: connectionLine } = connectionView({
+    online,
+    state: sync.state,
+    live,
+    needsAttention,
+  });
   const dot = needsAttention
     ? 'attention'
     : connectionLine === null
@@ -88,7 +87,7 @@ export function SidebarStatus({
         ? `${waiting} ${waiting === 1 ? 'change' : 'changes'} waiting`
         : dot === 'attention'
           ? 'Save problem'
-          : !online || sync.state.kind === 'waiting'
+          : offline
             ? 'Offline'
             : 'Waiting to upload');
   const content = (
@@ -103,10 +102,7 @@ export function SidebarStatus({
   );
   return (
     <>
-      <PhoneOfflineSign
-        offline={showsOffline({ online, state: sync.state, needsAttention })}
-        opener={opener}
-      />
+      <PhoneOfflineSign offline={offline} opener={opener} />
       <div role="status" aria-live="polite" className="shrink-0">
         {details ? (
           <Region
