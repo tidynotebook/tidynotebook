@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -501,6 +507,22 @@ await test('the checker finds an import of a connector manifest that exists but 
       '**/node_modules\nintegrations\ntools/connector-package.mjs\n',
   });
   assert.equal(ignored.status, 0, ignored.output);
+});
+
+await test('the checker finds the build step of the Dockerfile of this repository', async () => {
+  const file = 'tools/release/platform-versions.mjs';
+  assert.deepEqual(
+    await contextImportFailures(
+      readFileSync(join(root, 'Dockerfile'), 'utf8'),
+      'integrations',
+      [file],
+      new Set([file]),
+      async () => "import '../../integrations/tidy-notebook/mcp.json';",
+    ),
+    [
+      `${file} imports integrations/tidy-notebook/mcp.json, which .dockerignore keeps out of the image build.`,
+    ],
+  );
 });
 
 await test('the image context resolves TypeScript and Vite worker imports to their source files', async () => {
