@@ -14,6 +14,7 @@ import type { NameInUse, NoteSummary } from './note-list.ts';
 import {
   baseNameOf,
   displayNoteName,
+  folderOf,
   joinNotePath,
   noteNameProblem,
   rewriteFolder,
@@ -35,8 +36,41 @@ export type MoveArea = {
 /** One note that moves, with the path it moves to. */
 export type PathMove = {
   readonly fileId: string;
+  /** The path that the person saw when they chose the new one. */
+  readonly from: string;
   readonly toPath: string;
 };
+
+/** The value of one part of a path, or `null` when both sides changed it. */
+function mergedPart(from: string, to: string, present: string): string | null {
+  if (to === from) return present;
+  return present === from || present === to ? to : null;
+}
+
+/**
+ * The path that a planned move gives a note that is at `present` now.
+ *
+ * Another device, an app or an earlier move can change the path after the plan.
+ * A rename changes only the name and a move changes only the folder, so the
+ * other change stays. Answers `null` when both changed the same part.
+ */
+export function moveFromPresent(
+  { from, toPath }: PathMove,
+  present: string,
+): string | null {
+  const [folder, name] = [folderOf, baseNameOf].map((part) =>
+    mergedPart(part(from), part(toPath), part(present)),
+  );
+  return folder == null || name == null ? null : joinNotePath(folder, name);
+}
+
+/** The path of a note in the list, or `path` when the list has no such note. */
+export function presentPath(
+  notes: readonly NoteSummary[],
+  { fileId, path }: { readonly fileId: string; readonly path: string },
+): string {
+  return notes.find((note) => note.fileId === fileId)?.path ?? path;
+}
 
 /**
  * States why a set of moves cannot run, or `null` when it can.
@@ -82,7 +116,7 @@ export function folderMoves(
   for (const note of notes) {
     const toPath = rewriteFolder(note.path, fromFolder, toFolder);
     if (toPath === null || toPath === note.path) continue;
-    moves.push({ fileId: note.fileId, toPath });
+    moves.push({ fileId: note.fileId, from: note.path, toPath });
   }
   return moves;
 }
@@ -144,9 +178,12 @@ export function planDrop(
 ): DropOutcome {
   const { notes } = area;
   if (item.kind === 'note') {
-    const toPath = joinNotePath(toFolder, baseNameOf(item.path));
-    if (toPath === item.path) return { plan: null, problem: null };
-    const moves: readonly PathMove[] = [{ fileId: item.fileId, toPath }];
+    // The note keeps the name that it has now.
+    const name = baseNameOf(presentPath(notes, item));
+    const from = joinNotePath(folderOf(item.path), name);
+    const toPath = joinNotePath(toFolder, name);
+    if (toPath === from) return { plan: null, problem: null };
+    const moves: readonly PathMove[] = [{ fileId: item.fileId, from, toPath }];
     const problem = moveProblem(moves, area.namesInUse);
     if (problem !== null) return { plan: null, problem };
     return { plan: { moves, folderMove: null }, problem: null };

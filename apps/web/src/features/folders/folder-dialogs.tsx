@@ -47,6 +47,7 @@ import {
 } from './created-folder-reveal.ts';
 import {
   planMove,
+  presentPath,
   type DragItem,
   type MoveArea,
 } from '../../lib/folder-moves.ts';
@@ -260,6 +261,8 @@ export function MoveItemsDialog({
   const moveButton = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The person read where a note is now, so the next try starts there. */
+  const [toldPlace, setToldPlace] = useState(false);
   const movedFolders = items.flatMap((item) =>
     item.kind === 'folder' ? [item.folder] : [],
   );
@@ -281,6 +284,7 @@ export function MoveItemsDialog({
     setTarget(startFolder(itemsRef.current));
     setError(null);
     setBusy(false);
+    setToldPlace(false);
   }, [open]);
 
   const currentFolder = sharedFolder(items);
@@ -289,7 +293,14 @@ export function MoveItemsDialog({
     setError(null);
   };
 
-  const outcome = planMove(items, target, area, emptyFolders);
+  const rows = toldPlace
+    ? items.map((item) =>
+        item.kind === 'note'
+          ? { ...item, path: presentPath(area.notes, item) }
+          : item,
+      )
+    : items;
+  const outcome = planMove(rows, target, area, emptyFolders);
   const message = error ?? outcome.problem;
   const move = (): void => {
     if (busy || outcome.plan === null || outcome.problem !== null) return;
@@ -305,10 +316,12 @@ export function MoveItemsDialog({
         accountId,
         workspaceId,
         plan.moves,
+        area.namesInUse,
       );
       setBusy(false);
       if (failure !== null) {
         setError(failure);
+        setToldPlace(true);
         return;
       }
       for (const rewrite of plan.folderMoves)

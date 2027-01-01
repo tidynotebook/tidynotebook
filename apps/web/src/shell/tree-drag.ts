@@ -149,6 +149,7 @@ export function useTreeDrag({
           accountId,
           workspaceId,
           plan.moves,
+          area.namesInUse,
         );
         if (failure === null) moveFolders();
         else setProblem(failure);

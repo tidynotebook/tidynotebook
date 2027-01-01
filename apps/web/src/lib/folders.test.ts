@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { NameInUse, NoteSummary } from './note-list.ts';
 import {
   folderMoves,
+  moveFromPresent,
   moveProblem,
   planDrop,
   planMove,
@@ -37,23 +38,32 @@ const area = (
 
 await test('a folder rename moves every note inside it and nothing else', () => {
   assert.deepEqual(folderMoves(notes, 'plans', 'roadmaps'), [
-    { fileId: 'a', toPath: 'roadmaps/one.md' },
-    { fileId: 'b', toPath: 'roadmaps/deep/two.md' },
+    { fileId: 'a', from: 'plans/one.md', toPath: 'roadmaps/one.md' },
+    { fileId: 'b', from: 'plans/deep/two.md', toPath: 'roadmaps/deep/two.md' },
   ]);
   assert.deepEqual(folderMoves(notes, 'missing', 'x'), []);
 });
 
 await test('a move onto an existing name is refused before the first write', () => {
-  const problem = moveProblem([{ fileId: 'a', toPath: 'other.md' }], notes);
+  const problem = moveProblem(
+    [{ fileId: 'a', from: 'plans/one.md', toPath: 'other.md' }],
+    notes,
+  );
   assert.ok(String(problem).includes('already exists'));
 });
 
 await test('a move onto its own current name is allowed', () => {
-  assert.equal(moveProblem([{ fileId: 'c', toPath: 'other.md' }], notes), null);
+  assert.equal(
+    moveProblem([{ fileId: 'c', from: 'other.md', toPath: 'other.md' }], notes),
+    null,
+  );
 });
 
 await test('a move to an invalid name states the cause', () => {
-  const problem = moveProblem([{ fileId: 'a', toPath: 'a//b.md' }], notes);
+  const problem = moveProblem(
+    [{ fileId: 'a', from: 'plans/one.md', toPath: 'a//b.md' }],
+    notes,
+  );
   assert.ok(String(problem).includes('empty folder'));
 });
 
@@ -69,7 +79,7 @@ await test('a note dropped on a folder moves into it', () => {
   );
   assert.equal(outcome.problem, null);
   assert.deepEqual(outcome.plan?.moves, [
-    { fileId: 'c', toPath: 'plans/other.md' },
+    { fileId: 'c', from: 'other.md', toPath: 'plans/other.md' },
   ]);
   assert.equal(outcome.plan?.folderMove, null);
 });
@@ -80,7 +90,9 @@ await test('a note dropped on the root moves to the top', () => {
     '',
     area(notes),
   );
-  assert.deepEqual(outcome.plan?.moves, [{ fileId: 'a', toPath: 'one.md' }]);
+  assert.deepEqual(outcome.plan?.moves, [
+    { fileId: 'a', from: 'plans/one.md', toPath: 'one.md' },
+  ]);
 });
 
 await test('a note dropped where it already is changes nothing', () => {
@@ -112,8 +124,12 @@ await test('a folder dropped on another folder nests inside it', () => {
   );
   assert.equal(outcome.problem, null);
   assert.deepEqual(outcome.plan?.moves, [
-    { fileId: 'a', toPath: 'archive/plans/one.md' },
-    { fileId: 'b', toPath: 'archive/plans/deep/two.md' },
+    { fileId: 'a', from: 'plans/one.md', toPath: 'archive/plans/one.md' },
+    {
+      fileId: 'b',
+      from: 'plans/deep/two.md',
+      toPath: 'archive/plans/deep/two.md',
+    },
   ]);
   assert.deepEqual(outcome.plan?.folderMove, {
     from: 'plans',
@@ -205,8 +221,8 @@ await test('a move of several rows moves every row in one plan', () => {
   assert.equal(outcome.problem, null);
   assert.deepEqual(outcome.plan, {
     moves: [
-      { fileId: 'c', toPath: 'archive/other.md' },
-      { fileId: 'b', toPath: 'archive/deep/two.md' },
+      { fileId: 'c', from: 'other.md', toPath: 'archive/other.md' },
+      { fileId: 'b', from: 'plans/deep/two.md', toPath: 'archive/deep/two.md' },
     ],
     folderMoves: [{ from: 'plans/deep', to: 'archive/deep' }],
   });
@@ -222,8 +238,12 @@ await test('a row inside a moved folder travels with the folder', () => {
     area(notes),
   );
   assert.deepEqual(outcome.plan?.moves, [
-    { fileId: 'a', toPath: 'archive/plans/one.md' },
-    { fileId: 'b', toPath: 'archive/plans/deep/two.md' },
+    { fileId: 'a', from: 'plans/one.md', toPath: 'archive/plans/one.md' },
+    {
+      fileId: 'b',
+      from: 'plans/deep/two.md',
+      toPath: 'archive/plans/deep/two.md',
+    },
   ]);
 });
 
@@ -260,7 +280,7 @@ await test('one refused row refuses the move and a move in place does nothing', 
 await test('a move onto a name that the server still holds is refused', () => {
   // Note c took a new name on this device, and its save of that name is
   // parked, so the server still holds other.md for it.
-  const renamed = [...notes.slice(0, 2), note('c', 'renamed.md')];
+  const renamed = [note('a', 'plans/other.md'), note('c', 'renamed.md')];
   const outcome = planDrop(
     { kind: 'note', fileId: 'a', path: 'plans/other.md' },
     '',
@@ -275,4 +295,29 @@ await test('a move onto a name that the server still holds is refused', () => {
     ).plan,
     null,
   );
+});
+
+await test('a planned move changes one part of the present path and keeps the other', () => {
+  const at = (from: string, toPath: string, present: string) =>
+    moveFromPresent({ fileId: 'a', from, toPath }, present);
+  assert.equal(at('A/one.md', 'B/one.md', 'A/one.md'), 'B/one.md');
+  assert.equal(at('A/one.md', 'B/one.md', 'A/new.md'), 'B/new.md');
+  assert.equal(at('A/one.md', 'A/new.md', 'B/one.md'), 'B/new.md');
+  assert.equal(at('A/one.md', 'A/new.md', 'one.md'), 'new.md');
+  // The other side made the same change.
+  assert.equal(at('A/one.md', 'B/one.md', 'B/new.md'), 'B/new.md');
+  // Both sides changed the same part.
+  assert.equal(at('A/one.md', 'B/one.md', 'C/one.md'), null);
+  assert.equal(at('A/one.md', 'A/new.md', 'A/other.md'), null);
+});
+
+await test('a drop takes the name that the note has now', () => {
+  const renamed = planDrop(
+    { kind: 'note', fileId: 'a', path: 'plans/old.md' },
+    'archive',
+    area(notes),
+  );
+  assert.deepEqual(renamed.plan?.moves, [
+    { fileId: 'a', from: 'plans/one.md', toPath: 'archive/one.md' },
+  ]);
 });

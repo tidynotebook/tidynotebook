@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { PathMove } from '../lib/folder-moves.ts';
+import { presentPath, type PathMove } from '../lib/folder-moves.ts';
 import {
   openRename,
   renameStep,
@@ -19,6 +19,8 @@ import type { FilesValue } from './files-context.ts';
 type Renaming = {
   readonly target: RenameTarget;
   readonly field: RenameField;
+  /** The person read where the note is now, so the next try starts there. */
+  readonly toldPlace: boolean;
 };
 
 /** The one name of the tree that is a field, and the write that keeps it. */
@@ -56,6 +58,11 @@ export function useTreeRename({
     return { field, effect };
   }
 
+  const placeOf = ({ target, toldPlace }: Renaming): RenameTarget =>
+    toldPlace && target.kind === 'note'
+      ? { ...target, path: presentPath(files.notes, target) }
+      : target;
+
   /** Writes the name that the field keeps, and reports how the keep ended. */
   async function keep(target: RenameTarget, field: RenameField): Promise<void> {
     const report = (event: RenameEvent): RenameEffect => {
@@ -90,6 +97,9 @@ export function useTreeRename({
       const problem = await write(plan.moves);
       if (problem !== null) {
         refuse(problem);
+        const current = newest.current;
+        if (current?.field.key === field.key)
+          show({ ...current, toldPlace: true });
         return;
       }
     }
@@ -102,7 +112,11 @@ export function useTreeRename({
     field: renaming?.field ?? null,
     start: (key: string, target: RenameTarget): void => {
       say(null);
-      show({ target, field: openRename(key, renameStartName(target)) });
+      show({
+        target,
+        field: openRename(key, renameStartName(target)),
+        toldPlace: false,
+      });
     },
     /**
      * Sends one event to the field. Each event acts once, so the blur that
@@ -115,7 +129,7 @@ export function useTreeRename({
       if (effect === 'give-back') {
         say(null);
         focusRow(field.key);
-      } else if (effect === 'keep') void keep(current.target, field);
+      } else if (effect === 'keep') void keep(placeOf(current), field);
       else if (event.kind === 'type') say(null);
     },
   };

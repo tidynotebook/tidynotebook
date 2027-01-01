@@ -1,8 +1,9 @@
 /** The steps of the palette that act on one note of its list. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 import { applyMoves } from '../features/folders/apply-moves.ts';
+import { presentPath } from '../lib/folder-moves.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
 import {
   paletteNoteLabel,
@@ -70,10 +71,13 @@ export function usePaletteNote({
   const { workspaceId, readOnly, commands } = frame;
   const [step, setStep] = useState<NoteStep | null>(null);
   const [message, setMessage] = useState('');
+  /** The person read where the note is now, so the next try starts there. */
+  const toldPlace = useRef(false);
 
   const show = (next: NoteStep | null, query: string): void => {
     setStep(next);
     setMessage('');
+    toldPlace.current = false;
     setQuery(query);
   };
   const open = ({ fileId }: NotePlace): void =>
@@ -93,14 +97,14 @@ export function usePaletteNote({
   };
 
   /** The place of the note now: another device can move it at any time. */
-  const placeOf = ({ fileId, path }: NotePlace): NotePlace => ({
-    fileId,
-    path: files.notes.find((note) => note.fileId === fileId)?.path ?? path,
+  const placeOf = (note: NotePlace): NotePlace => ({
+    fileId: note.fileId,
+    path: presentPath(files.notes, note),
   });
 
   async function rename(note: NotePlace, typed: string): Promise<void> {
     const plan = renamePlan(
-      { kind: 'note', ...placeOf(note) },
+      { kind: 'note', ...(toldPlace.current ? placeOf(note) : note) },
       typed,
       files,
       [],
@@ -113,8 +117,15 @@ export function usePaletteNote({
       const problem =
         store === null || accountId === null
           ? 'Local storage is unavailable, so the name did not change.'
-          : await applyMoves(store, accountId, workspaceId, plan.moves);
+          : await applyMoves(
+              store,
+              accountId,
+              workspaceId,
+              plan.moves,
+              files.namesInUse,
+            );
       if (problem !== null) {
+        toldPlace.current = true;
         setMessage(problem);
         return;
       }

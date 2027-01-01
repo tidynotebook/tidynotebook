@@ -16,7 +16,10 @@ import type { FilesValue } from './files-context.ts';
 export type TreeDevice = {
   readonly trash: (items: readonly TrashItem[]) => Promise<DeleteOutcome>;
   /** Gives back why the moves stopped, or `null`. */
-  readonly move: (moves: readonly PathMove[]) => Promise<string | null>;
+  readonly move: (
+    moves: readonly PathMove[],
+    inUse: FilesValue['namesInUse'],
+  ) => Promise<string | null>;
   /** The text of a note, or `null` while the device does not hold it. */
   readonly read: (fileId: string) => Promise<string | null>;
   /** Writes a copy beside a note and gives back its identifier. */
@@ -69,7 +72,7 @@ export function createTreeCommands({ device, files }: TreeCommandPorts) {
     /** Writes the paths of a rename. */
     rename: async (moves: readonly PathMove[]): Promise<string | null> =>
       device
-        ? device.move(moves)
+        ? device.move(moves, files.namesInUse)
         : 'Local storage is unavailable, so the name did not change.',
 
     /** Copies one note into a new note beside it. */

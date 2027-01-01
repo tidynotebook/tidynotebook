@@ -74,7 +74,8 @@ export function useTreeActions({
     if (store === null || accountId === null) return null;
     return {
       trash: (items) => deleteNotes(store, accountId, workspaceId, items),
-      move: (moves) => applyMoves(store, accountId, workspaceId, moves),
+      move: (moves, inUse) =>
+        applyMoves(store, accountId, workspaceId, moves, inUse),
       read: async (fileId) =>
         (await store.readCachedNote(accountId, workspaceId, fileId))?.text ??
         null,

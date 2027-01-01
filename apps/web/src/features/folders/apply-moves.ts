@@ -10,7 +10,12 @@
  * This module only runs the chosen moves and turns a failure into one sentence.
  */
 import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
-import type { PathMove } from '../../lib/folder-moves.ts';
+import {
+  moveFromPresent,
+  moveProblem,
+  type PathMove,
+} from '../../lib/folder-moves.ts';
+import type { NameInUse } from '../../lib/note-list.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 
 /** The one sentence that states why a set of moves did not run. */
@@ -28,23 +33,52 @@ export function moveFailureMessage(
     : `${subject} did not move. Try again.`;
 }
 
+/** A note can change its path again between the read and the write. */
+const attempts = 3;
+
 /**
- * Gives each named note its new path.
+ * Gives each named note its new path, from the path that it has now.
  *
- * Either every note moves or none does, so a folder rename never leaves half
- * of its notes behind. Returns `null` when the set moved, and one sentence
- * when it did not.
+ * Returns `null` when the set moved, and one sentence when it did not. Nothing
+ * moves when a note of the set has another new place, or when a new path is in
+ * use, so a folder rename does not leave half of its notes behind.
  */
 export async function applyMoves(
   store: LocalStore,
   accountId: string,
   workspaceId: string,
   moves: readonly PathMove[],
+  inUse: readonly NameInUse[],
 ): Promise<string | null> {
   if (moves.length === 0) return null;
+  const fileIds = moves.map((move) => move.fileId);
   try {
-    await store.moveFiles(accountId, workspaceId, moves);
-    return null;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      const { files } = await store.readWorkspaceFiles(
+        accountId,
+        workspaceId,
+        fileIds,
+      );
+      const paths = new Map(files.map((file) => [file.fileId, file.path]));
+      const next: PathMove[] = [];
+      for (const move of moves) {
+        const from = paths.get(move.fileId) ?? move.from;
+        const toPath = moveFromPresent(move, from);
+        if (toPath === null)
+          return `${displayNoteName(baseNameOf(move.from))} is now at ${displayNoteName(from)}, so nothing changed.`;
+        if (toPath !== from) next.push({ fileId: move.fileId, from, toPath });
+      }
+      if (next.length === 0) return null;
+      const problem = moveProblem(next, inUse);
+      if (problem !== null) return problem;
+      const saved = await store.moveFiles(
+        accountId,
+        workspaceId,
+        next.map((move) => ({ ...move, from: [move.from] })),
+      );
+      if (saved.length === next.length) return null;
+    }
+    return moveFailureMessage(moves, null);
   } catch (failure: unknown) {
     return moveFailureMessage(moves, failure);
   }
