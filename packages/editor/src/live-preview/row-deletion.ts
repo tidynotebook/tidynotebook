@@ -174,12 +174,12 @@ function inPairs(
   let end = to;
   const before: Pair[] = [];
   const after: Pair[] = [];
-  let edited: Pair | undefined;
   for (const pair of pairsNear(tree, doc, from, to)) {
     const { text } = pair;
-    if (text.from === to && from <= pair.from) edited = pair;
-    if (end <= text.from || start > text.to || !hasText(text.from, text.to))
-      continue;
+    // Alone on its row, an opening mark before the caret is plain text.
+    const isEdited =
+      end < text.from || (end === text.from && from >= pair.from);
+    if (isEdited || start > text.to || !hasText(text.from, text.to)) continue;
     const keepsStart = hasText(text.from, start);
     const keepsEnd = hasText(end, text.to);
     if (keepsStart && keepsEnd && !isDivided) continue;
@@ -192,8 +192,6 @@ function inPairs(
     before.pop();
     after.pop();
   }
-  // The deleted opening mark at the caret leaves its partner for this part.
-  if (after.length === 0 && hasSameMarks(before.at(-1), edited)) before.pop();
 
   /** Writes the lost marks, or takes away their partners in `bare`. */
   const write = (ended: Pair[], begun: Pair[], bare: Span[]) => {

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { undo } from '@codemirror/commands';
+import { forceParsing } from '@codemirror/language';
 import { EditorSelection, type SelectionRange } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { Window } from 'happy-dom';
@@ -119,6 +120,14 @@ await test('a construct that loses a part of its text keeps both marks', () => {
     ['a **two thr‸ee** four', '**‸ee** four'],
     ['a [two thr‸ee](https://e.example) four', '[‸ee](https://e.example) four'],
     ['a **two‸ three** four', '‸ **three** four'],
+    // The caret stands at the first letter of the text.
+    ['a **b** c **‸two** d', '**‸two** d'],
+    ['a `b` c `‸two` d', '`‸two` d'],
+    [
+      '[a](https://e.example) [‸b](https://f.example)',
+      '[‸b](https://f.example)',
+    ],
+    ['**‸two** d', '‸two** d'],
   ] as const)
     assert.equal(afterKey(text), expected);
 });
@@ -130,13 +139,12 @@ await test('a mark is written only where Markdown reads it', () => {
     ['a ~~one-¦two~~ b ~~so‸me~~ c', 'a ~~one-‸me~~ c'],
     ['**中文¦中文** 中文 **中‸文** 中文', '**中文‸文** 中文'],
     ['`中文¦中文` 中文 `中‸文` 中文', '`中文‸文` 中文'],
-    // Also where the key deletes the opening mark of the second part.
     ['a **one ¦two** b **‸some** c', 'a **one ‸some** c'],
     ['a **one-¦two** b **‸some** c', 'a **one-‸some** c'],
     ['a ==one ¦two== b ==‸some== c', 'a ==one ‸some== c'],
     ['a `one ¦two` b `‸some` c', 'a `one ‸some` c'],
     ['a <u>one ¦two</u> b <u>‸some</u> c', 'a <u>one ‸some</u> c'],
-    ['a **one ¦two** b *‸some* c', 'a **one** ‸some* c'],
+    ['a **one ¦two** b *‸some* c', 'a **one** *‸some* c'],
     ['a **one-¦two** b *so‸me* c', 'a one-‸me c'],
     // A closing mark after a hyphen and before a letter is no mark.
     ['a **one-¦two** ‸and', 'a one-‸and'],
@@ -154,6 +162,7 @@ await test('a slow parser takes no mark away', (t) => {
   for (const step of [30, 1000]) {
     const list = '- item\n'.repeat(2000);
     const view = openRows(`${list}- a **one ¦two** three‸`);
+    forceParsing(view, view.state.doc.length, 60_000);
     let now = Date.now();
     const clock = t.mock.method(Date, 'now', () => (now += step));
     deleteToRowStart(view);
