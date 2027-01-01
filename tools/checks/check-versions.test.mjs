@@ -525,6 +525,59 @@ await test('the checker finds the build step of the Dockerfile of this repositor
   );
 });
 
+await test('the checker refuses a build step or a copy that it cannot read', async () => {
+  const file = 'tools/a.mjs';
+  /** @param {string[]} steps */
+  const failuresOf = async (...steps) =>
+    (
+      await contextImportFailures(
+        ['FROM node', ...steps].join('\n'),
+        'docs',
+        [file],
+        new Set([file]),
+        async () => "import '../docs/b.mjs';",
+      )
+    ).join('\n');
+  const copy = 'COPY tools ./tools';
+  for (const build of [
+    'RUN pnpm build',
+    'RUN pnpm run build',
+    'RUN pnpm --config.a=false --filter "@tidynotebook/web..." run build',
+    'RUN --mount=type=cache,target=/store \\\n  --mount=type=bind,from=base,target=/b \\\n  pnpm build',
+  ])
+    assert.equal(
+      await failuresOf(copy, build),
+      `${file} imports docs/b.mjs, which .dockerignore keeps out of the image build.`,
+      build,
+    );
+  assert.match(
+    await failuresOf('RUN pnpm --filter core build', copy, 'RUN pnpm build'),
+    /^tools\/a\.mjs imports/,
+  );
+  for (const other of ['# RUN pnpm build', 'CMD pnpm build', 'RUN make'])
+    assert.match(
+      await failuresOf(copy, other),
+      /^Dockerfile has no RUN step with pnpm build/,
+      other,
+    );
+  for (const form of [
+    'COPY ["tools", "./tools"]',
+    'COPY tools/. ./tools',
+    'COPY tool* ./tools/',
+    'COPY $FOLDER ./tools',
+    'ADD tools ./tools',
+  ])
+    assert.match(
+      await failuresOf(form, 'RUN pnpm build'),
+      /that this check does not read/,
+      form,
+    );
+  assert.match(
+    await failuresOf('RUN --mount=type=bind,target=/app \\\n  pnpm build'),
+    /that this check does not read: RUN --mount/,
+  );
+});
+
 await test('the image context resolves TypeScript and Vite worker imports to their source files', async () => {
   const files = new Map([
     [
