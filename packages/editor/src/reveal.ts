@@ -224,6 +224,9 @@ const releaseAtEnd = ViewPlugin.fromClass(
     private pressed = false;
     /** Whether the person put the caret in the text. */
     private placed = false;
+    /** The caret of the page before a touch, until the page tells of a move. */
+    private touched: { readonly node: Node | null; offset: number } | null =
+      null;
     private timer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(view: EditorView) {
@@ -233,6 +236,7 @@ const releaseAtEnd = ViewPlugin.fromClass(
       view.dom.addEventListener('pointerdown', this.point, true);
       view.dom.addEventListener('keydown', this.key, true);
       view.contentDOM.addEventListener('click', this.tap);
+      view.dom.ownerDocument.addEventListener('selectionchange', this.told);
       this.page.addEventListener('mouseup', this.release, true);
       this.page.addEventListener('dragend', this.release, true);
       this.page.addEventListener('blur', this.release);
@@ -261,6 +265,10 @@ const releaseAtEnd = ViewPlugin.fromClass(
       this.view.dom.removeEventListener('pointerdown', this.point, true);
       this.view.dom.removeEventListener('keydown', this.key, true);
       this.view.contentDOM.removeEventListener('click', this.tap);
+      this.view.dom.ownerDocument.removeEventListener(
+        'selectionchange',
+        this.told,
+      );
       this.page.removeEventListener('mouseup', this.release, true);
       this.page.removeEventListener('dragend', this.release, true);
       this.page.removeEventListener('blur', this.release);
@@ -272,7 +280,11 @@ const releaseAtEnd = ViewPlugin.fromClass(
     }
 
     private readonly point = (event: PointerEvent): void => {
-      this.setTouch(event.pointerType === 'touch');
+      const isTouch = event.pointerType === 'touch';
+      this.setTouch(isTouch);
+      const { focusNode = null, focusOffset = 0 } =
+        this.page.getSelection() ?? {};
+      this.touched = isTouch ? { node: focusNode, offset: focusOffset } : null;
     };
 
     // Only a key with a modifier selects. The keys of a keyboard on the
@@ -291,8 +303,8 @@ const releaseAtEnd = ViewPlugin.fromClass(
         )
           return;
         this.placed = true;
-        if (this.readsCaret()) this.settleNow();
-        else this.settle(restMs);
+        this.readTap();
+        this.settleNow();
         return;
       }
       const isModifier = /^(Shift|Control|Alt|Meta)$/.test(event.key);
@@ -300,22 +312,38 @@ const releaseAtEnd = ViewPlugin.fromClass(
     };
 
     /**
-     * Whether the editor knows the caret of the page. A browser tells of a tap
-     * after it moved the caret, and a key can come between the two. A drawing
-     * at that time would put the caret back.
+     * Takes the caret of a tap that the browser did not tell of yet. A key can
+     * come between the two, and a drawing would put the old caret back. Only a
+     * caret that moved since the touch counts: one in hidden text stands at the
+     * edge of that text on the page, which is another place of the note.
      */
-    private readsCaret(): boolean {
-      const { contentDOM, state } = this.view;
-      const selection = contentDOM.ownerDocument.getSelection();
-      const node = selection?.focusNode ?? null;
-      return (
-        selection === null ||
-        node === null ||
-        !contentDOM.contains(node) ||
-        this.view.posAtDOM(node, selection.focusOffset) ===
-          state.selection.main.head
-      );
+    private readTap(): void {
+      const { touched, view } = this;
+      const now = this.page.getSelection();
+      if (touched === null || now === null) return;
+      const { anchorNode, anchorOffset, focusNode, focusOffset } = now;
+      if (
+        (focusNode === touched.node && focusOffset === touched.offset) ||
+        !view.contentDOM.contains(anchorNode) ||
+        !view.contentDOM.contains(focusNode) ||
+        anchorNode === null ||
+        focusNode === null
+      )
+        return;
+      this.touched = null;
+      const anchor = view.posAtDOM(anchorNode, anchorOffset);
+      const head = view.posAtDOM(focusNode, focusOffset);
+      const { main } = view.state.selection;
+      if (anchor !== main.anchor || head !== main.head)
+        view.dispatch({
+          selection: { anchor, head },
+          userEvent: 'select.pointer',
+        });
     }
+
+    private readonly told = (): void => {
+      this.touched = null;
+    };
 
     private readonly press = (): void => {
       this.pressed = true;

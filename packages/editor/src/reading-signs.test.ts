@@ -46,6 +46,20 @@ const press = (target: EventTarget, init: KeyboardEventInit): void => {
   );
 };
 
+const touch = (view: EditorView, type: string): void => {
+  const event = new MouseEvent(type, { bubbles: true });
+  Object.defineProperty(event, 'pointerType', { value: 'touch' });
+  view.contentDOM.dispatchEvent(event);
+};
+
+/** Runs without the event that tells the editor of a caret of the page. */
+function beforeThePageTells(run: () => void): void {
+  const hold = (event: Event): void => event.stopImmediatePropagation();
+  window.addEventListener('selectionchange', hold, true);
+  run();
+  window.removeEventListener('selectionchange', hold, true);
+}
+
 await test('a note that opens shows no sign, also with the focus of the application', () => {
   const view = openNote();
   assert.deepEqual(signs(view), []);
@@ -95,22 +109,67 @@ await test('a key acts on the signs that it shows', () => {
   view.destroy();
 });
 
-await test('a key directly after a tap leaves the caret of the tap', () => {
-  const view = openNote();
-  view.focus();
-  const line = view.contentDOM.querySelectorAll('.cm-line')[4]?.firstChild;
+await test('a key directly after a tap acts at the place of the tap', () => {
+  const note = 'The sum $alpha+beta$ is here\n\nSome words';
+  const view = openNote(note, {});
+  view.dispatch({ selection: { anchor: note.indexOf('beta') } });
+  const line = view.contentDOM.querySelectorAll('.cm-line')[2]?.firstChild;
   assert.ok(line != null);
-  // A browser moves its caret first, and tells the editor of it later.
-  const hold = (event: Event): void => event.stopImmediatePropagation();
-  window.addEventListener('selectionchange', hold, true);
+  beforeThePageTells(() => {
+    view.focus();
+    touch(view, 'pointerdown');
+    document.getSelection()?.collapse(line, 2);
+    press(view.contentDOM, { key: 'Backspace' });
+  });
+  assert.equal(view.state.doc.toString(), note.replace('Some', 'Sme'));
   const selection = document.getSelection();
-  selection?.collapse(line, 2);
-  press(view.contentDOM, { key: 'z' });
-  assert.ok(selection?.focusNode === line);
-  assert.equal(selection.focusOffset, 2);
-  assert.deepEqual(signs(view), []);
-  window.removeEventListener('selectionchange', hold, true);
+  assert.equal(selection?.focusNode?.textContent, 'Sme words');
+  assert.equal(selection.focusOffset, 1);
   view.destroy();
+});
+
+await test('a key acts at a last place in hidden text, with or without a touch', () => {
+  const notes = [
+    'The sum $alpha+^beta$ is here',
+    'See [the shed](https://shed.example/long^path) now',
+    'Some **bold*^* words',
+    'A [[Note^|name]] here',
+  ];
+  const keys: readonly (readonly [string, (text: string) => string])[] = [
+    ['Backspace', (text) => text.replace(/.\^/, '')],
+    ['Delete', (text) => text.replace(/\^./, '')],
+    ['Enter', (text) => text.replace('^', '\n')],
+    ['x', (text) => text.replace('^', 'x')],
+  ];
+  for (const marked of notes)
+    for (const [key, expected] of keys)
+      for (const isTouched of [false, true]) {
+        const view = openNote(marked.replace('^', ''), {});
+        view.dispatch({ selection: { anchor: marked.indexOf('^') } });
+        beforeThePageTells(() => {
+          view.focus();
+          // A touch that scrolls moves no caret.
+          if (isTouched) touch(view, 'pointerdown');
+          press(view.contentDOM, { key });
+        });
+        if (key === 'x') {
+          // The browser writes at its own caret, so that one has to be right.
+          const selection = document.getSelection();
+          const node = selection?.focusNode ?? null;
+          assert.ok(node !== null);
+          const at = view.posAtDOM(node, selection?.focusOffset);
+          view.dispatch({
+            changes: { from: at, insert: key },
+            userEvent: 'input.type',
+          });
+        }
+        assert.equal(
+          view.state.doc.toString(),
+          expected(marked),
+          `${key} in ${marked}${isTouched ? ' after a touch' : ''}`,
+        );
+        view.destroy();
+      }
 });
 
 await test('a press of the pointer shows the signs after it ends', (t) => {
@@ -137,18 +196,13 @@ await test('a lost focus keeps the signs, so no text moves', () => {
 await test('a tap at the place of the caret shows the signs', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const view = openNote();
-  const point = (type: string, pointerType: string) => {
-    const event = new MouseEvent(type, { bubbles: true });
-    Object.defineProperty(event, 'pointerType', { value: pointerType });
-    view.contentDOM.dispatchEvent(event);
-  };
-  point('pointerdown', 'touch');
+  touch(view, 'pointerdown');
   // A tap on a task box gives the text no focus.
-  point('click', 'touch');
+  touch(view, 'click');
   t.mock.timers.tick(250);
   assert.deepEqual(signs(view), []);
   view.focus();
-  point('click', 'touch');
+  touch(view, 'click');
   t.mock.timers.tick(250);
   assert.deepEqual(signs(view), ['#']);
   view.destroy();
