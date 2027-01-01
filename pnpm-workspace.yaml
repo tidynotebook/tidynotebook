@@ -18,7 +18,7 @@ catalog:
   '@codemirror/lang-yaml': 6.1.4
   '@codemirror/language': 6.13.1
   '@codemirror/state': 6.7.6
-  '@codemirror/view': 6.44.3
+  '@codemirror/view': 6.44.4
   '@lezer/common': 1.5.7
   '@lezer/highlight': 1.2.5
   '@types/mdast': 4.0.4
