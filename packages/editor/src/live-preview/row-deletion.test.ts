@@ -114,6 +114,7 @@ await test('a construct that loses a part of its text keeps both marks', () => {
       'a [one](https://e.example "t") ‸',
     ],
     ['a [[Note|one ¦two]] three‸', 'a [[Note|one]] ‸'],
+    ['a <u>**one ¦two**</u> three‸', 'a <u>**one**</u> ‸'],
     ['a **one ¦two‸** three', 'a **one** ‸ three'],
     ['a **two thr‸ee** four', '**‸ee** four'],
     ['a [two thr‸ee](https://e.example) four', '[‸ee](https://e.example) four'],

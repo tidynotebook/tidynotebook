@@ -126,6 +126,8 @@ function pairsNear(state: EditorState, from: number, to: number): Pair[] {
 
 /** Whether Markdown reads `name` from `from` to `to`. */
 function isRead(state: EditorState, name: string, from: number, to: number) {
+  // A tag is a tag at each place.
+  if (name === 'HTMLTag') return true;
   let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1);
   while (node !== null && (node.name !== name || node.to !== to))
     node = node.parent;
