@@ -35,6 +35,7 @@ import {
   databaseAnswer,
   planAnswer,
 } from './database-refusal.ts';
+import { ForbiddenError } from './forbidden.ts';
 import { importNoteRefusals } from './import-note-refusals.ts';
 import { invitationStatus, invitationTitles } from './invitation-problems.ts';
 import { noteStatus, noteTitles } from './note-problems.ts';
@@ -42,7 +43,12 @@ import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
 import { documentStatus, documentTitles } from './document-refusal.ts';
 import { workspaceStatus, workspaceTitles } from './workspace-refusal.ts';
 
-export { problemTitles, workspaceInvitationsOffTitle, type ProblemCode };
+export {
+  ForbiddenError,
+  problemTitles,
+  workspaceInvitationsOffTitle,
+  type ProblemCode,
+};
 
 /** Media type of every error response. */
 export const problemMediaType = 'application/problem+json';
@@ -114,19 +120,6 @@ export class UnauthenticatedError extends Error {
   constructor(detail = 'Sign in before calling this operation.') {
     super(detail);
     this.name = 'UnauthenticatedError';
-  }
-}
-
-/**
- * The actor is known but may not perform the operation.
- *
- * A denied role and a denied rule such as the removal of the last owner both
- * use this failure, so an answer never discloses which of the two applied.
- */
-export class ForbiddenError extends Error {
-  constructor(detail = 'The actor may not perform this operation.') {
-    super(detail);
-    this.name = 'ForbiddenError';
   }
 }
 
@@ -929,7 +922,7 @@ export function classifyError(error: unknown): {
   if (error instanceof ForbiddenError)
     return {
       status: 403,
-      code: 'forbidden',
+      code: error.code,
       detail: error.message,
       issues: [],
     };

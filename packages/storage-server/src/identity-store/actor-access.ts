@@ -29,6 +29,7 @@ export type ApiKeyIdentity = SessionStanding & {
   readonly authUserId: string;
   readonly email: string;
   readonly name: string;
+  readonly readOnly: boolean;
 };
 
 export type ActorAccess = {
@@ -100,7 +101,7 @@ export function actorAccess(
 
     async apiKeyIdentity(tokenDigest: string): Promise<ApiKeyIdentity | null> {
       const [row] = await oneStatement(
-        'select * from notesapp_api_key_identity($1) /* not null: account_id, auth_user_id, standing, email, name */',
+        'select * from notesapp_api_key_access($1) /* not null: account_id, auth_user_id, standing, email, name */',
         [tokenDigest],
       );
       return row === undefined
@@ -111,6 +112,7 @@ export function actorAccess(
             standing: storedStanding(row.standing),
             email: row.email,
             name: row.name,
+            readOnly: row.read_only ?? true,
           };
     },
 

@@ -38,20 +38,19 @@ function strings(value: unknown): string[] {
 /** Each client's OAuth block, with every scope that the block requests. */
 async function requestedScopes(): Promise<Map<string, Set<string>>> {
   const clients = new Map<string, Set<string>>();
-  const mcp = await packageFile('mcp.json');
-  for (const [server, config] of entries(field(mcp, 'mcpServers')))
-    for (const [client, extension] of entries(field(config, 'extensions'))) {
-      const auth = field(extension, 'auth');
-      if (auth === undefined) continue;
-      clients.set(
-        `${server} ${client}`,
-        new Set(
-          entries(auth)
-            .filter(([key]) => /scopes$/i.test(key))
-            .flatMap(([, scopes]) => strings(scopes)),
-        ),
-      );
-    }
+  const connection = await packageFile('../openai-connection.json');
+  for (const [client, extension] of entries(connection)) {
+    const auth = field(extension, 'auth');
+    if (auth === undefined) continue;
+    clients.set(
+      client,
+      new Set(
+        entries(auth)
+          .filter(([key]) => /scopes$/i.test(key))
+          .flatMap(([, scopes]) => strings(scopes)),
+      ),
+    );
+  }
   return clients;
 }
 

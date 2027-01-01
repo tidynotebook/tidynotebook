@@ -21,12 +21,14 @@ const key: ApiKeyRecord = {
   createdAt: '2026-10-07T12:00:00Z',
   expiresAt: '2026-11-07T12:00:00Z',
   lastUsedAt: null,
+  readOnly: false,
 };
 const input: NewApiKey = {
   keyId: key.keyId,
   name: key.name,
   tokenDigest: 'a'.repeat(64),
   expiresInDays: 30,
+  readOnly: false,
 };
 function fixture(full = false): {
   store: WorkspaceAdminStore;

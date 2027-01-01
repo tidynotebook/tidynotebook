@@ -17,7 +17,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/actor.ts",
       "match": "function `createIdentityAdapter`",
-      "size": 179
+      "size": 178
     },
     {
       "rule": "max-lines",
@@ -149,7 +149,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 229
+      "size": 224
     },
     {
       "rule": "max-lines-per-function",
@@ -727,7 +727,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 809
+      "size": 807
     },
     {
       "rule": "complexity",
@@ -895,7 +895,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1772
+      "size": 1741
     },
     {
       "rule": "max-lines-per-function",
