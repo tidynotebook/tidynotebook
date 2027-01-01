@@ -25,7 +25,6 @@ import {
   trackedFiles,
   workspaces,
 } from '../workspace.mjs';
-import { repositoryVersionFailures } from '../release/app-version.mjs';
 
 /** A manifest states this, or the catalog states it for the manifest. */
 const exact = /^\d+\.\d+\.\d+$/;
@@ -650,7 +649,6 @@ export async function checkVersions(directory, isRepository, rules) {
       failures.push(
         'The running package manager does not match packageManager.',
       );
-    failures.push(...repositoryVersionFailures());
   }
   if (failures.length) {
     process.stderr.write(`${failures.join('\n')}\n`);

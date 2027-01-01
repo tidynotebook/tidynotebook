@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
+import { root } from '../workspace.mjs';
 import { image } from './core-image.mjs';
 import {
   repositoryVersionFailures,
@@ -45,4 +48,16 @@ await test('each place must name the version of package.json', () => {
 
 await test('this repository names one version', () => {
   assert.deepEqual(repositoryVersionFailures(), []);
+});
+
+await test('the server of the image gets the version', () => {
+  // Without the argument in its own stage, the variable is empty, and each
+  // event says `unknown` with no error.
+  const runner = readFileSync(join(root, 'Dockerfile'), 'utf8')
+    .split(/^FROM /m)
+    .at(-1);
+  assert.match(
+    runner ?? '',
+    /^ARG APP_VERSION$[\s\S]*^ENV TIDYNOTEBOOK_BUILD_VERSION=\$APP_VERSION$/m,
+  );
 });
