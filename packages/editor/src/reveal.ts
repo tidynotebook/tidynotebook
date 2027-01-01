@@ -98,6 +98,9 @@ export function showsMarks(
 
 const releaseReveal = StateEffect.define<null>();
 
+/** Shows the source at the caret, also in a note that a person only reads. */
+export const showSourceAtCaret = releaseReveal.of(null);
+
 /** Says whether a finger, and not a mouse or a key, made the last input. */
 export const setTouchInput = StateEffect.define<boolean>();
 

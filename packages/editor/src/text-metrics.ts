@@ -41,19 +41,31 @@ export function textMoved(update: ViewUpdate): boolean {
   );
 }
 
+const loadedFaces = (fonts: FontFaceSet): readonly string[] =>
+  Array.from(fonts)
+    .filter(({ status }) => status === 'loaded')
+    .map(({ family, style, weight, unicodeRange }) =>
+      [family, style, weight, unicodeRange].join(),
+    );
+
 /**
- * Calls `loaded` after each load of fonts, until the answer runs.
+ * Calls `loaded` after a font loads for the first time, until the answer runs.
  *
- * Safari sends no `loadingdone` event. In every browser, `loading` comes with a
- * new `ready` promise, which ends with that load.
+ * Safari sends no `loadingdone` event, so this waits for the `ready` promise
+ * that comes with each `loading`. Safari also sends `loading` for each new
+ * style of the page, with no new font. An answer to that one would never end,
+ * because a measurement gives the page a new style.
  */
 export function watchFonts(loaded: () => void): () => void {
   const fonts = 'fonts' in document ? document.fonts : undefined;
   if (typeof fonts?.addEventListener !== 'function') return () => {};
+  const known = new Set(loadedFaces(fonts));
   let isWatched = true;
   const wait = (): void => {
     void fonts.ready.then(() => {
-      if (isWatched) loaded();
+      const added = loadedFaces(fonts).filter((face) => !known.has(face));
+      added.forEach((face) => known.add(face));
+      if (isWatched && added.length > 0) loaded();
     });
   };
   fonts.addEventListener('loading', wait);

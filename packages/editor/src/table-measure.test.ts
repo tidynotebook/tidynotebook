@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pathParts, wholeWords } from './table-measure.ts';
+import { leastWidth, wholeWords } from './table-measure.ts';
 
 const parts = (text: string): readonly string[] =>
   wholeWords(text).map(({ from, to }) => text.slice(from, to));
@@ -22,12 +22,26 @@ await test('a word ends where the browser can end a line', () => {
   assert.ok(parts('東京の天気').length > 1);
 });
 
-await test('a long address divides after its slashes', () => {
-  const text = 'See https://a.example/b now';
-  const [, address] = wholeWords(text);
-  assert.ok(address !== undefined);
-  assert.deepEqual(
-    pathParts(text, address).map(({ from, to }) => text.slice(from, to)),
-    ['https://', 'a.example/', 'b'],
-  );
+await test('a part ends beside a sign that stands alone in a line', () => {
+  assert.deepEqual(parts('東京、大阪、「名古屋」。'), [
+    '東京、',
+    '大阪、',
+    '「名古屋」。',
+  ]);
+  assert.deepEqual(parts('🍎🍏👩‍🌾 ❤️❤️!'), ['🍎', '🍏', '👩‍🌾', '❤️', '❤️!']);
+  assert.deepEqual(parts('first—second–third'), ['first—', 'second–', 'third']);
+  assert.deepEqual(parts('one\u200btwo'), ['one', 'two']);
+  assert.deepEqual(parts('Foo™ "x"'), ['Foo™', '"x"']);
+});
+
+await test('a part that is too wide for a phone keeps only its words whole', () => {
+  const least = (text: string): number =>
+    leastWidth(text, 18, (from, to) => to - from);
+  assert.equal(least('Deadline of it'), 8);
+  assert.equal(least('See garden/tools now'), 12);
+  assert.equal(least('alpha,beta,gamma,delta'), 5);
+  assert.equal(least('first.last.name@garden.example'), 15);
+  assert.equal(least('https://garden.example/one'), 14);
+  assert.equal(least('Incomprehensibilities'), 21);
+  assert.equal(least(''), 0);
 });

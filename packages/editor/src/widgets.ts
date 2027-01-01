@@ -729,7 +729,10 @@ class RichWidgetType extends WidgetType {
 
   /** Puts the cursor at the start of the source this widget replaced. */
   private openSource(view: EditorView): void {
-    view.dispatch({ selection: { anchor: this.widget.from } });
+    view.dispatch({
+      selection: { anchor: this.widget.from },
+      userEvent: 'select',
+    });
     view.focus();
     this.resolvers.onOpenSource?.(this.widget);
   }

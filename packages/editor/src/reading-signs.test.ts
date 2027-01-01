@@ -7,6 +7,7 @@ import { Window } from 'happy-dom';
 import { taskToggleAt } from './commands.ts';
 import { createEditor } from './create-editor.ts';
 import { showFoundPlace } from './found-place.ts';
+import type { RichWidgetResolvers } from './widgets.ts';
 
 const page = new Window({ url: 'https://notes.test/' });
 Object.assign(globalThis, {
@@ -27,10 +28,10 @@ Object.assign(globalThis, {
 const text = '# One\n\n- [ ] task\n\nSome **bold** words';
 const bold = text.indexOf('bold');
 
-function openNote(): EditorView {
+function openNote(note = text, rich?: RichWidgetResolvers): EditorView {
   const parent = document.createElement('div');
   document.body.append(parent);
-  return createEditor(parent, text, () => {});
+  return createEditor(parent, note, () => {}, { rich });
 }
 
 const signs = (view: EditorView): readonly string[] =>
@@ -133,4 +134,42 @@ await test('a tap at the place of the caret shows the signs', (t) => {
   t.mock.timers.tick(250);
   assert.deepEqual(signs(view), ['#']);
   view.destroy();
+});
+
+await test('a found place in hidden text shows its source', () => {
+  const note = '# One\n\nSee [the shed](https://shed.example/longpath) now';
+  const show = (word: string): readonly string[] => {
+    const view = openNote(note);
+    const from = note.indexOf(word);
+    showFoundPlace(view, { from, to: from + word.length });
+    const marks = view.contentDOM.querySelectorAll('.cm-searchMatch');
+    assert.equal(
+      Array.from(marks, ({ textContent }) => textContent).join(''),
+      word,
+    );
+    const shown = signs(view);
+    view.destroy();
+    return shown;
+  };
+  assert.ok(show('longpath').length > 0);
+  assert.deepEqual(show('the shed'), []);
+  assert.deepEqual(show('now'), []);
+});
+
+await test('a press on a drawn formula or diagram opens its source', () => {
+  const sources = ['$x + 1$', '$$\nx + 1\n$$', '```mermaid\ngraph TD\n```'];
+  for (const source of sources) {
+    const view = openNote(`Some words\n\n${source}\n`, {});
+    const drawn = view.contentDOM.querySelector('[data-notesapp-rich]');
+    assert.ok(drawn !== null, source);
+    drawn.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true }),
+    );
+    assert.equal(
+      view.contentDOM.querySelector('[data-notesapp-rich]'),
+      null,
+      source,
+    );
+    view.destroy();
+  }
 });
