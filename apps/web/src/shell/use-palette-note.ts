@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 import { applyMoves } from '../features/folders/apply-moves.ts';
-import { presentPath } from '../lib/folder-moves.ts';
+import { presentPath, type PathMove } from '../lib/folder-moves.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
 import {
   paletteNoteLabel,
@@ -102,6 +102,11 @@ export function usePaletteNote({
     path: presentPath(files.notes, note),
   });
 
+  const write = async (moves: readonly PathMove[]): Promise<string | null> =>
+    store === null || accountId === null
+      ? 'Local storage is unavailable, so the name did not change.'
+      : applyMoves(store, accountId, workspaceId, moves, files.namesInUse);
+
   async function rename(note: NotePlace, typed: string): Promise<void> {
     const plan = renamePlan(
       { kind: 'note', ...(toldPlace.current ? placeOf(note) : note) },
@@ -114,16 +119,7 @@ export function usePaletteNote({
       return;
     }
     if (plan.kind === 'rename') {
-      const problem =
-        store === null || accountId === null
-          ? 'Local storage is unavailable, so the name did not change.'
-          : await applyMoves(
-              store,
-              accountId,
-              workspaceId,
-              plan.moves,
-              files.namesInUse,
-            );
+      const problem = await write(plan.moves);
       if (problem !== null) {
         toldPlace.current = true;
         setMessage(problem);

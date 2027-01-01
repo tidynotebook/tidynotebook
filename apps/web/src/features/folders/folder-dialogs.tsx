@@ -212,6 +212,32 @@ function sharedFolder(items: readonly DragItem[]): string | undefined {
     : undefined;
 }
 
+/** The rows of a move, each note at the place that it has now. */
+function presentItems(
+  items: readonly DragItem[],
+  notes: MoveArea['notes'],
+): readonly DragItem[] {
+  return items.map((item) =>
+    item.kind === 'note' ? { ...item, path: presentPath(notes, item) } : item,
+  );
+}
+
+/** The folders of a move, and whether a folder is one of them or inside one. */
+function useMovedFolders(items: readonly DragItem[]) {
+  const movedFolders = items.flatMap((item) =>
+    item.kind === 'folder' ? [item.folder] : [],
+  );
+  const movedKey = movedFolders.join('\n');
+  const isDisabled = useCallback(
+    (folder: string): boolean =>
+      movedKey
+        .split('\n')
+        .some((moved) => moved !== '' && isInsideFolder(folder, moved)),
+    [movedKey],
+  );
+  return { movedFolders, isDisabled };
+}
+
 /**
  * Moves one note, one folder or a selection of rows into a folder that
  * already exists, or into a new one that New folder here names.
@@ -263,17 +289,7 @@ export function MoveItemsDialog({
   const [busy, setBusy] = useState(false);
   /** The person read where a note is now, so the next try starts there. */
   const [toldPlace, setToldPlace] = useState(false);
-  const movedFolders = items.flatMap((item) =>
-    item.kind === 'folder' ? [item.folder] : [],
-  );
-  const movedKey = movedFolders.join('\n');
-  const isDisabled = useCallback(
-    (folder: string): boolean =>
-      movedKey
-        .split('\n')
-        .some((moved) => moved !== '' && isInsideFolder(folder, moved)),
-    [movedKey],
-  );
+  const { movedFolders, isDisabled } = useMovedFolders(items);
 
   // The dialog reads the rows when it opens, so a change of the tree behind
   // it does not move the choice that the person is making.
@@ -287,13 +303,7 @@ export function MoveItemsDialog({
     setToldPlace(false);
   }, [open]);
 
-  const rows = toldPlace
-    ? items.map((item) =>
-        item.kind === 'note'
-          ? { ...item, path: presentPath(area.notes, item) }
-          : item,
-      )
-    : items;
+  const rows = toldPlace ? presentItems(items, area.notes) : items;
   const currentFolder = sharedFolder(rows);
   const choose = (folder: string): void => {
     setTarget(folder);

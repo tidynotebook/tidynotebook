@@ -27,7 +27,7 @@ async function openActions(t: TestContext) {
   let path = 'Plan.md';
   let query = '';
   let closed = false;
-  const store: unknown = {
+  const fakeStore: unknown = {
     readWorkspaceFiles: async () => ({ files: [{ fileId: 'plan', path }] }),
     moveFiles: async (
       _account: string,
@@ -38,8 +38,9 @@ async function openActions(t: TestContext) {
       return moves;
     },
   };
-  const frame: unknown = { workspaceId: 'area', readOnly: false };
-  assert.ok(isStore(store) && isFrame(frame));
+  const fakeFrame: unknown = { workspaceId: 'area', readOnly: false };
+  assert.ok(isStore(fakeStore) && isFrame(fakeFrame));
+  const [store, frame] = [fakeStore, fakeFrame];
   let steps: ReturnType<typeof usePaletteNote> | null = null;
   function Steps(): ReactNode {
     steps = usePaletteNote({
