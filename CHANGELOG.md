@@ -17,7 +17,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- When you rename a note with no connection and another device moves it at that time, the note keeps the new name and the new folder. The same is true for a move with no connection and a rename on another device. Before, the older folder or the older name came back.
+- When you rename a note with no connection and another device moves it at that time, the note keeps the new name and the new folder. The same is true for a move with no connection and a rename on another device. Before, the older folder or the older name came back. ([PR 1562](https://github.com/tidynotebook/tidynotebook/pull/1562))
 - The first letter after a tap goes to the place of the tap, also when the note still updates on a slow phone. Before, it could go to the start of the note. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
 - In Safari, text that you type at the end of the last cell of a table adds no `|` to the cell. ([PR 1559](https://github.com/tidynotebook/tidynotebook/pull/1559))
 
