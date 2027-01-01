@@ -123,8 +123,9 @@ Use the public address of the server.
 
 This API key can only read.
 
-The key can read notes and to-dos, and export them. It cannot change anything,
-and it cannot read your keys, sessions or connected apps. To change notes,
+The key can read notes, to-dos and the email address, name and role of the
+account, and it can export the notes. It cannot change anything, and it cannot
+read your keys, sessions or connected apps. To change notes,
 [make a key](api.md#make-a-key) with **Read and change**.
 
 ## Notes and files

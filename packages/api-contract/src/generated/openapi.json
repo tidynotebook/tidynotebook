@@ -11908,7 +11908,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "Personal API key",
-        "description": "A personal API key gives full access to its enabled account through the Authorization header. Use HTTPS. Keys expire and can be revoked at once. Never put a key in a URL. An invalid bearer never falls back to a cookie."
+        "description": "A personal API key gives access to its enabled account through the Authorization header. A key has the current rights of the account, or it can only read. Use HTTPS. Keys expire and can be revoked at once. Never put a key in a URL. An invalid bearer never falls back to a cookie."
       },
       "sessionCookie": {
         "type": "apiKey",
@@ -16155,7 +16155,7 @@
           "readOnly": {
             "type": "boolean",
             "writeOnly": true,
-            "description": "Set true for a key that can only read. It can read all notes and to-dos of all workspaces of the account, and export them. Each other operation answers 403 with the code read_only_key.",
+            "description": "Set true for a key that can only read. It can read all notes and to-dos of all workspaces of the account, and export them. It can also read the email address, name and role of the account. Each other operation that takes an API key answers 403 with the code read_only_key. An operation that needs a session answers 401, as for every key.",
             "default": false
           }
         }

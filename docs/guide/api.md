@@ -30,8 +30,9 @@ search them, and export them. Use it for a backup, a search or a report. It
 cannot change anything. If a program tries to, the server refuses with **403**
 and the code [`read_only_key`](problems.md#read_only_key).
 
-A read-only key can still read **all** notes of all your workspaces. Keep it as
-safe as any other key.
+A read-only key can still read **all** notes of all your workspaces. It can also
+read the email address, the name and the role of your account. Keep it as safe
+as any other key.
 
 You cannot change the access of a key later. Make a new key, and stop the old
 one.
@@ -127,7 +128,8 @@ notes are much larger now, the answer has the code `tag_rename_storage`. Free
 some storage, and send the step again.
 
 If you get **401**, the key is wrong or too old, or API keys cannot do this. If
-you get **403**, your role in the workspace does not permit this.
+you get **403**, your role in the workspace does not permit this, or the key can
+only read. The `code` in the answer tells you which one.
 
 ## Add a line to a note
 

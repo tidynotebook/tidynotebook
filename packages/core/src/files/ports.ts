@@ -894,7 +894,10 @@ export type TransactOptions = {
   readonly hint?: 'held' | 'sent';
   /**
    * True when the callback stores the read point of a sync and nothing else.
-   * It is the one write of a read-only actor.
+   * It is the one transaction of a use case that a read-only actor can write
+   * in. A read can also start work of the server itself, which has its own
+   * statements and changes no note: the tag index, the search index and the
+   * reservation of an export job.
    */
   readonly readPoint?: true;
 } &

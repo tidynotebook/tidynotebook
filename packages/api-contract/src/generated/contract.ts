@@ -8664,7 +8664,7 @@ export const operations: readonly OperationEntry[] = [
           "readOnly": {
             "type": "boolean",
             "writeOnly": true,
-            "description": "Set true for a key that can only read. It can read all notes and to-dos of all workspaces of the account, and export them. Each other operation answers 403 with the code read_only_key.",
+            "description": "Set true for a key that can only read. It can read all notes and to-dos of all workspaces of the account, and export them. It can also read the email address, name and role of the account. Each other operation that takes an API key answers 403 with the code read_only_key. An operation that needs a session answers 401, as for every key.",
             "default": false
           }
         }
