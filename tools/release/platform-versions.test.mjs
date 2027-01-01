@@ -17,7 +17,7 @@ await test('the version of the live MCP server comes from both answer forms', ()
     jsonrpc: '2.0',
     id: 1,
     result: {
-      serverInfo: { name: 'tidy notebook', version: '0.39.0+f42ca30f' },
+      serverInfo: { version: '0.39.0+f42ca30f' },
     },
   });
   assert.equal(serverVersion(body), '0.39.0+f42ca30f');
