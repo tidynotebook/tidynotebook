@@ -18,6 +18,7 @@ import {
   readNotificationSettings,
   type NotificationSettings,
 } from './notifications/settings.ts';
+import { holdsSenderAddress } from './auth/mail-from.ts';
 import type { SchemaObject } from '@tidynotebook/api-contract';
 import { compileSchema, describeIssues } from '@tidynotebook/api-contract';
 import {
@@ -1482,6 +1483,9 @@ const mailFieldIssues: Readonly<Record<MailSettingsProblem, string>> = {
   sender: `TIDYNOTEBOOK_MAIL_FROM: name one address, or a name and an address, for example ${productName} <no-reply@example.com>.`,
 };
 
+const missingSender =
+  'TIDYNOTEBOOK_MAIL_FROM: a mail transport also needs a sender address.';
+
 /**
  * The mail transport of the environment, from one URL or from the fields.
  *
@@ -1504,13 +1508,9 @@ function readMail(
           `TIDYNOTEBOOK_SMTP_URL: set the mail server as one URL or as separate fields, not both. Remove TIDYNOTEBOOK_SMTP_URL or ${named.join(', ')}.`,
         ],
       };
-    if (from === undefined)
-      return {
-        ok: false,
-        issues: [
-          'TIDYNOTEBOOK_MAIL_FROM: a mail transport also needs a sender address.',
-        ],
-      };
+    if (from === undefined) return { ok: false, issues: [missingSender] };
+    if (!holdsSenderAddress(from))
+      return { ok: false, issues: [mailFieldIssues.sender] };
     return {
       ok: true,
       mail: { kind: 'url', smtpUrl: raw.TIDYNOTEBOOK_SMTP_URL, from },
@@ -1542,10 +1542,7 @@ function readMail(
     issues.push(
       'TIDYNOTEBOOK_SMTP_USERNAME: a password also needs a user name.',
     );
-  if (from === undefined)
-    issues.push(
-      'TIDYNOTEBOOK_MAIL_FROM: a mail transport also needs a sender address.',
-    );
+  if (from === undefined) issues.push(missingSender);
   if (issues.length > 0) return { ok: false, issues };
   const read = readMailSettings({
     host: raw.TIDYNOTEBOOK_SMTP_HOST ?? '',
