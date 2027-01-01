@@ -105,11 +105,27 @@ agy plugin validate integrations/tidy-notebook
 
 - **Claude:** there is no file to upload. The
   [directory reads the plugin from GitHub](https://claude.com/docs/plugins/submit).
-  Use the repository `tidynotebook/tidynotebook`, the plugin path
-  `integrations/tidy-notebook`, and the tag of the release in **Tracked branch or
-  tag**. Change this field for each upload. Do not leave it empty: the directory
-  then follows `main`, and a commit that passes its scan can go live with no
-  manual step.
+  0.39.0 is the first submission of the plugin:
+
+  1. Open the connector and select **Refresh from server**, so that its listing
+     has all tools.
+  2. Select **Submit new**, then **Plugin bundle**. Use the repository
+     `tidynotebook/tidynotebook`, the plugin path `integrations/tidy-notebook`,
+     and the tag of the release in **Branch or tag**. The listing shows the
+     `plugin.json` and the `README.md` of this folder.
+  3. Turn off **Auto-publish passing versions**. In the settings of a submitted
+     plugin, its name is **Publish new versions automatically**.
+  4. When the version passes the scan, select **Publish**. The first version
+     does not go live without this step.
+  5. After the plugin is live,
+     [pair it with the connector](https://claude.com/docs/directory/publish#submit-your-plugin-and-your-mcp-server-as-a-connector).
+
+  For each later version, put the new tag in **Tracked branch or tag**. You
+  cannot change this field while a reviewer has the plugin. The directory then
+  scans the commit of the tag. If automatic publication is on, a version that
+  passes goes live with no manual step. Do not leave the field empty: the
+  directory then follows `main`.
+
 - **OpenAI:** upload the ZIP. Then open the MCP server of the plugin and compare
   its OAuth scopes with `mcp.json`. The app that OpenAI approved with 0.2.6 has
   only the note scopes. So the next upload needs a staged MCP update with
@@ -119,15 +135,16 @@ agy plugin validate integrations/tidy-notebook
   [number in `plugin.json`](https://antigravity.google/docs/build-plugins/). The
   documentation has no steps for an update of the Marketplace listing.
 
-Before the release, put the release notes for OpenAI in `release_notes` of
-`plugin.json`. Use the same text for Claude. The text of 0.39.0, for users who
-have 0.2.6:
+OpenAI shows `release_notes` of `plugin.json`. The commit of the release must
+change them, because the ZIP comes from its tag. They start with the number, and
+the version check refuses other notes. The text of 0.39.0, for users who have
+0.2.6:
 
-> Work with your tasks: find, add, change, complete and reopen them. List the
-> tags of a workspace and find the notes of one tag. Read many notes, sections
-> or outlines in one step. Each published link now needs a password, so create
-> links in the app. The version of the plugin is now the same as the version of
-> Tidy Notebook. Connect again to allow access to tasks.
+> 0.39.0: Work with your tasks: find, add, change, complete and reopen them. List
+> the tags of a workspace and find the notes of one tag. Read many notes,
+> sections or outlines in one step. Each published link now needs a password, so
+> create links in the app. The plugin now has the same version as Tidy Notebook.
+> Connect again to allow access to tasks.
 
 ## After a tool change
 

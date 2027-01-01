@@ -54,15 +54,22 @@ test fails when one place has a different number.
 
 A release has these steps:
 
-1. Write the number in all places, and give the entry of the release in
-   `CHANGELOG.md` its date. Merge this as one pull request.
+1. Write the number in all places:
 
    ```sh
    node tools/release/app-version.mjs write 1.2.3
    ```
 
-2. Merge nothing more until the **Main image** workflow of this commit is
-   complete. A newer commit of `main` cancels it.
+   Then give the entry of the release in `CHANGELOG.md` its date, and write
+   `release_notes` in `integrations/tidy-notebook/plugin.json`. The notes start
+   with `1.2.3: `. Check the plugins, and merge all this as one pull request:
+
+   ```sh
+   node tools/release/connector-package.mjs --check
+   ```
+
+2. Wait until the **CI** and **Main image** workflows of this commit are
+   complete.
 3. Check the release. The command prints the commands that make the tag. The tag
    must be on the commit that changes the number, and the release workflow
    refuses each other commit.
@@ -71,14 +78,24 @@ A release has these steps:
    node tools/release/core-release.mjs prepare v1.2.3
    ```
 
-4. After the deployment, compare the version of all places with the live app and
-   the live MCP server. The MCP server tells its version only after a sign-in.
+4. After the **Release core** workflow, check the images. The command prints the
+   commands that make the GitHub Release. Self-hosted servers get the release
+   only after this step. Then run the command again.
+
+   ```sh
+   node tools/release/core-release.mjs verify v1.2.3
+   ```
+
+5. After the deployment of the server and the docs, compare the version of all
+   places with the live ones. The MCP server tells its version only after a
+   sign-in. Use a test account: the sign-in adds an entry to **API keys and
+   apps** in its Settings. Revoke this entry after the check.
 
    ```sh
    node tools/release/platform-versions.mjs --sign-in
    ```
 
-5. Upload the plugins, as in
+6. Upload the plugins, as in
    [integrations/README.md](integrations/README.md#upload-a-version).
 
 ## Open a pull request
