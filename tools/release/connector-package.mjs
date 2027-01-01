@@ -99,6 +99,17 @@ const readme = `# ${listing.displayName}
 
 ${listing.longDescription}
 
+## Examples
+
+${listing.defaultPrompt.map((prompt) => `- "${prompt}"`).join('\n')}
+
+## What the plugin runs and sends
+
+- It has one skill, as plain text, and one connection to the ${listing.displayName} server at ${server.url}.
+- It runs no program on your computer and downloads none.
+- Each tool call sends its input to this server, for example a search text or the text of a note. The server uses only the access that you allow at the sign-in.
+- ${listing.displayName} can send the reminder of a task to the channels that you set up in the app, for example Slack or Discord.
+
 ${links}
 `;
 const files = {
