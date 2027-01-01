@@ -57,6 +57,9 @@ await test('a local copy points every client at the given server', async () => {
         { mcpServers: { 'tidy-notebook': server } },
         file,
       );
+    const readme = await readFile(join(output, 'README.md'), 'utf8');
+    assert.ok(readme.includes(`server at ${url}.`));
+    assert.doesNotMatch(readme, /mcp\.tidynotebook\.com|hosted service/u);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
