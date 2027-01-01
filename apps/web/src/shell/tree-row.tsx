@@ -224,17 +224,15 @@ function RowActions({
 
 /** The glyph, the name and the badge of a row. */
 function RowName({
+  tree,
   row,
   local,
   renaming,
-  message,
-  send,
 }: {
+  readonly tree: NoteTreeModel;
   readonly row: ActionableRow;
   readonly local: boolean;
   readonly renaming: RenameField | null;
-  readonly message: TreeMessage | null;
-  readonly send: (event: RenameEvent) => void;
 }) {
   const icon = (
     <span className="inline-flex shrink-0 items-center" aria-hidden="true">
@@ -266,12 +264,12 @@ function RowName({
         </span>
         <NameField
           renaming={renaming}
-          message={message}
+          message={tree.message}
           local={local}
           label={
             row.kind === 'folder' ? 'Name of the folder' : 'Name of the note'
           }
-          send={send}
+          send={tree.rename.send}
         />
       </span>
     );
@@ -422,13 +420,7 @@ function ActionRow({
               if (isFolder) tree.toggleFolder(row.path);
             }}
           />
-          <RowName
-            row={row}
-            local={local}
-            renaming={renaming}
-            message={tree.message}
-            send={rename.send}
-          />
+          <RowName tree={tree} row={row} local={local} renaming={renaming} />
         </Inline>
         {isFolder && row.notes !== null && renaming === null ? (
           <span

@@ -439,6 +439,23 @@ const namesFile = (file: FileRow | null, draft: DraftRow): boolean =>
     canHoldLostWords(draft)
   );
 
+/** The actions of a set of moves: all of them, or none when one file left its place. */
+async function plannedMoves(
+  states: readonly FileState[],
+  moves: readonly FileMove[],
+  newId: () => string,
+): Promise<readonly PlannedAction[]> {
+  const planned: PlannedAction[] = [];
+  let refused = false;
+  for (const [index, state] of states.entries()) {
+    const move = moves[index];
+    const action = move && (await plannedMove(state, move, newId));
+    if (action) planned.push(action);
+    if (move && leftItsPlace(state.path, move)) refused = true;
+  }
+  return refused ? [] : planned;
+}
+
 export function createFileActionsSlice(
   ctx: LocalStoreContext,
 ): FileActionsSlice {
@@ -683,15 +700,8 @@ export function createFileActionsSlice(
         workspaceId,
         moves.map((move) => move.fileId),
       );
-      const planned: PlannedAction[] = [];
-      let refused = false;
-      for (const [index, state] of states.entries()) {
-        const move = moves[index];
-        const action = move && (await plannedMove(state, move, newId));
-        if (action) planned.push(action);
-        if (move && leftItsPlace(state.path, move)) refused = true;
-      }
-      if (refused || planned.length === 0) return [];
+      const planned = await plannedMoves(states, moves, newId);
+      if (planned.length === 0) return [];
       const queued = await commit(
         accountId,
         workspaceId,
