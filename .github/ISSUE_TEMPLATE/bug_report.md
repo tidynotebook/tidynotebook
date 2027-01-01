@@ -17,7 +17,8 @@ Give the steps with a small test note that contains no private information.
 
 ## Environment
 
-State the application release, browser, operating system and edition.
+Give the version from the end of the list in **Settings**. State the browser,
+operating system and edition.
 For self-hosted use, state whether a reverse proxy is present.
 
 ## Evidence

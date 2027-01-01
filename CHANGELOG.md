@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- See the version of the app below the list of **Settings**, in the menu of your account and on the page that shows when the app does not load. Select it in **Settings** to copy it for a report of a problem. See [Find the version of the app](docs/guide/troubleshooting.md#find-the-version-of-the-app). ([PR XXXX](https://github.com/tidynotebook/tidynotebook/pull/XXXX))
 - After a server is restored from a backup, devices keep their newer notes and tasks and send them again. One message tells how many. ([PR 1353](https://github.com/tidynotebook/tidynotebook/pull/1353), [PR 1358](https://github.com/tidynotebook/tidynotebook/pull/1358), [PR 1376](https://github.com/tidynotebook/tidynotebook/pull/1376))
 - Divide a to-do into steps. Add them in the details of the to-do, check them off, and see in the list how many are done. A repeating to-do starts each new date with open steps. See [Divide a to-do into steps](docs/guide/tasks.md#divide-a-to-do-into-steps). ([PR 1306](https://github.com/tidynotebook/tidynotebook/pull/1306), [PR 1349](https://github.com/tidynotebook/tidynotebook/pull/1349))
 - Save a search that you use often. Select **Save this search** on the search page, and open it again from **Favourites** in the sidebar. After you rename a tag, one press puts the new name into your saved searches. ([PR 1354](https://github.com/tidynotebook/tidynotebook/pull/1354), [PR 1377](https://github.com/tidynotebook/tidynotebook/pull/1377))
@@ -331,6 +332,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
+- With Sentry on, each error, request time, log and metric has the tag `app_version` with the version that a person sees in the app, such as `0.39.0+f42ca30f`. An error in the browser now has the release and the version of the open page, and not those of the server. The attribute `service.version` of a log no longer arrives as `[redacted]`. See [Operations](docs/guide/operations.md#send-errors-to-sentry). ([PR XXXX](https://github.com/tidynotebook/tidynotebook/pull/XXXX))
 - With Sentry on, the server sends one named report for an outage that lasts, and at most 50 errors a day. ([PR 1514](https://github.com/tidynotebook/tidynotebook/pull/1514))
 - After an update, the server is now ready in a few seconds, also with many notes. In a test with 20,000 notes, the start took 4 seconds and not 101 seconds. Before, the server read each note at each start. Now it updates the search data and the tags of old notes in the background when people use a workspace, and the workspaces take turns. After the restore of an old backup, a search can miss notes until this work ends. ([PR 1297](https://github.com/tidynotebook/tidynotebook/pull/1297), [PR 1314](https://github.com/tidynotebook/tidynotebook/pull/1314))
 - A sign-out in the browser no longer writes the log events `database.query_failed` and `auth.failed` when an AI app is connected. As before, the app stays connected. ([PR 1204](https://github.com/tidynotebook/tidynotebook/pull/1204))

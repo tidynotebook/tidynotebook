@@ -37,6 +37,11 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 
 <!-- generated:settings-pages:end -->
 
+## The version of the app
+
+The version is below the list of pages. Select it to copy it, for example when you
+[report a problem](troubleshooting.md#find-the-version-of-the-app).
+
 ## If you do not see a page
 
 - **Plan and billing** shows only on a server that has paid plans, such as Tidy

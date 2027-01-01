@@ -5,6 +5,25 @@ Find what you see in the list, and follow the steps.
 Your work is safe while you do this. If the app cannot send a change to the
 server, it keeps the change on your device.
 
+## Find the version of the app
+
+Give the version when you report a problem. It tells which copy of the app you
+see.
+
+1. Open **Settings**. The version is below the list of pages.
+2. Select it to copy it.
+
+The version is also at the end of the menu that opens from the circle at the top
+right, and on the page that you see when the app does not load. So a picture of
+that menu or page shows it.
+
+An example is `0.39.0+f42ca30f`: the number of the release, then the first
+characters of its code version. With `main.` after the plus sign, the copy is
+newer than that release.
+
+A page that stays open keeps its version when the server gets a new one. Load the
+page again to see the new version.
+
 ## You do not get an email
 
 1. Look in your spam folder.
