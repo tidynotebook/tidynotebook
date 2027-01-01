@@ -1,7 +1,7 @@
 /**
  * Order tests of the sync engine.
  *
- * Each case gives two devices a random order of edits, saves, new names,
+ * Each case gives two devices a random order of edits, saves, new names, moves,
  * deletions, restores, full downloads, lost connections, lost answers, closed
  * tabs and passes of the real engine, against a model of the server. The seeds are fixed, so each run reads the same cases. A
  * failure names its seed and the fewest steps that still fail.
@@ -9,7 +9,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ModelDevice } from '../test-data/model-device.ts';
-import { ModelServer, wordsOfText } from '../test-data/model-server.ts';
+import {
+  ModelServer,
+  partsOfPath,
+  wordsOfText,
+} from '../test-data/model-server.ts';
 import { seededRandom } from '../test-data/random.ts';
 import { createSyncEngine } from './engine.ts';
 import type { Draft } from './local-port.ts';
@@ -40,7 +44,8 @@ const actions = [
   'sync',
 ] as const;
 
-type Action = (typeof actions)[number] | 'restore' | 'rename' | 'download';
+type Action =
+  (typeof actions)[number] | 'restore' | 'rename' | 'move' | 'download';
 type Choices = readonly [Action, ...Action[]];
 
 type Step = {
@@ -54,8 +59,8 @@ type Person = {
   readonly device: ModelDevice;
   readonly dirty: Map<string, Draft>;
   readonly saved: Map<string, Set<string>>;
-  /** The versions that gave a note a new name. */
-  readonly renames: Set<string>;
+  /** The versions that gave a note a new name or a new folder, with that part. */
+  readonly renames: Map<string, string>;
   offline: boolean;
   syncing: boolean;
   wake: () => void;
@@ -79,7 +84,7 @@ class Run {
     device: new ModelDevice(name, accountId, workspaceId),
     dirty: new Map(),
     saved: new Map(),
-    renames: new Set(),
+    renames: new Map(),
     offline: false,
     syncing: false,
     wake: () => {},
@@ -124,7 +129,8 @@ class Run {
     } else if (note === undefined) return;
     else if (action === 'type') await this.type(person, note);
     else if (action === 'save') await this.save(person, note);
-    else if (action === 'rename') this.rename(person, note);
+    else if (action === 'rename' || action === 'move')
+      this.rename(person, note, action);
     else await this.trash(person, note);
   }
 
@@ -146,12 +152,17 @@ class Run {
     person.wake();
   }
 
-  rename(person: Person, fileId: string): void {
+  /** A new name keeps the folder that the device shows, and a move the name. */
+  rename(person: Person, fileId: string, action: 'rename' | 'move'): void {
     const { device } = person;
     if (device.trashedNotes().includes(fileId)) return;
     // Only a note that has a version has a name to change.
     if (!device.documents.has(fileId)) return;
-    person.renames.add(device.rename(fileId, `${device.newId('name')}.md`));
+    const [folder, name] = partsOfPath(device.draftWith(fileId, '').path);
+    const isMove = action === 'move';
+    const part = device.newId(action) + (isMove ? '/' : '.md');
+    const path = isMove ? part + name : folder + part;
+    person.renames.set(device.rename(fileId, path), part);
     person.wake();
   }
 
@@ -298,7 +309,11 @@ class Run {
         { head, path, deleted },
       ]),
     );
-    assert.deepEqual(this.server.renamedBack, [], 'an older name came back');
+    assert.deepEqual(
+      this.server.renamedBack,
+      [],
+      'an older folder or name came back',
+    );
     for (const { device, saved, renames } of this.people) {
       const kept = device.keptWords();
       const refused = [...device.entries.values()].flatMap(
@@ -312,9 +327,9 @@ class Run {
           ([fileId]) => !undecided.has(fileId) || !files.get(fileId)?.deleted,
         ),
       );
-      for (const id of renames)
+      for (const [id, part] of renames)
         assert.ok(
-          this.server.has(id) || parked.has(id),
+          this.server.pathOf(id)?.includes(part) === true || parked.has(id),
           `the new name of ${id} is lost`,
         );
       // A full download leaves out the notes in Trash.
@@ -422,9 +437,11 @@ const inTrash = {
     'restore',
     'rename',
     'rename',
+    'move',
+    'move',
     'download',
   ],
-  meanwhile: [...meanwhile, 'restore', 'rename'],
+  meanwhile: [...meanwhile, 'restore', 'rename', 'move'],
   cases: 1500,
   repeats: true,
 } as const;

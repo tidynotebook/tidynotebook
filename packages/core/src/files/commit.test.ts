@@ -1255,6 +1255,10 @@ const two = 'notes/two.md';
 const three = 'notes/three.md';
 const renamed = 'notes/renamed.md';
 
+/** Each of these is valid, and together they pass the limit of one path. */
+const deepFolder = `${'folder/'.repeat(137)}plans`;
+const longName = `notes/${'n'.repeat(200)}.md`;
+
 const queuedSaves: readonly {
   readonly name: string;
   readonly elsewhere?: readonly Move[];
@@ -1297,6 +1301,40 @@ const queuedSaves: readonly {
     elsewhere: [{ path: 'archive/one.md' }],
     saves: [{ path: one }, { path: one }],
     paths: ['archive/one.md', 'archive/one.md'],
+  },
+  {
+    name: 'a rename here and a move elsewhere both stay',
+    elsewhere: [{ path: 'archive/one.md' }],
+    saves: [{ path: two }, { path: two }],
+    paths: ['archive/two.md', 'archive/two.md'],
+  },
+  {
+    name: 'a rename away and back stays in the folder of the move elsewhere',
+    elsewhere: [{ path: 'archive/one.md' }],
+    saves: [{ path: two }, { path: one }],
+    paths: ['archive/two.md', 'archive/one.md'],
+  },
+  {
+    name: 'a move here and a rename elsewhere both stay',
+    saves: [{ path: 'archive/one.md' }, { path: 'archive/one.md' }],
+    paths: ['archive/renamed.md', 'archive/renamed.md'],
+  },
+  {
+    name: 'a move to the top folder here and a rename elsewhere both stay',
+    saves: [{ path: 'one.md' }, { path: 'two.md' }],
+    paths: ['renamed.md', 'two.md'],
+  },
+  {
+    name: 'the folder and the name of this device win when both changed here',
+    elsewhere: [{ path: 'archive/renamed.md' }],
+    saves: [{ path: 'plans/two.md' }],
+    paths: ['plans/two.md'],
+  },
+  {
+    name: 'two parts that are too long together keep the place of this device',
+    elsewhere: [{ path: `${deepFolder}/one.md` }],
+    saves: [{ path: longName }, { path: longName }],
+    paths: [longName, longName],
   },
   {
     name: 'a move to Trash and back keeps the new name',
@@ -1364,7 +1402,7 @@ await test('each file of a changeset keeps its own names', async () => {
   );
   assert.deepEqual(
     files.map((file) => state.files.get(file.fileId)?.path),
-    ['new/a.md', 'old/mine.md', 'old/c.md'],
+    ['new/a.md', 'new/mine.md', 'old/c.md'],
   );
 });
 

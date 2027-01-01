@@ -112,6 +112,52 @@ export function normalizePath(
   return ok(path);
 }
 
+/** One version of a file: the path that the client named, and the stored one. */
+export type PlacedPath = {
+  readonly submitted: string | undefined;
+  readonly accepted: string | undefined;
+};
+
+/** The folder of a path with its last slash, and the name after it. */
+function pathParts(path: string): readonly [folder: string, name: string] {
+  const start = path.lastIndexOf('/') + 1;
+  return [path.slice(0, start), path.slice(start)];
+}
+
+/**
+ * The path that a save takes after the version before it got another path.
+ *
+ * The path of a note is content: a rename is a revision like any other. A
+ * stale save that kept its own path would therefore revert a rename made on
+ * another device. The version before it decides the folder and the name, each
+ * on its own, unless this save changed that part itself, which shows as a part
+ * that differs from the path that the client gave that version. So a rename on
+ * one device and a move on another one both stay. For the first save of a file,
+ * that version is the head the client saw, and the current head stands in its
+ * place. A client that sends several saves of one file repeats the old path in
+ * each of them, so each later save follows the save before it. The device
+ * follows the same rule for the saves that wait when an answer arrives.
+ *
+ * Without the path the client saw there is no way to tell a rename in this
+ * save from a path that the client only carried along, so the submitted path
+ * stays. It also stays when the two parts together break a path rule, such as
+ * the length limit: a refusal would stop every later save of the note.
+ */
+export function rebasedPath(
+  path: string,
+  { submitted, accepted }: PlacedPath,
+  kind: PathKind,
+): string {
+  if (submitted === undefined || accepted === undefined) return path;
+  const [folder, name] = pathParts(path);
+  const [seenFolder, seenName] = pathParts(submitted);
+  const [nowFolder, nowName] = pathParts(accepted);
+  const merged =
+    (folder === seenFolder ? nowFolder : folder) +
+    (name === seenName ? nowName : name);
+  return normalizePath(merged, kind).ok ? merged : path;
+}
+
 /**
  * Whether one path sits below one folder.
  *

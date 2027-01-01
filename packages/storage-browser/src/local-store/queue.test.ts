@@ -272,9 +272,15 @@ async function savedNote(t: TestContext) {
     assert.ok(id);
     return id;
   };
-  const draft = (path: string, workingCopyId = 'copy-1'): Draft => {
+  /** `knownPath` is the path that the editor of the draft had. */
+  const draft = (
+    path: string,
+    workingCopyId = 'copy-1',
+    knownPath?: string,
+  ): Draft => {
     sequence += 1;
     return {
+      knownPath,
       accountId,
       workspaceId,
       workingCopyId,
@@ -291,8 +297,18 @@ async function savedNote(t: TestContext) {
     indexedDB,
     draft,
     /** Makes one version and answers its identity. */
-    save: async (path = 'old.md', workingCopyId = 'copy-1') =>
-      idOf(await store.checkpoint(draft(path, workingCopyId), null, 'text')),
+    save: async (
+      path = 'old.md',
+      workingCopyId = 'copy-1',
+      knownPath?: string,
+    ) =>
+      idOf(
+        await store.checkpoint(
+          draft(path, workingCopyId, knownPath),
+          null,
+          'text',
+        ),
+      ),
     /** Accepts the first saves that wait, in one answer, at the given path. */
     accept: async (path?: string, count = 1) => {
       const entries = (await pending())
@@ -347,28 +363,133 @@ await test('the saves after an accepted one name that save', async (t) => {
   assert.deepEqual(await waiting(), [[third, 'mine.md']]);
 });
 
-await test('the saves after one that the server placed name the older head', async (t) => {
+await test('the saves after one that the server placed take its name', async (t) => {
   const { save, accept, waiting } = await savedNote(t);
+  const first = await save();
   await save();
-  await save();
-  await save();
+  const third = await save();
   await accept('renamed.md');
-  await save();
+  // The editor still has the older name.
+  await save('old.md', 'copy-1', 'old.md');
+  await save('mine.md', 'copy-1', 'old.md');
+  assert.deepEqual(await waiting(), [
+    [first, 'renamed.md'],
+    [first, 'renamed.md'],
+    [first, 'renamed.md'],
+    [first, 'mine.md'],
+  ]);
+  await accept();
+  await accept();
+  assert.deepEqual(await waiting(), [
+    [third, 'renamed.md'],
+    [third, 'mine.md'],
+  ]);
+});
+
+await test('a waiting save takes the folder or the name that it did not change', async (t) => {
+  const { store, save, accept, waiting } = await savedNote(t);
+  const first = await save('mine.md');
   await save('mine.md');
-  // The path of `head` is `old.md`, so the server reads each `old.md` as a
-  // carried path and `mine.md` as a rename.
+  await save('other.md');
+  await save('plans/other.md');
+  await accept('archive/mine.md');
   assert.deepEqual(await waiting(), [
-    ['head', 'old.md'],
-    ['head', 'old.md'],
-    ['head', 'old.md'],
-    ['head', 'mine.md'],
+    [first, 'archive/mine.md'],
+    [first, 'archive/other.md'],
+    [first, 'plans/other.md'],
   ]);
-  await accept('renamed.md');
-  await accept('renamed.md');
-  assert.deepEqual(await waiting(), [
-    ['head', 'old.md'],
-    ['head', 'mine.md'],
+  const versions = await store.listCheckpoints(accountId, workspaceId, fileId);
+  assert.deepEqual(versions.map(({ path }) => path).sort(), [
+    'archive/mine.md',
+    'archive/mine.md',
+    'archive/other.md',
+    'plans/other.md',
   ]);
+});
+
+await test('the saves that left keep their request, and the save after them follows each answer', async (t) => {
+  const { store, save, accept, waiting } = await savedNote(t);
+  const first = await save('mine.md');
+  await save('mine.md');
+  await save('mine.md');
+  await save('mine.md');
+  const sent = (await store.pending(accountId, workspaceId)).slice(1, 3);
+  for (const { input } of sent)
+    await store.markSending(accountId, input.mutationId, 'digest');
+  await accept('archive/mine.md');
+  const left = (await store.pending(accountId, workspaceId)).slice(0, 2);
+  assert.deepEqual(
+    left.map(({ input }) => input),
+    sent.map(({ input }) => input),
+  );
+  assert.deepEqual(await waiting(), [[first, 'archive/mine.md']]);
+  // Another device moves the note again between the two answers.
+  for (const entry of sent) {
+    const answer = resultOf(entry);
+    const revisions = answer.revisions.map((revision) => ({
+      ...revision,
+      path: 'plans/mine.md',
+    }));
+    await store.acknowledge(accountId, [{ ...answer, revisions }]);
+    assert.deepEqual(await waiting(), [
+      [answer.revisionIds[0], 'plans/mine.md'],
+    ]);
+  }
+});
+
+await test('a name that the person types during a save goes to the folder of the other device', async (t) => {
+  const { store, save, accept, waiting, draft } = await savedNote(t);
+  const first = await save();
+  await store.saveDraft(draft('mine.md', 'copy-1', 'old.md'));
+  await accept('archive/old.md');
+  const kept = await store.readDraft(accountId, workspaceId, 'copy-1');
+  assert.equal(kept?.path, 'archive/mine.md');
+  await save('mine.md', 'copy-1', 'old.md');
+  assert.deepEqual(await waiting(), [[first, 'archive/mine.md']]);
+});
+
+await test('a rename between the answer and the next read keeps the folder of the other device', async (t) => {
+  const { store, save, accept, waiting } = await savedNote(t);
+  const first = await save('mine.md');
+  await accept('archive/mine.md');
+  const [note] = await store.listLocalFiles(accountId, workspaceId);
+  assert.equal(note?.path, 'archive/mine.md');
+  await save('title.md', 'copy-1', 'mine.md');
+  assert.deepEqual(await waiting(), [[first, 'archive/title.md']]);
+});
+
+await test('a save that only the feed proves gives its place to the save after it', async (t) => {
+  const { store, save, waiting } = await savedNote(t);
+  const first = await save('mine.md');
+  await save('mine.md');
+  const [sent] = await store.pending(accountId, workspaceId);
+  assert.ok(sent);
+  const file = {
+    fileId,
+    path: 'archive/mine.md',
+    fileKind: 'note',
+    deleted: false,
+    revisionId: first,
+    digest: await contentDigest('text 1'),
+    text: 'text 1',
+    document: null,
+  } as const;
+  const change = { file, purgedFileId: null };
+  await store.applyRemoteChanges(accountId, workspaceId, [change], '8', null);
+  // `settleByFeed` of the engine knows no path.
+  await store.acknowledge(accountId, [{ ...resultOf(sent), revisions: [] }]);
+  assert.deepEqual(await waiting(), [[first, 'archive/mine.md']]);
+});
+
+await test('two parts that are too long together keep the place of this device', async (t) => {
+  const { save, accept, waiting } = await savedNote(t);
+  const first = await save();
+  const long = `${'n'.repeat(200)}.md`;
+  await save(long);
+  await accept(
+    `${Array.from({ length: 4 }, () => 'f'.repeat(240)).join('/')}/old.md`,
+  );
+  assert.deepEqual(await waiting(), [[first, long]]);
 });
 
 await test('a rename of this device moves the head that the next save names', async (t) => {
@@ -398,18 +519,18 @@ await test('a save of another working copy keeps the head that it names', async 
   ]);
 });
 
-await test('a move and a deletion after a placed save name the older head', async (t) => {
+await test('a move and a deletion after a placed save name that save', async (t) => {
   const { store, save, accept, waiting } = await savedNote(t);
-  await save();
+  const first = await save();
   await save();
   await accept('renamed.md');
   const toPath = 'mine.md';
   await store.moveFiles(accountId, workspaceId, [{ fileId, toPath }]);
   await store.trashFiles(accountId, workspaceId, [fileId]);
   assert.deepEqual(await waiting(), [
-    ['head', 'old.md'],
-    ['head', 'mine.md'],
-    ['head', 'mine.md'],
+    [first, 'renamed.md'],
+    [first, 'mine.md'],
+    [first, 'mine.md'],
   ]);
 });
 
@@ -467,7 +588,8 @@ await test('only a note follows its saves past a head that the feed brought', as
 
 await test('one answer writes each waiting save one time', async (t) => {
   const { save, accept, waiting } = await savedNote(t);
-  for (let made = 0; made < 12; made += 1) await save();
+  const made: string[] = [];
+  while (made.length < 12) made.push(await save());
   const puts = t.mock.method(IDBObjectStore.prototype, 'put');
   const queuePuts = (): number =>
     puts.mock.calls.filter(
@@ -478,7 +600,7 @@ await test('one answer writes each waiting save one time', async (t) => {
   assert.equal(queuePuts(), 8);
   assert.deepEqual(
     await waiting(),
-    Array.from({ length: 8 }, () => ['head', 'old.md']),
+    Array.from({ length: 8 }, () => [made[3], 'renamed.md']),
   );
   puts.mock.resetCalls();
   await accept('renamed.md', 8);
@@ -496,12 +618,12 @@ await test('a name that differs only in its Unicode form is not a placed name', 
 
 await test('a save after a refused one keeps the head that the refused one named', async (t) => {
   const { save, accept, refuse, waiting } = await savedNote(t);
-  await save();
+  const first = await save();
   await save();
   await save();
   await accept('renamed.md');
   await refuse();
-  assert.deepEqual(await waiting(), [['head', 'old.md']]);
+  assert.deepEqual(await waiting(), [[first, 'renamed.md']]);
 });
 
 await test('a late answer does not move a note back behind the feed', async (t) => {

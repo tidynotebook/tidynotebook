@@ -5,6 +5,12 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- When you rename a note with no connection and another device moves it at that time, the note keeps the new name and the new folder. The same is true for a move with no connection and a rename on another device. Before, the older folder or the older name came back. ([PR 1562](https://github.com/tidynotebook/tidynotebook/pull/1562))
+
 ## 0.40.0 - 2027-01-02
 
 ### Added

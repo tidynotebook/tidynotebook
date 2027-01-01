@@ -41,6 +41,7 @@ import { legacyWorkspaces } from './legacy.ts';
 import { workspacesWithLostTasks } from './lost-task-marks.ts';
 import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
+import { advanceFollowers } from './placed-saves.ts';
 import { showDrafts } from './restored-name.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
@@ -96,64 +97,6 @@ const acceptedPathOf = (
   (revisionOf(result, checkpoint)?.deleted ?? checkpoint.deleted)
     ? null
     : servedPathOf(result, checkpoint);
-
-/**
- * The unsent saves that follow an accepted one, with the head that they name
- * from now on: the accepted save.
- *
- * When the server placed that save at the name of another device, they keep
- * the head that it named. The server finds their older name there, so it reads
- * the name as carried and not as a rename.
- *
- * The feed can move the accepted head first. A note still follows its own
- * saves then. An attachment keeps the older head, so its deletion cannot
- * remove content that this device never saw.
- */
-function advanceFollowers(
-  entry: QueueRow,
-  checkpoint: CheckpointRow,
-  placedPath: string,
-  previousAcceptedHead: string | null,
-  laterQueue: readonly QueueRow[],
-): readonly QueueRow[] {
-  const { fileId, revisionId } = checkpoint;
-  const named = entry.input.expectedHeads[fileId] ?? null;
-  let keepsNamed = placedPath !== checkpoint.path.normalize('NFC');
-  const chain = new Set([revisionId]);
-  const advanced: QueueRow[] = [];
-  for (const row of laterQueue) {
-    const followers = row.input.revisions.filter(
-      (revision) =>
-        revision.fileId === fileId &&
-        revision.parents.some((parent) => chain.has(parent)),
-    );
-    if (followers.length === 0) continue;
-    // The feed can bring the new name before the answer. Work that builds on
-    // that name carries it, and so does all work after it.
-    if (chain.size === 1 && followers.some(({ path }) => path === placedPath))
-      keepsNamed = false;
-    const head = (keepsNamed ? named : null) ?? revisionId;
-    for (const { id } of followers) chain.add(id);
-    const expected = row.input.expectedHeads[fileId];
-    const isNote = followers.every(
-      ({ content }) => content.kind === 'markdown',
-    );
-    if (
-      row.state !== 'pending' ||
-      row.digest !== null ||
-      (expected !== previousAcceptedHead && !(isNote && expected === named))
-    )
-      continue;
-    advanced.push({
-      ...row,
-      input: {
-        ...row.input,
-        expectedHeads: { ...row.input.expectedHeads, [fileId]: head },
-      },
-    });
-  }
-  return advanced;
-}
 
 /** The versions of one save, with the texts that the server has for them. */
 async function sentVersions(
@@ -634,16 +577,10 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       );
       await tables.acceptedFiles.put(next);
       noteMove(file, next, changes, trashed);
+      const answered = revisionOf(result, checkpoint)?.path ?? null;
+      const save = { entry, checkpoint, answered, before: file };
+      await advanceFollowers(ctx, save, laterQueue, rebasedQueue, changes);
       await settleDrafts(ctx, checkpoint, file, next, isRead, trashed);
-
-      for (const row of advanceFollowers(
-        entry,
-        checkpoint,
-        servedPathOf(result, checkpoint),
-        file?.acceptedHeadRevisionId ?? null,
-        laterQueue.map((later) => rebasedQueue.get(later.mutationId) ?? later),
-      ))
-        rebasedQueue.set(row.mutationId, row);
     }
     await forgetLeftOut(ctx, entry, (await readQueue(workspaceId)).waiting);
     // A receipt confirms this write. Only applying feed records can

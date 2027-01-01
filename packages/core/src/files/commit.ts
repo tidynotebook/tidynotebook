@@ -56,7 +56,12 @@ import {
   type SupersededHead,
   type StoredRevisionInput,
 } from './model.ts';
-import { normalizePath, type PathKind } from './path.ts';
+import {
+  normalizePath,
+  rebasedPath,
+  type PathKind,
+  type PlacedPath,
+} from './path.ts';
 import type {
   HeadState,
   WorkspaceStore,
@@ -229,11 +234,12 @@ function checkPreconditions(
  * - A deletion boundary is never crossed downwards. When the changeset
  *   carries a deletion and the head moved past the precondition, the deletion
  *   would remove text that the client never saw.
- * - The path of the head survives. A rebased update keeps the path of the
- *   current head, so a rename made elsewhere is not reverted. The submitted
- *   path wins only when the client changed it in this save, which shows as a
- *   submitted path that differs from the path of the head the client saw. A
- *   later save of the same file follows the save before it in the same way.
+ * - The path of the head survives. A rebased update keeps the folder and the
+ *   name of the current head, so a move or a rename made elsewhere is not
+ *   reverted. The submitted folder or name wins only when the client changed
+ *   that part in this save, which shows as a part that differs from the path
+ *   of the head the client saw. A later save of the same file follows the save
+ *   before it in the same way.
  *
  * Every file whose head moved is reported in `superseded`, so the answer of an
  * accepted rebase says which head became a history entry.
@@ -301,6 +307,7 @@ async function rebaseHeads(
         submitted: seen === null ? undefined : seenPaths.get(seen),
         accepted: heads.get(fileId)?.path,
       },
+      pathKind(revision),
     );
     placed.set(fileId, { submitted: revision.path, accepted: path });
     if (before === undefined && current !== seen)
@@ -328,32 +335,6 @@ async function rebaseHeads(
     },
     superseded,
   });
-}
-
-/** One version of a file: the path that the client named, and the stored one. */
-type PlacedPath = {
-  readonly submitted: string | undefined;
-  readonly accepted: string | undefined;
-};
-
-/**
- * The path that one revision of a rebased changeset takes.
- *
- * The path of a note is content: a rename is a revision like any other. A
- * stale save that kept its own path would therefore revert a rename made on
- * another device. The version before it decides the path, unless this save
- * renamed the file itself, which shows as a submitted path that differs from
- * the path that the client gave that version. For the first save of a file,
- * that version is the head the client saw, and the current head stands in its
- * place. A client that sends several saves of one file repeats the old path in
- * each of them, so each later save follows the save before it.
- *
- * Without the path the client saw there is no way to tell a rename in this
- * save from a path that the client only carried along, so the submitted path
- * stays.
- */
-function rebasedPath(path: string, before: PlacedPath): string {
-  return path === before.submitted ? (before.accepted ?? path) : path;
 }
 
 /**

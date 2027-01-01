@@ -7,10 +7,12 @@
  * `commitChangeset` in `packages/core/src/files/commit.ts`.
  */
 import {
+  rebasedPath,
   syncProtocolVersion,
   type AcceptedChangeset,
   type AcceptedRevision,
   type ChangesetInput,
+  type PlacedPath,
   type RevisionInput,
 } from '@tidynotebook/core';
 import { base64 } from '../src/bytes.ts';
@@ -57,6 +59,12 @@ const problem = (
   problem: { status, code, fileIds },
 });
 
+/** The folder of a path, and the name after it. */
+export function partsOfPath(path: string): readonly [string, string] {
+  const start = path.lastIndexOf('/') + 1;
+  return [path.slice(0, start), path.slice(start)];
+}
+
 /** The bytes of one request body, which its digest stands for. */
 function digestOf(input: ChangesetInput): string {
   return JSON.stringify(input, (_key, value: unknown) =>
@@ -66,9 +74,9 @@ function digestOf(input: ChangesetInput): string {
 
 export class ModelServer {
   readonly files = new Map<string, ServerFile>();
-  /** Each name that a note had, by file. */
+  /** Each folder and each name that a note had, by file. */
   readonly #names = new Map<string, Set<string>>();
-  /** The notes that went back to a name that they had before. */
+  /** The notes that went back to a folder or a name that they had before. */
   readonly renamedBack: string[] = [];
   /** Every word that a committed save carried, by file. */
   readonly accepted = new Map<string, Set<string>>();
@@ -116,7 +124,7 @@ export class ModelServer {
         ? String(Math.max(...[...saved.values()].map((save) => +save.cursor)))
         : String(this.#feed.length + 1);
     const working = new Map<string, ServerFile>();
-    const placed = new Map<string, { submitted?: string; accepted?: string }>();
+    const placed = new Map<string, PlacedPath>();
     const stored: ServerFile[] = [];
     const superseded: AcceptedChangeset['superseded'][number][] = [];
     const written = new Map<string, AcceptedRevision>();
@@ -141,11 +149,8 @@ export class ModelServer {
         submitted: this.#revisions.get(expectedHeads[fileId] ?? '')?.path,
         accepted: before?.path,
       };
-      // A save that only carries an older name keeps the newer one.
-      const path =
-        revision.path === seen.submitted
-          ? (seen.accepted ?? revision.path)
-          : revision.path;
+      // A save that only carries an older folder or name keeps the newer one.
+      const path = rebasedPath(revision.path, seen, 'note');
       placed.set(fileId, { submitted: revision.path, accepted: path });
       const next: ServerFile = {
         fileId,
@@ -207,9 +212,13 @@ export class ModelServer {
       this.files.get(file.fileId)?.deleted === true && !file.deleted;
     const update = isBack ? file.words : added;
     const names = this.#names.get(file.fileId) ?? new Set<string>();
-    if (this.files.get(file.fileId)?.path !== file.path && names.has(file.path))
-      this.renamedBack.push(file.fileId);
-    this.#names.set(file.fileId, names.add(file.path));
+    const now = partsOfPath(this.files.get(file.fileId)?.path ?? file.path);
+    for (const [index, part] of partsOfPath(file.path).entries()) {
+      if (now[index] !== part && names.has(part))
+        this.renamedBack.push(file.fileId);
+      names.add(part);
+    }
+    this.#names.set(file.fileId, names);
     this.#revisions.set(file.head, file);
     this.files.set(file.fileId, file);
     this.#feed.push({
@@ -235,8 +244,9 @@ export class ModelServer {
       this.#write({ ...file, head: revisionId, deleted: false }, new Set());
   }
 
-  has(revisionId: string): boolean {
-    return this.#revisions.has(revisionId);
+  /** The path that the server stored with one version. */
+  pathOf(revisionId: string): string | undefined {
+    return this.#revisions.get(revisionId)?.path;
   }
 
   /** The saves that the server already holds, and the rest of the request. */
