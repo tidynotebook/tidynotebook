@@ -17,12 +17,12 @@ Use `search_notes` for content and `list_workspaces` and `list_notes` for
 navigation. Use the workspace and note identifiers returned by tools. If a
 name matches more than one note, use the workspace and path to resolve it.
 
-Pass `nextCursor` as `cursor` for workspace lists, note lists and account-wide
+Give `nextCursor` as `cursor` for workspace lists, note lists and account-wide
 search. Keep the same search query on each page. An empty search page can
 still have a next cursor. Search in one workspace uses `nextOffset`.
 
-`read_note` returns a version and a page of Markdown. Pass `nextCursor` as `cursor` when it is present. For earlier servers,
-pass `nextOffset` as `offset` with the same version. Summarize the text
+`read_note` returns a version and a page of Markdown. Give `nextCursor` as `cursor` when it is present. For earlier servers,
+give `nextOffset` as `offset` with the same version. Summarize the text
 actually read and identify sources by workspace and path. Search excerpts
 alone may not support a full summary. Do not invent a source URL.
 
@@ -30,7 +30,7 @@ Use `read_notes` for more than one note or section. Give up to 20 `items`, each
 with `fileId`, `path` or `link`. `link` is the address of a note that the user
 copied from the app. For a long note, set `outline` to true first. The answer has
 the headings and their lengths. Then read only the section that you need, with
-`heading`. Pass the `nextCursor` of an item to `read_note` as `cursor`.
+`heading`. Give the `nextCursor` of an item to `read_note` as `cursor`.
 
 Use `list_tags` for the tags of a workspace, and `list_notes` with `tag` for
 the notes of one tag. When `notesToRead` is not 0, the answer is not complete:
@@ -62,7 +62,7 @@ Use the change requested by the user and preserve unrelated text:
 - `delete_note` also moves a note to recoverable Trash. With `action` set to
   `restore`, it brings the note back. Use `list_notes` with `trash: true` to
   find the deleted version, and supply that version.
-- To restore earlier text, pass the current version to `edit_note` with
+- To restore earlier text, give the current version to `edit_note` with
   `restoreVersion` set to the earlier version.
 
 Read the current note before editing, moving, or moving it to Trash. Use the
@@ -85,7 +85,7 @@ of the Personal workspace. Set `list` to `today`, `upcoming`, `open` or
 `completed`, or filter by text, date or priority. The completed list takes no
 filters. Set `scope` to `all` for the open, today or upcoming tasks of all
 workspaces. Priority 1 is the highest and 4 is the lowest. To get the next
-page, pass `nextCursor` as `cursor` with the same workspace, list, scope,
+page, give `nextCursor` as `cursor` with the same workspace, list, scope,
 filters and sort.
 
 - `create_task` adds a task. Use the Personal workspace unless the user names

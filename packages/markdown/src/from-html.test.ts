@@ -92,6 +92,16 @@ const cases: readonly (readonly [string, string, string])[] = [
     '**ab** **c d**\n',
   ],
   [
+    'italic words in the middle of a bold word keep their letters',
+    '<b>Customer<i>id</i></b> <b>Customer<i>_id</i></b>',
+    '**Customer*id*** **Customer_*id***\n',
+  ],
+  [
+    'an underscore in bold and italic words does not end the italic words',
+    '<b><i>foo_ bar</i></b>',
+    '***foo_ bar***\n',
+  ],
+  [
     'a base does not change the addresses',
     '<base href="https://s.example/d/"><a href="b.html">b</a> <img src="a/1.png">',
     '[b](b.html) ![](a/1.png)\n',

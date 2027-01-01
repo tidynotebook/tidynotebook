@@ -231,6 +231,13 @@ await test('a span status and the probes send no text and no trace', async () =>
     assert.equal(all.includes(`GET ${probe}"`), false, `traced: ${probe}`);
 });
 
+await test('the SDK does not read the name of the host', () => {
+  const client = Sentry.getClient();
+  assert.ok(client);
+  const options = client.getOptions();
+  assert.ok(!('serverName' in options) || options.serverName === undefined);
+});
+
 await test('a removed header leaves the request copy of the SDK', () => {
   Sentry.withIsolationScope((scope) => {
     scope.setSDKProcessingMetadata({
