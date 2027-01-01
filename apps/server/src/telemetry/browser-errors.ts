@@ -8,15 +8,25 @@
  * `connect-src 'self'`.
  *
  * The browser is not trusted. A report keeps only the fields of the server
- * scrubbing, loses every error message, and gets the account, the release
- * and the environment from this server. The user agent comes from the
- * request, so that Sentry can name the browser and its legacy browser and
- * web crawler filters apply.
+ * scrubbing, loses every error message, and gets the account and the
+ * environment from this server. The user agent comes from the request, so
+ * that Sentry can name the browser and its legacy browser and web crawler
+ * filters apply.
+ *
+ * The release and the version come from the page, because an open page can be
+ * older than this server. The server checks their form. A report with a wrong
+ * or a missing one gets no release and the version `unknown`, and never the
+ * release of this server.
  *
  * Each report counts against the one error budget of the installation
  * (`error-budget.ts`), with the server faults, because a key rate limit of
  * Sentry needs a paid plan.
  */
+import {
+  readAppBuild,
+  unknownVersion,
+  type AppBuild,
+} from '@tidynotebook/core';
 import type { ScrubbableEvent } from '@tidynotebook/logging/sentry';
 import { telemetry } from '../telemetry.ts';
 import { scriptName, type DebugIds } from './debug-ids.ts';
@@ -61,10 +71,26 @@ function pageRoute(event: Record<string, unknown>): string | undefined {
   return route.startsWith('/') ? route : undefined;
 }
 
+const releasePrefix = 'core@';
+
+/** The build of the page that made a report, or `null` when it is not valid. */
+function pageBuild(event: Record<string, unknown>): AppBuild | null {
+  const release = event['release'];
+  const version = record(event['tags'])?.['app_version'];
+  if (version === undefined) return null;
+  if (release === undefined) return readAppBuild(version, null);
+  if (typeof release !== 'string' || !release.startsWith(releasePrefix))
+    return null;
+  const build = readAppBuild(version, release.slice(releasePrefix.length));
+  return build?.commit == null ? null : build;
+}
+
 /**
  * The debug images of the frames of a scrubbed event: one for each script of
  * this build that a frame names. A frame of another path or of an unknown
- * script gets none.
+ * script gets none. The name of a script holds a hash of its content, so a
+ * script of an older page that has the name of one of this build is the same
+ * script.
  */
 function debugImages(
   event: Record<string, unknown>,
@@ -96,9 +122,9 @@ function debugImages(
 }
 
 /**
- * One report of the browser, reduced to the kept fields, with the account,
- * the release and the environment of this server. The debug images come
- * from the build of this server, never from the browser.
+ * One report of the browser, reduced to the kept fields, with the account
+ * and the environment of this server and the checked build of the page. The
+ * debug images come from the build of this server, never from the browser.
  */
 export function browserErrorEvent(
   report: BrowserErrorReport,
@@ -110,12 +136,16 @@ export function browserErrorEvent(
   const exception = record(raw['exception']);
   if (!Array.isArray(exception?.['values'])) return null;
   const route = pageRoute(raw);
+  const build = pageBuild(raw);
   const event: ScrubbableEvent & Record<string, unknown> = {
     ...raw,
     event_id: report.id.replaceAll('-', ''),
     platform: 'javascript',
     level: 'error',
-    tags: route === undefined ? {} : { 'http.route': route },
+    tags: {
+      app_version: build?.version ?? unknownVersion,
+      ...(route === undefined ? {} : { 'http.route': route }),
+    },
     request: {},
     user: { id: report.accountId },
     contexts: {},
@@ -138,9 +168,9 @@ export function browserErrorEvent(
     ...(settings.environment === null
       ? {}
       : { environment: settings.environment }),
-    ...(settings.release === null
+    ...(build === null || build.commit === null
       ? {}
-      : { release: `core@${settings.release}` }),
+      : { release: `${releasePrefix}${build.commit}` }),
   };
 }
 
