@@ -80,6 +80,7 @@ await test('the key leaves no hidden mark on the first row', () => {
     ['- [ ] **bold** task‸', 2],
     ['> - [ ] task in a quote‸', 3],
     ['**bold‸**', 2],
+    ['**bold*‸*', 2],
   ] as const)
     assert.equal(afterKey(text, edge), '‸', text);
 });
@@ -97,6 +98,7 @@ await test('on a later row the key deletes that row only', () => {
     ['one ¦[two](https://e.example) three‸', 'one ‸'],
     // At the start of a row there is only the letter before it.
     ['- one two ¦‸three', '- one two‸three'],
+    ['one 👩‍👧¦‸two', 'one ‸two'],
   ] as const)
     assert.equal(afterKey(text), expected);
 });

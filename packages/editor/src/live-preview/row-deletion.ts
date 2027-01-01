@@ -11,6 +11,7 @@ import { syntaxTree } from '@codemirror/language';
 import {
   EditorSelection,
   Prec,
+  findClusterBreak,
   type EditorState,
   type Extension,
   type SelectionRange,
@@ -116,6 +117,14 @@ function pairsNear(state: EditorState, from: number, to: number): Pair[] {
   return pairs.sort((a, b) => b.from - a.from || a.to - b.to);
 }
 
+/** The start of the letter before `at`, which can have more than one unit. */
+function letterBefore({ doc }: EditorState, at: number): number {
+  const line = doc.lineAt(at);
+  return at === line.from
+    ? Math.max(0, at - 1)
+    : line.from + findClusterBreak(line.text, at - line.from, false);
+}
+
 /** The start of the drawn picture or widget that holds `at`, or `at`. */
 function beforeAtom(view: EditorView, at: number): number {
   let start = at;
@@ -139,8 +148,8 @@ const plainDeletion = (from: number, to: number): Deletion => ({
  * The deletion of `from` to `to` that leaves no mark without its partner.
  *
  * A construct that loses all of its text goes as a whole. One that keeps a part
- * keeps both marks. A caret in a mark edits that mark, so it deletes as in
- * plain text.
+ * keeps both marks. A caret in an opening mark edits that mark, so it deletes as
+ * in plain text.
  */
 function inPairs(state: EditorState, from: number, to: number): Deletion {
   const { doc } = state;
@@ -203,7 +212,8 @@ function deletionAt(view: EditorView, range: SelectionRange): Deletion | null {
   const start = rowStart(view, range);
   if (start === null || head === line.from) return null;
   // The caret stands at the start of its row.
-  if (start === head) return plainDeletion(beforeAtom(view, head - 1), head);
+  if (start === head)
+    return plainDeletion(beforeAtom(view, letterBefore(state, head)), head);
   if (start > line.from) return inPairs(state, beforeAtom(view, start), head);
   // The editor keeps the indentation of a nested item, and so does this.
   const text = line.from + (/^[ \t]*/.exec(line.text)?.[0].length ?? 0);
@@ -217,7 +227,7 @@ function edgeBefore(view: EditorView, range: SelectionRange): number {
   const edge = view.moveToLineBoundary(range, false).head;
   return beforeAtom(
     view,
-    edge < range.head ? edge : Math.max(0, range.head - 1),
+    edge < range.head ? edge : letterBefore(view.state, range.head),
   );
 }
 
