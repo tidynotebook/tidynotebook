@@ -53,7 +53,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/config.ts",
       "match": "File",
-      "size": 1407
+      "size": 1403
     },
     {
       "rule": "max-lines-per-function",
