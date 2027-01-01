@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Inline, focusOutline, transitionSurface } from '@tidynotebook/ui';
+import {
+  Inline,
+  focusOutline,
+  noteNameReadOnlyClassName,
+  phonePageNameClassName,
+  transitionSurface,
+} from '@tidynotebook/ui';
 import { breadcrumbKey, type BreadcrumbPart } from '../lib/breadcrumb.ts';
 import { HeaderLeafSlot } from './header-slot.tsx';
 import { useHeaderSlot } from './header-slot-context.ts';
@@ -30,7 +36,10 @@ export function Breadcrumb({
 }): ReactNode {
   const { leafFilled } = useHeaderSlot();
   return (
-    <nav className="min-w-0 flex-1" aria-label="Where you are">
+    <nav
+      className="min-w-0 flex-1 max-md:min-w-touch-target"
+      aria-label="Where you are"
+    >
       <Inline
         gap={1}
         pad={0}
@@ -53,7 +62,7 @@ export function Breadcrumb({
                 </span>
               )}
               {leafFilled ? null : (
-                <span className="truncate text-label text-strong">
+                <span className={`${noteNameReadOnlyClassName} text-strong`}>
                   {part.label}
                 </span>
               )}
@@ -79,7 +88,7 @@ export function Breadcrumb({
                 </span>
               )}
               <Link
-                className={`${index === parts.length - 1 ? 'max-w-full' : 'max-w-32'} inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target rounded-md text-muted no-underline hover:text-strong ${transitionSurface} ${focusOutline}`}
+                className={`${index === parts.length - 1 ? `max-w-full ${phonePageNameClassName}` : 'max-w-32'} inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target rounded-md text-muted no-underline hover:text-strong ${transitionSurface} ${focusOutline}`}
                 to={part.to}
                 onClick={() => {
                   if (part.folder !== null) onSelectFolder(part.folder);

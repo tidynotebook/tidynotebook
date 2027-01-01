@@ -33,7 +33,7 @@ import {
   type ReadingTicket,
 } from '@tidynotebook/core';
 import { extractAttachmentRefs } from '@tidynotebook/markdown';
-import { readingTickets } from '../schema.ts';
+import { readingTickets } from '../publications-schema.ts';
 import { isUuid } from './errors.ts';
 import {
   isSecretDigest,

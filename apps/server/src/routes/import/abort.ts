@@ -11,9 +11,10 @@ import {
   writer,
 } from './intake.ts';
 import { removeImportObjects, removeRetiredIntake } from './remove.ts';
+import { accountEndSends, countImportSend } from './sends.ts';
 
 export async function abortImport(
-  { store, attachments, jobs, multipartDelayMs }: ImportService,
+  { store, attachments, jobs, attempts, multipartDelayMs }: ImportService,
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<HandlerResult> {
@@ -21,6 +22,12 @@ export async function abortImport(
   const importId = readText(request.params, 'importId');
   const key = importKey(workspaceId, actor.accountId, importId);
   const { objects } = attachments;
+  await countImportSend(
+    attempts,
+    reply,
+    `aborts:${actor.accountId}`,
+    accountEndSends,
+  );
   await changeImportUpload(
     jobs,
     request,

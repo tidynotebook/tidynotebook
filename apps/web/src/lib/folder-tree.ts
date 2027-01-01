@@ -6,6 +6,7 @@
  * and an indent. The rules here are pure, so `folder-tree.test.ts` states the
  * rows, the keys and the filter without a browser.
  */
+import { foldText } from '@tidynotebook/core';
 import { folderOf } from './note-name.ts';
 
 /** One visible row of the picker. The root row has the empty path. */
@@ -122,7 +123,8 @@ export type FolderTreeKeyAction =
 /**
  * The action of one key, following the sidebar tree: Up, Down, Home and End
  * move, Right opens a folder or goes to its first child, Left closes it or goes
- * to its parent, Enter and Space choose the row.
+ * to its parent, Enter and Space choose the row. A letter goes to the next row
+ * whose name starts with it, and starts again at the top after the last one.
  */
 export function folderTreeKeyAction(
   key: string,
@@ -162,8 +164,20 @@ export function folderTreeKeyAction(
         ? { kind: 'none' }
         : { kind: 'choose', path: row.path };
     default:
-      return { kind: 'none' };
+      return focus(nextWithLetter(key, rows, index));
   }
+}
+
+function nextWithLetter(
+  key: string,
+  rows: readonly FolderTreeRow[],
+  index: number,
+): FolderTreeRow | undefined {
+  if (!/^[\p{L}\p{N}\p{Emoji_Presentation}]$/u.test(key)) return undefined;
+  const letter = foldText(key);
+  return [...rows.slice(index + 1), ...rows.slice(0, index)].find((row) =>
+    foldText(row.name).startsWith(letter),
+  );
 }
 
 /** The last segment of a folder path. */

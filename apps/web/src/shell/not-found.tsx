@@ -6,8 +6,9 @@
  * back control of every page to the notes.
  */
 import type { ReactNode } from 'react';
-import { Page, PageHeader, buttonClassName } from '@tidynotebook/ui';
-import { Link, useParams } from 'react-router';
+import { Page, PageHeader } from '@tidynotebook/ui';
+import { useParams } from 'react-router';
+import { AllNotesAction } from './all-notes-action.tsx';
 import { useDocumentTitle } from './document-title.ts';
 import { notFoundTitle } from './not-found-title.ts';
 
@@ -20,14 +21,7 @@ export function NotFoundView(): ReactNode {
       <PageHeader
         title={notFoundTitle}
         description="The link may be out of date."
-        actions={
-          <Link
-            className={buttonClassName({ variant: 'primary' })}
-            to={workspaceId === undefined ? '/' : `/w/${workspaceId}`}
-          >
-            Open all notes
-          </Link>
-        }
+        actions={<AllNotesAction workspaceId={workspaceId} />}
       />
     </Page>
   );

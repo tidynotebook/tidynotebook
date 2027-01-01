@@ -158,7 +158,7 @@ export function useWorkspaceSync(
       if (notice.kind === 'current') check.read();
     };
     const engine = notices.createEngine(store, accountId, workspaceId, {
-      announce: savingWords(onNotice, controller.signal),
+      ...savingWords(onNotice, controller.signal),
       ownerId: syncSession.ownerId,
       lease: notices.gate,
       interval: notices.interval,
@@ -211,7 +211,7 @@ export function useWorkspaceSync(
       ) {
         if (change.accessReset === 'viewer') setState(syncStateOnline);
         queueRead.ask();
-        requestSync();
+        if (change.sending !== true) requestSync();
       }
     });
     const onOnline = (): void => {

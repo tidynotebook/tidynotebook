@@ -35,7 +35,7 @@ export const settingsPageContents: Readonly<Record<string, string>> = {
     'make an API key, see and undo what an AI agent changed, disconnect it, or see the folders that agents can only read.',
   general: 'choose what opens first, and set your time zone.',
   appearance: 'choose light or dark, a theme, and the spelling check.',
-  tasks: 'show to-dos from all workspaces, and set the automatic reminder.',
+  tasks: 'show tasks from all workspaces, and set the automatic reminder.',
   notifications: 'choose where reminders arrive.',
   offline: 'choose if this device keeps pictures and older versions.',
   members: 'invite people to the open workspace, and change what they can do.',
@@ -97,12 +97,12 @@ export const mcpToolContents: Readonly<Record<string, string>> = {
   delete_note: 'move notes to Trash, or restore them.',
   append_to_note: 'add text at the end of a note or a section.',
   patch_note: 'make many small changes to a note at one time.',
-  list_tasks: 'list or find to-dos.',
-  create_task: 'add a to-do, with a date, a repeat and reminders.',
-  update_task: 'change a to-do or its reminders.',
-  complete_task: 'complete a to-do, or open it again.',
-  delete_task: 'move a to-do to Trash, or restore it.',
-  list_changes: 'list what changed in notes and to-dos.',
+  list_tasks: 'list or find tasks.',
+  create_task: 'add a task, with a date, a repeat and reminders.',
+  update_task: 'change a task or its reminders.',
+  complete_task: 'complete a task, or open it again.',
+  delete_task: 'move a task to Trash, or restore it.',
+  list_changes: 'list what changed in notes and tasks.',
   list_published_links: 'list your published links.',
   revoke_published_link: 'stop a published link.',
 };
@@ -110,9 +110,9 @@ export const mcpToolContents: Readonly<Record<string, string>> = {
 const mcpAccessTitles = new Map([
   ['notes:read', 'With read access to notes'],
   ['notes:write', 'With read and write access to notes'],
-  ['tasks:read', 'With read access to to-dos'],
-  ['tasks:write', 'With read and write access to to-dos'],
-  ['notes:read tasks:read', 'With access to notes or to-dos'],
+  ['tasks:read', 'With read access to tasks'],
+  ['tasks:write', 'With read and write access to tasks'],
+  ['notes:read tasks:read', 'With access to notes or tasks'],
 ]);
 
 /** Every MCP tool below the access that it needs. */

@@ -10,6 +10,7 @@ import {
   IconSlot,
   Inline,
   inlineFieldClassName,
+  inlineFieldPlaceClassName,
   ListRow,
   MoreIcon,
   PresenceDots,
@@ -74,24 +75,30 @@ function EmptyFolderRow({ level }: { readonly level: number }) {
 function NameField({
   renaming,
   label,
+  local,
   send,
 }: {
   readonly renaming: RenameField;
   readonly label: string;
+  readonly local: boolean;
   readonly send: (event: RenameEvent) => void;
 }) {
   return (
     <input
-      className={inlineFieldClassName()}
+      className={inlineFieldClassName({ badge: local })}
       value={renaming.value}
       readOnly={renaming.phase !== 'editing'}
       aria-label={label}
       autoComplete="off"
       spellCheck={false}
       // The field takes the focus as it opens, as the rename asked for it,
-      // with the name selected so typing replaces it.
+      // with the name selected so typing replaces it. The browser then shows
+      // the end of a long name, and the row showed its start.
       autoFocus
-      onFocus={(event) => event.currentTarget.select()}
+      onFocus={({ currentTarget: field }) => {
+        field.select();
+        field.scrollLeft = 0;
+      }}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => send({ kind: 'type', value: event.target.value })}
       onBlur={() => send({ kind: 'blur' })}
@@ -233,13 +240,22 @@ function RowName({
         {row.name}
       </span>
     ) : (
-      <NameField
-        renaming={renaming}
-        label={
-          row.kind === 'folder' ? 'Name of the folder' : 'Name of the note'
-        }
-        send={send}
-      />
+      <span className={inlineFieldPlaceClassName}>
+        <span
+          aria-hidden="true"
+          className={`invisible block ${treeNameTextClassName}`}
+        >
+          {row.name}
+        </span>
+        <NameField
+          renaming={renaming}
+          local={local}
+          label={
+            row.kind === 'folder' ? 'Name of the folder' : 'Name of the note'
+          }
+          send={send}
+        />
+      </span>
     );
   return (
     <Inline gap={2} className="ui-sidebar-name min-w-0 flex-1">
@@ -350,7 +366,7 @@ function ActionRow({
           height: 0,
         });
       }}
-      onDragStart={(event) => drag.begin(event, tree.dragItems(row.key))}
+      onDragStart={(event) => tree.beginDrag(event, row.key)}
       onDragEnd={() => drag.end()}
       onDragOver={(event) => {
         if (readOnly || !isFolder || !drag.accepts(row.path)) return;

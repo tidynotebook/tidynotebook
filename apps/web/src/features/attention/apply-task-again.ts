@@ -4,12 +4,10 @@ import type {
   QueuedTaskCommand,
   TaskQueueEntry,
 } from '@tidynotebook/sync';
+import { taskDescriptionLimit } from '../../lib/task-limits.ts';
 import { currentTasks } from '../tasks/current-tasks.ts';
 import type { ShownTask } from '../tasks/pending.ts';
 import { mergeLines } from './merge-lines.ts';
-
-/** The most characters that the server accepts in a description. */
-const longestDescription = 10_000;
 
 /** Says why the change does not fit in the newest description. */
 function lostWords(line: string | null) {
@@ -39,7 +37,7 @@ function rebase(
     command.start,
   );
   if ('lost' in merged) return lostWords(merged.lost);
-  if (merged.text.length > longestDescription)
+  if (merged.text.length > taskDescriptionLimit)
     return 'The description is too long with this change';
   change.fields.description = merged.text;
   command.before = description;
@@ -62,6 +60,7 @@ export async function applyTaskAgain(
   { mutationId, command, failed }: TaskQueueEntry,
 ): Promise<{ readonly mutationId: string; readonly message?: string }> {
   const copy: QueuedTaskCommand = structuredClone(command);
+  let counted: readonly string[] | undefined;
   if (failed === undefined) {
     copy.body.mutationId = generateUUID();
     if ('taskId' in copy) {
@@ -81,9 +80,12 @@ export async function applyTaskAgain(
             message: `${lost}. Nothing was applied. Open the task to change it.`,
           };
         copy.body.seenRevision = current.revision;
+        counted = current.counted ?? [];
       }
     }
   }
-  await store.tasks.resolve(accountId, workspaceId, mutationId, copy);
-  return { mutationId: copy.body.mutationId };
+  await store.tasks.resolve(accountId, workspaceId, mutationId, copy, counted);
+  return {
+    mutationId: failed === undefined ? copy.body.mutationId : mutationId,
+  };
 }

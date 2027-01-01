@@ -15,27 +15,38 @@ const pageOf = (script: string) =>
 type Server = {
   readonly missing?: readonly string[];
   readonly page?: string | null;
+  /** The files that a page of the network replaces. */
+  readonly replaced?: readonly string[];
   /** How many files the device has space for. */
   readonly space?: number;
 };
 
 /** A device with the caches of earlier builds, by name. */
 function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
+  const answers = new Map<string, Response>();
   const stored = new Map(
     Object.entries(held).map(([name, files]) => [name, [...files]]),
   );
   const portsOf = (
     name: string,
-    { missing = [], page = pageOf(main), space = Infinity }: Server,
+    {
+      missing = [],
+      page = pageOf(main),
+      replaced = [],
+      space = Infinity,
+    }: Server,
   ): BuildPorts => ({
     name,
     urls,
     limit: 2,
     load: async (url) => {
       const isGone = missing.includes(url) || (url === '/index.html' && !page);
-      return new Response(url === '/index.html' ? page : url, {
+      const answer = new Response(url === '/index.html' ? page : url, {
         status: isGone ? 503 : 200,
+        headers: replaced.includes(url) ? { 'content-type': 'text/html' } : {},
       });
+      answers.set(url, answer);
+      return answer;
     },
     caches: {
       keys: async () => [...stored.keys()],
@@ -60,6 +71,7 @@ function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
   return {
     names: () => [...stored.keys()],
     files: (name: string) => stored.get(name),
+    letGo: (url: string) => answers.get(url)?.bodyUsed,
     keep: (name: string, server: Server = {}) =>
       keepBuild(portsOf(name, server)),
     refuses: (name: string, server: Server = {}) =>
@@ -105,6 +117,18 @@ await test('an update with a missing file leaves only the earlier build', async 
   ]);
   assert.equal(await device.refuses('notesapp-app-new'), false);
   assert.equal(device.files('notesapp-app-new')?.at(-1), '/index.html');
+});
+
+await test('a page of the network is no file of the build', async () => {
+  const server = { replaced: [main] };
+  const updated = deviceWith(old);
+  assert.equal(await updated.refuses('notesapp-app-new', server), true);
+  assert.equal(updated.files('notesapp-app-new'), undefined);
+  const first = deviceWith();
+  assert.equal(await first.refuses('notesapp-app-new', server), false);
+  assert.deepEqual(first.files('notesapp-app-new'), ['/manifest.webmanifest']);
+  assert.equal(first.letGo(main), true);
+  assert.equal(await first.keep('notesapp-app-new'), 'kept');
 });
 
 await test('a first install with a missing file goes on', async () => {

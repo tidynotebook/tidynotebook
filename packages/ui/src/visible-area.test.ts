@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { visibleArea } from './visible-area.ts';
+import { coveredFoot, visibleArea } from './visible-area.ts';
 
 /** A phone screen in its layout viewport. */
 const phone = { width: 390, height: 844 };
@@ -38,4 +38,18 @@ await test('an empty visual viewport falls back to the layout viewport', () => {
     phone,
   );
   assert.deepEqual(area, { top: 0, left: 0, bottom: 844, right: 390 });
+});
+
+await test('an open keyboard covers the foot of the layout viewport', () => {
+  const visual = { offsetLeft: 0, width: 390, height: 508 };
+  const open = visibleArea({ ...visual, offsetTop: 0 }, phone);
+  assert.equal(coveredFoot(open, phone.height), 336);
+});
+
+await test('a page that the browser moved above the keyboard has no covered foot', () => {
+  const visual = { offsetLeft: 0, width: 390, height: 508 };
+  const moved = visibleArea({ ...visual, offsetTop: 336 }, phone);
+  assert.equal(coveredFoot(moved, phone.height), 0);
+  const rounded = visibleArea({ ...visual, offsetTop: 335.4 }, phone);
+  assert.equal(coveredFoot(rounded, phone.height), 0);
 });

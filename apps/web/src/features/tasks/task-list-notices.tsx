@@ -1,14 +1,25 @@
 import { lazy, Suspense } from 'react';
-import { Button, Notice } from '@tidynotebook/ui';
+import { Link } from 'react-router';
+import { Button, buttonClassName, Notice } from '@tidynotebook/ui';
 import type { TaskListModel } from './use-task-list.ts';
 
 const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
 /** What the person must know about the list, above its rows. */
 export function TaskListNotices({ page }: { page: TaskListModel }) {
-  const { workspaceId, scope, open, failure, linkMessage } = page;
+  const { workspaceId, requested, scope, open, failure, linkMessage } = page;
   return (
     <>
+      {open.isTrashed && (
+        <Notice message="This task is in Trash.">
+          <Link
+            className={buttonClassName({ variant: 'secondary' })}
+            to={`/w/${requested?.workspaceId ?? workspaceId}/trash`}
+          >
+            Open Trash
+          </Link>
+        </Notice>
+      )}
       {open.refused && (
         <Notice
           message={

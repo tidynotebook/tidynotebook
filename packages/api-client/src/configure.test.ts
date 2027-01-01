@@ -1,7 +1,7 @@
 /** The closed OAuth exception to problem normalization. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeProtocolError } from './configure.ts';
+import { normalizeProtocolError, readFromServer } from './configure.ts';
 
 function record(value: unknown): Record<string, unknown> {
   assert.ok(
@@ -103,4 +103,27 @@ await test('the interceptor preserves only a closed declared OAuth error', () =>
     ).code,
     'unexpected_response',
   );
+});
+
+await test('a read takes no kept answer of the browser', () => {
+  const file = 'https://notes.example/api/workspaces/one/files/two';
+  const stop = new AbortController();
+  const read = readFromServer(
+    new Request(file, { headers: { 'x-one': '1' }, signal: stop.signal }),
+  );
+  assert.equal(read.cache, 'no-store');
+  assert.equal(read.url, file);
+  assert.equal(read.headers.get('x-one'), '1');
+  stop.abort();
+  assert.ok(read.signal.aborted);
+});
+
+await test('a picture, a write and a read with its own rule stay as they are', () => {
+  const place = 'https://notes.example/api/workspaces/one';
+  for (const kept of [
+    new Request(`${place}/attachments/two`),
+    new Request(`${place}/files`, { method: 'POST', body: '{}' }),
+    new Request(`${place}/files`, { cache: 'reload' }),
+  ])
+    assert.equal(readFromServer(kept), kept);
 });

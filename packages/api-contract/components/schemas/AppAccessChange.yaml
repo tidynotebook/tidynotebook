@@ -1,0 +1,26 @@
+type: object
+readOnly: true
+description: >-
+  What a changeset changed for connected apps and API keys in the folders
+  that they can only read. It is absent when nothing changed for them.
+additionalProperties: false
+required:
+  - openedFileIds
+  - markedFolders
+properties:
+  openedFileIds:
+    type: array
+    description: >-
+      The files that left the read-only folders. Apps could only read them
+      before, and can change them now.
+    maxItems: 4000
+    items:
+      $ref: './Uuid.yaml'
+  markedFolders:
+    type: array
+    description: >-
+      The new folders that became read-only, because a file came to them from
+      a read-only folder.
+    maxItems: 4000
+    items:
+      $ref: './FilePath.yaml'

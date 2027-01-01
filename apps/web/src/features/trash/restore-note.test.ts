@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LocalStorageError } from '@tidynotebook/sync';
+import { showAccount } from '../../app/shown-account.ts';
 import { restoreNote } from './restore-note.ts';
+
+const show = (accountId: string) =>
+  showAccount({ accountId, confirmed: true, recheck: () => undefined });
+show('me');
 
 /** Runs a restore, and counts what reached the server. */
 async function restored(
   restoreFile: () => Promise<null>,
   statuses: readonly number[] = [],
+  whileWaiting = () => {},
 ) {
   const sent: string[] = [];
   let time = 0;
@@ -26,6 +32,7 @@ async function restored(
       now: () => time,
       wait: async (ms) => {
         time += ms;
+        whileWaiting();
       },
     },
   );
@@ -57,4 +64,10 @@ await test('a write that fails here does not go to the server', async () => {
   );
   assert.deepEqual([ok, sent], [false, []]);
   assert.match(message, /Free device space/);
+});
+
+await test('a restore stops when its account leaves the page', async (t) => {
+  t.after(() => show('me'));
+  const { ok, sent } = await restored(absent, [404, 200], () => show('other'));
+  assert.deepEqual([ok, sent.length], [false, 1]);
 });

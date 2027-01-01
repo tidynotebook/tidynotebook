@@ -17,6 +17,7 @@ import {
   isPoolConnectionFailure,
   isPoolConnectionLost,
   isPoolStartupFailure,
+  poolFault,
 } from '../pool.ts';
 
 const uuidPattern =
@@ -205,6 +206,7 @@ export function operational(value: unknown): OperationalError {
     'Tidy Notebook: the workspace store failed.',
     {
       cause: new DatabaseFailure(failure, `a ${failureName(value)} was thrown`),
+      fault: poolFault(value),
     },
   );
 }

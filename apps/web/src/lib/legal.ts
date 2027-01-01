@@ -91,3 +91,6 @@ export function consentParts(
     { kind: 'link', text: 'privacy notice', href: documents.privacy.url },
   ];
 }
+
+/** Why an account cannot be made without the consent. */
+export const consentMissing = 'Accept the terms and the privacy notice.';

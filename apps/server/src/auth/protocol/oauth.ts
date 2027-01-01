@@ -12,6 +12,7 @@ import {
 import { authStorageFailure } from '../storage-failure.ts';
 import { authAnswer, readLibraryAnswer } from './answers.ts';
 import {
+  type FailureReport,
   oauthAnswer,
   oauthFailure,
   oauthRequestFailure,
@@ -51,15 +52,17 @@ export async function handleOAuth(
   request: FastifyRequest,
   path: string,
   webRequest: Request,
+  report: FailureReport,
 ): Promise<ProtocolResult> {
   // Token and revocation requests check the account in the transaction.
   if (oauthCookieWritePaths.some((known) => known === path)) {
     try {
       await before?.(request);
     } catch (error) {
-      if (authStorageFailure(error) !== undefined)
-        return oauthFailure('temporarily_unavailable', 503);
-      throw error;
+      const failure = authStorageFailure(error);
+      if (failure === undefined) throw error;
+      report(request, failure, true);
+      return oauthFailure('temporarily_unavailable', 503);
     }
   }
   const refused = oauthRequestRefusal(config, request);
@@ -111,7 +114,7 @@ export async function handleOAuth(
           )) ?? (await answerConsent(config, oauth, decision, webRequest));
     }
   } catch (error) {
-    return oauthRequestFailure(request, path, error);
+    return oauthRequestFailure(request, path, error, report);
   }
   const answer = await readLibraryAnswer(response);
   return oauthAnswer(path, answer) ?? authAnswer(request, path, answer);

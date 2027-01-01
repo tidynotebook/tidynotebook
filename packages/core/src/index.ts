@@ -12,11 +12,8 @@
  * context exports no name that builds an actor and no name that opens a link
  * record without its four checks, so the reader path stays closed.
  */
-export {
-  productName,
-  productNameUnbroken,
-  productShortName,
-} from './product.ts';
+export * from './product.ts';
+export * from './app-version.ts';
 export { serverBoundaries } from './server-paths.ts';
 export {
   adoptLegacyEnvironment,
@@ -242,6 +239,7 @@ export {
   CanonicalJsonError,
   canonicalJson,
   contentDigest,
+  prepareDigests,
   requestDigest,
 } from './files/digest.ts';
 export type {
@@ -294,16 +292,9 @@ export * from './files/commit.ts';
 export { answeredRevisions } from './files/held-saves.ts';
 export { isReplayedOutcome, replayedOutcome } from './files/replay.ts';
 export * from './files/archive.ts';
-export {
-  importPartBytes,
-  importPartRanges,
-  importPartSize,
-  importPartsProblem,
-  maxImportParts,
-  type ImportPart,
-  type ImportPartRange,
-  type ImportPartsProblem,
-} from './files/import-parts.ts';
+export * from './files/crc32.ts';
+export * from './files/picture-cleaner.ts';
+export * from './files/import-parts.ts';
 export {
   emptySubscription,
   noticeBatch,
@@ -339,21 +330,7 @@ export {
   restoreFile,
 } from './files/trash.ts';
 export { permitRead, stableRead } from './files/permit.ts';
-export type { FileWithHead } from './files/read.ts';
-export {
-  defaultFileSort,
-  defaultPageSize,
-  fileSort,
-  listFiles,
-  maxListedFiles,
-  maxNoteListFiles,
-  maxPageSize,
-  pageSize,
-  readFile,
-  readHeadForWrite,
-  readMutationReceipt,
-  readRevision,
-} from './files/read.ts';
+export * from './files/read.ts';
 export type {
   SessionRecord,
   AccountOverview,
@@ -375,6 +352,7 @@ export type {
 export { startViews } from './workspaces/ports.ts';
 export * from './workspaces/lost-workspace.ts';
 export * from './workspaces/display-preferences.ts';
+export * from './workspaces/read-display-preferences.ts';
 export {
   readAccountOverview,
   readOwnStanding,
@@ -395,10 +373,9 @@ export {
 } from './workspaces/service.ts';
 export {
   customIconPart,
-  defaultWorkspaceIconColor,
   isWorkspaceIconColor,
   normalizeWorkspaceIconText,
-  workspaceIconColors,
+  readWorkspaceIconColor,
   workspaceIconTextMaximumLength,
   workspaceMark,
   workspaceMonogram,
@@ -524,8 +501,7 @@ export type {
   PublishedAttachmentRequest,
 } from './publications/attachment-reference.ts';
 export { resolvePublishedAttachment } from './publications/attachment-reference.ts';
-export type { DailyNoteSettings } from './daily-notes/model.ts';
-export { defaultDailyNoteSettings } from './daily-notes/model.ts';
+export * from './daily-notes/model.ts';
 export type { CalendarDate, Weekday } from './dates/calendar.ts';
 export {
   addDays,
@@ -539,15 +515,7 @@ export {
   weekdays,
 } from './dates/calendar.ts';
 export { calendarClockAt, type ClockTime } from './dates/clock.ts';
-export type { DateFormatProblem } from './dates/format.ts';
-export {
-  dateFormatProblem,
-  formatDate,
-  formatDateTime,
-  isDateFormat,
-  isDateTimeFormat,
-  parseDate,
-} from './dates/format.ts';
+export * from './dates/format.ts';
 export type { TemplateContext } from './templates/template.ts';
 export {
   fillTemplate,
@@ -574,6 +542,7 @@ export {
   type ReadOnlyFolder,
   type ReadOnlyFolderRepository,
 } from './files/read-only.ts';
+export * from './daily-notes/layout.ts';
 export * from './daily-notes/path.ts';
 export {
   isTemplateNote,
@@ -763,6 +732,7 @@ export {
   type TaskReminder,
 } from './tasks/model.ts';
 export { validTask } from './tasks/valid-task.ts';
+export * from './tasks/return.ts';
 export { importedTaskId, isOccurrenceId } from './tasks/occurrence.ts';
 export {
   isRepeatRule,

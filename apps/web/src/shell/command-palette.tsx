@@ -34,9 +34,9 @@ import {
  *
  * Every row reads `rowClassName`, the one recipe of a row, with a steady
  * weight, so the mark that follows the pointer never moves the rows. Every
- * action
- * carries the glyph it carries in the sidebar and in the menus, from
- * `./action-icons.tsx`. The folder path distinguishes notes with the same name.
+ * action carries the glyph it carries in the sidebar and in the menus, from
+ * `./every-action-icon.tsx`. The folder path distinguishes notes with the
+ * same name.
  *
  * An action with a second step, such as Insert from template, does not
  * close the palette: the one list turns into the choices of that action,
@@ -59,7 +59,11 @@ import { useNavigate, useParams } from 'react-router';
 import { countBucket } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 
-import { paletteActions, type PaletteFrame } from './palette-actions.ts';
+import {
+  addTask,
+  paletteActions,
+  type PaletteFrame,
+} from './palette-actions.ts';
 import {
   ListMessage,
   PaletteField,
@@ -81,6 +85,8 @@ type PaletteProps = {
   readonly store: LocalStore | null;
   readonly accountId: string | null;
   readonly frame: PaletteFrame;
+  /** The action whose step the palette opens with, or `null` for the list. */
+  readonly step: string | null;
 };
 
 /**
@@ -196,6 +202,7 @@ function PaletteDialog({
   store,
   accountId,
   frame,
+  step: firstStep,
   closeThen,
   onClose,
 }: PaletteProps & {
@@ -222,7 +229,7 @@ function PaletteDialog({
   // The action whose choices the palette lists, by its identifier, so the
   // step reads the newest choices of that action at every render: the list
   // can still be loading when the step opens.
-  const [stepId, setStepId] = useState<string | null>(null);
+  const [stepId, setStepId] = useState(firstStep);
   const stepAction = actions.find((action) => action.id === stepId) ?? null;
   const step = stepAction?.pick ?? null;
   // The choices are built once for each step that opens, and again only when
@@ -280,8 +287,7 @@ function PaletteDialog({
       return;
     }
     if (row.kind === 'note') {
-      const { fileId } = row.match;
-      closeThen(() => void navigate(`/w/${workspaceId}/notes/${fileId}`));
+      note.open(row.match);
       return;
     }
     if (row.kind === 'filter') {
@@ -303,23 +309,16 @@ function PaletteDialog({
       action.run();
       inputRef.current?.focus();
     } else if (action.id === 'add-task' && taskTitle) {
-      const title = encodeURIComponent(taskTitle);
-      closeThen(
-        () =>
-          void navigate(
-            `/w/${workspaceId}/tasks/${taskList ?? 'inbox'}?add=1&title=${title}`,
-          ),
-      );
+      const path = `/w/${workspaceId}/tasks/${taskList ?? 'inbox'}?add=1&title=${encodeURIComponent(taskTitle)}`;
+      closeThen(() => addTask(frame, path));
     } else closeThen(action.run);
   };
   const more = (row: Row | undefined): boolean => {
-    if (row?.kind === 'filter') {
-      run(row);
-      return true;
-    }
-    if (row?.kind !== 'note') return false;
-    note.list(row.match);
-    inputRef.current?.focus();
+    if (row?.kind === 'filter') run(row);
+    else if (row?.kind === 'note') {
+      note.list(row.match);
+      inputRef.current?.focus();
+    } else return false;
     return true;
   };
   // The rows keep one handler for the whole open, so a row that did not

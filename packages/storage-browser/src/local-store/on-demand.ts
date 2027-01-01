@@ -94,6 +94,9 @@ function queueOnDemand(ctx: LocalStoreContext): QueueSlice {
     async pending(...args) {
       return (await load()).pending(...args);
     },
+    async acceptedSaves(...args) {
+      return (await load()).acceptedSaves(...args);
+    },
     async queuedWorkspaces(...args) {
       return (await load()).queuedWorkspaces(...args);
     },
@@ -171,6 +174,18 @@ function snapshotOnDemand(ctx: LocalStoreContext): SnapshotSlice {
     async activateSnapshot(...args) {
       return (await load()).activateSnapshot(...args);
     },
+    async savesToCheck(...args) {
+      return (await load()).savesToCheck(...args);
+    },
+    async versionsToCheck(...args) {
+      return (await load()).versionsToCheck(...args);
+    },
+    async followServedHead(...args) {
+      return (await load()).followServedHead(...args);
+    },
+    async readCursorMark(...args) {
+      return (await load()).readCursorMark(...args);
+    },
     async readCursor(...args) {
       return (await load()).readCursor(...args);
     },
@@ -180,8 +195,14 @@ function snapshotOnDemand(ctx: LocalStoreContext): SnapshotSlice {
     async readCurrentAt(...args) {
       return (await load()).readCurrentAt(...args);
     },
+    async keepInTrash(...args) {
+      return (await load()).keepInTrash(...args);
+    },
     async forgetPurgedFiles(...args) {
       return (await load()).forgetPurgedFiles(...args);
+    },
+    async dropUnsentNote(...args) {
+      return (await load()).dropUnsentNote(...args);
     },
     async cacheServerNote(...args) {
       return (await load()).cacheServerNote(...args);

@@ -123,14 +123,22 @@ export function openSignUpAction(
   return existing.linked ? 'notify' : 'replace';
 }
 
-/** The address that a valid invitation binds, or the one refusal. */
+/**
+ * The address that a valid invitation binds, or its refusal. A person who made
+ * the account and lost the answer learns that the account exists.
+ */
 export async function readInvitation(
   store: RegistrationStore,
   tokenDigest: string,
 ): Promise<Result<string>> {
   if (!/^[0-9a-f]{64}$/.test(tokenDigest)) return fail('invitation_invalid');
   const email = await store.invitationAddress(tokenDigest);
-  return email === null ? fail('invitation_invalid') : ok(email);
+  if (email !== null) return ok(email);
+  return fail(
+    (await store.invitationUsed(tokenDigest))
+      ? 'invitation_used'
+      : 'invitation_invalid',
+  );
 }
 
 /**

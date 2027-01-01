@@ -78,7 +78,7 @@ function consentOf(body: unknown): ConsentVersions | null {
       };
 }
 
-/** The one refusal of an invitation, whatever its cause. */
+/** The refusal of an invitation that lost its race. */
 function invitationRefused(): DomainProblemError {
   return new DomainProblemError({ code: 'invitation_invalid', fileIds: [] });
 }
@@ -265,7 +265,7 @@ export function createSetupHandlers(
       requireWriteOrigin(servedOrigins, request);
       const token = text(request.body, 'invitation');
       const read = await readInvitation(identity, secretDigest.digest(token));
-      if (!read.ok) throw invitationRefused();
+      if (!read.ok) throw new DomainProblemError(read.error);
       return {
         status: 200,
         mediaType: jsonMediaType,
@@ -286,7 +286,7 @@ export function createSetupHandlers(
       // again under its row lock, so a read here that races a revocation still
       // makes nothing.
       const address = await readInvitation(identity, digest);
-      if (!address.ok) throw invitationRefused();
+      if (!address.ok) throw new DomainProblemError(address.error);
       // An invited person accepts the current terms and privacy notice when
       // the installation names them, as a sign-up does.
       const documents = await dependencies.open.documents();

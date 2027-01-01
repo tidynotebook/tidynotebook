@@ -107,7 +107,11 @@ function SidebarPanel({
         )}
       </Region>
       <Suspense fallback={null}>
-        <SidebarStatus workspaceId={workspaceId} footerRef={fixedBottom} />
+        <SidebarStatus
+          workspaceId={workspaceId}
+          footerRef={fixedBottom}
+          opener={sidebar.phoneButton}
+        />
       </Suspense>
       <div aria-hidden="true" className="h-0 shrink-0 coarse:h-safe" />
     </Panel>
@@ -139,7 +143,12 @@ export function Sidebar({
       <aside
         ref={sidebar.panel}
         id="notes-sidebar"
-        className={drawerClassName(drawerOpen, size, geometry.drawer)}
+        className={drawerClassName(
+          drawerOpen,
+          size,
+          geometry.drawer,
+          geometry.settled,
+        )}
         aria-label="Notes navigation"
         inert={
           side.sheetOpen || (sidebar.usesDrawer ? !drawerOpen : size.collapsed)

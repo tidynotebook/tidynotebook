@@ -1,3 +1,4 @@
+import { isDue, msUntilDue } from './failed-tries.ts';
 import type { LocalStore } from './local-port.ts';
 import { hasSaveToSend } from './queue-order.ts';
 
@@ -16,6 +17,34 @@ export async function saveWaits(
     return hasSaveToSend(await local.pending(accountId, workspaceId), now);
   } catch {
     return false;
+  }
+}
+
+/** A timer can end a moment early, so the rest for a save is not shorter. */
+const leastRestMs = 1_000;
+
+/**
+ * How long until the next failed save can go again. A save that was due when
+ * the pass began had its try, and one that became due since then goes soon.
+ */
+export async function msUntilNextSave(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  passStart: number,
+  now: number,
+): Promise<number> {
+  try {
+    const waits = (await local.pending(accountId, workspaceId))
+      .filter(({ state }) => state !== 'conflict')
+      .flatMap(({ failed }) =>
+        failed === undefined || isDue(failed, passStart)
+          ? []
+          : [msUntilDue(failed, now)],
+      );
+    return Math.max(Math.min(...waits), leastRestMs);
+  } catch {
+    return Infinity;
   }
 }
 

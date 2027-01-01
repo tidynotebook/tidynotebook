@@ -11,14 +11,35 @@
  * another, so a comparison across epochs has no answer.
  */
 import * as Y from 'yjs';
-import { loadDocument, type DocumentResult } from './document.ts';
+import { rangesCovered } from './deleted-ranges.ts';
+import type { DocumentResult } from './document.ts';
+
+/** One save asks for the snapshot of the same bytes several times. */
+const snapshots = new WeakMap<Uint8Array, Y.Snapshot>();
+
+/** Keeps the snapshot of a loaded document for its encoded bytes. */
+export function keepSnapshot(document: Uint8Array, loaded: Y.Doc): void {
+  snapshots.set(document, Y.snapshot(loaded));
+}
+
+/**
+ * The snapshot of a document. The bytes name every insertion and deletion, so
+ * the document does not load, and a large one costs no more than its size.
+ */
+function snapshotOf(document: Uint8Array): Y.Snapshot {
+  const known = snapshots.get(document);
+  if (known !== undefined) return known;
+  const snapshot = Y.createSnapshot(
+    Y.decodeUpdate(document).ds,
+    Y.decodeStateVector(Y.encodeStateVectorFromUpdate(document)),
+  );
+  snapshots.set(document, snapshot);
+  return snapshot;
+}
 
 /** The complete observed state of the document that a device holds. */
 export function observeDocument(document: Uint8Array): Uint8Array {
-  const doc = loadDocument(document);
-  const state = Y.encodeSnapshot(Y.snapshot(doc));
-  doc.destroy();
-  return state;
+  return Y.encodeSnapshot(snapshotOf(document));
 }
 
 /** How an observed state stands against a current document. */
@@ -41,28 +62,6 @@ export type DocumentInEpoch = {
   readonly epoch: number;
   readonly document: Uint8Array;
 };
-
-/** One deleted range of one client. */
-type Range = { readonly clock: number; readonly len: number };
-
-/** Whether every range of `inner` lies inside the union of `outer`. */
-function rangesCovered(
-  inner: readonly Range[],
-  outer: readonly Range[],
-): boolean {
-  const sorted = [...outer].sort((a, b) => a.clock - b.clock);
-  for (const range of inner) {
-    let position = range.clock;
-    const end = range.clock + range.len;
-    for (const candidate of sorted) {
-      if (position >= end) break;
-      if (candidate.clock > position) break;
-      position = Math.max(position, candidate.clock + candidate.len);
-    }
-    if (position < end) return false;
-  }
-  return true;
-}
 
 /** The snapshot of one observed state, or `null` when it does not decode. */
 function decodeObserved(state: Uint8Array): Y.Snapshot | null {
@@ -117,9 +116,7 @@ export function observedCoverage(
     return { ok: true, value: 'other-epoch' };
   const seen = decodeObserved(observed.state);
   if (seen === null) return { ok: false, refusal: 'malformed' };
-  const doc = loadDocument(current.document);
-  const now = Y.snapshot(doc);
-  doc.destroy();
+  const now = snapshotOf(current.document);
   return {
     ok: true,
     value: snapshotCovers(seen, now) ? 'covered' : 'unseen-work',

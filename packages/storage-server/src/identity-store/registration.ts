@@ -84,6 +84,14 @@ export function accountRegistration({
       });
     },
 
+    async invitationUsed(tokenDigest: string): Promise<boolean> {
+      const [row] = await oneStatement(
+        'select notesapp_invitation_used($1) as used /* not null: used */',
+        [tokenDigest],
+      );
+      return row?.used === true;
+    },
+
     async applyRegistrationPolicy(policy: RegistrationPolicy): Promise<void> {
       // The start has no session, so the transaction names no actor.
       await inTransaction(null, null, async (client) => {

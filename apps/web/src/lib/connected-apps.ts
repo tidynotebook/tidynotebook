@@ -1,10 +1,21 @@
 /** A client name is a claim. No stored identifier or instant is shown. */
 import type { ConnectedApp } from '@tidynotebook/api-client';
-import { oauthAreas, oauthClientIdentity } from '@tidynotebook/core';
+import {
+  oauthAreas,
+  oauthClientIdentity,
+  withoutHiddenCharacters,
+} from '@tidynotebook/core';
 import { relativeTime } from './relative-time.ts';
 
-export function connectedAppName(app: ConnectedApp): string {
-  return app.clientName?.trim() || 'Unnamed app';
+/** The name that an app gives itself, as a person can see it. */
+export function claimedAppName(name: string | null | undefined): string {
+  return withoutHiddenCharacters(name ?? '').trim();
+}
+
+export function connectedAppName(
+  app: Pick<ConnectedApp, 'clientName'>,
+): string {
+  return claimedAppName(app.clientName) || 'Unnamed app';
 }
 
 const maxShownName = 40;
@@ -14,7 +25,7 @@ export function connectedAppMark(name: string | null): {
   readonly text: string;
   readonly hint: string;
 } {
-  const points = Array.from(name?.trim() ?? '');
+  const points = Array.from(claimedAppName(name));
   if (points.length === 0)
     return {
       text: 'through a connected app',
@@ -37,6 +48,12 @@ export function connectedAppIdentity(app: ConnectedApp): string {
     : 'Client identity: Not verified.';
 }
 
+/** The server writes the time of a use only once in a while. */
+function lastUse(instant: string, now: number): string {
+  const ago = relativeTime(instant, now);
+  return ago === 'just now' ? `Last used ${ago}` : `Last used about ${ago}`;
+}
+
 export function connectedAppFacts(app: ConnectedApp, now: number): string {
   const access = oauthAreas
     .filter((area) => app.scopes.some((scope) => scope === area + ':read'))
@@ -48,9 +65,7 @@ export function connectedAppFacts(app: ConnectedApp, now: number): string {
     )
     .join('. ');
   const use =
-    app.lastUsedAt === null
-      ? 'Not used yet'
-      : `Last used ${relativeTime(app.lastUsedAt, now)}`;
+    app.lastUsedAt === null ? 'Not used yet' : lastUse(app.lastUsedAt, now);
   return `${access} in all your workspaces. ${use}.`;
 }
 

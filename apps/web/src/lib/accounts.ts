@@ -14,7 +14,7 @@ import type {
   Invitation,
   SettingSource,
 } from '@tidynotebook/api-client';
-import type { OpenRegistrationPart } from '@tidynotebook/core';
+import { productName, type OpenRegistrationPart } from '@tidynotebook/core';
 import { relativeTime } from './relative-time.ts';
 import { signUpRoute } from './account-routes.ts';
 import { storageLine } from './byte-words.ts';
@@ -40,6 +40,27 @@ const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 export function invitationTokenOf(hash: string): string | null {
   const token = hash.startsWith('#') ? hash.slice(1) : hash;
   return tokenPattern.test(token) ? token : null;
+}
+
+/**
+ * The words and the way out for a link that opens no invitation. The server
+ * does not say why, so a signed-in person who used the link reads here where
+ * the workspace is.
+ */
+export function refusedInvitation(signedIn: boolean): {
+  readonly message: string;
+  readonly action: string;
+} {
+  const reason = 'It expired, was revoked or was used already.';
+  return signedIn
+    ? {
+        message: `${reason} If you accepted this invitation before, open ${productName}. The workspace is in your list. If not, ask for a new invitation.`,
+        action: `Open ${productName}`,
+      }
+    : {
+        message: `${reason} Ask for a new invitation.`,
+        action: 'Go to my notes',
+      };
 }
 
 /**
@@ -78,17 +99,15 @@ export function openRegistrationMissingText(
     named.length === 1
       ? (named[0] ?? '')
       : `${named.slice(0, -1).join(', ')} and ${named.at(-1) ?? ''}`;
-  // An administrator sets the mail server and the legal documents on the
-  // accounts page.
-  const here = [
-    missing.includes('mail') ? 'the mail server' : '',
-    missing.includes('legal-documents') ? 'the legal documents' : '',
+  const pages = [
+    missing.includes('mail') ? 'the Mail page' : '',
+    missing.includes('legal-documents') ? 'the Legal documents page' : '',
   ].filter(Boolean);
   return [
     `Anybody can sign up only when the installation has ${list}.`,
-    ...(here.length === 0
+    ...(pages.length === 0
       ? []
-      : [`Set up ${here.join(' and ')} on this page.`]),
+      : [`Open ${pages.join(' and ')} to set this up.`]),
   ].join(' ');
 }
 
@@ -140,6 +159,12 @@ export function bytesOfGigabytes(text: string): number | null {
   const bytes = Math.round(Number(trimmed) * gigabyte);
   if (!Number.isSafeInteger(bytes) || bytes < 1) return null;
   return bytes;
+}
+
+/** Clears the shown account if it is this one, and keeps another account. */
+export function unlessAccount({ accountId }: AccountSummary) {
+  return (shown: AccountSummary | null): AccountSummary | null =>
+    shown?.accountId === accountId ? null : shown;
 }
 
 /**
@@ -257,21 +282,25 @@ export function accountActionLabel(action: AccountAction): string {
   }
 }
 
-/** The sentence after one account action succeeded. */
-export function accountActionNotice(
-  action: Exclude<AccountAction, 'remove' | 'change-controls'>,
+/** The sentence after a change of the role or of the access of an account. */
+export function accountUpdateNotice(
+  change: Partial<Pick<AccountSummary, 'installationRole' | 'state'>>,
   name: string,
 ): string {
-  switch (action) {
-    case 'make-administrator':
-      return `${name} is an administrator now.`;
-    case 'make-member':
-      return `${name} is a member now.`;
-    case 'disable':
-      return `${name} is disabled. The account is signed out and cannot sign in.`;
-    case 'enable':
-      return `${name} is enabled. The account can sign in again.`;
-  }
+  if (change.installationRole !== undefined)
+    return change.installationRole === 'administrator'
+      ? `${name} is an administrator now.`
+      : `${name} is a member now.`;
+  return change.state === 'disabled'
+    ? `${name} is disabled. The account is signed out and cannot sign in.`
+    : `${name} is enabled. The account can sign in again.`;
+}
+
+/** The time that an invitation works, in whole days or in hours. */
+export function lifetimeWords(hours: number): string {
+  const [count, unit] =
+    hours % 24 === 0 ? [hours / 24, 'day'] : [hours, 'hour'];
+  return `${String(count)} ${count === 1 ? unit : `${unit}s`}`;
 }
 
 /** The facts of one invitation row. */
@@ -280,7 +309,7 @@ export function invitationFacts(invitation: Invitation, now: number): string[] {
     invitation.state === 'expired'
       ? 'Expired'
       : `Expires ${relativeTime(invitation.expiresAt, now)}`,
-    invitation.mailed ? 'Sent by mail' : 'Link shown once',
+    invitation.mailed ? 'Sent by email' : 'Link shown once',
   ];
 }
 

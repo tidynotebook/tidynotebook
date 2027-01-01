@@ -26,6 +26,7 @@
  * unit test asserts that the built stylesheet declares all of them, which is
  * how a variable that Tailwind never emits gets caught before a release.
  */
+import { hangingSourceStyle, selectionFill } from './hanging-source-theme.ts';
 import { completionRules } from './completion-theme.ts';
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -37,10 +38,50 @@ import { frontMatterStyle } from './front-matter-theme.ts';
 import { forcedQuoteStyle, quoteBarStep, quoteStyle } from './quote-theme.ts';
 import { videoCardStyle, videoCardTouchStyle } from './video-card.ts';
 
-/** A mark of the notation, such as a marker of Markdown or an HTML tag. */
-const quietMark = {
-  color: 'var(--notes-text-muted)',
-  opacity: 'var(--opacity-note-mark)',
+/**
+ * The note in the contrast colours of the system. A media rule comes before the
+ * plain rules in the style sheet, so each selector here is more specific.
+ */
+const forcedStyle = {
+  '.cm-content .cm-np-quote': forcedQuoteStyle,
+  '.cm-content .cm-np-html-mark': {
+    forcedColorAdjust: 'none',
+    backgroundColor: 'Mark',
+    color: 'MarkText',
+  },
+  '.cm-content .cm-np-task': { appearance: 'auto' },
+  '.cm-content .cm-np-task:checked + .cm-np-task-mark': { display: 'none' },
+};
+
+const markClasses = [
+  '.cm-np-marker',
+  '.cm-np-html',
+  '.cm-np-hang-source',
+  '.cm-np-footnote',
+  '.cm-np-code-info',
+];
+
+/** A list of selectors with one for each class of a mark of the notation. */
+const eachMark = (...shapes: ReadonlyArray<(mark: string) => string>): string =>
+  markClasses.flatMap((mark) => shapes.map((shape) => shape(mark))).join(', ');
+
+/**
+ * The marks of the notation, such as a marker of Markdown or an HTML tag.
+ *
+ * They read in the quiet text colour, which keeps 4.5 to 1 on the page and on
+ * each surface of every palette. It does not on a selection, a highlight and a
+ * find match, so a mark takes the ink of the note there.
+ */
+const markStyle = {
+  '.cm-np-marker': { color: 'var(--notes-text-muted)' },
+  '.cm-np-html': { color: 'var(--notes-text-muted)' },
+  [eachMark(
+    (mark) => `.cm-np-html-mark ${mark}`,
+    (mark) => `.cm-searchMatch ${mark}`,
+    (mark) => `${mark} .cm-searchMatch`,
+    (mark) => `${mark}::selection`,
+    (mark) => `${mark} *::selection`,
+  )]: { color: 'var(--notes-text-strong)' },
 };
 
 /**
@@ -72,6 +113,7 @@ export const editorThemeVariables: readonly string[] = [
   '--spacing-note-list-item',
   '--leading-note-list',
   '--alignment-note-task',
+  '--text-note-hanging',
   '--text-note-reference',
   '--text-note-definition',
   '--text-note',
@@ -79,7 +121,6 @@ export const editorThemeVariables: readonly string[] = [
   '--container-note',
   '--spacing-note-block',
   '--text-note-mono',
-  '--opacity-note-mark',
   '--container-table-cell',
   '--container-table-cell-min',
   '--text-note-script',
@@ -297,6 +338,24 @@ export function panelRules(): Record<
 
 const noteThemes = new Map<'light' | 'dark', Extension>();
 
+/** What keeps the height of a line when the caret reaches it. */
+const steadyLineStyle = {
+  // A fence line stays on the screen, so editing and a copy read the source,
+  // but it is quiet: always smaller, and dim while the caret is not on it.
+  '.cm-np-code-fence': {
+    fontSize: 'var(--text-note-reference)',
+  },
+  '.cm-np-code-fence-quiet': {
+    color: 'var(--notes-text-muted)',
+  },
+  // CodeMirror puts an empty box of 1em next to the marks that it hides. The
+  // box stands on the baseline, so in a large heading it went above the line
+  // and made it taller. The text below then moved when the caret showed the
+  // marks.
+  '.cm-np-heading .cm-widgetBuffer': { verticalAlign: 'top' },
+  ...hangingSourceStyle,
+};
+
 /** CodeMirror keeps mounted style modules for the life of the document. */
 export function editorTheme(theme: 'light' | 'dark'): Extension {
   const existing = noteThemes.get(theme);
@@ -347,6 +406,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the caret. The block padding therefore sits on the content and not on
     // the scroller.
     '.cm-scroller': {
+      containerType: 'inline-size',
       overflow: 'auto',
       fontFamily: 'var(--font-sans)',
       lineHeight: 'var(--text-note--line-height)',
@@ -413,10 +473,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // from outside the palette, so the adapter has to turn it off by name.
     '.cm-activeLine': { backgroundColor: 'transparent' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection':
-      {
-        backgroundColor:
-          'color-mix(in srgb, var(--notes-focus) 22%, transparent)',
-      },
+      { backgroundColor: selectionFill },
 
     ...headingRules(),
     // A heading needs more space above than below, so it separates from the
@@ -428,6 +485,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the space above larger than the space below and nothing more. The space
     // below is the blank line alone.
     '.cm-np-heading': {
+      position: 'relative',
       paddingTop: 'calc(var(--spacing) * 4)',
       paddingBottom: '0',
     },
@@ -450,7 +508,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       textDecoration: 'line-through',
       color: 'var(--notes-text-muted)',
     },
-    '.cm-np-marker': quietMark,
 
     // A code span is a word inside a sentence, so it takes the quietest tint
     // of the palette, the small radius of a keyboard hint, and just enough
@@ -490,12 +547,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-code-block-bar': {
       paddingBlockStart: codeBarHeight,
     },
-    // A fence line stays on the screen, so editing and a copy read the source,
-    // but it is quiet: smaller and dim while the caret is not on it.
-    '.cm-np-code-fence': {
-      fontSize: 'var(--text-note-reference)',
-      color: 'var(--notes-text-muted)',
-    },
+    ...steadyLineStyle,
     // While the text has the focus and the selection is in a block, the edges
     // of the whole card take the component edge, which marks the place of the
     // caret. One edge goes round the card, never round one line of it, and it
@@ -668,11 +720,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       pointerEvents: 'none',
     },
     '.cm-np-task:checked + .cm-np-task-mark': { display: 'block' },
-    '@media (forced-colors: active)': {
-      '.cm-np-quote': forcedQuoteStyle,
-      '.cm-np-task': { appearance: 'auto' },
-      '.cm-np-task:checked + .cm-np-task-mark': { display: 'none' },
-    },
+    '@media (forced-colors: active)': forcedStyle,
     '.cm-np-task-done': {
       color: 'var(--notes-text-muted)',
       textDecorationLine: 'line-through',
@@ -1001,9 +1049,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // marker of the note, and never in the colours of code: the grammar
     // parses a tag as HTML, and the highlighter of `language.ts` would paint
     // its name and its brackets.
-    '.cm-np-html': quietMark,
     '.cm-np-html *': { color: 'inherit', fontStyle: 'inherit' },
     ...inlineHtmlRules(),
+    ...markStyle,
 
     // The space above and below a picture, a diagram and display math is a
     // padding of the widget and never a margin. The editor measures the box

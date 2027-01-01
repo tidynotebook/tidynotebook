@@ -49,10 +49,12 @@ export type ProblemCode =
   | 'unrenderable_note'
   | 'epoch_mismatch'
   | 'unseen_work'
+  | 'in_trash'
   | 'document_malformed'
   | 'document_dependency_missing'
   | 'document_unsupported'
   | 'document_too_large'
+  | 'document_too_complex'
   | 'sync_protocol_unsupported'
   | 'notices_unavailable'
   | 'quota_exceeded'
@@ -66,6 +68,7 @@ export type ProblemCode =
   | 'last_administrator'
   | 'collaboration_off'
   | 'invitation_invalid'
+  | 'invitation_used'
   | 'account_exists'
   | 'open_registration_unavailable'
   | 'password_breached'
@@ -115,12 +118,15 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   unsupported_media_type: 'The request media type is not supported.',
   epoch_mismatch: 'The note holds another generation of its document.',
   unseen_work: 'The deletion would hide text that this device has not seen.',
+  in_trash: 'The note is in Trash, so it takes no new text.',
   document_malformed: 'The document work of the save is not readable.',
   document_dependency_missing:
     'The document work names work that the document does not hold.',
   document_unsupported:
     'The document work writes something other than the text of the note.',
   document_too_large: 'The document work passes a bound of the workspace.',
+  document_too_complex:
+    'The note has too many changes to join in one save. Send the saves one at a time, or keep the text as a new note.',
   sync_protocol_unsupported:
     'This deployment does not serve the sync protocol version of the caller.',
   notices_unavailable: 'This deployment does not open the notice stream now.',
@@ -170,6 +176,7 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
     'The installation keeps at least one enabled administrator.',
   collaboration_off: workspaceInvitationsOffTitle,
   invitation_invalid: 'This invitation is not valid.',
+  invitation_used: 'This invitation was used already.',
   account_exists: 'An account already signs in with this address.',
   open_registration_unavailable:
     'The installation lacks a part that open registration needs.',

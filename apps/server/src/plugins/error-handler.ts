@@ -1,11 +1,13 @@
 /** The one answer of a request that failed, and the record of its fault. */
 import { findOperation } from '@tidynotebook/api-contract';
 import type { Logger } from '@tidynotebook/logging';
+import { createOutageWatch } from '@tidynotebook/logging/sentry';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requestLogContext } from '../log-context.ts';
 import { errorName } from '../logging.ts';
 import { routeTemplate } from '../request-log.ts';
 import { telemetry } from '../telemetry.ts';
+import { ImageCheckBusyError, TaskReturnsBusyError } from './busy.ts';
 import { contractStatus, sendProblem } from './problem-answer.ts';
 import { classifyError, storageRetryAfterSeconds } from './problem.ts';
 import { answerProtocolError } from './register.ts';
@@ -26,7 +28,12 @@ function keyChallenge(request: FastifyRequest, status: number): string | null {
     : 'Bearer realm="tidy notebook", error="invalid_token"';
 }
 
-export function answerFailures(app: FastifyInstance, logger: Logger): void {
+export function answerFailures(
+  app: FastifyInstance,
+  logger: Logger,
+  now: () => number = Date.now,
+): void {
+  const outage = createOutageWatch();
   app.setErrorHandler(async (error, request, reply) => {
     const { status: thrown, ...classified } = classifyError(error);
     const status = contractStatus(
@@ -40,17 +47,31 @@ export function answerFailures(app: FastifyInstance, logger: Logger): void {
     // `setErrorHandler` replaces Fastify's own error logging, so a fault that
     // the client never sees in detail would otherwise leave no trace at all.
     // Record server faults and storage outages under the caller's request id.
-    if (code === 'internal_error' || code === 'storage_unavailable') {
-      telemetry().reportFault(error, requestLogContext(request), {
-        method: request.method,
-        route: routeTemplate(request),
-      });
+    const isReturn = error instanceof TaskReturnsBusyError;
+    // Too much work is no fault that an operator can repair.
+    const isBusy = isReturn || error instanceof ImageCheckBusyError;
+    if (
+      !isBusy &&
+      (code === 'internal_error' || code === 'storage_unavailable')
+    ) {
+      // One outage of the database fails many requests, and most end soon. The
+      // record below and the pool metrics hold each failure.
+      if (code !== 'storage_unavailable' || outage.failed(now()))
+        telemetry().reportFault(error, requestLogContext(request), {
+          method: request.method,
+          route: routeTemplate(request),
+        });
       logger.bind(requestLogContext(request)).emit('http.request.failed', {
         errorName: errorName(error),
       });
     }
     if (code === 'storage_unavailable')
-      reply.header('retry-after', storageRetryAfterSeconds);
+      reply.header(
+        'retry-after',
+        isReturn
+          ? TaskReturnsBusyError.retryAfterSeconds
+          : storageRetryAfterSeconds,
+      );
     if (await answerProtocolError(request, reply, status)) return;
     await sendProblem(
       request,

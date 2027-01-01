@@ -1,6 +1,7 @@
 import { PlanStorageNotice } from './plan-storage-notice.tsx';
 import {
   Stack,
+  Toast,
   Button,
   EmptyState,
   FileTextIcon,
@@ -38,7 +39,7 @@ import {
  * The layout frame lives in `shell.tsx`; this file owns the note list screen
  * only.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
 import { useLocalStore } from '../../app/store.ts';
@@ -108,10 +109,10 @@ export function NotesHomeView(): ReactNode {
   const total = files.notes.length;
   const online = useOnline();
   const unavailable = files.listUnavailable;
-  const offlineMessage =
-    unavailable && total === 0
-      ? 'Offline. Connect to the internet to load your notes.'
-      : 'Offline. Some notes may need a connection to open.';
+  const [partSeen, setPartSeen] = useState(false);
+  useEffect(() => {
+    if (!unavailable) setPartSeen(false);
+  }, [unavailable]);
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const actions = readOnly ? null : (
     <Button
@@ -120,6 +121,11 @@ export function NotesHomeView(): ReactNode {
       onClick={() => newNote.create('')}
     >
       New note
+    </Button>
+  );
+  const tryAgain = (
+    <Button variant="secondary" size="compact" onClick={files.reload}>
+      Try again
     </Button>
   );
   const keepOffset = useKeptOffset(workspaceId, files.shown);
@@ -147,6 +153,7 @@ export function NotesHomeView(): ReactNode {
       <Stack gap={4} as="div" ref={keepOffset}>
         <PageHeader
           title="All notes"
+          actionLayout="inline"
           actions={
             unavailable || showNewNoteInHeader(!files.shown, total)
               ? actions
@@ -154,25 +161,26 @@ export function NotesHomeView(): ReactNode {
           }
         />
         {online ? <PlanStorageNotice /> : null}
-        {!online ? (
-          <Notice tone="info" message={offlineMessage} />
-        ) : unavailable ? (
+        {!unavailable || total > 0 ? null : !online ? (
           <Notice
-            tone="problem"
-            message={
-              total > 0
-                ? 'The full note list did not load. Showing notes from this device.'
-                : 'The note list did not load.'
-            }
-          >
-            <Button variant="secondary" size="compact" onClick={files.reload}>
-              Try again
-            </Button>
+            tone="info"
+            message="Offline. Connect to the internet to load your notes."
+          />
+        ) : (
+          <Notice tone="problem" message="The note list did not load.">
+            {tryAgain}
           </Notice>
-        ) : null}
-        {newNote.error === null ? null : (
-          <Notice tone="problem" message={newNote.error} />
         )}
+        {newNote.error !== null ? (
+          <Toast message={newNote.error} onDismiss={newNote.clearError} />
+        ) : unavailable && online && total > 0 && !partSeen ? (
+          <Toast
+            message="The full note list did not load. Showing notes from this device."
+            onDismiss={() => setPartSeen(true)}
+          >
+            {tryAgain}
+          </Toast>
+        ) : null}
         {!files.shown ? (
           <NotesLoading />
         ) : total === 0 ? null : (

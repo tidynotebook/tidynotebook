@@ -8,9 +8,9 @@
 import type { WorkspaceAdminStore, WorkspaceIcon } from '@tidynotebook/core';
 import {
   deleteWorkspace,
-  isWorkspaceIconColor,
   listWorkspaces,
   normalizeWorkspaceIconText,
+  readWorkspaceIconColor,
   updateWorkspace,
   updateWorkspaceIcon,
 } from '@tidynotebook/core';
@@ -24,7 +24,11 @@ import {
 } from '../jobs/object-cleanup.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
+import {
+  NotFoundError,
+  RequestContractError,
+  unwrapDomain,
+} from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { createNewWorkspaceHandlers, workspaceBody } from './new-workspaces.ts';
 import type { ArchiveJobs } from './archive-jobs.ts';
@@ -70,7 +74,7 @@ function readIcon(body: unknown): WorkspaceIcon {
     ]);
   return {
     text: stored,
-    color: isWorkspaceIconColor(color) ? color : null,
+    color: readWorkspaceIconColor(color),
   };
 }
 
@@ -157,7 +161,7 @@ export function createWorkspaceHandlers(
     deleteWorkspace: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
       const workspaceId = readParameter(request, 'workspaceId');
-      unwrap(
+      unwrapDomain(
         await inWorkspace(() =>
           deleteWorkspace(store, resolved.actor, workspaceId),
         ),

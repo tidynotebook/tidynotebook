@@ -22,3 +22,11 @@ headers:
     schema:
       type: string
       maxLength: 8192
+  notesapp-missing-pictures:
+    description: >-
+      How many pictures of the archive or part the server cannot find. They
+      are not in the archive, and Missing pictures.txt in it names them. Absent
+      when the server has them all.
+    schema:
+      type: string
+      maxLength: 8

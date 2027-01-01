@@ -85,8 +85,7 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
     const load = (): (() => void) =>
       loadUntilReady(
         () => import('./theme-painter.ts'),
-        ({ createThemePainter }) =>
-          setPainter(() => createThemePainter(first.familyId)),
+        ({ createThemePainter }) => setPainter(() => createThemePainter()),
       );
     if (needsPainter) return load();
     let cancel = whenIdle(() => {

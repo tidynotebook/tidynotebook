@@ -8,8 +8,10 @@ import {
   Notice,
   Segment,
   SegmentedControl,
+  FormProblem,
 } from '@tidynotebook/ui';
-import { canShare, shareContent } from '../../platform.ts';
+import { shareContent } from '../../lib/share-content.ts';
+import { canShare } from '../../platform.ts';
 import {
   noteHtmlFile,
   noteMessageOf,
@@ -146,11 +148,14 @@ export function ShareNoteDialog({
           <Notice message={ready.left} />
         )}
         {isEmpty ? <Notice message="This note has no words." /> : null}
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
-      <DialogFooter>
-        <Button onClick={share} disabled={isEmpty || isPreparing || isSharing}>
-          {isPreparing ? 'Preparing…' : 'Share'}
+      <DialogFooter problem={<FormProblem message={problem} />}>
+        <Button
+          onClick={share}
+          disabled={isEmpty}
+          busyText={isPreparing ? 'Preparing' : isSharing && 'Sharing'}
+        >
+          Share
         </Button>
       </DialogFooter>
     </Dialog>

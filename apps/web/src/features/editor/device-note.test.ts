@@ -8,9 +8,12 @@ import type {
 } from '@tidynotebook/sync';
 import { endClosedNote } from './closing-notes.ts';
 import {
+  acceptanceOf,
   createDeviceOpens,
   keepsEditor,
+  maximumOpenReads,
   readDeviceNote,
+  readForOpen,
   watchDeviceNote,
   type DeviceNoteStore,
   type DeviceOpens,
@@ -49,6 +52,7 @@ const saveSnapshot: FileSaveSnapshot = {
   queueState: null,
   acceptedHeadRevisionId: 'revision-one',
   localHeadRevisionId: 'revision-one',
+  awaitsRestore: false,
   hasUncheckpointedDraft: false,
 };
 
@@ -85,6 +89,7 @@ await test('a note with its document opens from the device', async () => {
     text: 'held text',
     headRevisionId: 'revision-one',
     acceptedRevisionId: 'revision-one',
+    awaitsRestore: false,
     workingCopyId: 'copy-one',
     sequence: 3,
     document: { bytes, epoch: 2 },
@@ -134,7 +139,25 @@ await test('a note that only this device holds opens without a document', async 
   );
 
   assert.ok(typeof status === 'object' && status.kind === 'ready');
-  assert.equal(status.acceptedRevisionId, null);
+  assert.equal(acceptanceOf(status), 'unsent');
+});
+
+await test('a restored note tells that the server still has it in Trash', async () => {
+  for (const [awaitsRestore, acceptance] of [
+    [true, 'restoring'],
+    [false, 'accepted'],
+  ] as const) {
+    const status = await readDeviceNote(
+      storeOf(
+        cachedNote,
+        { bytes: new Uint8Array([1]), epoch: 1 },
+        { ...saveSnapshot, awaitsRestore },
+      ),
+      identity,
+    );
+    assert.ok(typeof status === 'object' && status.kind === 'ready');
+    assert.equal(acceptanceOf(status), acceptance);
+  }
 });
 
 await test('a deleted note opens as deleted and an unknown one asks the server', async () => {
@@ -492,4 +515,103 @@ await test('an open editor stays for a new head and not for a new document', () 
     keepsEditor(ready, { kind: 'deleted', path: 'Note one.md' }),
     false,
   );
+});
+
+/** One loader that reads a note while the test changes the store. */
+function opening() {
+  const { opens, reads, answer } = controlled();
+  const store = fakeStore();
+  let hasLeft = false;
+  let release: () => void = () => undefined;
+  const result = readForOpen(opens, store, identity, {
+    hasLeft: () => hasLeft,
+    hold: (next) => {
+      release = next;
+    },
+  });
+  /** Announces the changes, then answers the read that they came into. */
+  const during = async (
+    changes: readonly LocalChange[],
+    status: DeviceRead = heldNote,
+  ): Promise<void> => {
+    for (const change of changes) store.announce(change);
+    answer(status);
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+  };
+  return {
+    opens,
+    store,
+    reads,
+    during,
+    result,
+    release: () => release(),
+    leave: () => {
+      hasLeft = true;
+    },
+  };
+}
+
+const workspaceChange = { ...identity, fileId: null, kind: 'task' } as const;
+
+await test('an open that no change meets reads the device once', async () => {
+  const { during, reads, result, release, store } = opening();
+  await during([]);
+  assert.deepEqual(await result, { device: heldNote, isCurrent: true });
+  assert.equal(reads(), 1);
+  release();
+  assert.equal(store.watchers(), 0);
+});
+
+await test('a change during the read costs one more read', async () => {
+  const newer = { ...heldNote, text: 'newer text' };
+  const { during, reads, result } = opening();
+  await during([{ ...identity, kind: 'draft' }]);
+  await during([], newer);
+  assert.deepEqual(await result, { device: newer, isCurrent: true });
+  assert.equal(reads(), 2);
+});
+
+await test('a store that changes during each read still opens the note', async () => {
+  const { during, reads, result, release, store } = opening();
+  for (let read = 0; read < maximumOpenReads; read += 1)
+    await during([workspaceChange]);
+  assert.deepEqual(await result, { device: heldNote, isCurrent: false });
+  assert.equal(reads(), maximumOpenReads);
+  release();
+  assert.equal(store.watchers(), 0);
+});
+
+await test('no answer from before a reset opens the note', async () => {
+  // The reset can come after another change that replaced the read already.
+  const reset = { ...identity, fileId: null, kind: 'reset' } as const;
+  const { during, reads, result } = opening();
+  for (let read = 1; read < maximumOpenReads; read += 1)
+    await during([workspaceChange]);
+  await during([workspaceChange, reset]);
+  assert.equal(reads(), maximumOpenReads + 1);
+  await during([], 'missing');
+  assert.deepEqual(await result, { device: 'missing', isCurrent: true });
+});
+
+await test('a forgotten read does not open the note', async () => {
+  const { opens, store, during, reads, result } = opening();
+  for (let read = 1; read < maximumOpenReads; read += 1)
+    await during([workspaceChange]);
+  opens.forget(store);
+  await during([]);
+  assert.equal(reads(), maximumOpenReads + 1);
+  await during([]);
+  assert.deepEqual(await result, { device: heldNote, isCurrent: true });
+});
+
+await test('a loader that left takes no answer', async () => {
+  const { during, leave, reads, result, release, store } = opening();
+  leave();
+  await during([workspaceChange]);
+  assert.equal(await result, null);
+  assert.equal(reads(), 1);
+  release();
+  assert.equal(store.watchers(), 0);
 });

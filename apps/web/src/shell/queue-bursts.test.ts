@@ -149,7 +149,7 @@ await test('a move of a large folder reads the queued workspaces two times', asy
   const session = createSyncSession('tab');
   const recheck = (): void => {};
   const screen = await openPage(t, (store, notices) => {
-    useBackgroundSync(store, 'me', session, notices, recheck);
+    useBackgroundSync(store, 'me', session, notices, recheck, () => true);
   });
   assert.equal(await screen.move(500), 2);
 });

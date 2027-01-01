@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type DragEvent as ReactDragEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { PublicationScope } from '@tidynotebook/core';
 import type { MenuAnchor } from '@tidynotebook/ui';
@@ -21,6 +21,7 @@ import { treeTabStop } from '../lib/tree-state.ts';
 import { useFiles } from './files-context.ts';
 import type { SidebarScrollAnchor } from './sidebar-scroll-anchor.ts';
 import type { TreeDrag } from './tree-drag.ts';
+import { treeDragMoves } from './tree-drag-moves.ts';
 import { treeGestures } from './tree-gestures.ts';
 import { useLocalBadges } from './use-local-badges.ts';
 import type { OpenFoldersControl } from './use-open-folders.ts';
@@ -56,6 +57,7 @@ export type NoteTreeProps = {
   readonly onPublish: (scope: PublicationScope) => void;
   /** Opens the dialog that sets if apps can change the notes of a folder. */
   readonly onAppAccess: (folder: string) => void;
+  readonly onExportFolder: (folder: string) => void;
   /**
    * Opens the Move to folder dialog of the frame for some rows, with the way
    * the tree takes the focus back when the dialog closes.
@@ -68,15 +70,16 @@ export type NoteTreeProps = {
 
 export type NoteTreeModel = ReturnType<typeof useNoteTree>;
 
+const accessOf = (role: ReturnType<typeof useWorkspaceRole>) => ({
+  readOnly: role === 'viewer',
+  canPublish: role === 'owner' || role === 'admin',
+});
+
 /** The state of the sidebar tree, which its rows and its menu share. */
 export function useNoteTree(props: NoteTreeProps) {
   const { workspaceId, drag, selectedFolder, onSelectFolder } = props;
   const { openFolders, toggleFolder, openFolder } = props.folders;
-  const role = useWorkspaceRole(workspaceId);
-  const access = {
-    readOnly: role === 'viewer',
-    canPublish: role === 'owner' || role === 'admin',
-  };
+  const access = accessOf(useWorkspaceRole(workspaceId));
   const navigate = useNavigate();
   const files = useFiles();
   const accountId = useSession().account?.accountId ?? null;
@@ -107,6 +110,7 @@ export function useNoteTree(props: NoteTreeProps) {
     elements,
     reveal: inView.reveal,
     focusKey,
+    openKey,
     place: (key) => send({ kind: 'focus', key }),
   });
   const { focusRow } = focus;
@@ -177,6 +181,7 @@ export function useNoteTree(props: NoteTreeProps) {
     order,
     state,
     send,
+    selectedFolder,
     openKey: openKey !== null && rowByKey.has(openKey) ? openKey : null,
     elements,
     focusRow,
@@ -210,7 +215,8 @@ export function useNoteTree(props: NoteTreeProps) {
     message: state.message,
     rename,
     targetsOf,
-    dragItems: (key: string) => targetsOf(keysFor(key)).map(dragItemOf),
+    beginDrag: (event: ReactDragEvent, key: string): void =>
+      drag.begin(event, targetsOf(keysFor(key)).map(dragItemOf), treeDragMoves),
     register: (key: string, element: HTMLElement | null): void => {
       if (element === null) elements.current.delete(key);
       else elements.current.set(key, element);

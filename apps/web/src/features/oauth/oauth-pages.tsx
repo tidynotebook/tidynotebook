@@ -6,7 +6,7 @@ import {
   giveOAuthConsent,
   listConnectedApps,
 } from '@tidynotebook/api-client';
-import { buttonClassName, LoadingState, Notice } from '@tidynotebook/ui';
+import { buttonClassName, Notice } from '@tidynotebook/ui';
 import { useSession } from '../../app/session.ts';
 import {
   oauthAcceptedScope,
@@ -21,6 +21,7 @@ import {
   type OAuthRequest,
 } from '../../lib/oauth-consent.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import {
   oauthInvalidMessage,
   oauthSignInQuery,
@@ -41,11 +42,7 @@ function OAuthMessage({ message }: { readonly message: string }): ReactNode {
 }
 
 function OAuthLoading(): ReactNode {
-  return (
-    <AuthFrame title="Account access">
-      <LoadingState label="Loading access request" />
-    </AuthFrame>
-  );
+  return <StartupScreen />;
 }
 
 /** The states before either page can use the provider. */

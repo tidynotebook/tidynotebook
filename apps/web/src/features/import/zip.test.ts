@@ -44,6 +44,23 @@ await test('an archive gives back each file that it holds', async () => {
   ]);
 });
 
+await test('an archive states the time of a file on the clock of the device', async () => {
+  const packed = await packBytes('a.md', bytesOf('x'), true);
+  const stamp = async (modified?: Date) => {
+    const file = writeZip([{ ...packed, modified }]);
+    const view = new DataView(await file.arrayBuffer());
+    return [view.getUint16(12, true), view.getUint16(10, true)];
+  };
+  assert.deepEqual(await stamp(new Date(2026, 11, 25, 13, 45, 30)), [
+    (46 << 9) | (12 << 5) | 25,
+    (13 << 11) | (45 << 5) | 15,
+  ]);
+  const none = [(1 << 5) | 1, 0];
+  assert.deepEqual(await stamp(), none);
+  assert.deepEqual(await stamp(new Date(1970, 5, 1)), none);
+  assert.deepEqual(await stamp(new Date(Number.NaN)), none);
+});
+
 await test('an entry with more bytes than it states is refused', async () => {
   const file = await altered(
     await archive({ 'a.md': 'word '.repeat(400) }),
@@ -110,6 +127,11 @@ await test('an archive with a password is refused with its cause', async () => {
 
 await test('a file that is not an archive is refused', async () => {
   await assert.rejects(readZip(new Blob(['x'.repeat(100)])), /not a ZIP file/);
+});
+
+await test('an archive that stops too early is damaged', async () => {
+  const whole = await archive({ 'a.md': 'a'.repeat(200) });
+  await assert.rejects(readZip(whole.slice(0, whole.size - 30)), /damaged/);
 });
 
 await test('an entry whose content changed is refused', async () => {

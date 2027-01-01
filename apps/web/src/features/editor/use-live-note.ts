@@ -56,6 +56,10 @@ export type LiveState = {
 
 const noLiveState: LiveState = { status: null, others: [] };
 
+function waitingStatus(): LiveStatus {
+  return navigator.onLine ? 'Reconnecting' : 'Offline';
+}
+
 export function useLiveNote(input: {
   readonly workspaceId: string;
   readonly fileId: string;
@@ -71,7 +75,7 @@ export function useLiveNote(input: {
   const workspace = useWorkspace();
   const reload = workspace.reload;
   const [state, setState] = useState<LiveState>({
-    status: navigator.onLine ? 'Reconnecting' : 'Offline',
+    status: waitingStatus(),
     others: [],
   });
   const {
@@ -95,7 +99,7 @@ export function useLiveNote(input: {
     let active = true;
     let role: Role = 'viewer';
     let sequence = 0;
-    let status: LiveStatus = navigator.onLine ? 'Reconnecting' : 'Offline';
+    let status: LiveStatus | null = waitingStatus();
     let receiving = Promise.resolve();
     let pending: Uint8Array[] = [];
     let nextAwareness: Uint8Array | null = null;
@@ -153,7 +157,7 @@ export function useLiveNote(input: {
       nextAwareness = null;
       others.clear();
       note.clearRemoteAwareness();
-      status = navigator.onLine ? 'Reconnecting' : 'Offline';
+      status = join.retired ? null : waitingStatus();
       updateState();
     }
 
@@ -378,7 +382,7 @@ export function useEditorLiveBinding(input: {
   readonly hold: () => { note: BoundNote; release: () => void };
   readonly store: Pick<LocalStore, 'mergeNoteWork'>;
   readonly accountId: string;
-  readonly work: Pick<NoteWork, 'flush' | 'frozen'>;
+  readonly work: Pick<NoteWork, 'flush' | 'frozen' | 'stored'>;
   readonly readOnly: { readonly current: boolean };
   readonly freeze: () => Promise<void>;
   readonly onAccess: (role: Role | 'removed' | undefined) => void;
@@ -407,6 +411,8 @@ export function useEditorLiveBinding(input: {
           fileId,
           epoch ?? 1,
           bytes,
+          false,
+          work.stored(),
         );
     },
     [store, accountId, workspaceId, fileId, epoch, work],

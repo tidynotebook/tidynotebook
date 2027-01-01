@@ -61,7 +61,8 @@ import {
   type ImageSize,
 } from '../../lib/image-viewer.ts';
 import { ImageViewerActions } from './image-viewer-actions.tsx';
-import { canCopyImage, copyPngImage, copyText } from '../../platform.ts';
+import { canCopyImage, copyPngImage } from '../../lib/copy-image.ts';
+import { copyText } from '../../platform.ts';
 
 /** The viewer of one picture, or nothing while no picture is open. */
 export function ImageViewer({

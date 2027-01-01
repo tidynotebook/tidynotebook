@@ -10,7 +10,8 @@ import {
 } from './document.ts';
 import { editorBinding } from './editor-bridge.ts';
 import { openDocumentSession } from './session.ts';
-import { keepWrittenCharacter } from './written-character.ts';
+import { documentBounds } from './bounds.ts';
+import type { TextSlot } from './written-character.ts';
 
 /** The value of an accepted operation, or a failure that names the refusal. */
 function accepted<T>(
@@ -29,6 +30,16 @@ function write(document: Uint8Array, text: string): Uint8Array {
 function join(into: Uint8Array, from: Uint8Array): Uint8Array {
   const delta = encodeDocumentDelta(from, documentStateVector(into));
   return accepted(applyDocumentUpdate(into, delta)).document;
+}
+
+/** Applies the save that made `after` from `before`, with its slots. */
+function keepWrittenCharacter(
+  before: Uint8Array,
+  after: Uint8Array,
+  slots: readonly TextSlot[],
+) {
+  const save = encodeDocumentDelta(after, documentStateVector(before));
+  return applyDocumentUpdate(before, save, documentBounds, () => slots);
 }
 
 /** The slot between the brackets of the first task box of a text. */

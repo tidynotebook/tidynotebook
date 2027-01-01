@@ -2,7 +2,8 @@
 import type { ReactNode } from 'react';
 import type { Theme } from './theme.ts';
 import { useThemeColours } from './use-theme-colours.ts';
-import { Grid, Stack } from './primitives.tsx';
+import { Grid } from './page-primitives.tsx';
+import { Stack } from './primitives.tsx';
 /** Keep every family visible, including on a narrow phone. */
 export function ThemeFamilyGrid({
   children,

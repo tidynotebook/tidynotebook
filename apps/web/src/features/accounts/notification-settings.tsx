@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import {
   deleteNotificationChannel,
   getPushKey,
@@ -13,11 +20,9 @@ import {
   IconButton,
   Inline,
   DialogBody,
-  LoadingState,
   MoreIcon,
   ListRow,
   Notice,
-  Stack,
   Switch,
   SectionAddAction,
 } from '@tidynotebook/ui';
@@ -29,7 +34,6 @@ import {
   deviceChannelId,
   forgetPushChannel,
   notificationsBlocked,
-  pushSupported,
   syncPushChannel,
 } from '../../pwa/push.ts';
 import {
@@ -41,15 +45,32 @@ import { notificationService, notificationServices } from '@tidynotebook/core';
 import { ServiceChannelSettings } from './service-channel-settings.tsx';
 import { serviceTestSent } from './service-test-sent.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { SettingMessage, SettingsSection } from './settings-section.tsx';
+import { AddChannelDialog } from './add-channel-dialog.tsx';
+import { blockedHelp } from './blocked-help.ts';
+import { LoadProblem } from './load-problem.tsx';
+import {
+  SettingListLoading,
+  SettingMessage,
+  SettingsSection,
+} from './settings-section.tsx';
 import { track } from '../../lib/product-analytics.ts';
-
-const blockedHelp =
-  'This browser blocks notifications from this site. Allow them in the site settings of the browser.';
 
 const serviceChoices = notificationServices.toSorted((left, right) =>
   left.name.localeCompare(right.name),
 );
+
+/** Sends a test, and gives the message for the person. */
+async function testChannel({
+  id,
+  kind,
+}: Pick<NotificationChannel, 'id' | 'kind'>): Promise<string> {
+  const reply = await testNotificationChannel({ body: { channelId: id } });
+  if (reply.data?.result !== 'sent')
+    throw new Error('The test notification did not reach the service.');
+  return kind === 'webpush'
+    ? 'Test notification sent. If you do not see it, check notification settings in the browser and operating system on that device.'
+    : serviceTestSent;
+}
 
 export function NotificationSettings() {
   const account = useSession().account;
@@ -99,11 +120,13 @@ export function NotificationSettings() {
     },
     [accountId],
   );
-  useEffect(() => {
+  const read = useCallback(() => {
+    setProblem('');
     void load().catch(() =>
       setProblem('The notification channels did not load.'),
     );
-  }, [load, showName]);
+  }, [load]);
+  useEffect(read, [read, showName]);
   async function act(f: () => Promise<void>) {
     // The read after the action belongs to the session that started it.
     const from = channelSession();
@@ -162,8 +185,9 @@ export function NotificationSettings() {
       track('settings.changed', { setting: 'notifications' });
     }
     return (
-      <Stack key={c.id} gap={2}>
+      <Fragment key={c.id}>
         <ListRow
+          as="div"
           leading={<BellIcon />}
           label={name}
           help={channelHelp}
@@ -172,23 +196,11 @@ export function NotificationSettings() {
             <Inline as="span" align="center" gap={2}>
               <Button
                 variant="ghost"
-                disabled={busy || !c.enabled}
+                busy={busy}
+                disabled={!c.enabled}
                 onClick={(e) => {
                   e.stopPropagation();
-                  void act(async () => {
-                    const reply = await testNotificationChannel({
-                      body: { channelId: c.id },
-                    });
-                    if (reply.data?.result !== 'sent')
-                      throw new Error(
-                        'The test notification did not reach the service.',
-                      );
-                    setMessage(
-                      c.kind === 'webpush'
-                        ? 'Test notification sent. If you do not see it, check notification settings in the browser and operating system on that device.'
-                        : serviceTestSent,
-                    );
-                  });
+                  void act(async () => setMessage(await testChannel(c)));
                 }}
               >
                 Test
@@ -236,6 +248,7 @@ export function NotificationSettings() {
               )}
               {problem && <Notice tone="problem" message={problem} />}
               <Switch
+                contentEdge
                 label="Show the task name"
                 checked={c.showTaskName}
                 disabled={busy}
@@ -245,7 +258,7 @@ export function NotificationSettings() {
               />
               <Button
                 variant="ghost"
-                disabled={busy}
+                busy={busy}
                 onClick={() =>
                   void act(async () => {
                     if (c.id === currentId) await forgetPushChannel();
@@ -267,7 +280,7 @@ export function NotificationSettings() {
             </DialogBody>
           </SettingsDialog>
         )}
-      </Stack>
+      </Fragment>
     );
   }
   return (
@@ -286,69 +299,26 @@ export function NotificationSettings() {
       }
     >
       {adding && (
-        <SettingsDialog
-          open
-          title="Add channel"
-          description="Choose where to get task reminders."
-          titleId="add-channel-title"
+        <AddChannelDialog
+          hasPush={!!key}
+          isAdded={!!currentId}
+          busy={busy}
+          problem={problem}
+          choices={serviceChoices.filter(
+            (choice) => !legacy || choice.kind === 'ntfy',
+          )}
+          onAddBrowser={() =>
+            void act(async () => {
+              await subscribe();
+              setAdding(false);
+            })
+          }
+          onChoose={(kind) => {
+            setAdding(false);
+            setServiceForm({ kind });
+          }}
           onClose={() => setAdding(false)}
-        >
-          <DialogBody>
-            <Stack gap={0}>
-              <ListRow
-                leading={<BellIcon />}
-                label="This browser"
-                help={
-                  !key
-                    ? 'Browser notifications are off on this installation.'
-                    : !pushSupported()
-                      ? 'Open the Home Screen app on iPhone or use a browser that supports notifications.'
-                      : notificationsBlocked()
-                        ? blockedHelp
-                        : currentId
-                          ? 'This browser already receives reminders.'
-                          : 'Get task reminders in this browser.'
-                }
-                control={
-                  <Button
-                    variant="secondary"
-                    disabled={
-                      busy ||
-                      !key ||
-                      !pushSupported() ||
-                      notificationsBlocked() ||
-                      !!currentId
-                    }
-                    onClick={() =>
-                      void act(async () => {
-                        await subscribe();
-                        setAdding(false);
-                      })
-                    }
-                  >
-                    {currentId ? 'Added' : 'Add this browser'}
-                  </Button>
-                }
-              />
-              {serviceChoices
-                .filter((choice) => !legacy || choice.kind === 'ntfy')
-                .map((choice) => (
-                  <ListRow
-                    key={choice.kind}
-                    leading={<BellIcon />}
-                    label={choice.name}
-                    aria-label={'Add ' + choice.name}
-                    trailing={{ kind: 'chevron' }}
-                    onClick={() => {
-                      setAdding(false);
-                      setServiceForm({ kind: choice.kind });
-                    }}
-                  />
-                ))}
-              {problem && <Notice tone="problem" message={problem} />}
-            </Stack>
-          </DialogBody>
-        </SettingsDialog>
+        />
       )}
       {serviceForm && service && (
         <ServiceChannelSettings
@@ -378,9 +348,14 @@ export function NotificationSettings() {
           }}
         />
       )}
+      <LoadProblem
+        message={channels === null && !adding ? problem : ''}
+        waits={channels === null && problem === ''}
+        onRetry={read}
+      />
       {channels === null ? (
         problem === '' ? (
-          <LoadingState shape="list" rows={1} label="Loading channels" />
+          <SettingListLoading label="Loading channels" />
         ) : null
       ) : channels.length === 0 ? (
         <SettingMessage>No channels yet.</SettingMessage>
@@ -388,7 +363,7 @@ export function NotificationSettings() {
         channels.map(row)
       )}
       {message && <SettingMessage status>{message}</SettingMessage>}
-      {!adding && !edit && problem && (
+      {channels !== null && !adding && !edit && problem && (
         <Notice tone="problem" message={problem} />
       )}
     </SettingsSection>

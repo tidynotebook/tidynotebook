@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { Writable } from 'type-fest';
 import { mergeDocumentUpdates, openBoundNote } from '@tidynotebook/editor';
 import {
@@ -26,6 +28,7 @@ const saved: FileSaveSnapshot = {
   queueState: null,
   acceptedHeadRevisionId: 'head',
   localHeadRevisionId: 'head',
+  awaitsRestore: false,
   hasUncheckpointedDraft: false,
 };
 const change: LocalChange = {
@@ -69,6 +72,9 @@ const draftOf = (text: string, sequence: number): Draft => ({
   deleted: false,
   sequence,
 });
+
+/** The document that each editor of these tests has. */
+const wholeWork = { epoch: 1, bytes: new Uint8Array([2]) };
 
 /** Lets every settled promise run its handlers. */
 const settle = () => new Promise<void>((done) => setImmediate(done));
@@ -114,11 +120,13 @@ function openNote({
   bound: boundChange = {},
   input = {},
   snapshot = saved,
+  text = 'Text',
 }: {
   readonly store?: Partial<EditorStore>;
   readonly bound?: Partial<Bound>;
   readonly input?: Partial<NoteSessionInput>;
   readonly snapshot?: FileSaveSnapshot;
+  readonly text?: string;
 } = {}) {
   const log: string[] = [];
   const versions: Draft[] = [];
@@ -137,7 +145,12 @@ function openNote({
     draft: null,
     listeners: 0,
   };
-  const page = { reloadBlocked: false, replaced: 0, state: '' };
+  const page = {
+    reloadBlocked: false,
+    replaced: 0,
+    state: '',
+    accepted: false,
+  };
   let typedWork = 0;
   let released = false;
   // A released document answers only its work.
@@ -171,6 +184,10 @@ function openNote({
   const store: EditorStore = {
     appendNoteWork: async () => void log.push('append'),
     keepNoteWork: async () => void log.push('keep'),
+    keepNoteName: ({ path }) => {
+      log.push(`keep name ${path}`);
+      return () => log.push(`drop name ${path}`);
+    },
     mergeNoteWork: async (_account, _area, _file, epoch, bytes) => ({
       bytes,
       epoch,
@@ -242,13 +259,13 @@ function openNote({
   const session = createNoteSession({
     latest: () => latest,
     opened: {
-      text: 'Text',
+      text,
       path: 'Work/Plan.md',
       document: null,
       baseRevisionId: 'opened',
     },
     screen: createScreenNote(() => bound),
-    accepted: { set: () => {} },
+    accepted: { set: (accepted) => void (page.accepted = accepted) },
     show: {
       showState: (state) => {
         page.state = state;
@@ -273,8 +290,11 @@ function openNote({
     page,
     clock,
     leave,
-    tell: async (kind: LocalChange['kind']) => {
-      heard({ ...change, kind });
+    tell: async (
+      kind: LocalChange['kind'],
+      more: Pick<LocalChange, 'isRestored'> = {},
+    ) => {
+      heard({ ...change, kind, ...more });
       await settle();
     },
     type: (text: string) => {
@@ -861,6 +881,8 @@ await test('an editor that gives up claims no work that the store lacks', async 
     await closedNotesEnd(latest.store, latest, async () => {});
     assert.equal(held.draft?.text, 'Text a');
     assert.equal(held.draft.documentVector, undefined);
+    assert.deepEqual(held.draft.seenVector, new Uint8Array([3]));
+    assert.deepEqual(held.draft.work, wholeWork);
   }
   // The draft holds the words now, so the document must not get them too.
   started.resolve();
@@ -1025,6 +1047,28 @@ await test('an open that writes its draft to the document states that in the dra
   await settle();
   assert.deepEqual(drafts, []);
 });
+
+for (const [kind, isLost] of [
+  ['quota', true],
+  ['stale', false],
+] as const)
+  await test(`an open whose document write fails as ${kind} states ${isLost ? 'only what its editor had' : 'its document'}`, async () => {
+    const { session, type, drafts } = openNote({
+      bound: { startWork: new Uint8Array([4]) },
+      store: {
+        mergeNoteWork: () => Promise.reject(new LocalStorageError(kind, 'No.')),
+      },
+    });
+    await settle();
+    type('Text a');
+    await session.work.writeDraft(false);
+    const [draft] = drafts;
+    const vector = new Uint8Array([3]);
+    assert.equal(draft?.text, 'Text a');
+    assert.deepEqual(draft.seenVector, isLost ? vector : undefined);
+    assert.deepEqual(draft.documentVector, isLost ? undefined : vector);
+    assert.deepEqual(draft.work, isLost ? wholeWork : undefined);
+  });
 
 await test('text typed before the access went gets one version when it is back', async () => {
   const note = openNote();
@@ -1208,7 +1252,61 @@ await test('a full device blocks a reload, and a stale refusal does not', async 
   await clock.pass(2620);
   assert.equal(session.facts.storageError.get(), 'quota');
   assert.equal(page.reloadBlocked, true);
-  await assert.rejects(session.keepDraft());
+  await assert.rejects(session.keepWork());
+});
+
+for (const kind of ['keepWork', 'keepDraftForHandoff'] as const) {
+  await test(`${kind} gives the words of a page that stays one version`, async () => {
+    const { type, session, log, versions, clock } = openNote();
+    type('Text a');
+    await session[kind]();
+    await settle();
+    assert.deepEqual(log, ['append', 'draft Text a', 'version Text a']);
+    assert.equal(session.unwritten(), false);
+    await clock.pass(20_000);
+    await session[kind]();
+    assert.equal(versions.length, 1);
+    type('Text ab');
+    await clock.pass(5000);
+    assert.equal(versions.length, 2);
+  });
+
+  await test(`${kind} gives no version to a note in Trash or without the right to write`, async () => {
+    const trashed = openNote();
+    trashed.type('Text a');
+    await trashed.session.trash();
+    const reader = openNote({ input: { readOnly: true } });
+    for (const { session, versions, clock } of [trashed, reader]) {
+      const before = versions.length;
+      await session[kind]().catch(() => {});
+      await clock.pass(5000);
+      assert.equal(versions.length, before);
+    }
+  });
+
+  await test(`${kind} writes nothing after the data of the note left`, async () => {
+    const { type, session, tell, log, clock } = openNote();
+    session.reads.mount();
+    await settle();
+    type('Text a');
+    await tell('reset');
+    log.length = 0;
+    await assert.rejects(session[kind]());
+    await clock.pass(5000);
+    assert.deepEqual(log, []);
+  });
+}
+
+await test('a version that fails after the draft does not stop an update', async () => {
+  const { type, session, drafts, page } = openNote({
+    store: {
+      checkpoint: () => Promise.reject(new LocalStorageError('quota', 'full')),
+    },
+  });
+  type('Text a');
+  await session.keepWork();
+  assert.equal(drafts.at(-1)?.text, 'Text a');
+  assert.equal(page.reloadBlocked, false);
 });
 
 await test('a new generation opens the note again only when nothing is typed', async () => {
@@ -1237,6 +1335,18 @@ await test('the next version descends from the head that another device wrote', 
   type('Text a');
   await clock.pass(2620);
   assert.equal(versions[0]?.baseRevisionId, 'head');
+});
+
+await test('a restored note counts as accepted when the server has the restore', async () => {
+  const { session, held, page, tell } = openNote({
+    snapshot: { ...saved, awaitsRestore: true },
+  });
+  session.reads.mount();
+  await settle();
+  assert.equal(page.accepted, false);
+  held.snapshot = saved;
+  await tell('file');
+  assert.equal(page.accepted, true);
 });
 
 await test('a recovered draft gets one version, and only a poll tries again', async () => {
@@ -1278,6 +1388,25 @@ await test('work that no version holds gets a version with no new key', async ()
   assert.equal(versions.length, 1);
 });
 
+for (const [unversioned, name, expected] of [
+  [true, 'New note 2', ['Work/Milk.md']],
+  [true, 'My list', ['Work/My list.md']],
+  [false, 'New note 2', ['Work/New note 2.md']],
+] as const)
+  await test(`the open of ${name} takes its heading only with words of no version: ${unversioned}`, async () => {
+    const { session, versions } = openNote({
+      input: { openedUnversioned: unversioned, notesInUse: () => [] },
+      text: '# Milk',
+    });
+    session.name.adopt(`Work/${name}.md`);
+    await session.versions.checkpoint();
+    await session.versions.checkpoint();
+    assert.deepEqual(
+      versions.map(({ path }) => path),
+      expected,
+    );
+  });
+
 await test('work that another editor put in a version gets no second one', async () => {
   const { session, versions, held, page } = openNote({
     input: { openedUnversioned: true },
@@ -1287,6 +1416,40 @@ await test('work that another editor put in a version gets no second one', async
   await settle();
   assert.equal(versions.length, 0);
   assert.equal(page.state, 'saved-server');
+});
+
+await test('the words of a tab that closed get a version from the open one', async () => {
+  const { session, versions, held, clock, page } = openNote();
+  session.reads.mount();
+  session.received(() => 'Text of the other tab');
+  await clock.pass(10_000);
+  session.received(() => 'More text of the other tab');
+  await clock.pass(14_000);
+  assert.deepEqual(versions, []);
+  await clock.pass(4000);
+  assert.deepEqual(
+    versions.map(({ text }) => text),
+    ['More text of the other tab'],
+  );
+  assert.equal(page.state, 'saved-server');
+
+  // The other tab, or the server, has the words already.
+  held.unversioned = false;
+  session.received(() => 'Words with a version');
+  await clock.pass(60_000);
+  assert.equal(versions.length, 1);
+});
+
+await test('a reader, and a note that closed, take no words of another tab', async () => {
+  const reader = openNote({ input: { readOnly: true } });
+  reader.session.received(() => 'Text of the other tab');
+  await reader.clock.pass(60_000);
+  assert.deepEqual(reader.versions, []);
+  const closed = openNote();
+  closed.session.received(() => 'Text of the other tab');
+  closed.session.stopWaiting();
+  await closed.clock.pass(60_000);
+  assert.deepEqual(closed.versions, []);
 });
 
 await test('a key is unsaved until this device holds it', async () => {
@@ -1333,6 +1496,45 @@ await test('an open note writes nothing after its data left the device', async (
   }
 });
 
+for (const end of ['stays open', 'closes'] as const)
+  await test(`an editor that did not hear of the removal yet leaves no words: ${end}`, async (t) => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    const { session, type, clock, leave } = openNote({ store });
+    await store.clearPrivateData('me');
+    type('Text a');
+    assert.equal(await session.versions.saveDraft(), false);
+    if (end === 'closes') leave();
+    await clock.pass(20_000);
+    await session.versions.ended();
+    assert.equal(await store.readDraft('me', 'area', 'copy'), null);
+    assert.equal(await store.readNoteDocument('me', 'area', 'note'), null);
+    assert.deepEqual(await store.pending('me', 'area'), []);
+  });
+
+await test('an editor hands its last keys to the next one after the server came back', async () => {
+  const { session, latest, type, tell, log, clock } = openNote();
+  session.reads.mount();
+  await settle();
+  type('Text a');
+  log.length = 0;
+  const told = tell('reset', { isRestored: true });
+  assert.equal(session.work.frozen(), true);
+  // The next editor reads the note after these writes.
+  await closedNotesEnd(latest.store, latest);
+  assert.deepEqual(
+    log.filter((entry) => entry !== 'join'),
+    ['append', 'draft Text a'],
+  );
+  await told;
+  log.length = 0;
+  await clock.pass(5000);
+  assert.deepEqual(log, []);
+});
+
 await test('a write that a reset skipped is never stated as a write', async () => {
   const { session, type, tell, log, page, clock } = openNote();
   session.reads.mount();
@@ -1372,4 +1574,180 @@ await test('a frozen editor takes no input, and the next one takes it again', as
   const next = openNote();
   assert.equal(input(next), false);
   assert.equal(input(next, true), true);
+});
+
+await test('a page that ends copies a new name until the store took it', async () => {
+  const { session, clock, log } = openNote();
+  session.leavePage(true);
+  assert.equal(log.includes('keep name Work/Plan.md'), false);
+  session.name.type('New');
+  assert.equal(session.commitName(), true);
+  session.leavePage(false);
+  assert.equal(log.includes('keep name Work/New.md'), true);
+  assert.equal(log.includes('drop name Work/New.md'), false);
+  await clock.pass(3000);
+  assert.equal(log.includes('drop name Work/New.md'), true);
+  log.length = 0;
+  session.leavePage(true);
+  assert.deepEqual(
+    log.filter((entry) => entry.includes('name')),
+    [],
+  );
+});
+
+await test('an opened draft with only a new name gets its version at once', async () => {
+  const draft = { ...draftOf('Text', 1), path: 'Work/New.md' };
+  for (const readOnly of [false, true]) {
+    const { session, versions } = openNote({
+      snapshot: {
+        ...saved,
+        path: draft.path,
+        latestDraftSequence: 1,
+        hasUncheckpointedDraft: true,
+      },
+      input: { openedDraft: true, openedSequence: 1, readOnly },
+    });
+    session.reads.mount();
+    await settle();
+    assert.deepEqual(
+      versions.map(({ path }) => path),
+      readOnly ? [] : [draft.path],
+    );
+  }
+});
+
+/** The paths of these versions that are not the path of the note. */
+const otherPaths = (versions: readonly Draft[]): readonly string[] =>
+  versions.map(({ path }) => path).filter((path) => path !== 'Work/Plan.md');
+
+await test('the end of the page keeps a name that the person still types', async () => {
+  const { session, log } = openNote();
+  session.name.type('New');
+  session.endPage(false);
+  assert.equal(log.includes('keep name Work/New.md'), true);
+  assert.equal(session.name.typing(), false);
+});
+
+await test('the end of the page keeps no name that the field refuses', async () => {
+  for (const words of ['', '   ', 'Taken', '..']) {
+    const { session, versions, clock } = openNote();
+    session.name.type(words);
+    session.endPage(false);
+    assert.equal(session.name.view.get().name, 'Plan');
+    await clock.pass(5000);
+    assert.equal(session.name.path.current, 'Work/Plan.md', words);
+    assert.deepEqual(otherPaths(versions), [], words);
+  }
+});
+
+await test('a member who can only read names no note', async () => {
+  const { session, latest, drafts, clock } = openNote();
+  session.name.type('New');
+  latest.readOnly = true;
+  session.endPage(false);
+  await clock.pass(5000);
+  assert.equal(session.name.path.current, 'Work/Plan.md');
+  assert.deepEqual(drafts, []);
+});
+
+await test('a note that left the device takes no name at the end of the page', async () => {
+  const { session, tell, log } = openNote();
+  session.reads.mount();
+  await settle();
+  session.name.type('New');
+  await tell('purge');
+  log.length = 0;
+  session.endPage(false);
+  await settle();
+  assert.deepEqual(log, []);
+});
+
+await test('a page that can still stay keeps the typed name in the field', () => {
+  const { session } = openNote();
+  session.name.type('Half');
+  session.leavePage(true);
+  assert.equal(session.name.typing(), true);
+  assert.equal(session.name.path.current, 'Work/Plan.md');
+});
+
+await test('a page that comes back shows the kept name and takes another one', async () => {
+  const { session, versions, clock } = openNote();
+  session.name.type('New');
+  session.endPage(false);
+  await clock.pass(5000);
+  assert.deepEqual(session.name.view.get(), { name: 'New', problem: '' });
+  assert.deepEqual(otherPaths(versions), ['Work/New.md']);
+  session.name.type('Newer');
+  session.name.revert();
+  assert.equal(session.name.view.get().name, 'New');
+  session.name.type('Newer');
+  assert.equal(session.commitName(), true);
+  await clock.pass(5000);
+  assert.equal(otherPaths(versions).at(-1), 'Work/Newer.md');
+});
+
+await test('a page that comes back writes at once what its end dropped', async () => {
+  const taken: string[] = [];
+  let ending = true;
+  const write = async ({ path }: Draft): Promise<void> => {
+    if (ending) throw new LocalStorageError('aborted', 'the page ended');
+    taken.push(path);
+  };
+  const { session } = openNote({
+    store: {
+      saveDraft: write,
+      checkpoint: (draft) => write(draft).then(() => null),
+    },
+  });
+  session.name.type('New');
+  session.endPage(true);
+  await settle();
+  assert.equal(taken.length, 0);
+  ending = false;
+  session.comeBack();
+  await settle();
+  assert.equal(taken.includes('Work/New.md'), true);
+  assert.equal(session.unwritten(), false);
+});
+
+await test('a page that comes back with nothing to write writes nothing', async () => {
+  const { session, log } = openNote();
+  await settle();
+  log.length = 0;
+  session.comeBack();
+  await settle();
+  assert.deepEqual(log, []);
+});
+
+await test('a page that can come back starts no write of more than one step', async () => {
+  const { session, type, log } = openNote();
+  await settle();
+  log.length = 0;
+  type('More');
+  session.endPage(true);
+  await settle();
+  assert.deepEqual(log, ['keep']);
+  session.comeBack();
+  await settle();
+  assert.equal(log.includes('version More'), true);
+});
+
+await test('a page that comes back makes the version that waited for a quiet time', async () => {
+  const { session, type, clock, versions } = openNote();
+  await settle();
+  type('More');
+  await clock.pass(1000);
+  await settle();
+  assert.equal(session.facts.unwritten(), false);
+  assert.equal(versions.length, 0);
+  session.endPage(true);
+  session.comeBack();
+  await settle();
+  assert.deepEqual(
+    versions.map(({ text }) => text),
+    ['More'],
+  );
+  session.comeBack();
+  await clock.pass(60_000);
+  assert.equal(versions.length, 1);
 });

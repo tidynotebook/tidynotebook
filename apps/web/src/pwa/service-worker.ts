@@ -39,6 +39,7 @@ import {
 import { createReminderDisplays } from './reminder-displays.ts';
 import {
   accountCacheName,
+  imageCacheName,
   sharedCacheName,
   sharedItemMember,
   sharePath,
@@ -50,6 +51,8 @@ import {
   sharedItemOfForm,
 } from './shared-items.ts';
 import {
+  dropsPageOfFailedPreload,
+  holdsFile,
   isCacheableAsset,
   isShare,
   notificationAddress,
@@ -75,6 +78,7 @@ import {
 type WorkerRegistration = PushScope['registration'] & {
   readonly navigationPreload?: {
     enable(): Promise<void>;
+    disable(): Promise<void>;
   };
 };
 
@@ -84,7 +88,7 @@ type WorkerScope = {
   readonly caches: CacheStorage;
   readonly crypto: Crypto;
   readonly clients: NotificationClients & { claim(): Promise<void> };
-  readonly navigator: PushScope['navigator'];
+  readonly navigator: PushScope['navigator'] & { readonly userAgent: string };
   addEventListener(
     type: 'push',
     listener: (event: ExtendableEvent & { data?: { json(): unknown } }) => void,
@@ -218,7 +222,7 @@ async function serveAsset(request: Request): Promise<Response> {
     cache = null;
   }
   const network = await fetch(request);
-  if (cache !== null && network.ok) {
+  if (cache !== null && holdsFile(new URL(request.url).pathname, network)) {
     try {
       await cache.put(request, network.clone());
     } catch {
@@ -238,12 +242,17 @@ async function serveAsset(request: Request): Promise<Response> {
  *
  * The first load starts without the worker, so this affects the second visit
  * and every visit after it.
+ *
+ * The registration keeps the setting of an earlier worker, so a browser that
+ * must not preload has it turned off here.
  */
-async function enableNavigationPreload(): Promise<void> {
+async function setNavigationPreload(): Promise<void> {
   const preload = self.registration.navigationPreload;
   if (preload === undefined) return;
   try {
-    await preload.enable();
+    if (dropsPageOfFailedPreload(self.navigator.userAgent))
+      await preload.disable();
+    else await preload.enable();
   } catch {
     // A browser may refuse the feature. The worker then asks for the document
     // itself, which is what every navigation did before.
@@ -404,6 +413,7 @@ self.addEventListener('activate', (event) => {
               name !== appCacheName &&
               name !== pinnedCacheName &&
               name !== sharedCacheName &&
+              name !== imageCacheName &&
               name !== accountCacheName
             )
               await self.caches.delete(name);
@@ -413,7 +423,7 @@ self.addEventListener('activate', (event) => {
         // Cleanup is best effort. The worker still serves the next
         // navigation.
       }
-      await enableNavigationPreload();
+      await setNavigationPreload();
       await readPinnedUrls();
       // An update takes no page here. Its pages reload when the person starts
       // the new version.

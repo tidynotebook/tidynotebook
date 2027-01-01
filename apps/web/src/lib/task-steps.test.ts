@@ -10,7 +10,7 @@ import {
   wordsOfStep,
   type TaskStep,
 } from './task-steps.ts';
-import { descriptionWords, stepCount } from './task-step-count.ts';
+import { descriptionWords, stepCount, stepCountOf } from './task-step-count.ts';
 import { matchSteps } from './task-step-match.ts';
 
 const description = [
@@ -155,4 +155,24 @@ await test('a new step goes after the details of the one before it', () => {
     stepBeside('Words', undefined, '1. Mine', true).description,
     'Words\n- [x] 1. Mine',
   );
+});
+
+await test('a completed date keeps its own checks', () => {
+  const task = {
+    occurrenceId: 'next',
+    description: '- [x] A\n- [ ] B\n- [ ] C',
+  };
+  assert.deepEqual(stepCountOf(task), { total: 3, done: 1 });
+  assert.deepEqual(stepCountOf(task, { occurrenceId: 'next' }), {
+    total: 3,
+    done: 1,
+  });
+  assert.deepEqual(
+    stepCountOf(task, { occurrenceId: 'first', checkedSteps: [0, 2] }),
+    { total: 3, done: 2 },
+  );
+  assert.deepEqual(stepCountOf(task, { occurrenceId: 'first' }), {
+    total: 3,
+    done: 0,
+  });
 });

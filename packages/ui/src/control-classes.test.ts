@@ -31,6 +31,7 @@ import {
   rowClassName,
   switchClassNames,
   inlineFieldClassName,
+  inlineFieldPlaceClassName,
   sidebarViewClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
@@ -43,16 +44,18 @@ import {
   type FrameEdge,
 } from './control-classes.ts';
 import {
-  taskStepClassNames,
-  taskTitleMatchClasses,
-} from './task-row-classes.ts';
+  historyButtonClassName,
+  historyButtonName,
+  historyButtonVisualClassName,
+} from './history-classes.ts';
+import { taskTitleMatchClasses } from './task-row-classes.ts';
+import { taskStepClassNames } from './task-step-classes.ts';
 import { controlStripClassName, tabClassName } from './strip-classes.ts';
 import {
   bareFieldClassName,
-  selectClassName,
   inlineTextAreaClassName,
-  textAreaClassName,
 } from './field-classes.ts';
+import { selectClassName, textAreaClassName } from './form-field-classes.ts';
 import {
   calendarDayClassName,
   calendarNoteMarkClassName,
@@ -638,7 +641,6 @@ await test('inline task fields show a ring only for keyboard focus', () => {
 });
 
 await test('the inline description is a quieter level than the task name', () => {
-  const title = inlineTextAreaClassName('title').split(' ');
   const description = inlineTextAreaClassName('description').split(' ');
   const mirror = taskTitleMatchClasses.mirror.split(' ');
   for (const token of ['text-body', 'text-strong'])
@@ -647,8 +649,7 @@ await test('the inline description is a quieter level than the task name', () =>
     assert.ok(description.includes(token), `description ${token}`);
   assert.ok(!description.includes('text-strong'), 'no title colour');
   assert.ok(!description.includes('text-body'), 'no title size');
-  assert.ok(description.includes('placeholder:italic'));
-  assert.ok(!title.includes('placeholder:italic'));
+  assert.ok(!description.includes('placeholder:italic'), 'no other shape');
 });
 
 await test('an invalid field states the error on its edge alone', () => {
@@ -865,13 +866,35 @@ await test('the open tab takes the fill of a chosen row and the others rest', ()
   }
 });
 
-await test('a field inside a row keeps the shared field geometry', () => {
-  // An edited tree row grows to fit the same field as every form.
-  const field = inlineFieldClassName();
-  assert.ok(field.split(' ').includes('ui-field'));
-  assert.ok(field.includes('border-edge-line'));
+await test('a field inside a row keeps the letters and the row in place', () => {
+  const field = inlineFieldClassName().split(' ');
+  assert.ok(field.includes('outline-edge-line'));
   assert.ok(field.includes(focusOutlineInset));
-  assert.ok(field.includes('text-body'));
+  // It lies over the name, so it adds no height to the row.
+  for (const part of ['absolute', 'box-content', 'w-full', 'border-0'])
+    assert.ok(field.includes(part), part);
+  // The offset equals the padding on each side.
+  for (const [offset, padding] of [
+    ['-left-1', 'px-1'],
+    ['-top-0.5', 'py-0.5'],
+    ['coarse:-top-touch-row', 'coarse:pt-touch-row'],
+  ] as const) {
+    assert.ok(field.includes(offset), offset);
+    assert.ok(field.includes(padding), padding);
+  }
+  // The row uses the same space, so the field ends at its edges with any size
+  // of the text.
+  assert.ok(field.includes('coarse:pb-touch-row'));
+  assert.ok(rowClassName().split(' ').includes('coarse:py-touch-row'));
+  // A short name gives no short field.
+  assert.ok(inlineFieldPlaceClassName.split(' ').includes('w-full'));
+  // The badge stands 8 px below the name on a touch screen.
+  const local = inlineFieldClassName({ badge: true }).split(' ');
+  assert.ok(
+    local.includes('coarse:pb-2') && !local.includes('coarse:pb-touch-row'),
+  );
+  // An open note is heavier than its neighbours, so the row gives the font.
+  assert.ok(!field.some((part) => /^text-(?:body|label)$/.test(part)));
 });
 
 await test('a task box takes the component edge, a task radius and the page fill', () => {
@@ -887,6 +910,10 @@ await test('a task box takes the component edge, a task radius and the page fill
   assert.ok(completed.includes('bg-accent-fill'));
   assert.ok(completed.includes('text-on-accent'));
   assert.ok(completed.includes('border-accent-fill'));
+
+  const picked = taskBoxClassName(false, true).split(' ');
+  assert.ok(picked.includes('border-accent-fill'));
+  assert.ok(picked.includes('bg-app'), 'A selected box is not filled');
 
   const target = taskCheckTargetClassName().split(' ');
   assert.ok(target.includes('rounded-sm'));
@@ -1017,12 +1044,7 @@ await test('the style of a menu that no class reaches is the style of its classe
   ]);
 });
 
-await test('history controls draw the surface of every other format tool', async () => {
-  const {
-    compactButtonVisualClassName,
-    historyButtonClassName,
-    historyButtonVisualClassName,
-  } = await import('./control-classes.ts');
+await test('history controls draw the surface of every other format tool', () => {
   const tool = compactButtonVisualClassName({
     variant: 'ghost',
     size: 'compact',
@@ -1056,9 +1078,7 @@ await test('history controls draw the surface of every other format tool', async
     assert.ok(!historyButtonClassName().includes(colour));
 });
 
-await test('history controls take the tool size of every format tool', async () => {
-  const { buttonClassName, historyButtonClassName } =
-    await import('./control-classes.ts');
+await test('history controls take the tool size of every format tool', () => {
   // The format row draws each tool as a small, compact, icon-only ghost
   // button: 44 px under touch and 28 px on a desktop. Undo and Redo take the
   // same target, so the row keeps one width and one gap.
@@ -1075,12 +1095,7 @@ await test('history controls take the tool size of every format tool', async () 
     assert.ok(history.includes(token), `${token} is missing on a history tool`);
 });
 
-await test('history controls retain their size and focus when unavailable', async () => {
-  const {
-    historyButtonClassName,
-    historyButtonName,
-    historyButtonVisualClassName,
-  } = await import('./control-classes.ts');
+await test('history controls retain their size and focus when unavailable', () => {
   const off = historyButtonClassName();
   assert.ok(off.split(' ').includes('ui-icon-button'));
   assert.ok(off.split(' ').includes('aria-disabled:cursor-not-allowed'));

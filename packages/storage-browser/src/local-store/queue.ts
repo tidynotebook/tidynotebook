@@ -8,12 +8,12 @@
  * carried, and writes the receipt. Parking a save moves its unsent children to its
  * parent (`parked.ts`).
  */
-import type { AcceptedChangeset } from '@tidynotebook/core';
-import type {
-  LocalChange,
-  LocalConflict,
-  LocalStore,
-  QueueEntry,
+import type { AcceptedChangeset, AcceptedRevision } from '@tidynotebook/core';
+import {
+  type LocalChange,
+  type LocalConflict,
+  type LocalStore,
+  type QueueEntry,
 } from '@tidynotebook/sync';
 import {
   accountRange,
@@ -27,29 +27,39 @@ import {
   validateAcceptedFile,
   validateCheckpoint,
   validateQueueRow,
+  validateReceipt,
 } from '../migrations.ts';
+import { deletedFileTables, forgetUnlisted } from './deleted-words.ts';
 import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
   readStoredDocumentRow,
+  type DocumentKey,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
+import { workspacesWithLostTasks } from './lost-task-marks.ts';
+import { provenVersion } from './new-names.ts';
 import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
+import { showDrafts } from './restored-name.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
+  canHoldLostWords,
   dropDeletedDrafts,
   dropSavedDrafts,
+  draftsOfFile,
   storedCursor,
   writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
 import { takeParked } from './parked-retry.ts';
+import { keepLost, loadTrashWords } from './trash-feed.ts';
 import { renameUnsentNote } from './unsent-name.ts';
 
 export type QueueSlice = Pick<
   LocalStore,
   | 'pending'
+  | 'acceptedSaves'
   | 'queuedWorkspaces'
   | 'markSending'
   | 'noteFailedTry'
@@ -62,22 +72,30 @@ export type QueueSlice = Pick<
   | 'listLocalConflicts'
 >;
 
+const revisionOf = (
+  { revisions }: AcceptedChangeset,
+  { revisionId }: CheckpointRow,
+): AcceptedRevision | undefined =>
+  revisions.find((revision) => revision.revisionId === revisionId);
+
 /**
- * The live path that the server holds after it accepted one checkpoint.
- *
- * The answer names the path the server stored, which can differ from the
- * submitted one when it placed the save after a newer head.
+ * The path that the server stored with one checkpoint, live or deleted. It can
+ * differ from the submitted one when the server placed the save after a newer
+ * head.
  */
-function acceptedPathOf(
+const servedPathOf = (
   result: AcceptedChangeset,
   checkpoint: CheckpointRow,
-): string | null {
-  const revision = result.revisions.find(
-    (candidate) => candidate.revisionId === checkpoint.revisionId,
-  );
-  if (revision?.deleted ?? checkpoint.deleted) return null;
-  return revision?.path ?? checkpoint.path;
-}
+): string => revisionOf(result, checkpoint)?.path ?? checkpoint.path;
+
+/** The live path that the server holds after it accepted one checkpoint. */
+const acceptedPathOf = (
+  result: AcceptedChangeset,
+  checkpoint: CheckpointRow,
+): string | null =>
+  (revisionOf(result, checkpoint)?.deleted ?? checkpoint.deleted)
+    ? null
+    : servedPathOf(result, checkpoint);
 
 /**
  * The unsent saves that follow an accepted one, with the head that they name
@@ -94,15 +112,13 @@ function acceptedPathOf(
 function advanceFollowers(
   entry: QueueRow,
   checkpoint: CheckpointRow,
-  acceptedPath: string | null,
+  placedPath: string,
   previousAcceptedHead: string | null,
   laterQueue: readonly QueueRow[],
 ): readonly QueueRow[] {
   const { fileId, revisionId } = checkpoint;
   const named = entry.input.expectedHeads[fileId] ?? null;
-  const isPlaced =
-    acceptedPath !== null && acceptedPath !== checkpoint.path.normalize('NFC');
-  const head = isPlaced && named !== null ? named : revisionId;
+  let keepsNamed = placedPath !== checkpoint.path.normalize('NFC');
   const chain = new Set([revisionId]);
   const advanced: QueueRow[] = [];
   for (const row of laterQueue) {
@@ -112,6 +128,11 @@ function advanceFollowers(
         revision.parents.some((parent) => chain.has(parent)),
     );
     if (followers.length === 0) continue;
+    // The feed can bring the new name before the answer. Work that builds on
+    // that name carries it, and so does all work after it.
+    if (chain.size === 1 && followers.some(({ path }) => path === placedPath))
+      keepsNamed = false;
+    const head = (keepsNamed ? named : null) ?? revisionId;
     for (const { id } of followers) chain.add(id);
     const expected = row.input.expectedHeads[fileId];
     const isNote = followers.every(
@@ -134,37 +155,79 @@ function advanceFollowers(
   return advanced;
 }
 
+/** The versions of one save, with the texts that the server has for them. */
+async function sentVersions(
+  ctx: LocalStoreContext,
+  { accountId, workspaceId, mutationId, input }: QueueRow,
+): Promise<readonly CheckpointRow[]> {
+  const rows: unknown[] = await ctx.tables.checkpoints
+    .where('[serverOrigin+accountId+workspaceId+mutationId]')
+    .equals([ctx.serverOrigin, accountId, workspaceId, mutationId])
+    .toArray();
+  const versions: CheckpointRow[] = [];
+  for (const row of rows) {
+    const version = validateCheckpoint(row);
+    const { fileId } = version;
+    const file = await acceptedFileOf(ctx, accountId, workspaceId, fileId);
+    versions.push(await provenVersion(ctx, file, version, input));
+  }
+  return versions;
+}
+
 /** One version once the server accepted it, at the path that it stored. */
 const acceptedRow = (
   result: AcceptedChangeset,
   checkpoint: CheckpointRow,
 ): CheckpointRow => ({
   ...checkpoint,
-  path: acceptedPathOf(result, checkpoint) ?? checkpoint.path,
+  path: servedPathOf(result, checkpoint),
   accepted: true,
 });
 
-/** One file after the server accepted a save of it. */
+/**
+ * One file after the late answer to a save.
+ *
+ * The feed brought this save before its answer, and what came after it, so the
+ * file stays where the feed put it. The answer proves that no work waits at a
+ * local head that still names the save.
+ */
+const fileAfterFeed = (
+  file: FileRow,
+  { fileId, revisionId }: CheckpointRow,
+  { input }: QueueRow,
+  acceptedPath: string | null,
+): FileRow => ({
+  ...file,
+  // The feed is past this deletion, but the note is still at the version that
+  // the deletion named. So a full download left the note out of the list. A
+  // server that was restored from a backup gives its cursors again, so a live
+  // note proves nothing here.
+  ...(acceptedPath === null &&
+    file.acceptedHeadRevisionId === input.expectedHeads[fileId] && {
+      isLeftOut: true,
+    }),
+  ...(file.localHeadRevisionId === revisionId && {
+    localHeadRevisionId: file.acceptedHeadRevisionId,
+    path: file.acceptedPath ?? file.trashPath ?? file.path,
+    deleted: file.acceptedPath === null,
+  }),
+});
+
+/**
+ * One file after the server accepted a save of it. `late` is the save when the
+ * feed is already past it.
+ */
 function fileAfterAnswer(
   ctx: LocalStoreContext,
   file: FileRow | null,
   checkpoint: CheckpointRow,
-  acceptedPath: string | null,
-  isRead: boolean,
+  result: AcceptedChangeset,
+  late: QueueRow | null,
 ): FileRow {
+  const acceptedPath = acceptedPathOf(result, checkpoint);
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
-  if (isRead && file !== null && file.acceptedHeadRevisionId !== null)
-    // The feed brought this save before its late answer, and what came after
-    // it, so the file stays where the feed put it. The answer proves that no
-    // work waits at a local head that still names the save.
-    return file.localHeadRevisionId !== revisionId
-      ? file
-      : {
-          ...file,
-          localHeadRevisionId: file.acceptedHeadRevisionId,
-          path: file.acceptedPath ?? file.path,
-          deleted: file.acceptedPath === null,
-        };
+  if (late !== null && file !== null && file.acceptedHeadRevisionId !== null)
+    return fileAfterFeed(file, checkpoint, late, acceptedPath);
   // The path and the deletion state follow the accepted checkpoint while it is
   // still the local head. Later local work moves the local head past it, and
   // that work keeps whatever it set, so a checkpoint created after the
@@ -177,11 +240,24 @@ function fileAfterAnswer(
     workspaceId,
     fileId,
     kind: file?.kind ?? 'note',
-    path: later?.path ?? checkpoint.path,
-    deleted: later?.deleted ?? checkpoint.deleted,
+    // A restore takes the name of a deleted note from this row.
+    path:
+      later?.path ??
+      (acceptedPath === null
+        ? servedPathOf(result, checkpoint)
+        : checkpoint.path),
+    deleted: later?.deleted ?? acceptedPath === null,
     acceptedHeadRevisionId: revisionId,
-    acceptedHeadDigest: checkpoint.digest,
+    // A rename of a note in Trash states a text that the server did not take.
+    acceptedHeadDigest:
+      acceptedPath === null && !checkpoint.deleted
+        ? (file?.acceptedHeadDigest ?? checkpoint.digest)
+        : checkpoint.digest,
     acceptedPath,
+    ...(acceptedPath === null && {
+      trashPath: servedPathOf(result, checkpoint),
+    }),
+    ...(late !== null && file?.isLeftOut === true && { isLeftOut: true }),
     localHeadRevisionId: file?.localHeadRevisionId ?? revisionId,
     updatedAt: ctx.nowIso(),
   };
@@ -241,13 +317,25 @@ function takeSaved({ waiting }: ReadQueue, entry: QueueRow): QueueRow[] {
   return [...waiting.values()].filter((row) => row.sequence > entry.sequence);
 }
 
-/** Removes the drafts of a file that an accepted version leaves without work. */
-const dropSettledDrafts = async (
+/** The notes of an answer whose words need another place on this device. */
+type TrashedNotes = {
+  /** The server has them in Trash, and this device showed them live. */
+  readonly live: DocumentKey[];
+  /** A draft of their deletion can hold words that no document took. */
+  readonly withLostWords: DocumentKey[];
+};
+
+/**
+ * Settles the drafts of a file that an accepted version leaves without work, and
+ * shows those of a note that the answer brought back.
+ */
+const settleDrafts = async (
   ctx: LocalStoreContext,
   checkpoint: CheckpointRow,
   before: FileRow | null,
   after: FileRow,
   isRead: boolean,
+  { withLostWords }: TrashedNotes,
 ): Promise<void> => {
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
   // A tombstone that the server accepted needs no draft. A leftover
@@ -260,9 +348,178 @@ const dropSettledDrafts = async (
     after.localHeadRevisionId === revisionId
   )
     await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
-  if (isRead && before?.localHeadRevisionId === revisionId)
+  if (isRead && before?.localHeadRevisionId === revisionId) {
     await dropSavedDrafts(ctx, checkpoint);
+    // A draft that only carried the name of the save takes the one of the server.
+    for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
+      if (draft.path === checkpoint.path && draft.path !== after.path)
+        await ctx.tables.drafts.put({ ...draft, path: after.path });
+  }
+  // The drafts of an accepted deletion are gone now. The others are live again.
+  if (before?.deleted === true && !after.deleted) await showDrafts(ctx, after);
+  if (!checkpoint.deleted) return;
+  const left = await draftsOfFile(ctx, accountId, workspaceId, fileId);
+  if (left.some(canHoldLostWords))
+    withLostWords.push({
+      serverOrigin: ctx.serverOrigin,
+      accountId,
+      workspaceId,
+      fileId,
+    });
 };
+
+/** Notes that the answer to a save brought a note back, or put it in Trash. */
+function noteMove(
+  before: FileRow | null,
+  after: FileRow,
+  changes: LocalChange[],
+  { live }: TrashedNotes,
+): void {
+  const { serverOrigin, accountId, workspaceId, fileId } = after;
+  // Another device restored the note before a rename of this device arrived.
+  if (before?.deleted === true && !after.deleted)
+    changes.push({
+      accountId,
+      workspaceId,
+      fileId,
+      kind: 'file',
+      restored: true,
+    });
+  // The server has the note in Trash, and this device showed it live.
+  if (before?.deleted === false && after.acceptedPath === null)
+    live.push({ serverOrigin, accountId, workspaceId, fileId });
+}
+
+async function acceptedFileOf(
+  { serverOrigin, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileId: string,
+): Promise<FileRow | null> {
+  const stored: unknown = await tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  ]);
+  return stored === undefined ? null : validateAcceptedFile(stored);
+}
+
+/**
+ * Forgets each note of an accepted save that a full download left out after the
+ * server took the save. The feed is past it, so nothing else would take the
+ * note off the list.
+ */
+async function forgetLeftOut(
+  ctx: LocalStoreContext,
+  { accountId, workspaceId, input }: QueueRow,
+  waiting: ReadonlyMap<string, QueueRow>,
+): Promise<void> {
+  const inUse = new Set(
+    [...waiting.values()].flatMap((row) =>
+      row.input.revisions.map(({ fileId }) => fileId),
+    ),
+  );
+  for (const fileId of new Set(input.revisions.map((one) => one.fileId))) {
+    if (inUse.has(fileId)) continue;
+    const file = await acceptedFileOf(ctx, accountId, workspaceId, fileId);
+    if (file?.isLeftOut === true)
+      await forgetUnlisted(ctx, accountId, workspaceId, fileId);
+  }
+}
+
+/** Keeps the unsent words of each note that an answer put in Trash. */
+const keepWords = async (
+  ctx: LocalStoreContext,
+  { live, withLostWords }: TrashedNotes,
+): Promise<void> => {
+  if (live.length > 0) {
+    const { keepAnswered } = await loadTrashWords();
+    for (const change of await keepAnswered(ctx, live)) ctx.publish(change);
+  }
+  await keepLost(ctx, withLostWords);
+};
+
+/** The workspaces with saves, task changes or lost to-dos that wait. */
+async function queuedWorkspaces(
+  ctx: LocalStoreContext,
+  accountId: string,
+): Promise<readonly string[]> {
+  const { serverOrigin, db, tables } = ctx;
+  const queued = await guard('reading the queued workspaces', () =>
+    db.transaction(
+      'r',
+      [tables.queue, tables.taskQueue, tables.legacySaves, tables.legacyDrafts],
+      async () => {
+        // The account wide index of the queue table answers this without a
+        // second index and without a scan of the whole store. The caller
+        // asks only which workspaces hold work, so the rows are reduced to
+        // their distinct workspace.
+        const range = accountRange(serverOrigin, accountId);
+        const rows: unknown[] = await tables.queue
+          .where('[serverOrigin+accountId+mutationId]')
+          .between(range.lower, range.upper, true, true)
+          .toArray();
+        const found = new Set<string>();
+        for (const key of await tables.taskQueue
+          .where('[serverOrigin+accountId+workspaceId]')
+          .between(range.lower, range.upper, true, true)
+          .uniqueKeys())
+          if (Array.isArray(key) && typeof key[2] === 'string')
+            found.add(key[2]);
+        for (const row of rows) found.add(validateQueueRow(row).workspaceId);
+        // Work of release 0.4 that waits for placement is a save as well,
+        // and only the engine of its workspace places it.
+        for (const workspaceId of await legacyWorkspaces(ctx, accountId))
+          found.add(workspaceId);
+        return found;
+      },
+    ),
+  );
+  // A read of the lost to-dos that fails must not hold back the saves.
+  const lost = await workspacesWithLostTasks(ctx, accountId).catch(() => []);
+  return [...new Set([...queued, ...lost])];
+}
+
+function pendingSaves(
+  { serverOrigin, db, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<readonly QueueEntry[]> {
+  return guard('reading the queue', () =>
+    db.transaction('r', tables.queue, async () => {
+      const range = partitionRange(serverOrigin, accountId, workspaceId);
+      const rows: unknown[] = await tables.queue
+        .where('[serverOrigin+accountId+workspaceId+sequence]')
+        .between(range.lower, range.upper, true, true)
+        .toArray();
+      return rows.map((row: unknown) => validateQueueRow(row)).map(entryOf);
+    }),
+  );
+}
+
+function acceptedSaves(
+  { serverOrigin, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  mutationIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  return guard('reading the accepted saves', async () => {
+    const rows: unknown[] = await tables.receipts.bulkGet(
+      mutationIds.map((id): [string, string, string, string] => [
+        serverOrigin,
+        accountId,
+        workspaceId,
+        id,
+      ]),
+    );
+    return new Set(
+      rows.flatMap((row) =>
+        row === undefined ? [] : [validateReceipt(row).mutationId],
+      ),
+    );
+  });
+}
 
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
@@ -291,6 +548,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     rebasedQueue: Map<string, QueueRow>,
     readQueue: ReturnType<typeof queueReader>,
     changes: LocalChange[],
+    trashed: TrashedNotes,
   ): Promise<QueueRow | null> => {
     const entry =
       rebasedQueue.get(result.mutationId) ??
@@ -317,10 +575,6 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       workspaceId,
       entry.mutationId,
     ]);
-    const rows: unknown[] = await tables.checkpoints
-      .where('[serverOrigin+accountId+workspaceId+mutationId]')
-      .equals([serverOrigin, accountId, workspaceId, entry.mutationId])
-      .toArray();
     const laterQueue = takeSaved(await readQueue(workspaceId), entry);
     const accepted = new Set(result.revisionIds);
     const readTo = await storedCursor(ctx, accountId, workspaceId);
@@ -346,8 +600,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         );
     }
     const newest = new Map<string, CheckpointRow>();
-    for (const row of rows) {
-      const checkpoint = validateCheckpoint(row);
+    for (const checkpoint of await sentVersions(ctx, entry)) {
       if (!accepted.has(checkpoint.revisionId)) continue;
       await tables.checkpoints.put(acceptedRow(result, checkpoint));
       const seen = newest.get(checkpoint.fileId);
@@ -369,35 +622,30 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
           checkpoint,
           result.cursor,
         );
-        changes.push({
-          accountId,
-          workspaceId,
-          fileId,
-          kind: 'review',
-        });
+        changes.push({ accountId, workspaceId, fileId, kind: 'review' });
       }
-      const stored: unknown = await tables.acceptedFiles.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        fileId,
-      ]);
-      const file = stored === undefined ? null : validateAcceptedFile(stored);
-      const previousAcceptedHead = file?.acceptedHeadRevisionId ?? null;
-      const acceptedPath = acceptedPathOf(result, checkpoint);
-      const next = fileAfterAnswer(ctx, file, checkpoint, acceptedPath, isRead);
+      const file = await acceptedFileOf(ctx, accountId, workspaceId, fileId);
+      const next = fileAfterAnswer(
+        ctx,
+        file,
+        checkpoint,
+        result,
+        isRead ? entry : null,
+      );
       await tables.acceptedFiles.put(next);
-      await dropSettledDrafts(ctx, checkpoint, file, next, isRead);
+      noteMove(file, next, changes, trashed);
+      await settleDrafts(ctx, checkpoint, file, next, isRead, trashed);
 
       for (const row of advanceFollowers(
         entry,
         checkpoint,
-        acceptedPath,
-        previousAcceptedHead,
+        servedPathOf(result, checkpoint),
+        file?.acceptedHeadRevisionId ?? null,
         laterQueue.map((later) => rebasedQueue.get(later.mutationId) ?? later),
       ))
         rebasedQueue.set(row.mutationId, row);
     }
+    await forgetLeftOut(ctx, entry, (await readQueue(workspaceId)).waiting);
     // A receipt confirms this write. Only applying feed records can
     // advance the read cursor, or this device can miss intervening edits.
     await tables.receipts.put({
@@ -413,60 +661,11 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   };
 
   return {
-    pending(
-      accountId: string,
-      workspaceId: string,
-    ): Promise<readonly QueueEntry[]> {
-      return guard('reading the queue', () =>
-        db.transaction('r', tables.queue, async () => {
-          const range = partitionRange(serverOrigin, accountId, workspaceId);
-          const rows: unknown[] = await tables.queue
-            .where('[serverOrigin+accountId+workspaceId+sequence]')
-            .between(range.lower, range.upper, true, true)
-            .toArray();
-          return rows.map((row: unknown) => validateQueueRow(row)).map(entryOf);
-        }),
-      );
-    },
+    pending: pendingSaves.bind(null, ctx),
 
-    queuedWorkspaces(accountId: string): Promise<readonly string[]> {
-      return guard('reading the queued workspaces', () =>
-        db.transaction(
-          'r',
-          [
-            tables.queue,
-            tables.taskQueue,
-            tables.legacySaves,
-            tables.legacyDrafts,
-          ],
-          async () => {
-            // The account wide index of the queue table answers this without a
-            // second index and without a scan of the whole store. The caller
-            // asks only which workspaces hold work, so the rows are reduced to
-            // their distinct workspace.
-            const range = accountRange(serverOrigin, accountId);
-            const rows: unknown[] = await tables.queue
-              .where('[serverOrigin+accountId+mutationId]')
-              .between(range.lower, range.upper, true, true)
-              .toArray();
-            const found = new Set<string>();
-            for (const key of await tables.taskQueue
-              .where('[serverOrigin+accountId+workspaceId]')
-              .between(range.lower, range.upper, true, true)
-              .uniqueKeys())
-              if (Array.isArray(key) && typeof key[2] === 'string')
-                found.add(key[2]);
-            for (const row of rows)
-              found.add(validateQueueRow(row).workspaceId);
-            // Work of release 0.4 that waits for placement is a save as well,
-            // and only the engine of its workspace places it.
-            for (const workspaceId of await legacyWorkspaces(ctx, accountId))
-              found.add(workspaceId);
-            return [...found];
-          },
-        ),
-      );
-    },
+    acceptedSaves: acceptedSaves.bind(null, ctx),
+
+    queuedWorkspaces: queuedWorkspaces.bind(null, ctx),
 
     async markSending(
       accountId: string,
@@ -485,12 +684,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             state: 'sending',
             digest: entry.digest ?? digest,
           });
-          changes.push({
-            accountId,
-            workspaceId: entry.workspaceId,
-            fileId: entry.input.revisions[0]?.fileId ?? null,
-            kind: 'queue',
-          });
+          changes.push({ ...queueChange(entry), sending: true });
         }),
       );
       for (const change of changes) publish(change);
@@ -623,21 +817,11 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       results: readonly AcceptedChangeset[],
     ): Promise<void> {
       const changes: LocalChange[] = [];
+      const trashed: TrashedNotes = { live: [], withLostWords: [] };
       await guard('acknowledging a request', () =>
         db.transaction(
           'rw',
-          [
-            tables.cursors,
-            tables.queue,
-            tables.checkpoints,
-            tables.acceptedFiles,
-            tables.receipts,
-            tables.drafts,
-            tables.reviews,
-            tables.recovery,
-            tables.documents,
-            tables.documentUpdates,
-          ],
+          [...deletedFileTables(tables), tables.cursors, tables.receipts],
           async () => {
             const rebasedQueue = new Map<string, QueueRow>();
             const readQueue = queueReader(ctx, accountId);
@@ -649,6 +833,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
                 rebasedQueue,
                 readQueue,
                 changes,
+                trashed,
               );
               if (entry !== null) applied.push(entry);
             }
@@ -664,6 +849,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         ),
       );
       for (const change of changes) publish(change);
+      await keepWords(ctx, trashed);
     },
 
     listLocalConflicts(

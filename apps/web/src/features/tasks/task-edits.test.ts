@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyTaskCommand,
+  generateUUID,
+  type MonthlyDay,
+  type RepeatPattern,
   type Task,
   type TaskCommand,
   type TaskEditField,
@@ -10,6 +13,7 @@ import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { QueuedTaskCommand, TaskAnswer } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { currentTasks } from './current-tasks.ts';
+import { writableRepeat } from './input.ts';
 import type { ShownTask } from './pending.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { dueToday, editsToToday, saveEdits, undoEdits } from './task-edits.ts';
@@ -448,6 +452,67 @@ await test('an undo leaves a task that is known to have changed again', async ()
       { undone: 0, failed: false },
     );
   assert.equal((await list()).length, 1);
+});
+
+await test('an undo of a repeat leaves a rule with other days', async () => {
+  const weekly = (...weekdays: (1 | 2 | 5)[]): RepeatPattern => ({
+    frequency: 'weekly',
+    weekdays,
+  });
+  const monthly = (on: MonthlyDay): RepeatPattern => ({
+    frequency: 'monthly',
+    on,
+  });
+  const yearly = (month: number, day: number): RepeatPattern => ({
+    frequency: 'yearly',
+    month,
+    day,
+  });
+  const pairs: readonly [RepeatPattern, RepeatPattern, undone: number][] = [
+    [weekly(1), weekly(2), 0],
+    [weekly(1), weekly(1, 5), 0],
+    [weekly(1, 5), weekly(5, 1), 1],
+    [monthly({ day: 1 }), monthly({ day: 15 }), 0],
+    [monthly({ day: 31 }), monthly({ day: 'last' }), 0],
+    [
+      monthly({ ordinal: 1, weekday: 1 }),
+      monthly({ ordinal: 'last', weekday: 1 }),
+      0,
+    ],
+    [
+      monthly({ ordinal: 1, weekday: 1 }),
+      monthly({ ordinal: 1, weekday: 2 }),
+      0,
+    ],
+    [monthly({ day: 'last' }), monthly({ day: 'last' }), 1],
+    [yearly(3, 5), yearly(3, 6), 0],
+    [yearly(3, 5), yearly(4, 5), 0],
+    [yearly(3, 5), yearly(3, 5), 1],
+  ];
+  for (const [mine, theirs, undone] of pairs) {
+    const { commands } = await setUp();
+    const ruleOf = (pattern: RepeatPattern) => ({
+      repeat: { anchor: '2026-12-01', interval: 1, pattern },
+    });
+    const mutationId = generateUUID();
+    await commands.update(
+      task,
+      {
+        kind: 'edit',
+        fields: { repeat: writableRepeat(ruleOf(mine).repeat) },
+      },
+      { mutationId },
+    );
+    assert.deepEqual(
+      await undoEdits(
+        commands,
+        [{ task, fields: ruleOf(mine), mutationId }],
+        new Map([['workspacetask', { ...task, ...ruleOf(theirs) }]]),
+      ),
+      { undone, failed: false },
+      JSON.stringify([mine, theirs]),
+    );
+  }
 });
 
 await test('a move to today skips what it cannot move and counts what is due today', async () => {

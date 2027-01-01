@@ -21,6 +21,7 @@ import {
   pendingUpdatesPassBound,
   readDocumentRow,
   readStoredDocumentRow,
+  refuseMissing,
   refuseOtherGeneration,
   writeDocumentRow,
   writeVersionedRow,
@@ -59,11 +60,12 @@ import {
   validateContent,
   validateDraft,
 } from '../migrations.ts';
+import { draftRow, moveDraftWork } from './draft-work.ts';
 import { placeOfNextSave } from './parked.ts';
+import { servedNamesOf } from './restored-name.ts';
 import {
   anchorOfDraft,
   byteLength,
-  draftRow,
   expectedHeadOfNextSave,
   nextCheckpointSequence,
   nextQueueSequence,
@@ -198,7 +200,20 @@ async function keepDraft(
       kept = versionedDraft(draft, version.text, row);
     }
   }
-  await tables.drafts.put(draftRow(ctx, kept, version.revisionId));
+  const held: unknown = await tables.drafts.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    draft.workingCopyId,
+  ]);
+  await tables.drafts.put(
+    draftRow(
+      ctx,
+      kept,
+      held === undefined ? null : validateDraft(held),
+      version.revisionId,
+    ),
+  );
   return null;
 }
 
@@ -517,7 +532,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                   key,
                   frozen.text,
                   noteExists,
-                  source.epoch,
+                  source,
                 )
               : await foldTextIntoDocument(
                   tables,
@@ -577,8 +592,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             deleted: draft.deleted,
             acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
             acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
-            // Local work never moves the path that the server holds.
-            acceptedPath: file?.acceptedPath ?? null,
+            ...servedNamesOf(file),
             localHeadRevisionId: revisionId,
             updatedAt: clientTime,
           };
@@ -634,9 +648,9 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             ...draftRow(
               ctx,
               versionedDraft({ ...draft, path }, frozen.text, folded.row),
-              lastCheckpointId,
+              current,
+              revisionId,
             ),
-            lastCheckpointId: revisionId,
             savedAt: clientTime,
           });
           return {
@@ -650,12 +664,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       ),
     );
     if (created !== null && created !== 'moved')
-      publish({
-        accountId: draft.accountId,
-        workspaceId: draft.workspaceId,
-        fileId: draft.fileId,
-        kind: 'queue',
-      });
+      publish({ accountId, workspaceId, fileId, kind: 'queue' });
     return created;
   };
 
@@ -731,13 +740,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           [tables.documents, tables.documentUpdates, tables.acceptedFiles],
           async (): Promise<void> => {
             const row = await readStoredDocumentRow(tables, key);
-            // The document left this device, for example at a sign-out in
-            // another tab, and a key must not bring it back.
-            if (row === null)
-              throw new LocalStorageError(
-                'stale',
-                'this device does not hold the document of this note',
-              );
+            refuseMissing(row);
             // Work that builds on another generation would name items that
             // the stored document lacks, and every read of the note would
             // meet it.
@@ -763,6 +766,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       epoch: number,
       update: Uint8Array,
       isOwn = false,
+      wasStored = false,
     ): Promise<NoteDocument> {
       const key = { serverOrigin, accountId, workspaceId, fileId };
       const merged = await guard('writing the document of a note', () =>
@@ -772,6 +776,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           // A peer can write against our live text before a checkpoint folds it.
           async () => {
             const row = await readDocumentRow(tables, key);
+            if (wasStored) refuseMissing(row);
             return mergeWork(key, epoch, update, row, isOwn);
           },
         ),
@@ -785,6 +790,9 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       message: string | null,
       source: CheckpointSource,
     ): Promise<QueueEntry | null> {
+      // The text of a writer with no document would remove the joined words.
+      if (source !== 'text' && !draft.deleted)
+        await moveDraftWork(ctx, draft, [draft.fileId]);
       // A key or remote work that lands between the read of the frozen text
       // and the write moves the document. A person who types with no pause does
       // that at each try, so the second one reads inside its transaction.

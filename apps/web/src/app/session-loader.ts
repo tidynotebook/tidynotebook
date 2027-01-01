@@ -9,8 +9,11 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type Dispatch,
+  type SetStateAction,
 } from 'react';
 import {
+  failedStatus,
   getAccount,
   type Account,
   type Preferences,
@@ -21,8 +24,16 @@ import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial-recheck.ts';
 import { problemMessage } from './problem-message.ts';
 import { sharePath } from '../pwa/app-entries.ts';
-import { cachedAccount, rememberAccount } from './kept-account.ts';
+import {
+  cachedAccount,
+  isAccountLeft,
+  keptAccountId,
+  openAccount,
+  openAccountKey,
+  rememberAccount,
+} from './kept-account.ts';
 import { isConfirmedAccount, showAccount } from './shown-account.ts';
+import { readStored } from './stored-value.ts';
 import type { SessionStatus } from './session-context.ts';
 
 /**
@@ -110,8 +121,52 @@ function withAnswer(
     : { ...account, ...answer };
 }
 
+/** Takes the settings and the name that a write of the account returned. */
+function useWriteAnswers(setAccount: Dispatch<SetStateAction<Account | null>>) {
+  const adoptPreferences = useCallback(
+    (preferences: Preferences): void => {
+      setAccount((current) => withAnswer(current, { preferences }));
+    },
+    [setAccount],
+  );
+
+  const adoptProfileName = useCallback(
+    (name: string): void => {
+      setAccount((current) => withAnswer(current, { name }));
+    },
+    [setAccount],
+  );
+
+  return { adoptPreferences, adoptProfileName };
+}
+
 /** How long one read of the account again can take. */
 const accountReadLimitMs = 5000;
+
+/** Disowns the shared item of a start that finds no session. */
+function disownOpenedShare(): void {
+  // The sign-in page replaces this address while the module loads.
+  const { pathname, search } = window.location;
+  if (pathname === sharePath)
+    import('../pwa/shared-item-arrival.ts')
+      .then(({ disownArrival }) => disownArrival(search))
+      .catch(() => {});
+}
+
+/**
+ * The answer of `read`, or of a new read each time that another tab signed in
+ * or out meanwhile, because the answer can then be of the account before that.
+ */
+async function answerOfOpenAccount(
+  read: ReturnType<typeof getAccount<false>>,
+  isDropped: () => boolean,
+): ReturnType<typeof getAccount<false>> {
+  const openBefore = readStored(openAccountKey);
+  const answer = await read;
+  return isDropped() || readStored(openAccountKey) === openBefore
+    ? answer
+    : answerOfOpenAccount(getAccount(), isDropped);
+}
 
 /** Loads the account once and reloads it whenever `generation` changes. */
 export function useSessionLoader(
@@ -122,10 +177,11 @@ export function useSessionLoader(
   readonly account: Account | null;
   readonly error: string | null;
   readonly confirmed: boolean;
+  readonly ended: boolean;
   readonly adoptPreferences: (preferences: Preferences) => void;
   readonly adoptProfileName: (name: string) => void;
   readonly recheck: () => void;
-  /** Moves the session epoch on, so a read that runs is dropped. */
+  /** Drops the account and each read of it that runs. */
   readonly invalidate: () => void;
   readonly reportError: (message: string) => void;
 } {
@@ -133,6 +189,7 @@ export function useSessionLoader(
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [ended, setEnded] = useState(false);
   // The session epoch. A load of the session and a sign-out move it on, and a
   // read of the account again that started in an earlier one is dropped.
   const epoch = useRef(0);
@@ -143,11 +200,17 @@ export function useSessionLoader(
     let cancelled = false;
     epoch.current += 1;
     const recheckedBefore = rechecked.current;
+    const isDropped = (): boolean =>
+      cancelled || rechecked.current !== recheckedBefore;
     async function load(): Promise<void> {
       setStatus('loading');
       setError(null);
+      setEnded(false);
       setConfirmed(false);
-      const read = generation === 0 ? initialAccount : getAccount();
+      const read = answerOfOpenAccount(
+        generation === 0 ? initialAccount : getAccount(),
+        isDropped,
+      );
       let isOpen = false;
       if (
         generation === 0 &&
@@ -162,16 +225,12 @@ export function useSessionLoader(
         }
       }
       const result = await read;
-      if (cancelled || rechecked.current !== recheckedBefore) return;
+      if (isDropped()) return;
       if (result.error !== undefined || result.data === undefined) {
-        const responseStatus = result.response?.status ?? 0;
+        const responseStatus = failedStatus(result.response);
         if (responseStatus === 401) {
-          // The sign-in page replaces this address while the module loads.
-          const { pathname, search } = window.location;
-          if (generation === 0 && pathname === sharePath)
-            import('../pwa/shared-item-arrival.ts')
-              .then(({ disownArrival }) => disownArrival(search))
-              .catch(() => {});
+          if (generation === 0) disownOpenedShare();
+          setEnded(keptAccountId() !== null);
           rememberAccount(null);
           setAccount(null);
           setStatus('signed-out');
@@ -187,7 +246,6 @@ export function useSessionLoader(
         ) {
           setAccount(cached);
           setStatus('signed-in');
-          setError('The account is offline. Local notes remain available.');
           return;
         }
         setAccount(null);
@@ -195,7 +253,7 @@ export function useSessionLoader(
         setError(problemMessage(result.error));
         return;
       }
-      rememberAccount(result.data);
+      openAccount(result.data);
       setAccount(result.data);
       setStatus('signed-in');
       setConfirmed(true);
@@ -206,13 +264,7 @@ export function useSessionLoader(
     };
   }, [generation, initialAccount]);
 
-  const adoptPreferences = useCallback((preferences: Preferences): void => {
-    setAccount((current) => withAnswer(current, { preferences }));
-  }, []);
-
-  const adoptProfileName = useCallback((name: string): void => {
-    setAccount((current) => withAnswer(current, { name }));
-  }, []);
+  const answers = useWriteAnswers(setAccount);
 
   // The cached account follows the settings that a write returned, so a start
   // with no connection reads the settings of the last write.
@@ -234,8 +286,11 @@ export function useSessionLoader(
       limit: () => AbortSignal.timeout(accountReadLimitMs),
       epoch: () => epoch.current,
       adopt: (read) => {
+        // An answer from before a sign-out in another tab.
+        if (isConfirmedAccount(read.accountId) && isAccountLeft(read.accountId))
+          return;
         rechecked.current += 1;
-        rememberAccount(read);
+        openAccount(read);
         setAccount(read);
         setStatus('signed-in');
         setError(null);
@@ -243,6 +298,7 @@ export function useSessionLoader(
       },
       signOut: () => {
         rechecked.current += 1;
+        setEnded(true);
         rememberAccount(null);
         setAccount(null);
         setStatus('signed-out');
@@ -267,6 +323,7 @@ export function useSessionLoader(
 
   const invalidate = useCallback((): void => {
     epoch.current += 1;
+    setAccount(null);
   }, []);
 
   return {
@@ -274,8 +331,8 @@ export function useSessionLoader(
     account,
     error,
     confirmed,
-    adoptPreferences,
-    adoptProfileName,
+    ended,
+    ...answers,
     recheck,
     reportError: setError,
     invalidate,

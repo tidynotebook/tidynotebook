@@ -222,6 +222,8 @@ type Row = {
   readonly start: number;
   readonly end: number;
   readonly firstCell: string;
+  readonly cells: number;
+  readonly columns: number;
 };
 
 function rowsOf(source: string, root: MarkdownNode): readonly Row[] {
@@ -229,14 +231,17 @@ function rowsOf(source: string, root: MarkdownNode): readonly Row[] {
   const rows: Row[] = [];
   visit(root, (node) => {
     if (node.type !== 'table') return;
-    for (const row of node.children?.slice(1) ?? []) {
+    const [head, ...data] = node.children ?? [];
+    const columns = head?.children?.length ?? 0;
+    for (const row of data) {
       const cell = row.children?.[0];
       if (cell === undefined) continue;
       const { start, end } = bounds(cell, bomUnits);
       const raw = source.slice(start, end).trim();
       // The cell position can include its opening pipe.
       const firstCell = raw.startsWith('|') ? raw.slice(1).trim() : raw;
-      rows.push({ ...bounds(row, bomUnits), firstCell });
+      const cells = row.children?.length ?? 0;
+      rows.push({ ...bounds(row, bomUnits), firstCell, cells, columns });
     }
   });
   return rows;
@@ -263,6 +268,35 @@ function selectTableRow(
       `This first cell is in ${String(matches.length)} rows. Add a heading to narrow the match, or replace the exact text of the row.`,
     );
   return match;
+}
+
+/**
+ * Refuses a text that would end the table, or that has a cell which no reader
+ * shows. A row that already has more cells than the table can keep them.
+ */
+export function assertTableRow(
+  { cells, columns }: Pick<Row, 'cells' | 'columns'>,
+  value: string,
+): void {
+  const line = (cell: string) => `|${` ${cell} |`.repeat(columns)}`;
+  let root: MarkdownNode;
+  try {
+    root = parseMarkdown([line('a'), line('-'), value].join('\n'));
+  } catch (error) {
+    // The save names the limit that the note is over.
+    if (error instanceof MarkdownLimitError) return;
+    throw error;
+  }
+  const [table, ...others] = root.children ?? [];
+  const given = table?.children?.[1]?.children?.length;
+  if (given === undefined || others.length > 0)
+    throw new NoteStateFailure(
+      `The new text is not a table row. Give one line with ${String(columns)} cells between pipes.`,
+    );
+  if (given > Math.max(cells, columns))
+    throw new NoteStateFailure(
+      `The new row has ${String(given)} cells and the table has ${String(columns)} columns. Give one cell for each column. Write a pipe in a cell as \\|.`,
+    );
 }
 
 /** Finds the heading of a link that the app copied, or of its slug. */

@@ -79,6 +79,21 @@ export type ImportCleanupStep =
   | 'close_scratch_file'
   | 'remove_closed_import';
 
+/** Why the download of an export ended before its archive was complete. */
+export type ExportStopReason =
+  | 'missing_bytes'
+  | 'missing_note'
+  | 'changed_size'
+  | 'storage_error'
+  | 'database_error'
+  | 'access_lost'
+  | 'lease_lost'
+  | 'unexpected';
+
+/** Why an export ran with no look at the pictures of the storage. */
+export type ExportUncheckedReason =
+  'refused' | 'incomplete_list' | 'time_limit' | 'look_limit';
+
 /** Fields accepted by each event. */
 export type LogEventFields = {
   readonly 'http.request.completed': {
@@ -170,6 +185,23 @@ export type LogEventFields = {
   };
   /** One cleanup step of an import failed. The step is a closed name. */
   readonly 'import.cleanup_failed': { readonly step: ImportCleanupStep };
+  /**
+   * A clean-up could not delete the objects of images or of a deleted
+   * workspace. The next run tries again.
+   */
+  readonly 'attachment.deletion_failed': {
+    readonly target: 'images' | 'workspace';
+    readonly reason: 'refused' | 'incomplete_list' | 'unavailable';
+  };
+  /** The download of an export broke, and the person got no reason. */
+  readonly 'export.stopped': { readonly reason: ExportStopReason };
+  /** An export left out this number of pictures that the server cannot find. */
+  readonly 'export.incomplete': { readonly count: number };
+  /**
+   * An export ran with no look at the pictures of the storage. The reason
+   * `refused` means that the key of the storage needs the permission to list.
+   */
+  readonly 'export.unchecked': { readonly reason: ExportUncheckedReason };
   /** One run of a maintenance job completed. It feeds the job metrics. */
   readonly 'maintenance.completed': {
     readonly job: MaintenanceJob;
@@ -188,6 +220,14 @@ export type LogEventFields = {
    * note failed. The reason is `exit`, `deadline`, `memory` or `error`.
    */
   readonly 'note_parser.failed': { readonly reason: string };
+  /**
+   * A document needs much work to load, because it holds an unusual history.
+   * The record comes at most one time in an hour for each document.
+   */
+  readonly 'document.large_load': {
+    readonly fileId: string;
+    readonly work: number;
+  };
   /**
    * The process that checks an image ended with no answer. The detail is the
    * start of its error output, with no path of the image.
@@ -244,6 +284,13 @@ export type LogEventFields = {
    */
   readonly 'published.refused': {
     readonly cause: string;
+  };
+  /**
+   * A published picture that the cleaner of its private data did not read to
+   * its end. The reader got zeros from there on. The record names no picture.
+   */
+  readonly 'published.picture_fault': {
+    readonly fault: 'unknown' | 'broken';
   };
   readonly 'auth.debug': { readonly source: 'better-auth' };
   readonly 'auth.info': { readonly source: 'better-auth' };
@@ -386,6 +433,7 @@ export const logEventCatalog = {
     fields: ['errorClass', 'attempts'],
   },
   'note_parser.failed': { level: 'error', fields: ['reason'] },
+  'document.large_load': { level: 'warn', fields: ['fileId', 'work'] },
   'image_check.failed': {
     level: 'error',
     fields: ['exitCode', 'signal', 'detail'],
@@ -408,6 +456,13 @@ export const logEventCatalog = {
     fields: ['pool', 'waitMs', 'cause'],
   },
   'import.cleanup_failed': { level: 'warn', fields: ['step'] },
+  'attachment.deletion_failed': {
+    level: 'error',
+    fields: ['target', 'reason'],
+  },
+  'export.stopped': { level: 'error', fields: ['reason'] },
+  'export.unchecked': { level: 'warn', fields: ['reason'] },
+  'export.incomplete': { level: 'warn', fields: ['count'] },
   'notifications.health': {
     level: 'info',
     fields: [
@@ -434,6 +489,7 @@ export const logEventCatalog = {
   'notices.listener_lost': { level: 'warn', fields: [] },
   'notices.listener_restored': { level: 'info', fields: [] },
   'published.refused': { level: 'info', fields: ['cause'] },
+  'published.picture_fault': { level: 'warn', fields: ['fault'] },
   'auth.debug': { level: 'debug', fields: ['source'] },
   'auth.info': { level: 'info', fields: ['source'] },
   'auth.warning': { level: 'warn', fields: ['source'] },

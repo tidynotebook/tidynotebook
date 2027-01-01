@@ -49,6 +49,7 @@ import {
   reportReasons,
   resolvePublishedAttachment,
   type PasswordHasher,
+  type PublicationScope,
   type PublicationStore,
   type PublishedAttachmentReference,
   type PublishedNote,
@@ -77,7 +78,11 @@ import {
   publishedDocumentHeadersWith,
   type PublishedPageAssets,
 } from '../plugins/security-headers.ts';
-import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
+import {
+  noContent,
+  type HandlerMap,
+  type HandlerResult,
+} from '../plugins/register.ts';
 import {
   contentDisposition,
   dispositionKind,
@@ -88,6 +93,7 @@ import {
   readableNoteName,
   type PublishedPageView,
 } from './published-document.ts';
+import { cleanedPicture, type PictureFault } from './cleaned-picture.ts';
 import { readOptionalText, readText } from './files.ts';
 import {
   createRenderCache,
@@ -143,6 +149,8 @@ export type PublishedDependencies = {
   readonly clock: () => number;
   /** Where the cause of a refusal goes, for the operator only. */
   readonly recordRefusal: (cause: ReaderRefusalCause) => void;
+  /** Counts the pictures that the cleaner cannot read to their end. */
+  readonly recordPictureFault: (fault: PictureFault) => void;
   /** The limits of each month of the owner of a link. */
   readonly usage: {
     /** The owner of a workspace and what its limits close now. */
@@ -216,16 +224,24 @@ function pageAddress(
   ticket: string | null,
   note: string | null,
 ): string {
+  return `/published/${encodeURIComponent(token)}${addressQuery(ticket, note)}`;
+}
+
+function addressQuery(ticket: string | null, note: string | null): string {
   const query = new URLSearchParams();
   if (note !== null) query.set('note', note);
   if (ticket !== null) query.set('ticket', ticket);
   const text = query.toString();
-  return `/published/${encodeURIComponent(token)}${text === '' ? '' : `?${text}`}`;
+  return text === '' ? '' : `?${text}`;
 }
 
-/** The address of the report page of this link. */
-function reportAddress(token: string): string {
-  return `/published/${encodeURIComponent(token)}/report`;
+/** The address of the report page of this link, or of one state of it. */
+function reportAddress(
+  token: string,
+  ticket: string | null = null,
+  note: string | null = null,
+): string {
+  return `/published/${encodeURIComponent(token)}/report${addressQuery(ticket, note)}`;
 }
 
 /** The address of one picture of one note of this link. */
@@ -281,6 +297,7 @@ function renderPublishedNote(
   );
   return render(text, {
     sourcePath: page.note.path,
+    withoutProperties: true,
     attachmentHref: (reference) => {
       const revisionId = revisions.get(reference);
       // A reference that the current head does not name has no address here,
@@ -305,6 +322,13 @@ type NoteRenderer = (
   ticket: string | null,
 ) => Promise<string>;
 
+/** The folder of a note below the folder of its link, or `null`. */
+function folderBelow(scope: PublicationScope, path: string): string | null {
+  const start = scope.kind === 'folder' ? scope.path.length + 1 : 0;
+  const end = path.lastIndexOf('/');
+  return end > start ? path.slice(start, end) : null;
+}
+
 /** Turns what the domain answered into what the document shows. */
 async function viewOf(
   page: PublishedPage,
@@ -319,12 +343,15 @@ async function viewOf(
       kind: 'list',
       notes: page.notes.map((note) => ({
         name: readableNoteName(note.path),
+        folder: folderBelow(page.link.scope, note.path),
         href: pageAddress(token, ticket, note.fileId),
       })),
     };
+  const body = await renderNote(page, token, ticket);
   return {
     kind: 'note',
-    body: await renderNote(page, token, ticket),
+    name: /^\s*<h[1-6]\b/.test(body) ? null : readableNoteName(page.note.path),
+    body,
     // A link over one note has one page, so it offers no list to return to.
     listHref:
       page.link.scope.kind === 'folder'
@@ -350,7 +377,11 @@ function reportHandlers(
       if (cause !== null) parts.recordRefusal(cause);
       return cause === null;
     });
-  const answer = (token: string, view: PublishedPageView): HandlerResult => ({
+  const answer = (
+    token: string,
+    view: PublishedPageView,
+    backHref?: string,
+  ): HandlerResult => ({
     status: 200,
     mediaType: 'text/html',
     body: publishedDocument({
@@ -358,7 +389,7 @@ function reportHandlers(
       stylesheets: parts.stylesheets(),
       linkPreview: parts.linkPreview ?? null,
       formAction: reportAddress(token),
-      reportBackHref: pageAddress(token, null, null),
+      ...(backHref === undefined ? {} : { reportBackHref: backHref }),
     }),
     headers: publishedDocumentHeaders,
   });
@@ -370,6 +401,11 @@ function reportHandlers(
         (await isLive(token))
           ? { kind: 'report', reasons: reportReasons }
           : { kind: 'unavailable' },
+        pageAddress(
+          token,
+          queryValue(request, 'ticket'),
+          queryValue(request, 'note'),
+        ),
       );
     },
 
@@ -451,7 +487,7 @@ export function createPublishedHandlers(
         // of a folder link opens the note that the reader asked for.
         formAction: pageAddress(token, null, note),
         accessFailed,
-        reportHref: reportAddress(token),
+        reportHref: reportAddress(token, ticket, note),
         pageScript: scripted?.script ?? null,
       }),
       headers:
@@ -547,17 +583,15 @@ export function createPublishedHandlers(
           true,
         );
       }
-      const page = await limitPage(
-        request,
-        await readPage(token, ticket, note),
-      );
-      return answerPage(
-        await viewOf(page, token, ticket, renderNote),
-        token,
-        ticket,
-        note,
-        request.headers.host,
-      );
+      // The page itself is the answer to a read, so Back and Reload of the
+      // browser do not send the password again.
+      return {
+        ...noContent(303),
+        headers: [
+          ['location', pageAddress(token, ticket, note)],
+          ...publishedDocumentHeaders,
+        ],
+      };
     },
 
     unlockPublishedLink: async (request): Promise<HandlerResult> => {
@@ -617,11 +651,12 @@ export function createPublishedHandlers(
       );
       if (bytes === null) throw new PublishedLinkUnavailableError();
       reply.header('content-length', String(bytes.size));
-      reply.header('etag', `"${bytes.revisionId}"`);
+      // The bytes differ from the stored ones, so the tag does too.
+      reply.header('etag', `"${bytes.revisionId}-clean"`);
       return {
         status: 200,
         mediaType: bytes.mediaType,
-        body: bytes.stream,
+        body: cleanedPicture(bytes.stream, parts.recordPictureFault),
         headers: [
           [
             'content-disposition',

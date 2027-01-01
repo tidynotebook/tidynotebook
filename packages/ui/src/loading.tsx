@@ -16,6 +16,7 @@
  * The pulse runs only when the device accepts motion.
  */
 import type { ReactNode } from 'react';
+import { CardMessageRow } from './card-rows.tsx';
 
 /** Which shape of screen the placeholder stands for. */
 export type LoadingShape = 'screen' | 'note' | 'list';
@@ -65,7 +66,8 @@ function Rows({ count }: { readonly count: number }): ReactNode {
  *
  * `screen` stands for a page with a title and a few lines, `note` for the
  * note surface, and `list` for a list of rows. `rows` sets how many lines or
- * rows the placeholder draws.
+ * rows the placeholder draws. A second placeholder on one screen takes no
+ * label, so assistive software hears one status.
  */
 export function LoadingState({
   label,
@@ -73,32 +75,41 @@ export function LoadingState({
   rows = 4,
 }: {
   /** The one sentence that states what loads. */
-  readonly label: string;
+  readonly label?: string | undefined;
   readonly shape?: LoadingShape | undefined;
   readonly rows?: number | undefined;
 }): ReactNode {
-  return (
-    <div role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">{label}</span>
-      <div
-        className="flex flex-col gap-4 motion-safe:animate-pulse"
-        aria-hidden="true"
-      >
-        {shape === 'list' ? (
-          <Rows count={rows} />
-        ) : (
-          <>
-            <div
-              className={
-                shape === 'note'
-                  ? 'h-8 w-1/2 rounded-md bg-hover'
-                  : 'h-6 w-1/3 rounded-md bg-hover'
-              }
-            />
-            <Lines count={rows} />
-          </>
-        )}
-      </div>
+  const bars = (
+    <div
+      className="flex flex-col gap-4 motion-safe:animate-pulse"
+      aria-hidden="true"
+    >
+      {shape === 'list' ? (
+        <Rows count={rows} />
+      ) : (
+        <>
+          <div
+            className={
+              shape === 'note'
+                ? 'h-8 w-1/2 rounded-md bg-hover'
+                : 'h-6 w-1/3 rounded-md bg-hover'
+            }
+          />
+          <Lines count={rows} />
+        </>
+      )}
     </div>
+  );
+  return (
+    <CardMessageRow>
+      {label === undefined ? (
+        bars
+      ) : (
+        <div role="status" aria-live="polite" aria-busy="true">
+          <span className="sr-only">{label}</span>
+          {bars}
+        </div>
+      )}
+    </CardMessageRow>
   );
 }

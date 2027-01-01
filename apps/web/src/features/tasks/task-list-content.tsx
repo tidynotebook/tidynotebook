@@ -3,7 +3,9 @@ import { useLocation } from 'react-router';
 import { FrameSide, LoadingState, Notice, Page } from '@tidynotebook/ui';
 import { isApplicationLaunch } from '../../lib/daily-note.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { LoadingSideContent } from '../../shell/loading-side.tsx';
 import { taskKey } from './completion-feedback.ts';
+import { rowWorkspace } from './editor-base.ts';
 import type { TaskRow } from './lists.ts';
 import type { OlderCompletions } from './older-completions.tsx';
 import { TaskGroups } from './task-groups.tsx';
@@ -14,11 +16,9 @@ import { TaskListRow } from './task-list-row.tsx';
 import { TaskScheduling } from './task-scheduling.tsx';
 import { rowMotion, taskRowKey } from './task-list-rows.ts';
 import type { TaskListInput } from './use-task-list-data.ts';
+import { AddLine, EarlyRowEditor } from './early-editors.tsx';
 import { useTaskList, type TaskListModel } from './use-task-list.ts';
 
-const TaskAddLine = lazy(async () => ({
-  default: (await import('./task-list-editors.tsx')).TaskAddLine,
-}));
 const TaskListDetails = lazy(async () => ({
   default: (await import('./task-list-details.tsx')).TaskListDetails,
 }));
@@ -91,7 +91,7 @@ function ListItem({
       zone={view.zoneOf(task)}
       displayZone={view.zone}
       overdueGroup={overdue}
-      workspace={scope.all ? scope.names.get(task.workspaceId) : undefined}
+      workspace={rowWorkspace(page, task)}
       reportLink={page.reportLink}
     />
   );
@@ -105,8 +105,7 @@ export function TaskListContent({
   const { view, loading, completedList, rows, groups, commands, editor } = page;
   const { history } = input;
   useDocumentTitle(page.selected?.title ?? page.list.label);
-  const adding = page.add.open && !page.readOnly && !!view.store;
-  const empty = !adding && !loading && !view.failed && rows.length === 0;
+  const empty = !page.add.open && !loading && !view.failed && rows.length === 0;
   return (
     <Page
       emptyState={
@@ -118,15 +117,7 @@ export function TaskListContent({
       }
     >
       <TaskListHeader page={page} />
-      {adding && (
-        <Suspense
-          fallback={
-            <LoadingState shape="list" rows={2} label="Loading task editor" />
-          }
-        >
-          <TaskAddLine page={page} />
-        </Suspense>
-      )}
+      <AddLine page={page} />
       <TaskListNotices page={page} />
       {view.unreached && !completedList ? (
         <Notice message="The server did not answer. Your tasks show when it does." />
@@ -147,12 +138,23 @@ export function TaskListContent({
               : (items) =>
                   void page.changes.moveToToday(items.map(({ task }) => task))
           }
-          editorOf={(row) =>
+          editorOf={(row, group) =>
             !row.completion &&
             editor.edit?.key === taskKey(row.task) &&
             view.store &&
             !commands.readOnly(row.task) ? (
-              <editor.edit.Editor page={page} row={row} />
+              editor.editors ? (
+                <editor.editors.TaskRowEditor
+                  page={page}
+                  row={row}
+                  overdueGroup={group === 'Overdue'}
+                />
+              ) : (
+                <EarlyRowEditor
+                  page={page}
+                  overdueGroup={group === 'Overdue'}
+                />
+              )
             ) : null
           }
         >
@@ -171,7 +173,7 @@ export function TaskListContent({
       )}
       <TaskScheduling page={page} />
       <FrameSide>
-        <Suspense fallback={null}>
+        <Suspense fallback={<LoadingSideContent />}>
           <TaskListDetails page={page} />
         </Suspense>
       </FrameSide>

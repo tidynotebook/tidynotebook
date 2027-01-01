@@ -11,7 +11,6 @@ import {
   EmptyState,
   ListRow,
   LoadingState,
-  Notice,
   Page,
   pageGroupLabelClassName,
   PageHeader,
@@ -38,6 +37,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useReducer,
   useState,
   type ReactNode,
 } from 'react';
@@ -52,7 +52,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { useTasks } from '../tasks/use-tasks.ts';
 import { generateUUID, type Task } from '@tidynotebook/core';
 
-import { emptyStateIcon } from '../../shell/action-icons.tsx';
+import { actionIcon } from '../../shell/action-icons.tsx';
 import {
   deleteForGood,
   localProblemMessage,
@@ -65,14 +65,22 @@ import { useSession } from '../../app/session.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useLocalQuery } from '../../local-query.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
-import { folderOf, relativeTime } from '../../lib/relative-time.ts';
+import { openToWrite } from '../../lib/open-to-write.ts';
 import {
+  emptyTrashText,
   mergeTrash,
   trashListClassName,
   type TrashItem,
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
+import { LoadProblem } from '../accounts/load-problem.tsx';
+import { ListResult } from '../accounts/result-notice.tsx';
+import { useDeleteNotice } from './delete-notice-context.ts';
+import { DeletedTasks } from './deleted-tasks.tsx';
 import { restoreNote } from './restore-note.ts';
+import { TrashRowText } from './trash-row-text.tsx';
+import { useRowFocus } from './use-row-focus.ts';
+import { useUnsentText } from './use-unsent-text.ts';
 const TaskRefusalNotice = lazy(
   () => import('../tasks/task-refusal-notice.tsx'),
 );
@@ -86,6 +94,41 @@ type TrashConfirmation =
     }
   | { readonly kind: 'task'; readonly task: Task }
   | null;
+
+/** The place of the row that the dialog deletes, with the tasks last. */
+const rowOf = (
+  target: NonNullable<TrashConfirmation>,
+  items: readonly TrashItem[],
+  tasks: readonly Task[],
+): number =>
+  target.kind === 'task'
+    ? items.length + tasks.indexOf(target.task)
+    : target.kind === 'all'
+      ? 0
+      : items.findIndex(({ fileId }) => fileId === target.fileId);
+
+const restoreTask = (
+  { tasks, deviceId }: LocalStore,
+  accountId: string,
+  { id, workspaceId, revision }: Task,
+) =>
+  tasks.enqueue(accountId, workspaceId, {
+    operation: 'restoreTask',
+    taskId: id,
+    body: { deviceId, mutationId: generateUUID(), seenRevision: revision },
+  });
+
+function confirmationText(
+  confirming: TrashConfirmation,
+  items: readonly TrashItem[],
+): string {
+  if (confirming?.kind === 'all')
+    return emptyTrashText(items.length, confirming.entries.length);
+  if (confirming?.kind === 'task')
+    return `This deletes ${confirming.task.title}. You cannot undo this.`;
+  const item = items.find(({ fileId }) => fileId === confirming?.fileId);
+  return `"${displayNoteName(item?.path ?? '')}" and its versions go for good. You cannot undo this.`;
+}
 
 /** Reads every page of the deleted notes of one workspace. */
 async function loadDeletedFiles(
@@ -126,7 +169,7 @@ export function TrashView(): ReactNode {
       <Page>
         <PageHeader title="Trash" />
         <EmptyState
-          icon={emptyStateIcon(trashPageGlyph)}
+          icon={actionIcon(trashPageGlyph, 20)}
           title="This address names no trash"
           description="Open your notes and choose Trash in the sidebar."
         />
@@ -171,14 +214,15 @@ function TrashList({
     [],
   );
   const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState('');
+  const [actionFailure, setActionFailure] = useState('');
   const [outcome, setOutcome] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<TrashConfirmation>(null);
   const [busy, setBusy] = useState(false);
   const [removedFileIds, setRemovedFileIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
-  const [generation, setGeneration] = useState(0);
+  const [generation, readAgain] = useReducer((value: number) => value + 1, 0);
   const loadedWorkspace = useRef<string | null>(null);
   const emptyLocalFiles = useMemo(() => [], []);
   const localFiles = useLocalQuery(
@@ -207,16 +251,14 @@ function TrashList({
         change.workspaceId === workspaceId &&
         (change.kind === 'file' || change.kind === 'purge')
       )
-        setGeneration((value) => value + 1);
+        readAgain();
     });
-    /** Read Trash again when the window gets focus or the connection returns. */
-    const refresh = (): void => setGeneration((value) => value + 1);
-    window.addEventListener('focus', refresh);
-    window.addEventListener('online', refresh);
+    window.addEventListener('focus', readAgain);
+    window.addEventListener('online', readAgain);
     return () => {
       unsubscribe();
-      window.removeEventListener('focus', refresh);
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', readAgain);
+      window.removeEventListener('online', readAgain);
     };
   }, [store, accountId, workspaceId]);
 
@@ -234,7 +276,7 @@ function TrashList({
         if (cancelled) return;
         setRemote(files);
         loadedWorkspace.current = workspaceId;
-        setFailure(null);
+        setFailure('');
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
@@ -256,27 +298,34 @@ function TrashList({
     () => mergeTrash(remote, localFiles.value, removedFileIds),
     [remote, localFiles.value, removedFileIds],
   );
+  const isEmpty =
+    !loading && failure === '' && deletedTasks.length + items.length === 0;
   const now = useNow();
+  const { restored } = useDeleteNotice();
+  const leaveRow = useRowFocus(items.length + deletedTasks.length);
+  const unsent = useUnsentText(store, accountId, workspaceId, items);
+
+  const clearResult = (): void => {
+    setActionFailure('');
+    setOutcome(null);
+  };
 
   /** Restore one note and report the result. */
   const restore = (item: TrashItem): void => {
     if (busy) return;
     setBusy(true);
-    setFailure(null);
-    setOutcome(null);
+    clearResult();
     void (async (): Promise<void> => {
       const done = await restoreNote(
         { store, accountId, workspaceId },
         item.fileId,
       );
       setBusy(false);
-      if (!done.ok) {
-        setFailure(done.message);
-        return;
-      }
+      if (!done.ok) return setActionFailure(done.message);
+      restored(item.fileId);
       requestSync();
       void navigate(`/w/${workspaceId}/notes/${item.fileId}`, {
-        state: { focusNoteText: true, selectNoteName: false },
+        state: openToWrite,
       });
     })();
   };
@@ -286,8 +335,7 @@ function TrashList({
     if (busy) return;
     setConfirming(null);
     setBusy(true);
-    setFailure(null);
-    setOutcome(null);
+    clearResult();
     const targetIds = targets.map((item) => item.fileId);
     setRemovedFileIds((current) => new Set([...current, ...targetIds]));
     void (async (): Promise<void> => {
@@ -312,10 +360,10 @@ function TrashList({
           if (!purgedSet.has(fileId)) next.delete(fileId);
         return next;
       });
-      if (localFailure !== null) setFailure(localFailure);
-      else if (purgeFailure !== null) setFailure(purgeFailure);
+      if (localFailure !== null) setActionFailure(localFailure);
+      else if (purgeFailure !== null) setActionFailure(purgeFailure);
       else if (purgedSet.size !== targetIds.length)
-        setFailure(
+        setActionFailure(
           'Some notes are not ready to delete. Wait for sync and try again.',
         );
       else
@@ -332,11 +380,11 @@ function TrashList({
   return (
     <Page
       emptyState={
-        !loading && deletedTasks.length === 0 && items.length === 0 ? (
+        isEmpty ? (
           <EmptyState
-            icon={emptyStateIcon(trashPageGlyph)}
+            icon={actionIcon(trashPageGlyph, 20)}
             title="The trash is empty"
-            description="Notes and tasks stay here until you restore them or delete them for good."
+            description="Notes and tasks stay here until you restore them or delete them permanently."
           />
         ) : null
       }
@@ -383,11 +431,7 @@ function TrashList({
       >
         <DialogBody>
           <p className="m-0 text-body text-strong">
-            {confirming?.kind === 'all'
-              ? `This deletes ${items.length} notes with their versions and ${confirming.entries.length} tasks. You cannot undo this.`
-              : confirming?.kind === 'task'
-                ? `This deletes ${confirming.task.title}. You cannot undo this.`
-                : `"${displayNoteName(items.find((item) => item.fileId === (confirming?.kind === 'one' ? confirming.fileId : ''))?.path ?? '')}" and its versions go for good. You cannot undo this.`}
+            {confirmationText(confirming, items)}
           </p>
         </DialogBody>
         <DialogFooter>
@@ -396,17 +440,17 @@ function TrashList({
           </Button>
           <Button
             variant="danger"
-            disabled={busy}
+            busy={busy}
             onClick={() => {
               if (!confirming) return;
               const target = confirming;
-              if (target.kind === 'one') {
-                deleteForever(
-                  items.filter((item) => item.fileId === target.fileId),
-                );
-                return;
-              }
               const submit = async () => {
+                if (target.kind === 'one') {
+                  deleteForever(
+                    items.filter((item) => item.fileId === target.fileId),
+                  );
+                  return;
+                }
                 if (target.kind === 'all' && target.entries.length === 0) {
                   deleteForever(items);
                   return;
@@ -430,8 +474,8 @@ function TrashList({
                 setConfirming(null);
                 if (target.kind === 'all' && items.length) deleteForever(items);
               };
-              void submit().catch(() =>
-                setFailure('Trash could not be emptied. Try again.'),
+              leaveRow(rowOf(target, items, deletedTasks), submit).catch(() =>
+                setActionFailure('Trash could not be emptied. Try again.'),
               );
             }}
           >
@@ -442,21 +486,14 @@ function TrashList({
       <Stack
         gap={4}
         as="div"
-        hidden={
-          !loading &&
-          deletedTasks.length === 0 &&
-          items.length === 0 &&
-          failure === null &&
-          taskView.refused === 0 &&
-          outcome === null
-        }
+        hidden={isEmpty && taskView.refused === 0 && outcome === null}
       >
         {outcome === null ? null : (
           <p className="sr-only" role="status" aria-live="polite">
             {outcome}
           </p>
         )}
-        {failure === null ? null : <Notice tone="problem" message={failure} />}
+        <LoadProblem message={failure} waits={loading} onRetry={readAgain} />
         {taskView.refused > 0 && (
           <Suspense fallback={null}>
             <TaskRefusalNotice
@@ -475,25 +512,14 @@ function TrashList({
             <ul className={trashListClassName}>
               {items.map((item) => {
                 const name = displayNoteName(item.path);
-                const folder = folderOf(item.path);
-                const when =
-                  item.deletedAt === null
-                    ? ''
-                    : relativeTime(item.deletedAt, now);
-                const where = folder === null ? 'All notes' : folder;
-                const parts = [where];
-                if (when !== '') parts.push(`deleted ${when}`);
-                if (item.pending) parts.push('waiting to go up');
                 return (
                   <ListRow contentEdge key={item.fileId} className="">
-                    <div className="min-w-0 flex-1">
-                      <p className="m-0 line-clamp-2 break-words text-body text-strong lg:line-clamp-1">
-                        {folder === null ? name : name.slice(folder.length + 1)}
-                      </p>
-                      <p className="m-0 break-words text-secondary text-muted">
-                        {parts.join(' \u00b7 ')}
-                      </p>
-                    </div>
+                    <TrashRowText
+                      item={item}
+                      workspaceId={workspaceId}
+                      now={now}
+                      hasUnsentText={unsent.has(item.fileId)}
+                    />
                     <Inline
                       gap={2}
                       align="center"
@@ -505,7 +531,7 @@ function TrashList({
                           variant="secondary"
                           size="compact"
                           compact
-                          disabled={busy}
+                          busy={busy}
                           label={`Restore ${name}`}
                           onClick={() => restore(item)}
                         >
@@ -544,52 +570,21 @@ function TrashList({
             </ul>
           </section>
         )}
-        {deletedTasks.length > 0 && (
-          <section aria-label="Deleted tasks">
-            <h2 className={pageGroupLabelClassName()}>Deleted tasks</h2>
-            <ul className={trashListClassName}>
-              {deletedTasks.map((task) => (
-                <ListRow contentEdge key={task.id}>
-                  <span className="min-w-0 flex-1 truncate">{task.title}</span>
-                  {canRestore && (
-                    <Button
-                      variant="ghost"
-                      size="compact"
-                      onClick={() => {
-                        if (store)
-                          void store.tasks
-                            .enqueue(accountId, workspaceId, {
-                              operation: 'restoreTask',
-                              taskId: task.id,
-                              body: {
-                                deviceId: store.deviceId,
-                                mutationId: generateUUID(),
-                                seenRevision: task.revision,
-                              },
-                            })
-                            .catch(() =>
-                              setFailure('The task could not be restored.'),
-                            );
-                      }}
-                    >
-                      Restore
-                    </Button>
-                  )}
-                  {canPurge && (
-                    <Button
-                      variant="ghost"
-                      tone="danger"
-                      size="compact"
-                      onClick={() => setConfirming({ kind: 'task', task })}
-                    >
-                      {deleteTrashLabel}
-                    </Button>
-                  )}
-                </ListRow>
-              ))}
-            </ul>
-          </section>
-        )}
+        <DeletedTasks
+          tasks={deletedTasks}
+          canRestore={canRestore}
+          canPurge={canPurge}
+          onRestore={(task, at) => {
+            if (!store) return;
+            setActionFailure('');
+            const write = () => restoreTask(store, accountId, task);
+            leaveRow(items.length + at, write, 0).catch(() =>
+              setActionFailure('The task could not be restored.'),
+            );
+          }}
+          onDelete={(task) => setConfirming({ kind: 'task', task })}
+        />
+        <ListResult failure={actionFailure} endsList onDismiss={clearResult} />
       </Stack>
     </Page>
   );

@@ -109,8 +109,23 @@ export function FrameHeader({
           folders.select(folder);
         }}
       />
+      <FreshnessBadge markOnPhone={frame.page === 'note'} />
       <HeaderSlot className="shrink-0 empty:hidden" />
-      <FreshnessBadge />
+      {/* Only some pages have a side panel. Its button stands before the ones
+          of every page, so those keep their place. */}
+      {side.available && (
+        <IconButton
+          size="header"
+          buttonRef={side.button}
+          variant="ghost"
+          glyph={<PanelLeftIcon className="rotate-180" />}
+          label={side.visible ? 'Hide the side panel' : 'Show the side panel'}
+          tooltip={side.visible ? 'Hide side panel' : 'Show side panel'}
+          ariaControls="frame-side"
+          ariaExpanded={side.visible}
+          onClick={() => side.toggle(side.button.current)}
+        />
+      )}
       <Button
         variant="ghost"
         size="compact"
@@ -131,19 +146,6 @@ export function FrameHeader({
           </span>
         </Inline>
       </Button>
-      {side.available && (
-        <IconButton
-          size="header"
-          buttonRef={side.button}
-          variant="ghost"
-          glyph={<PanelLeftIcon className="rotate-180" />}
-          label={side.visible ? 'Hide the side panel' : 'Show the side panel'}
-          tooltip={side.visible ? 'Hide side panel' : 'Show side panel'}
-          ariaControls="frame-side"
-          ariaExpanded={side.visible}
-          onClick={() => side.toggle(side.button.current)}
-        />
-      )}
       <AccountMenu
         portal={frame.portal}
         openSettings={frame.openSettings}

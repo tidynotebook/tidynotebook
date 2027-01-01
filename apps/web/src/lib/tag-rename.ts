@@ -18,7 +18,7 @@ import type {
   TagRenamePreview,
   TagRenameReason,
 } from '@tidynotebook/api-client';
-import { noteCount } from './tags.ts';
+import { noteCount } from './note-count.ts';
 
 export type RenameAction = 'rename' | 'undo';
 

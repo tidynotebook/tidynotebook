@@ -23,12 +23,13 @@ import {
   TextField,
   Toast,
   WrapText,
+  FormProblem,
 } from '@tidynotebook/ui';
 import type { LocalStore } from '@tidynotebook/sync';
 import { notesAndImages } from '../../lib/import-result.ts';
 import { FolderField } from '../folders/folder-tree-picker.tsx';
 import { bringsFiles, droppedInput } from './dropped-input.ts';
-import { newTaskId, tasksLeftLine, toDos } from './exported-tasks.ts';
+import { newTaskId, tasksLeftLine, taskCount } from './exported-tasks.ts';
 import {
   extrasLine,
   leftLines,
@@ -37,6 +38,7 @@ import {
   type ImportChoices,
   type LeftFile,
 } from './plan.ts';
+import { runningLine } from './running-line.ts';
 import type { ImportInput } from './sources.ts';
 import {
   useImport,
@@ -110,12 +112,12 @@ function folderOf({ target, inNewFolder, name }: Choices): string | null {
   return target === '' ? folder : `${target}/${folder}`;
 }
 
-/** Such as "2 notes and 3 to-dos come in", or an empty text for nothing. */
+/** Such as "2 notes and 3 tasks come in", or an empty text for nothing. */
 function comesIn(notes: number, pictures: number, tasks: number): string {
   const parts = [
     ...(notes === 0 ? [] : [notesAndImages(notes, 0)]),
     ...(pictures === 0 ? [] : [notesAndImages(0, pictures)]),
-    ...(tasks === 0 ? [] : [toDos(tasks)]),
+    ...(tasks === 0 ? [] : [taskCount(tasks)]),
   ];
   const words = new Intl.ListFormat('en-GB').format(parts);
   return words === ''
@@ -156,7 +158,13 @@ function FolderChoice({
           label="Name of the new folder"
           value={choices.name}
           onChange={(name) => onChoose({ ...choices, name })}
-          error={!isNamed ? 'Write a name for the new folder.' : undefined}
+          error={
+            isNamed
+              ? ''
+              : choices.name.trim() === ''
+                ? 'Write a name for the new folder.'
+                : 'Use a different name.'
+          }
         />
       ) : null}
     </>
@@ -214,7 +222,6 @@ function PreviewStep({
   return (
     <>
       <DialogBody>
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong" role="status">
           {comesIn(notes, pictures, withTasks ? newTasks : 0) ||
             (tasks === undefined
@@ -227,7 +234,7 @@ function PreviewStep({
         {newTasks === 0 ? null : (
           <Checkbox
             id="import-tasks"
-            label={`Add ${toDos(newTasks)}`}
+            label={`Add ${taskCount(newTasks)}`}
             checked={choices.withTasks}
             onChange={(next) => onChoose({ ...choices, withTasks: next })}
           />
@@ -279,7 +286,10 @@ function PreviewStep({
           <LeftFiles left={plan.left} />
         )}
       </DialogBody>
-      <DialogFooter preserveSecondary>
+      <DialogFooter
+        preserveSecondary
+        problem={<FormProblem message={problem} />}
+      >
         <Button variant="secondary" onClick={onOther}>
           Choose other files
         </Button>
@@ -307,22 +317,19 @@ function RunningStep({
   readonly state: Extract<ImportState, { step: 'running' }>;
   readonly onStop: () => void;
 }): ReactNode {
-  const percent = total === 0 ? 0 : Math.floor((done / total) * 100);
-  const text = {
-    prepare:
-      total === 0
-        ? 'Reading the files'
-        : `Reading the files: ${String(done)} of ${String(total)}`,
-    send: `Sending the files: ${String(percent)}%`,
-    store: 'The server stores the notes. This can take a few minutes.',
-    tasks: `Adding the to-dos: ${String(done)} of ${String(total)}`,
-    stop: 'Stopping the import',
-  }[phase];
+  const { text, percent } = runningLine({ phase, done, total });
   const canStop = phase !== 'store' && phase !== 'stop';
   return (
     <>
       <DialogBody>
-        {canStop ? (
+        {percent === null ? (
+          <>
+            <p className="text-secondary text-muted" aria-hidden="true">
+              {text}
+            </p>
+            <LoadingState shape="list" rows={2} label={text} />
+          </>
+        ) : (
           <Meter
             kind="progress"
             label="Import"
@@ -330,8 +337,6 @@ function RunningStep({
             max={100}
             text={text}
           />
-        ) : (
-          <LoadingState shape="list" rows={2} label={text} />
         )}
         <p className="text-secondary text-muted">
           You can close this window and continue to work. Keep the app open
@@ -384,7 +389,6 @@ function ChooseStep({
         }}
       />
       <DialogBody>
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong">
           Choose Markdown, text, Word, HTML and image files, or a ZIP file of
           them. A folder of Obsidian and the exports of Notion, Evernote, Bear
@@ -398,7 +402,10 @@ function ChooseStep({
           </span>
         </p>
       </DialogBody>
-      <DialogFooter preserveSecondary>
+      <DialogFooter
+        preserveSecondary
+        problem={<FormProblem message={problem} />}
+      >
         {'webkitdirectory' in HTMLInputElement.prototype ? (
           <Button
             variant="secondary"
@@ -429,7 +436,7 @@ function FailedStep({
         {state.retry === 'cancel' ? null : (
           <Button variant="secondary" onClick={state.cancel}>
             {state.retry === 'tasks'
-              ? 'Leave the to-dos out'
+              ? 'Leave the tasks out'
               : 'Cancel the import'}
           </Button>
         )}
@@ -481,12 +488,19 @@ export function ImportDialog({
   );
   const [choices, setChoices] = useState<Choices>(noChoices);
   const [over, setOver] = useState(false);
+  const content = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open || folder === undefined) return;
     setChoices({ ...noChoices, target: folder });
     if (input !== undefined) read(input);
   }, [open, folder, input, read]);
+
+  // The control with the focus goes away with its step.
+  useEffect(() => {
+    if (open && document.activeElement === document.body)
+      content.current?.focus({ preventScroll: true });
+  }, [open, state.step]);
 
   if (!open) {
     const message =
@@ -524,7 +538,9 @@ export function ImportDialog({
       <Stack
         fill
         gap={4}
-        className={over ? 'bg-hover' : ''}
+        ref={content}
+        tabIndex={-1}
+        className={`outline-none ${over ? 'bg-hover' : ''}`}
         onDragOver={(event) => {
           if (!choosing || !bringsFiles(event)) return;
           event.preventDefault();

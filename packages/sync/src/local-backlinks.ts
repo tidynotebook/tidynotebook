@@ -21,11 +21,14 @@
  *   decomposed form, which the resolver composes before it compares. The
  *   filter looks for both.
  * - The percent encoded form that `portableRelativePath` writes. An author or
- *   an imported file can escape any character, so the filter sends a body that
- *   holds a percent sign to the parse without a scan. That rule covers the
- *   canonical encoded name too, because that name holds a percent sign. A body
- *   with no percent sign can hide no name behind an escape, so the filter
- *   loses nothing.
+ *   an imported file can escape any character, so the filter decodes a body
+ *   that holds a percent sign before it looks for the name. A character
+ *   reference beside a percent sign can hide the name still, so such a body
+ *   goes to the parse without a scan.
+ *
+ * A name in plain words is not a link, so a body also needs the brackets of
+ * one. A device can hold thousands of notes, so the work goes in short steps,
+ * and the keys of a person come between them.
  *
  * One spelling stays outside the filter: a character that composes to another
  * character, such as the Kelvin sign, resolves to the plain letter and no scan
@@ -42,6 +45,9 @@ export type LocalBacklink = {
   readonly revisionId: string;
 };
 
+/** The longest step of the work, apart from the parse of one long note. */
+const stepMs = 8;
+
 /** The last segment of a stored path. */
 function baseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
@@ -52,10 +58,32 @@ function spellings(name: string): readonly string[] {
   return [...new Set([name, name.normalize('NFD')])];
 }
 
+const linkBrackets = /\](?:\(|:)/;
+const characterReference = /&#?[0-9a-z]+;/i;
+const percentEscapes = /(?:%[0-9a-f]{2})+/gi;
+
+/** The text with its backslash and percent escapes read, in composed form. */
+function withoutEscapes(text: string): string {
+  return text
+    .replaceAll('\\', '')
+    .replace(percentEscapes, (escapes) => {
+      try {
+        return decodeURIComponent(escapes);
+      } catch {
+        return escapes;
+      }
+    })
+    .normalize('NFC');
+}
+
 /** Reports whether `text` can hold a link to a note with this name. */
 function canHoldLink(text: string, names: readonly string[]): boolean {
-  if (text.includes('%')) return true;
-  return names.some((name) => text.includes(name));
+  if (!linkBrackets.test(text)) return false;
+  if (names.some((name) => text.includes(name))) return true;
+  if (!text.includes('%')) return false;
+  if (characterReference.test(text)) return true;
+  const plain = withoutEscapes(text);
+  return names.some((name) => plain.includes(name));
 }
 
 /**
@@ -87,19 +115,34 @@ function linksTo(file: LocalSearchFile, targetPath: string): boolean {
  * a link in an unsaved draft counts, which the server index cannot show. A
  * note that links to itself is listed, which is what the server index holds
  * too.
+ *
+ * The caller stops the work with `signal`, such as when the note closes. The
+ * promise then rejects.
  */
-export function localBacklinks(
+export async function localBacklinks(
   targetFileId: string,
   files: readonly LocalSearchFile[],
-  acceptedPath?: string,
-): readonly LocalBacklink[] | null {
+  {
+    acceptedPath,
+    signal,
+  }: {
+    readonly acceptedPath?: string | undefined;
+    readonly signal?: AbortSignal;
+  } = {},
+): Promise<readonly LocalBacklink[] | null> {
   const latest = new Map<string, LocalSearchFile>();
   for (const file of files) latest.set(file.fileId, file);
   const target = latest.get(targetFileId)?.path ?? acceptedPath;
   if (target === undefined) return null;
   const names = spellings(baseName(target));
   const found: LocalBacklink[] = [];
+  let end = performance.now() + stepMs;
   for (const file of latest.values()) {
+    if (performance.now() >= end) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      signal?.throwIfAborted();
+      end = performance.now() + stepMs;
+    }
     if (!canHoldLink(file.text, names)) continue;
     if (!linksTo(file, target)) continue;
     found.push({

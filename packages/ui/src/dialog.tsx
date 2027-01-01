@@ -1,11 +1,12 @@
 import {
   DialogInsetContext,
   SectionFormContext,
-  DeferredDialogOpener,
+  DialogFrameContext,
   PhoneSheetContext,
   DialogHeaderActionsContext,
   FixedDialogContext,
 } from './dialog-layout-context.ts';
+import { useCloseOnBack } from './close-on-back.ts';
 import { isComposingKey } from './composition.ts';
 import { Inline } from './primitives.tsx';
 /**
@@ -35,7 +36,6 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -43,6 +43,7 @@ import {
 } from 'react';
 import {
   dialogPanelClassName,
+  dialogRingRoom,
   dialogRootClassName,
   dialogHeaderClassName,
   dialogHeaderTitleClassName,
@@ -52,11 +53,14 @@ import {
 } from './dialog-classes.ts';
 import { createPortal } from 'react-dom';
 import { isTouchInput } from './input-focus.ts';
-import { giveFocusBack } from './dialog-focus.ts';
+import { firstDialogFocus, giveFocusBack } from './dialog-focus.ts';
 import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
+import { CardRowsContext } from './card-rows-context.ts';
 import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
-import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
+import { lockPageScroll } from './page-scroll-lock.ts';
+import { useDialogFrame } from './use-dialog-frame.ts';
+import { phoneSheetQuery, useDialogPlace } from './use-dialog-place.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
 import { useSettingsSurface } from './settings-surface.ts';
@@ -67,13 +71,39 @@ export type { DialogWidth } from './dialog-classes.ts';
 const focusableSelector =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const toastLayerSelector = '[data-toast-layer]';
-let dialogsOpen = 0;
-let previousBodyOverflow = '';
 
 /** Whether an element is on the screen, where the browser can tell. */
 function shown(element: HTMLElement): boolean {
   const check: unknown = Reflect.get(element, 'checkVisibility');
   return typeof check !== 'function' || element.checkVisibility();
+}
+
+/**
+ * The controls of a panel that take the focus. A control that a responsive
+ * class hides takes none. A browser with no visibility check keeps every
+ * control.
+ */
+function focusablesOf(panel: HTMLElement): HTMLElement[] {
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(focusableSelector),
+  ).filter(shown);
+}
+
+/**
+ * Whether Tab leaves the panel from here. A message below the last button can
+ * hold the focus, and it is no control.
+ */
+function endsAt(
+  last: HTMLElement | undefined,
+  active: Element | null,
+): boolean {
+  if (last === undefined || active === null) return false;
+  return (
+    active === last ||
+    (last.compareDocumentPosition(active) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0
+  );
 }
 
 /** Marks the page behind the dialog inert where the browser supports it. */
@@ -158,9 +188,7 @@ export function Dialog({
   readonly returnFocus?: (() => void) | undefined;
 }): ReactNode {
   const settings = useSettingsSurface();
-  const sheetQuery = narrowSheet
-    ? '(max-width: 1023px)'
-    : '(max-width: 1023px) and (pointer: coarse)';
+  const sheetQuery = narrowSheet ? '(max-width: 1023px)' : phoneSheetQuery;
   const [phone, setPhone] = useState(
     () =>
       typeof window !== 'undefined' && window.matchMedia(sheetQuery).matches,
@@ -174,57 +202,46 @@ export function Dialog({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [headerTarget, setHeaderTarget] = useState<HTMLDivElement | null>(null);
-  // Capture before a child's autoFocus runs during the commit.
-  const deferredOpener = useContext(DeferredDialogOpener);
-  const opener = useMemo(() => {
-    const active =
-      deferredOpener ??
-      (typeof document === 'undefined' ? null : document.activeElement);
-    return open && active && active instanceof HTMLElement ? active : null;
-  }, [open, deferredOpener]);
+  const frame = useDialogFrame(open);
   // The latest close handler, which the effect below reads when a key or a
   // pointer asks for it. A screen passes a new function on every render, and
   // the effect must not run again for that: it moves focus when it starts and
   // when it ends, so a repeat would take the caret out of the field a person
   // is typing in.
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
+  const closeRef = useCloseOnBack(open, onClose);
   const returnRef = useRef(returnFocus);
   useEffect(() => {
     returnRef.current = returnFocus;
   }, [returnFocus]);
 
+  // Settings is a page with many fields, and none of them comes first.
+  const form = width !== 'settings';
+  useLayoutEffect(() => {
+    if (!open) return;
+    const takeFocus = (): void => {
+      const panel = panelRef.current;
+      if (panel === null || panel.contains(document.activeElement)) return;
+      const targets = focusablesOf(panel);
+      (
+        (form ? firstDialogFocus(targets, isTouchInput()) : targets[0]) ?? panel
+      ).focus();
+    };
+    // Now, so that the next key does not go to the page behind. And again after
+    // the menu that opened this dialog gave the focus back to its button.
+    takeFocus();
+    const frame = window.requestAnimationFrame(takeFocus);
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, form]);
+
+  const { opener } = frame;
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
     const root = panel?.closest('[data-notes-dialog-root]') ?? null;
     const releaseInert = makeDialogBackgroundInert(root);
-    if (dialogsOpen++ === 0) {
-      previousBodyOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
-    // A control that a responsive class hides takes no focus, so the trap
-    // and the first focus skip it. A browser with no visibility check keeps
-    // every control.
+    const unlockScroll = lockPageScroll();
     const focusables = (): HTMLElement[] =>
-      panel === null
-        ? []
-        : Array.from(
-            panel.querySelectorAll<HTMLElement>(focusableSelector),
-          ).filter((element) => shown(element));
-    window.requestAnimationFrame(() => {
-      const targets = focusables();
-      if (panel !== null && !panel.contains(document.activeElement))
-        (
-          (isTouchInput()
-            ? targets.find(
-                (target) => !target.matches('input[data-list-search]'),
-              )
-            : targets[0]) ?? panel
-        ).focus();
-    });
+      panel === null ? [] : focusablesOf(panel);
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
       const toast = target?.closest(toastLayerSelector) ?? null;
@@ -285,7 +302,7 @@ export function Dialog({
           ? (toastTargets[index - 1] ?? last ?? panel)
           : (toastTargets[index + 1] ?? first ?? panel)
         ).focus();
-      } else if (!event.shiftKey && active === last) {
+      } else if (!event.shiftKey && endsAt(last, active)) {
         event.preventDefault();
         (toastTargets[0] ?? first ?? panel).focus();
       } else if (event.shiftKey && active === first) {
@@ -306,50 +323,21 @@ export function Dialog({
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       releaseInert();
-      if (--dialogsOpen === 0)
-        document.body.style.overflow = previousBodyOverflow;
+      unlockScroll();
       giveFocusBack(opener, returnRef.current);
     };
-  }, [open, opener]);
+  }, [open, opener, closeRef]);
 
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const panel = panelRef.current;
-    if (!open || !phone || width === 'screen' || !root || !panel) return;
-    return followPhoneSheetViewport(root, panel, width === 'settings');
-  }, [open, phone, width]);
-
-  useLayoutEffect(() => {
-    if (
-      !open ||
-      !phone ||
-      width === 'screen' ||
-      !rootRef.current ||
-      !panelRef.current
-    )
-      return;
-    const root = rootRef.current;
-    const panel = panelRef.current;
-    let disposed = false;
-    let stop: (() => void) | undefined;
-    void import('./phone-sheet-drag.ts').then(({ followPhoneSheetDrag }) => {
-      if (!disposed)
-        stop = followPhoneSheetDrag(root, panel, () => closeRef.current());
-    });
-    return () => {
-      disposed = true;
-      stop?.();
-    };
-  }, [open, phone, width]);
+  useDialogPlace({ open, phone, width, rootRef, panelRef, closeRef, frame });
 
   if (!open) return null;
 
   const screen = width === 'screen';
-  const ownsInset =
-    !phone && !screen && width !== 'settings' && width !== 'command';
+  const sheet = phone && !screen;
+  const ownsInset = !sheet && width !== 'settings' && width !== 'command';
   const root = dialogRootClassName(width, align, phone);
   const panel = dialogPanelClassName(width, phone, fillSheet);
-  const fadeIn = phone && !screen ? '' : transitionRaise;
+  const fadeIn = frame.follows || sheet ? '' : transitionRaise;
 
   const rendered = (
     <div
@@ -361,7 +349,7 @@ export function Dialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      {phone && !screen ? (
+      {sheet ? (
         <div
           data-sheet-scrim=""
           role="presentation"
@@ -381,7 +369,7 @@ export function Dialog({
         aria-describedby={describedBy}
         tabIndex={-1}
       >
-        {phone && !screen ? (
+        {sheet ? (
           <div
             data-sheet-drag=""
             className="flex h-6 shrink-0 touch-pan-x touch-pinch-zoom items-center justify-center"
@@ -446,25 +434,41 @@ export function Dialog({
             <DialogClose onClose={onClose} />
           </div>
         )}
-        <PhoneSheetContext.Provider
-          value={phone && !screen && width !== 'settings'}
-        >
+        <DialogContent phone={sheet && width !== 'settings'}>
           <DialogInsetContext value={ownsInset}>
-            <DeferredDialogOpener value={null}>
+            <DialogFrameContext value={null}>
               <SectionFormContext value={false}>
                 <DialogHeaderActionsContext value={headerTarget}>
                   {children}
                 </DialogHeaderActionsContext>
               </SectionFormContext>
-            </DeferredDialogOpener>
+            </DialogFrameContext>
           </DialogInsetContext>
-        </PhoneSheetContext.Provider>
+        </DialogContent>
       </div>
     </div>
   );
   return width === 'settings' || width === 'screen'
     ? rendered
     : createPortal(rendered, document.body);
+}
+
+/**
+ * The content of a dialog and of a view that takes its place. A portal keeps
+ * the context of the card that opened it, and the content is not in that card.
+ */
+function DialogContent({
+  phone,
+  children,
+}: {
+  readonly phone: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <CardRowsContext value={false}>
+      <PhoneSheetContext value={phone}>{children}</PhoneSheetContext>
+    </CardRowsContext>
+  );
 }
 
 export function DialogHeaderAction({
@@ -486,9 +490,7 @@ export function FixedDialogLayout({
 }): ReactNode {
   return (
     <FixedDialogContext.Provider value>
-      <PhoneSheetContext.Provider value={phone}>
-        {children}
-      </PhoneSheetContext.Provider>
+      <DialogContent phone={phone}>{children}</DialogContent>
     </FixedDialogContext.Provider>
   );
 }
@@ -497,9 +499,12 @@ export function FixedDialogLayout({
 export function DialogBody({
   children,
   className,
+  steady = false,
 }: {
   readonly children: ReactNode;
   readonly className?: string;
+  /** The body keeps its height, such as a description above the form. */
+  readonly steady?: boolean;
 }): ReactNode {
   const fixed = useContext(FixedDialogContext);
   const phone = useContext(PhoneSheetContext);
@@ -507,29 +512,22 @@ export function DialogBody({
   const ownsInset = useContext(DialogInsetContext);
   const sectionForm = useContext(SectionFormContext);
   const compact = phone && !settings && !sectionForm && !ownsInset;
+  const inSection = sectionForm || (settings && !ownsInset);
+  const ringRoom = ownsInset && !inSection;
   return (
     <Region
-      pad={
-        sectionForm || compact
-          ? undefined
-          : ownsInset
-            ? 0
-            : settings
-              ? { fine: 6, coarse: 4 }
-              : phone
-                ? 4
-                : 0
-      }
-      padX={sectionForm ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
-      padY={sectionForm ? { fine: 6, coarse: 4 } : compact ? 2 : undefined}
+      data-ring-room={ringRoom ? '' : undefined}
+      pad={inSection || compact ? undefined : phone && !ownsInset ? 4 : 0}
+      padX={inSection ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
+      padY={inSection ? { fine: 'edge', coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={`${fixed || phone ? 'flex-1' : ''} ${className ?? ''}`}
+      className={`${ringRoom ? dialogRingRoom : ''} ${steady ? 'shrink-0' : `${fixed || phone ? 'flex-1' : ''} shrink-9999`} ${className ?? ''}`}
     >
       <div
         data-form-column=""
         className={
           sectionForm
-            ? 'flex w-full flex-col gap-6 fine:max-w-lg'
+            ? 'flex w-full flex-col gap-12 fine:max-w-lg'
             : 'flex w-full flex-col gap-3 fine:max-w-lg'
         }
       >
@@ -558,9 +556,19 @@ export function DialogFooter({
   children,
   column,
   preserveSecondary = false,
+  fullSecondary = false,
+  problem,
 }: {
   readonly children: ReactNode;
+  /**
+   * The `FormProblem` of the dialog. It stands below the buttons of a panel,
+   * which grows down, and above the button of a phone sheet, which grows up,
+   * so the buttons keep their place.
+   */
+  readonly problem?: ReactNode;
   readonly preserveSecondary?: boolean;
+  /** On a phone, each other action is as wide as the main one. */
+  readonly fullSecondary?: boolean;
   /** Keep the automatic form column, or opt into the full content width. */
   readonly column?: boolean;
 }): ReactNode {
@@ -614,11 +622,19 @@ export function DialogFooter({
           gap={2}
           data-dialog-footer=""
           data-phone-sheet-footer=""
-          className="ui-dialog-footer bg-card before:top-footer-rule"
+          className="ui-dialog-footer bg-card before:top-footer-rule has-data-form-problem:min-h-0 has-data-form-problem:shrink"
         >
+          {problem}
           {extra.length === 0 ? null : (
             <Inline gap={2} justify="end" wrap>
-              {extra}
+              {fullSecondary
+                ? extra.map((node) =>
+                    isValidElement<ComponentProps<typeof Button>>(node) &&
+                    node.type === Button
+                      ? cloneElement(node, { full: true })
+                      : node,
+                  )
+                : extra}
             </Inline>
           )}
           {action}
@@ -626,28 +642,26 @@ export function DialogFooter({
       </>
     );
   }
+  const pad = !ownsInset && settings ? 6 : 0;
   return (
     <Region
       scroll="none"
       edge="top"
-      pad={!ownsInset && settings ? 6 : 0}
+      padX={pad}
+      padY={pad === 0 ? 0 : 'edge'}
       data-dialog-footer=""
-      className="ui-dialog-footer"
+      className={`ui-dialog-footer has-data-form-problem:min-h-0 has-data-form-problem:shrink ${pad === 0 ? 'data-scroll-overflow:pt-3 has-data-above:pt-3' : ''}`}
     >
-      <Inline
-        gap={2}
-        justify="end"
-        wrap
-        className={
-          (column ?? (sectionForm || ownsInset))
-            ? 'w-full fine:max-w-lg'
-            : column === false
-              ? 'w-full'
-              : undefined
-        }
+      <div
+        className={`flex min-h-0 w-full flex-col gap-dialog-row ${
+          (column ?? (sectionForm || ownsInset)) ? 'fine:max-w-lg' : ''
+        }`}
       >
-        {children}
-      </Inline>
+        <Inline gap={2} justify="end" wrap>
+          {children}
+        </Inline>
+        {problem}
+      </div>
     </Region>
   );
 }

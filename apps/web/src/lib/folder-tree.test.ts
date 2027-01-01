@@ -140,6 +140,28 @@ await test('the keys move, open, close and choose like the sidebar tree', () => 
   });
 });
 
+await test('a letter goes to the next visible row whose name starts with it', () => {
+  const rows = folderTreeRows({
+    folders: ['Daily', 'Projects', 'Projects/Plans', 'Travel', 'Überblick'],
+    expanded: new Set(['Projects']),
+    rootName: 'All notes',
+  });
+  const from = (key: string, path: string) =>
+    folderTreeKeyAction(key, rows, path);
+  assert.deepEqual(from('p', ''), { kind: 'focus', path: 'Projects' });
+  assert.deepEqual(from('P', 'Projects'), {
+    kind: 'focus',
+    path: 'Projects/Plans',
+  });
+  assert.deepEqual(from('p', 'Projects/Plans'), {
+    kind: 'focus',
+    path: 'Projects',
+  });
+  assert.deepEqual(from('u', 'Daily'), { kind: 'focus', path: 'Überblick' });
+  for (const key of ['x', 't', 'Tab', '-'])
+    assert.deepEqual(from(key, 'Travel'), { kind: 'none' });
+});
+
 await test('a disabled row cannot be chosen with a key', () => {
   const rows = folderTreeRows({
     folders,

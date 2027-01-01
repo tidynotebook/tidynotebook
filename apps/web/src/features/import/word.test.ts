@@ -773,6 +773,28 @@ await test('a part from another file has a sign', async () => {
   assert.deepEqual(left, [{ path: 'Report.docx', reason: 'no-text' }]);
 });
 
+await test('a file with no text stays out', async () => {
+  const { left } = await imported(await docx('<w:p/>'));
+  assert.deepEqual(left, [{ path: 'Report.docx', reason: 'no-text' }]);
+});
+
+await test('underlined words stay underlined, and a link needs no line', async () => {
+  const line = '<w:u w:val="single"/>';
+  assert.equal(
+    await noteOf(
+      await docx(
+        `<w:p>${run('a', line)} ${run(' b', '<w:u w:val="none"/>')} <w:hyperlink r:id="rId5">${run('c', line)}</w:hyperlink></w:p>`,
+        {
+          'word/_rels/document.xml.rels': links(
+            link('rId5', 'hyperlink', 'https://a.example/', true),
+          ),
+        },
+      ),
+    ),
+    '<u>a</u> b[c](https://a.example/)\n',
+  );
+});
+
 await test('a text in two forms comes in one time', async () => {
   const text = await noteOf(
     await docx(

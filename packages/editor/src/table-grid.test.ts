@@ -465,6 +465,26 @@ await test('a selection from the text above into a table keeps the table', () =>
   );
 });
 
+await test('new text over the text above and a cell has the caret after it', () => {
+  const doc = `Intro\n\n${aligned}`;
+  const to = doc.indexOf('a') + 1;
+  const rest = '\n|     | b   |\n| --- | --- |\n| 1   | 2   |';
+  const over = (from: number, insert: string, event: string): string =>
+    edited(`${doc}‸`, { from, to, insert }, event);
+  assert.equal(over(2, 'x', 'input.type'), `Inx‸${rest}`);
+  assert.equal(over(0, 'two words', 'input.paste'), `two words‸${rest}`);
+  const under = `${aligned}\n\n${doc}`;
+  const change = {
+    from: under.indexOf('\n\n') + 1,
+    to: under.lastIndexOf('a') + 1,
+    insert: 'xy',
+  };
+  assert.equal(
+    edited(`${under}‸`, change, 'input.type'),
+    `${aligned}\n\nxy‸${rest}`,
+  );
+});
+
 await test('a selection from a table into the text below keeps the table', () => {
   const doc = `${aligned}\n\nOutro`;
   assert.equal(
@@ -863,12 +883,16 @@ await test('a cell is measured with the text and the marks that it draws', () =>
   const state = stateOf(source + '‸');
   const table = tableAt(state, 1);
   assert.ok(table);
-  const body = (from?: number, to = from): readonly DrawnCell[] | undefined =>
+  const body = (
+    from?: number,
+    to = from,
+    caret: number | null = null,
+  ): readonly DrawnCell[] | undefined =>
     drawnRows(
       state,
       syntaxTree(state),
       table.rows.slice(2),
-      from === undefined || to === undefined ? undefined : { from, to },
+      from === undefined || to === undefined ? undefined : { from, to, caret },
     )[0];
   assert.deepEqual(body(), [
     {
@@ -882,10 +906,11 @@ await test('a cell is measured with the text and the marks that it draws', () =>
   ]);
   const link = source.indexOf('d]');
   assert.equal(body(link)?.[1]?.text, '[d](https://e.example)');
-  assert.deepEqual(
-    body(source.indexOf('a  '), link)?.map(({ text }) => text),
-    ['a  **b** `c`', '[d](https://e.example)'],
-  );
+  const start = source.indexOf('a  ');
+  const texts = (caret: number | null = null) =>
+    body(start, link + 1, caret)?.map(({ text }) => text);
+  assert.deepEqual(texts(), ['a  b c', 'd']);
+  assert.deepEqual(texts(link), ['a  b c', '[d](https://e.example)']);
 });
 
 await test('new and inserted columns have fallback tracks before measurement', () => {

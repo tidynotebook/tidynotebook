@@ -32,6 +32,7 @@ import {
 } from '../../pwa/shared-items.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { dropHeldText } from '../editor/held-text.ts';
+import { refusedImagesLine } from './send-images.ts';
 import { draftOf, type SharedDraft } from './shared-draft.ts';
 import { useSaveShared } from './use-save-shared.ts';
 import { useSharedItem } from './use-shared-item.ts';
@@ -99,20 +100,31 @@ function SaveForm({
   count,
   workspaceId,
   onGone,
+  onDiscarded,
   onStopped,
 }: {
   readonly draft: SharedDraft;
   readonly count: number;
   readonly workspaceId: string;
   readonly onGone: () => void;
+  readonly onDiscarded: () => void;
   readonly onStopped: (saved: number, problem: string) => void;
 }): ReactNode {
   const form = useSaveShared(draft, workspaceId, {
     gone: onGone,
+    discarded: onDiscarded,
     stopped: onStopped,
   });
-  const { name, text, busy, waitsForNetwork } = form;
-  const { images, others } = draft;
+  const { name, text, busy, waitsForNetwork, images, refused } = form;
+  const { others } = draft;
+  const hasRest = images.length + others.length > 0 || text.trim() !== '';
+  if (refused.size > 0 && !hasRest)
+    return (
+      <DiscardOnly
+        message={refusedImagesLine(refused, false)}
+        onDiscard={form.discard}
+      />
+    );
   return (
     <Stack gap={4}>
       <TextField
@@ -120,7 +132,7 @@ function SaveForm({
         label="Name"
         value={name}
         onChange={form.setName}
-        error={form.noteName === null ? 'Type a name.' : undefined}
+        error={form.noteName === null ? 'Type a name.' : ''}
       />
       {images.length > 0 && <ImageStrip files={images} />}
       {draft.first.text === '' && images.length > 0 ? null : (
@@ -145,10 +157,19 @@ function SaveForm({
       {waitsForNetwork && (
         <Notice message="You are offline. Images need a connection. The item stays on this device until you save it." />
       )}
+      {form.sending !== '' && (
+        <p className="text-secondary text-muted" role="status">
+          {form.sending}
+        </p>
+      )}
+      {refused.size > 0 && (
+        <Notice tone="problem" message={refusedImagesLine(refused, true)} />
+      )}
       {form.problem !== '' && <Notice tone="problem" message={form.problem} />}
       <Inline gap={2} wrap>
         <Button
-          disabled={busy || form.noteName === null || waitsForNetwork}
+          busy={busy}
+          disabled={form.noteName === null || waitsForNetwork}
           onClick={form.saveNote}
         >
           {others.length === 0 ? 'New note' : 'New notes'}
@@ -156,7 +177,8 @@ function SaveForm({
         {others.length === 0 && (
           <Button
             variant="secondary"
-            disabled={busy || waitsForNetwork}
+            busy={busy}
+            disabled={waitsForNetwork}
             onClick={form.saveToday}
           >
             Add to today’s note
@@ -165,10 +187,11 @@ function SaveForm({
         {others.length === 0 && images.length === 0 && (
           <Button
             variant="secondary"
-            disabled={busy || name.trim() === ''}
+            busy={busy}
+            disabled={name.trim() === ''}
             onClick={form.saveTask}
           >
-            New to-do
+            New task
           </Button>
         )}
         <Button variant="ghost" onClick={form.discard}>
@@ -197,6 +220,7 @@ function OwnerQuestion({
   const arrival = new Date(arrivalOf(item)).toLocaleString(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
+    hourCycle: 'h23',
   });
   return (
     <Stack gap={4}>
@@ -206,6 +230,26 @@ function OwnerQuestion({
       <Inline gap={2} wrap>
         <Button onClick={() => onAnswer(true)}>I shared it</Button>
         <Button variant="ghost" onClick={() => onAnswer(false)}>
+          Discard
+        </Button>
+      </Inline>
+    </Stack>
+  );
+}
+
+/** An item that cannot go into a note here. */
+function DiscardOnly({
+  message,
+  onDiscard,
+}: {
+  readonly message: string;
+  readonly onDiscard: () => void;
+}): ReactNode {
+  return (
+    <Stack gap={4}>
+      <Notice message={message} />
+      <Inline>
+        <Button variant="ghost" onClick={onDiscard}>
           Discard
         </Button>
       </Inline>
@@ -266,7 +310,12 @@ export function SharePage(): ReactNode {
     if (search !== '') void navigate(pathname, { replace: true });
     readAgain();
   };
-  const discard = (id: string): void => void finishSharedItem(id).then(next);
+  const discarded = (): void => {
+    if (waiting.kind === 'item' && waiting.count > 1) next();
+    else void navigate(`/w/${workspaceId}`, { replace: true });
+  };
+  const discard = (id: string): void =>
+    void finishSharedItem(id).then(discarded);
   const answerOwner = (mine: boolean): void => {
     if (item === null) return;
     if (!mine) discard(item.id);
@@ -281,14 +330,17 @@ export function SharePage(): ReactNode {
     body = <OwnerQuestion item={item} onAnswer={answerOwner} />;
   else if (item !== null && readOnly)
     body = (
-      <Stack gap={4}>
-        <Notice message="You can only view this workspace. Open a workspace where you can write, then save the item there." />
-        <Inline>
-          <Button variant="ghost" onClick={() => discard(item.id)}>
-            Discard
-          </Button>
-        </Inline>
-      </Stack>
+      <DiscardOnly
+        message="You can only view this workspace. Open a workspace where you can write, then save the item there."
+        onDiscard={() => discard(item.id)}
+      />
+    );
+  else if (item !== null && draft?.isEmpty === true)
+    body = (
+      <DiscardOnly
+        message={`A note cannot hold ${draft.refused.join(', ')}. You can share PNG, JPEG, GIF and WebP images, and text files.`}
+        onDiscard={() => discard(item.id)}
+      />
     );
   else if (waiting.kind === 'item' && draft !== null)
     body = (
@@ -298,6 +350,7 @@ export function SharePage(): ReactNode {
         count={waiting.count}
         workspaceId={workspaceId}
         onGone={next}
+        onDiscarded={discarded}
         onStopped={(saved, reason) =>
           setStopped({ id: draft.item.id, saved, problem: reason })
         }

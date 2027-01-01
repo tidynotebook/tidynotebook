@@ -7,14 +7,13 @@ const RecoveryToastView = lazy(async () => ({
 }));
 
 export function WorkspaceRecoveryToast(): ReactNode {
-  const { recoveryNotice, dismissRecoveryNotice } = useWorkspace();
-  if (recoveryNotice == null || dismissRecoveryNotice === undefined)
-    return null;
+  const { recoveryNotice, showRecoveryNotice } = useWorkspace();
+  if (recoveryNotice == null || showRecoveryNotice === undefined) return null;
   return (
     <Suspense>
       <RecoveryToastView
         notice={recoveryNotice}
-        dismiss={dismissRecoveryNotice}
+        dismiss={() => showRecoveryNotice(null)}
       />
     </Suspense>
   );

@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   acceptDocumentWork,
   addedContent,
+  fail,
   linesAt,
+  type AppliedDocument,
   type DocumentSave,
   type HeadState,
   type RevisionInput,
@@ -45,19 +47,24 @@ function edit(text: string): DocumentSave['work'] {
   };
 }
 
-/** What the workspace accepts for a note that is live or in Trash. */
-async function accept(place: 'live' | 'trash', ...saves: RevisionInput[]) {
+/** The answer of the workspace for a note that is live or in Trash. */
+function answer(place: 'live' | 'trash', saves: readonly RevisionInput[]) {
   const head: HeadState = {
     revisionId: '00000000-0000-4000-8000-0000000000a0',
+    kind: 'note',
     path: 'Plan.md',
     deleted: place === 'trash',
   };
-  const accepted = await acceptDocumentWork(
+  return acceptDocumentWork(
     service,
     new Map([[fileId, { bytes: stored, epoch: 1 }]]),
     new Map([[fileId, head]]),
     saves,
   );
+}
+
+async function accept(place: 'live' | 'trash', ...saves: RevisionInput[]) {
+  const accepted = await answer(place, saves);
   assert.ok(accepted.ok);
   const [document] = accepted.value.documents;
   assert.ok(document);
@@ -79,10 +86,6 @@ const returns: Record<string, readonly [string, ...RevisionInput[]]> = {
     'Earlier.',
     revision({ kind: 'text', text: 'Earlier.' }),
   ],
-  'an edit of a device that did not see the deletion': [
-    `${words} More.`,
-    revision(edit(`${words} More.`)),
-  ],
   'a restore after a save that stays in Trash': [
     words,
     revision({ kind: 'none' }),
@@ -96,6 +99,12 @@ for (const [name, [text, ...saves]] of Object.entries(returns))
     assert.equal(textOn(nothing, document.update), text);
     assert.equal(textOn(stored, document.update), text);
   });
+
+await test('an edit of a device that did not see the deletion leaves the note in Trash', async () => {
+  const refused = await answer('trash', [revision(edit(`${words} More.`))]);
+  assert.ok(!refused.ok);
+  assert.equal(refused.error.code, 'in_trash');
+});
 
 await test('a device keeps its unsent words when a note comes back from Trash', async () => {
   const { document } = await accept(
@@ -170,8 +179,8 @@ await test('added lines stay whole when a device changed the next heading offlin
       offset,
       linesAt(source, lines, offset),
     );
-    assert.ok(content.kind === 'markdown');
-    const { work } = content.document;
+    assert.ok(content.ok && content.value.kind === 'markdown');
+    const { work } = content.value.document;
     assert.ok(work.kind === 'update');
     assert.equal(textOn(device.value.bytes, work.update), result);
   }
@@ -180,8 +189,8 @@ await test('added lines stay whole when a device changed the next heading offlin
 await test('added lines that the document refuses go the way of a whole text', () => {
   const note = { text: words, epoch: 2 };
   const whole = (content: ReturnType<typeof addedContent>) => {
-    assert.ok(content.kind === 'markdown');
-    return content.document;
+    assert.ok(content.ok && content.value.kind === 'markdown');
+    return content.value.document;
   };
   const text = `${words}\nMore`;
   const expected = { work: { kind: 'text', text }, epoch: 2, observed: null };
@@ -193,5 +202,13 @@ await test('added lines that the document refuses go the way of a whole text', (
   assert.deepEqual(
     whole(addedContent(service, service.start('Other'), note, at, '\nMore')),
     expected,
+  );
+  const full = {
+    ...service,
+    editRanges: () => fail<AppliedDocument>('document_too_complex'),
+  };
+  assert.deepEqual(
+    addedContent(full, service.start(words), note, at, '\nMore'),
+    fail('document_too_complex'),
   );
 });

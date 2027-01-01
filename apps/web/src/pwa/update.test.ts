@@ -5,13 +5,18 @@ import {
   readUpdateMessage,
   readyWorker,
   runUpdate,
-  UpdateFailedError,
-  updateFailureMessage,
+  startTimeoutMs,
+  type FollowerPorts,
   type LeaderPorts,
-  type UpdateFailure,
   type UpdateRegistration,
   type UpdateWorker,
 } from './update.ts';
+import {
+  storeTimeoutMs,
+  UpdateFailedError,
+  updateFailureMessage,
+  type UpdateFailure,
+} from './store-text.ts';
 
 /** A worker whose state the test moves, with its posted messages. */
 function fakeWorker(
@@ -60,6 +65,55 @@ function registrationOf(parts: {
   };
 }
 
+/** The input of a page whose fields hold no words, with its steps in a log. */
+function loggedInput(log: string[]): LeaderPorts['input'] {
+  return {
+    openWords: () => false,
+    hold: () => {
+      log.push('hold');
+      return Promise.resolve();
+    },
+    release: () => {
+      log.push('release');
+    },
+  };
+}
+
+/**
+ * A page in which a person types without a stop: one letter before each step
+ * of the update that `during` wraps. A flush stores the words of the screen.
+ */
+function typingPage() {
+  let held = false;
+  const page = { screen: '', stored: '', refuse: false };
+  const type = (): void => {
+    if (!held) page.screen += 'x';
+  };
+  const during = async (): Promise<void> => {
+    type();
+    await Promise.resolve();
+    type();
+  };
+  const input: LeaderPorts['input'] = {
+    openWords: () => false,
+    hold: async () => {
+      type();
+      held = true;
+      await during();
+    },
+    release: () => {
+      held = false;
+    },
+  };
+  const flushDrafts = async (): Promise<void> => {
+    if (page.refuse) throw new Error('quota');
+    const words = page.screen;
+    await during();
+    page.stored = words;
+  };
+  return { page, during, input, flushDrafts, takesInput: () => !held };
+}
+
 /** Leader ports that write every step to one log. */
 function leaderPorts(
   log: string[],
@@ -68,6 +122,7 @@ function leaderPorts(
 ): LeaderPorts {
   return {
     registration: registrationOf({ waiting: fakeWorker('installed') }),
+    input: loggedInput(log),
     flushDrafts: () => {
       log.push('flush');
       return Promise.resolve();
@@ -192,6 +247,7 @@ await test('an update stores every text before the new worker starts', async () 
     'flush',
     'NOTESAPP_CLOSE_FOR_UPDATE',
     'close-others',
+    'hold',
     'flush',
     'stop',
     'close',
@@ -258,7 +314,8 @@ await test('a worker that fails to start asks for a reload and never reloads alo
 
 await test('a tab asked to close stores its text before it closes', async () => {
   const log: string[] = [];
-  const ports = {
+  const ports: FollowerPorts = {
+    input: loggedInput(log),
     flushDrafts: () => {
       log.push('flush');
       return Promise.resolve();
@@ -276,7 +333,7 @@ await test('a tab asked to close stores its text before it closes', async () => 
     },
   };
   assert.equal(await closeForUpdate(ports), 'closed');
-  assert.deepEqual(log, ['flush', 'stop', 'close', 'leave']);
+  assert.deepEqual(log, ['hold', 'flush', 'stop', 'close', 'leave']);
 
   log.length = 0;
   const kept = await closeForUpdate({
@@ -285,7 +342,143 @@ await test('a tab asked to close stores its text before it closes', async () => 
   });
   // The tab keeps its lock, so the leader cannot start the new version.
   assert.equal(kept, 'kept');
+  assert.deepEqual(log, ['hold', 'release']);
+});
+
+await test('each letter on the screen is stored when a tab of the update ends', async () => {
+  const leader = typingPage();
+  await runUpdate(
+    leaderPorts([], {
+      input: leader.input,
+      flushDrafts: leader.flushDrafts,
+      stopQueue: leader.during,
+      closeStore: leader.during,
+      reload: () => {
+        assert.equal(leader.page.stored, leader.page.screen);
+      },
+    }),
+  );
+  assert.notEqual(leader.page.stored, '');
+  assert.equal(leader.page.stored, leader.page.screen);
+
+  const other = typingPage();
+  const outcome = await closeForUpdate({
+    input: other.input,
+    flushDrafts: other.flushDrafts,
+    stopQueue: other.during,
+    closeStore: other.during,
+    leave: () => {},
+  });
+  await other.during();
+  assert.equal(outcome, 'closed');
+  assert.notEqual(other.page.stored, '');
+  assert.equal(other.page.stored, other.page.screen);
+});
+
+await test('a last store that fails gives the input back in every tab', async () => {
+  const log: string[] = [];
+  const typing = typingPage();
+  await assert.rejects(
+    runUpdate(
+      leaderPorts(log, {
+        input: typing.input,
+        flushDrafts: typing.flushDrafts,
+        tabs: {
+          closeOthers: () => {
+            typing.page.refuse = true;
+            return Promise.resolve(true);
+          },
+          reopen: () => {
+            log.push('reopen');
+          },
+        },
+      }),
+    ),
+    /quota/,
+  );
+  assert.equal(typing.takesInput(), true);
+  // The tabs that closed reload, and this tab holds its lock again.
+  assert.deepEqual(log, [
+    'NOTESAPP_CLOSE_FOR_UPDATE',
+    'reopen',
+    'NOTESAPP_UPDATE_SETTLED',
+  ]);
+});
+
+await test('words in an open field stop the update and close no tab', async () => {
+  const log: string[] = [];
+  const input = { ...loggedInput(log), openWords: () => true };
+  await assert.rejects(
+    runUpdate(leaderPorts(log, { input })),
+    failedWith('open-words'),
+  );
+  const other: string[] = [];
+  const ports = leaderPorts(other, { input });
+  assert.equal(
+    await closeForUpdate({ ...ports, leave: () => other.push('leave') }),
+    'open-words',
+  );
+  assert.deepEqual(other, []);
   assert.deepEqual(log, []);
+});
+
+await test('a step that never ends does not keep a tab stopped', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const never = (): Promise<void> => new Promise(() => {});
+  const wait = async (ms: number): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(ms);
+  };
+  const log: string[] = [];
+  const kept = closeForUpdate({
+    ...leaderPorts(log, { flushDrafts: never }),
+    leave: () => log.push('leave'),
+  });
+  await wait(storeTimeoutMs);
+  assert.equal(await kept, 'kept');
+  assert.deepEqual(log, ['hold', 'release']);
+
+  log.length = 0;
+  const closed = closeForUpdate({
+    ...leaderPorts(log, { stopQueue: never }),
+    leave: () => log.push('leave'),
+  });
+  await wait(storeTimeoutMs);
+  assert.equal(await closed, 'closed');
+  assert.deepEqual(log, ['hold', 'flush', 'close', 'leave']);
+
+  // The first store of the leader ends, and the last one does not.
+  log.length = 0;
+  let stores = 0;
+  const slow = assert.rejects(
+    runUpdate(
+      leaderPorts(log, {
+        flushDrafts: () => ((stores += 1) === 1 ? Promise.resolve() : never()),
+      }),
+    ),
+    failedWith('store-slow'),
+  );
+  await wait(storeTimeoutMs);
+  await slow;
+  assert.equal(log.includes('release'), true);
+  assert.equal(log.includes('reload'), false);
+
+  // Its text is stored, so a database that does not close stops nothing.
+  log.length = 0;
+  const updated = runUpdate(leaderPorts(log, { closeStore: never }));
+  await wait(storeTimeoutMs);
+  await updated;
+  assert.equal(log.at(-1), 'reload');
+
+  const stuck = fakeWorker('installed', 'activating');
+  const failed = assert.rejects(
+    runUpdate(
+      leaderPorts(log, { registration: registrationOf({ waiting: stuck }) }),
+    ),
+    failedWith('start-failed'),
+  );
+  await wait(startTimeoutMs);
+  await failed;
 });
 
 await test('every failure has one sentence with no code', () => {
@@ -294,6 +487,8 @@ await test('every failure has one sentence with no code', () => {
     'install-failed',
     'not-ready',
     'other-tab-open',
+    'open-words',
+    'store-slow',
     'start-failed',
   ];
   for (const reason of reasons) {

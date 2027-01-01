@@ -37,12 +37,13 @@ import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteRowMeta } from '../../lib/note-row.ts';
+import { openToWrite } from '../../lib/open-to-write.ts';
 import { filterChoices, openFilterHint } from '../../lib/palette-filters.ts';
 import { placeOfExcerpt } from '../../lib/place-in-note.ts';
 import { searchAddress, searchOfHash } from '../../lib/search-address.ts';
 import { searchTitle } from '../../lib/search-title.ts';
 import { morePlaces, searchNotice } from '../../lib/search-words.ts';
-import { noteCount } from '../../lib/tags.ts';
+import { noteCount } from '../../lib/note-count.ts';
 import {
   preloadNoteOnFocus,
   preloadNoteOnPointer,
@@ -199,6 +200,7 @@ function NoteResult({
           className: 'ui-list-row min-w-0',
         })}
         to={to}
+        state={openToWrite}
         onFocus={preloadNoteOnFocus}
         onPointerEnter={preloadNoteOnPointer}
         aria-label={folder === null ? name : `${name}, in ${folder}`}

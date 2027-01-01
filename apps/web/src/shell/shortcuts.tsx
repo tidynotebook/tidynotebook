@@ -1,4 +1,11 @@
-import { Stack, Inline, Dialog, DialogBody, TextField } from '@tidynotebook/ui';
+import {
+  Stack,
+  Inline,
+  Dialog,
+  DialogBody,
+  DialogBodyHead,
+  TextField,
+} from '@tidynotebook/ui';
 /**
  * The keyboard shortcuts dialog.
  *
@@ -58,7 +65,7 @@ export function ShortcutsDialog({
       width="medium"
     >
       <DialogBody>
-        <Stack gap={1} className="sticky top-0 z-10 bg-card">
+        <DialogBodyHead>
           <TextField
             id="search-shortcuts"
             listSearch
@@ -79,7 +86,7 @@ export function ShortcutsDialog({
               ? `${String(matching.length)} of ${String(dialogShortcuts.length)} shortcuts`
               : ''}
           </p>
-        </Stack>
+        </DialogBodyHead>
         {matching.length === 0 ? (
           <p className="text-body text-muted">
             No shortcut matches "{query.trim()}".

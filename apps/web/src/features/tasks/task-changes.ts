@@ -5,6 +5,7 @@
  */
 import type { Task } from '@tidynotebook/core';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
+import { taskDescriptionLimit } from '../../lib/task-limits.ts';
 import type { StepChange } from '../../lib/task-steps.ts';
 import { taskKey } from './completion-feedback.ts';
 import { deadlineLabel } from './date-labels.ts';
@@ -32,9 +33,6 @@ import {
 } from './task-edits.ts';
 import { createTaskRemovals } from './task-removals.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
-
-/** The longest description that a task can have. */
-const descriptionLimit = 10_000;
 
 function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
   const { commands, zoneOf, show, fail } = ports;
@@ -92,6 +90,19 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
   }
 
   return {
+    /** States that an edit moved the task to another list. */
+    moved: (saved: SavedEdit, list: string) =>
+      show(
+        named([saved.task], `Moved to ${list}`, String),
+        // The server adds a reminder to the first time of a task. This device
+        // does not know it, and a task with it cannot lose the time.
+        saved.fields.due?.time && !saved.task.due?.time
+          ? undefined
+          : undoOfEdits(
+              [saved],
+              (what) => `Undo the move of ${what} to ${list}`,
+            ),
+      ),
     async reschedule(pressed: readonly Task[], date: string | null) {
       const edits = (await openOccurrencesNow(ports, pressed)).flatMap(
         (task) => {
@@ -118,8 +129,8 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
       const changed = change(now.description);
       const { description } = changed;
       if (description === now.description) return changed;
-      if (description.length > descriptionLimit)
-        return 'The description is too long. Remove some of its text.';
+      if (description.length > taskDescriptionLimit)
+        return 'The description can have 10,000 characters at most. Remove some of its text.';
       await commands.update(now, { kind: 'edit', fields: { description } });
       await ports.lastRead.current;
       return changed;

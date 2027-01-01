@@ -11,6 +11,7 @@ import { raw } from 'hast-util-raw';
 import rehypeStringify from 'rehype-stringify';
 import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
+import { codeLabelClass } from './code-tokens.ts';
 import {
   classesOf,
   elementOf,
@@ -139,7 +140,8 @@ export type NoteFile = {
 
 /**
  * The classes of an element, by its tag, its names and its parent. The names
- * are its classes, and `align-right` for a cell that is on the right.
+ * are its classes, `align-right` for a cell that is on the right, and
+ * `with-label` for a block of code below the name of its language.
  */
 export type ElementLook = (
   tag: string,
@@ -162,9 +164,18 @@ export async function noteFile(
   visit(page, 'element', (node, index, parent) => {
     const names = classesOf(node);
     const { align } = node.properties;
+    const hasLabel =
+      node.tagName === 'pre' &&
+      parent?.children.some(
+        (child) => isElement(child) && hasClass(child, codeLabelClass),
+      );
     const added = look(
       node.tagName,
-      typeof align === 'string' ? [...names, `align-${align}`] : names,
+      [
+        ...names,
+        ...(typeof align === 'string' ? [`align-${align}`] : []),
+        ...(hasLabel ? ['with-label'] : []),
+      ],
       parent?.type === 'element' ? parent.tagName : '',
     );
     if (added !== '')

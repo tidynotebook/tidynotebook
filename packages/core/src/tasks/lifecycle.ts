@@ -7,6 +7,7 @@ import {
 import { followingOccurrenceId } from './occurrence.ts';
 import { checkSteps, hasSteps, uncheckSteps } from './steps.ts';
 
+export * from './completion-events.ts';
 export { hasSteps, stepLine } from './steps.ts';
 
 export type CompletionChange =

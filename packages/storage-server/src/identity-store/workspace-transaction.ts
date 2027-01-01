@@ -32,11 +32,14 @@ export function workspaceTransaction(
       return role === null ? null : asRole(role);
     },
 
-    async accountWorkspaceCount(): Promise<number> {
+    async writableWorkspaceCount(): Promise<number> {
       // The account comes from the transaction and never from a request, so
       // one account cannot ask how many workspaces another one holds.
       const rows = await client.query(
-        'select count(*)::text as held from memberships where account_id = $1 /* not null: held */',
+        `select count(*)::text as held
+         from memberships m join workspaces w on w.id = m.workspace_id
+         where m.account_id = $1 and m.role <> 'viewer'
+           and w.deleting_at is null /* not null: held */`,
         [accountId],
       );
       return Number(rows.rows[0]?.held ?? '0');

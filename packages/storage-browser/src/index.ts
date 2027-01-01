@@ -56,9 +56,12 @@ export {
 } from './migrations.ts';
 export type { LocalStoreOptions } from './local-store/index.ts';
 export { openLocalStore } from './local-store/index.ts';
+export type { ExitCopies } from './local-store/exit-copies.ts';
 export { canHoldNotes } from './kept-database.ts';
 
+export type { TextInsert } from '@tidynotebook/note-document';
 export {
+  insertAtPlace,
   observeDocument,
   readDocumentText,
   startDocument,

@@ -5,6 +5,7 @@
  * boundary that reads it: each member is read through a guard, and a member
  * of an unknown shape reads as absent, so no assertion stands anywhere.
  */
+import { failedStatus } from '@tidynotebook/api-client';
 import { isNoteRefusal } from '@tidynotebook/core';
 import { transportFailedCode } from './failure-codes.ts';
 import type { Problem } from './queue.ts';
@@ -37,7 +38,7 @@ export function toProblem(
 ): Problem {
   const statusRaw = readProperty(error, 'status');
   const status =
-    typeof statusRaw === 'number' ? statusRaw : (response?.status ?? 0);
+    typeof statusRaw === 'number' ? statusRaw : failedStatus(response);
   const codeRaw = readProperty(error, 'code');
   const code =
     typeof codeRaw === 'string' && codeRaw !== ''
@@ -50,10 +51,12 @@ export function toProblem(
   // The limit of a refused note is read through the guard of its one list,
   // so a value that no release names reads as no cause at all.
   const noteRefusal = readProperty(error, 'noteRefusal');
+  const retryAfter = Number(response?.headers.get('retry-after') ?? 0);
   return {
     status,
     code,
     fileIds: readFileIds(error),
     ...(isNoteRefusal(noteRefusal) ? { noteRefusal } : {}),
+    ...(retryAfter > 0 && { retryAfterMs: retryAfter * 1000 }),
   };
 }

@@ -56,6 +56,11 @@
  * - `hidden-control`: `aria-hidden` on a button, a link or a
  *   select. A control that a screen reader cannot reach is out of reach on a
  *   touch screen, so a control that leaves the tab order keeps its name.
+ * - `dialog-problem`: a problem Notice that can come between a DialogBody and
+ *   its footer. It moves the buttons. `problem` of DialogFooter shows
+ *   it where the buttons keep their place.
+ * - `changing-button`: a Button whose words change while it works or when it
+ *   is done. The button changes its width then and moves its neighbours.
  * - `trash-label`: a Delete label, title or button text in the web
  *   application, and the glyph of a bin outside the module that owns its
  *   words. The move to Trash is named Move to Trash from
@@ -78,6 +83,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { parseSync } from 'oxc-parser';
 import { hasLongDash } from './check-docs.mjs';
+import { readElement } from './design-elements.mjs';
 import { readSpacingCss, spacingReader } from './design-spacing.mjs';
 import {
   attributeName,
@@ -433,7 +439,7 @@ const deleteLabel =
 
 /** A bin glyph name, as a screen names it, or the bin of the icon set. */
 const binGlyph =
-  /(?:actionIcon|emptyStateIcon)\(\s*'([a-z-]+)'|icon:\s*'([a-z-]+)'|ActionIconName\s*=\s*'([a-z-]+)'|\bTrashIcon\b/gu;
+  /(?:actionIcon|everyActionIcon)\(\s*'([a-z-]+)'|icon:\s*'([a-z-]+)'|(?:Action|Frame)IconName\s*=\s*'([a-z-]+)'|\bTrashIcon\b/gu;
 
 /**
  * The rules that read one whole source file.
@@ -690,29 +696,7 @@ export function scanFile(path, text, context) {
           );
       }
     }
-    if (
-      type === 'JSXElement' &&
-      inDialog &&
-      path !== 'packages/ui/src/dialog.tsx'
-    ) {
-      const opening = record(node.openingElement);
-      const attributes = Array.isArray(opening.attributes)
-        ? opening.attributes.map(record)
-        : [];
-      const footer =
-        attributeName(opening) === 'footer' ||
-        attributes.some(
-          (attr) =>
-            attributeName(attr) === 'as' &&
-            record(attr.value).value === 'footer',
-        );
-      if (footer)
-        report(
-          'dialog-footer',
-          'Use DialogFooter for dialog actions.',
-          node.start,
-        );
-    }
+    readElement(path, node, inDialog, report);
     if (type === 'JSXAttribute') {
       const name = attributeName(node);
       const element = parent === null ? '' : attributeName(parent);

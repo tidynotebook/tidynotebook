@@ -57,6 +57,30 @@ for (const job of ['sync', 'workspace-erasure'] as const) {
   });
 }
 
+await test('only a run that did its work tells of a success', async () => {
+  const { logger } = recorded();
+  let successes = 0;
+  const outcome = {
+    failed: () => assert.fail('no failure'),
+    succeeded: () => {
+      successes += 1;
+    },
+  };
+  const none = async () => undefined;
+  const live = () => false;
+  await runMaintenanceJob(
+    'sync',
+    async () => false,
+    none,
+    logger,
+    live,
+    outcome,
+  );
+  assert.equal(successes, 0);
+  await runMaintenanceJob('sync', takeLock, none, logger, live, outcome);
+  assert.equal(successes, 1);
+});
+
 await test('a failed run reports the failure and passes it on', async () => {
   const { events, logger } = recorded();
   const failures: unknown[] = [];
@@ -69,7 +93,10 @@ await test('a failed run reports the failure and passes it on', async () => {
     },
     logger,
     () => false,
-    (reported) => failures.push(reported),
+    {
+      failed: (reported) => failures.push(reported),
+      succeeded: () => assert.fail('no success'),
+    },
   );
   assert.deepEqual(events, ['maintenance.failed']);
   assert.deepEqual(failures, [failure]);

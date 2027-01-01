@@ -307,7 +307,7 @@ await test('unknown bytes are unsupported and a recognized corrupt PNG is invali
   });
 });
 
-await test('a child timeout keeps its code and states the correct safe cause', async () => {
+await test('a check that takes too long has its own cause', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'image-inspection-'));
   try {
     const path = join(directory, 'image');
@@ -315,8 +315,8 @@ await test('a child timeout keeps its code and states the correct safe cause', a
     // The process has not loaded its native library within this limit.
     assert.deepEqual(await inspectImage(path, 'image/png', { timeoutMs: 1 }), {
       ok: false,
-      error: 'payload_too_large',
-      reason: 'The image check took too long. Use a smaller image.',
+      error: 'timeout',
+      reason: 'The server is busy. Try again.',
     });
   } finally {
     await rm(directory, { recursive: true, force: true });

@@ -8,7 +8,8 @@ import {
 } from '@tidynotebook/core';
 import pg from 'pg';
 import { loadServerConfig } from '../config.ts';
-import { authQueries, buildAuth, resetPasswordLink } from './better-auth.ts';
+import { authQueries, buildAuth } from './better-auth.ts';
+import { resetPasswordLink } from './reset-links.ts';
 import {
   oauthCreateRequested,
   oauthNormalizedPrompt,
@@ -289,6 +290,7 @@ await test('a sign-out ends the session and leaves the tokens of connected apps'
     }),
   );
   assert.equal(answer.status, 200);
+  assert.equal(answer.headers.get('clear-site-data'), '"cache"');
   assert.ok(
     statements.some((text) => /^delete from "auth_session"/.test(text)),
   );

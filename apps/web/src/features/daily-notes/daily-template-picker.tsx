@@ -27,6 +27,7 @@ import type { DailyNoteSettings } from '@tidynotebook/core';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useFiles } from '../../shell/files-context.ts';
+import { useNow } from '../../shell/now.ts';
 import { readNoteText } from '../../shell/note-text.ts';
 import { templateChoices } from '../../lib/templates.ts';
 import {
@@ -50,41 +51,66 @@ const previewWords = {
 
 export function DailyTemplatePicker({
   settings,
+  readOnly,
   onSave,
 }: {
   readonly settings: DailyNoteSettings;
-  readonly onSave: (settings: DailyNoteSettings) => void;
+  readonly readOnly: boolean;
+  readonly onSave: (id: string | null, name: string) => void;
 }): ReactNode {
   const files = useFiles();
   const current = effectiveTemplateId(settings, files.notes);
-  const note = files.notes.find((note) => note.fileId === current);
+  const nameOf = (id: string | null): string => {
+    const note = files.notes.find((note) => note.fileId === id);
+    return note === undefined
+      ? 'No template'
+      : displayNoteName(note.path.split('/').at(-1) ?? note.path);
+  };
   const [open, setOpen] = useState(false);
   return (
     <>
       <SettingChoiceRow
         label="Template"
         help="Fills each new daily note."
-        value={
-          note === undefined
-            ? 'No template'
-            : displayNoteName(note.path.split('/').at(-1) ?? note.path)
-        }
+        value={nameOf(current)}
         disabled={files.loading}
         stackValueOnPhone
-        onClick={() => setOpen(true)}
+        onClick={readOnly ? undefined : () => setOpen(true)}
       />
-      {open ? (
+      {open && !readOnly ? (
         <TemplateSelection
           settings={settings}
           selected={current}
           onClose={() => setOpen(false)}
           onSave={(templateFileId) => {
-            onSave({ ...settings, templateFileId });
+            onSave(templateFileId, nameOf(templateFileId));
             setOpen(false);
           }}
         />
       ) : null}
     </>
+  );
+}
+
+/** Why the list has no template to choose. */
+function NoMatch({
+  folder,
+  isEmpty,
+}: {
+  readonly folder: string;
+  readonly isEmpty: boolean;
+}): ReactNode {
+  return (
+    <Inset
+      as="p"
+      padX={{ fine: 2, coarse: 3 }}
+      padY={2}
+      className="text-secondary text-muted"
+    >
+      {isEmpty
+        ? `No templates in ${folder}. Add a note to this folder to use it as a template.`
+        : 'No matching templates.'}
+    </Inset>
   );
 }
 
@@ -112,7 +138,7 @@ function TemplateSelection({
     id: string;
     text: string | null;
   } | null>(null);
-  const [instant] = useState(() => new Date());
+  const instant = new Date(useNow());
   const folder =
     templates.settings.status === 'ready'
       ? templates.settings.settings.folder
@@ -239,11 +265,7 @@ function TemplateSelection({
                 ) : files.loading ? (
                   <LoadingState label="Loading templates" />
                 ) : matching.length === 0 ? (
-                  <p className="text-secondary text-muted">
-                    {choices.length === 0
-                      ? `No templates in ${folder}. Add a note to this folder to use it as a template.`
-                      : 'No matching templates.'}
-                  </p>
+                  <NoMatch folder={folder} isEmpty={choices.length === 0} />
                 ) : (
                   matching.map((choice) => (
                     <button

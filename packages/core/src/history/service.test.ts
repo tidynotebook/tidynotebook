@@ -56,16 +56,10 @@ const documentService: DocumentService = {
       state: new TextEncoder().encode(text),
     }),
   // No text of these tests holds a task box, so nothing is kept apart.
-  keepWrittenCharacter: (_before: Uint8Array, after: Uint8Array) =>
-    ok({
-      bytes: after,
-      text: new TextDecoder().decode(after),
-      state: after,
-    }),
   observe: (document: Uint8Array) => document,
   stateVector: (document: Uint8Array) => document,
   delta: (document: Uint8Array) => document,
-  readText: (document: Uint8Array) => new TextDecoder().decode(document),
+  readText: (document: Uint8Array) => ok(new TextDecoder().decode(document)),
   covers: () => ok(true),
 };
 
@@ -105,6 +99,10 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     addReadOnlyFolders: () => Promise.resolve(),
     removeReadOnlyFolders: () => Promise.resolve(),
     filesBelow: () => Promise.resolve(new Map()),
+    folderLinks: () => ({
+      list: () => Promise.resolve([]),
+      follow: () => Promise.resolve(),
+    }),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -160,6 +158,7 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
                 fileId,
                 {
                   revisionId: file.headRevisionId,
+                  kind: file.kind,
                   path: file.path,
                   deleted: file.deleted,
                 },

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
+import { showAccount } from '../../app/shown-account.ts';
 import { runImport } from './run-import.ts';
 import type { TaskSender } from './send-tasks.ts';
 import type { ImportState } from './use-import.ts';
 
+const accountId = 'me';
+showAccount({ accountId, confirmed: true, recheck: () => undefined });
 const workspaceId = '10000000-0000-4000-8000-000000000000';
 const importId = '20000000-0000-4000-8000-000000000000';
 
@@ -15,6 +18,7 @@ function run(
   complete: () => Response,
   sender?: TaskSender,
   signal = new AbortController().signal,
+  bytes = [0x61],
 ) {
   configureClient('https://notes.invalid', undefined);
   const requests: string[] = [];
@@ -41,7 +45,7 @@ function run(
             path: 'a.md',
             size: 1,
             origin: 0,
-            read: () => Promise.resolve(new Uint8Array([0x61])),
+            read: () => Promise.resolve(new Uint8Array(bytes)),
           },
         ],
       },
@@ -51,7 +55,7 @@ function run(
     },
     choices: { folder: '', newFolder: false, sameName: 'keep-both' },
     sender,
-    workspaceId,
+    place: { accountId, workspaceId },
     signal,
     readNames: () =>
       Promise.resolve(names[Math.min(reads++, names.length - 1)] ?? []),
@@ -73,6 +77,26 @@ await test('a name that came after the preview asks again and sends nothing', as
   assert.ok(last?.step === 'preview');
   assert.deepEqual(last.held, ['A.md']);
   assert.match(last.problem, /More names/);
+  assert.deepEqual(requests, []);
+});
+
+await test('files that cannot come in are named in the preview', async (t) => {
+  const { requests, states, finished } = run(
+    t,
+    [[]],
+    () => Response.json({}),
+    undefined,
+    undefined,
+    [0, 1, 2, 0xff],
+  );
+  await finished;
+  const last = states.at(-1);
+  assert.ok(last?.step === 'preview');
+  assert.match(last.problem, /None of these files/);
+  assert.deepEqual(
+    last.source.files.map(({ refused }) => refused),
+    ['damaged'],
+  );
   assert.deepEqual(requests, []);
 });
 
@@ -126,7 +150,7 @@ await test('a stop of the to-dos keeps the notes and tells the rest', async (t) 
   assert.ok(last?.step === 'done');
   assert.equal(
     last.sentence,
-    'Imported 1 note. Added 1 to-do. 2 to-dos did not come in.',
+    'Imported 1 note. Added 1 task. 2 tasks did not come in.',
   );
 });
 
@@ -154,6 +178,6 @@ await test('the to-dos come after the notes, and go on after an error', async (t
     await new Promise((resolve) => setImmediate(resolve));
   const last = states.at(-1);
   assert.ok(last?.step === 'done');
-  assert.equal(last.sentence, 'Imported 1 note. Added 2 to-dos.');
+  assert.equal(last.sentence, 'Imported 1 note. Added 2 tasks.');
   assert.equal(requests.length, before);
 });

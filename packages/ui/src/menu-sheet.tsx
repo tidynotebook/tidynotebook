@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import {
   Fragment,
   useLayoutEffect,
@@ -7,12 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 import { Dialog } from './dialog.tsx';
+import { startsGroup } from './menu-groups.ts';
 import {
   menuSheetKeyIndex,
   readMenuSheet,
-  startsGroup,
   type MenuSheetNavigation,
-} from './menu-groups.ts';
+} from './menu-sheet-navigation.ts';
 import { menuButtons } from './menu-buttons.ts';
 import { MenuRow, type MenuItem } from './menu-row.tsx';
 import { Divider, Inset, Stack } from './primitives.tsx';
@@ -81,7 +82,9 @@ export default function MenuSheet({
       setNavigation({ path: [...navigation.path, item.id], focus: '' });
       return;
     }
-    onClose(true);
+    // The page is inert until the sheet is gone, and a phone opens its keyboard
+    // only for a focus inside the tap. So the sheet closes before the action.
+    flushSync(() => onClose(true));
     item.onSelect?.();
   };
   const pointer = () => setShowFocus(false);

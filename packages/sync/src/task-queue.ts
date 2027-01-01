@@ -20,6 +20,7 @@ import type {
   Task,
   TaskCompletion,
   TaskMember,
+  TaskReturnResult,
   TaskWriteResult,
 } from '@tidynotebook/core';
 import { toProblem } from './problem.ts';
@@ -37,6 +38,8 @@ import {
   type SyncContext,
 } from './queue.ts';
 import { sendUntilAnswer } from './send.ts';
+import { lowestSeen } from './task-digest.ts';
+import type { LostTask } from './task-returns.ts';
 
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
@@ -71,6 +74,8 @@ export type TaskQueueEntry = {
   readonly refusal: string | null;
   readonly conflicts: readonly string[];
   readonly accepted?: AcceptedTaskAnswer;
+  /** When the answer came. An earlier version of the app wrote no time. */
+  readonly acceptedAt?: string;
   /** Absent while the server never failed to process this command. */
   readonly failed?: FailedTries;
   /**
@@ -79,22 +84,25 @@ export type TaskQueueEntry = {
    */
   readonly follows?: string;
   /**
-   * The sequence of the last command that does not count this one in the
-   * revision that it names. Only a command that waited in Needs attention and
-   * goes again has it.
+   * The last revision whose value the person saw, for each field that the
+   * command edits. Absent in a command of an earlier version of the app.
    */
-  readonly uncountedTo?: number;
-  /**
-   * The mutation IDs of the changes of the task that the screen did not show at
-   * this change: it was older than they are, or they were in Needs attention.
-   */
+  readonly seen?: Readonly<Partial<Record<string, number>>>;
+  /** The earlier changes of the task that the screen of this one did not show. */
   readonly unseen?: readonly string[];
-  /**
-   * The revision that the server gave to each field in an earlier change that
-   * this one counts. So the person saw the field at that revision.
-   */
-  readonly confirmed?: Readonly<Partial<Record<string, number>>>;
 };
+
+/** Whether an earlier version of the app raised the revision of a command. */
+function isRaised(entry: TaskQueueEntry): boolean {
+  const { body } = entry.command;
+  const lowest = lowestSeen(entry);
+  return (
+    !entry.failed &&
+    lowest !== undefined &&
+    'seenRevision' in body &&
+    body.seenRevision !== lowest
+  );
+}
 
 export type TaskDirectoryMember = TaskMember & {
   readonly owner: boolean;
@@ -104,11 +112,44 @@ export type TaskDirectoryMember = TaskMember & {
 export type TaskAnswer =
   TaskWriteResult | { readonly taskIds: readonly string[] };
 type AcceptedTaskAnswer = Exclude<TaskAnswer, { kind: 'refused' }>;
+
+/** What the queue stores of an answer. */
+export type SettledAnswer =
+  | TaskAnswer
+  | {
+      kind: 'refused';
+      reason: string;
+      /** Tells that a command used up its tries and got no answer. */
+      failed?: FailedTries;
+    };
+
+/** Whether a command stays in the queue and goes again after this answer. */
+export type AskAgain = (
+  entry: TaskQueueEntry,
+  answer: SettledAnswer,
+) => Promise<boolean>;
 export type TaskQueueStore = {
   readMembers(
     accountId: string,
     workspaceId: string,
   ): Promise<readonly TaskDirectoryMember[]>;
+  /** The to-dos whose newer state the server lost, until it answers. */
+  lost(accountId: string, workspaceId: string): Promise<readonly LostTask[]>;
+  /**
+   * Stores what the server did with the `sent` to-dos. The waiting commands of
+   * a to-do then name the revision that it has on the server.
+   */
+  settleLost(
+    accountId: string,
+    workspaceId: string,
+    sent: readonly LostTask[],
+    results: readonly TaskReturnResult[],
+  ): Promise<void>;
+  /**
+   * Shows the state of the server in place of the one that it lost, because
+   * this person cannot give it back. The device keeps the lost state.
+   */
+  showServed(accountId: string, workspaceId: string): Promise<void>;
   cacheMembers(
     accountId: string,
     workspaceId: string,
@@ -176,7 +217,8 @@ export type TaskQueueStore = {
   ): Promise<void>;
   /**
    * Gives a command that follows another one the revision of the answer to
-   * that one. Answers `null` when the command must not be sent now.
+   * that one, and any other one the revision that the person saw. Answers
+   * `null` when the command must not be sent now.
    */
   release(
     accountId: string,
@@ -187,10 +229,19 @@ export type TaskQueueStore = {
     accountId: string,
     workspaceId: string,
     entry: TaskQueueEntry,
-    /** `failed` tells that a command used up its tries and got no answer. */
-    answer:
-      TaskAnswer | { kind: 'refused'; reason: string; failed?: FailedTries },
+    answer: SettledAnswer,
   ): Promise<void>;
+  /**
+   * Makes a new request of a command that changed nothing, when the answer can
+   * come from a server that lost the newer state of the to-do. The server
+   * answers the old request the same way again. Answers whether it did that.
+   */
+  askAgain(
+    accountId: string,
+    workspaceId: string,
+    entry: TaskQueueEntry,
+    answer: SettledAnswer,
+  ): Promise<boolean>;
   /** Records that the server failed to process one command. */
   noteFailedTry(
     accountId: string,
@@ -208,6 +259,8 @@ export type TaskQueueStore = {
     workspaceId: string,
     mutationId: string,
     replacement: QueuedTaskCommand | null,
+    /** The waiting changes that the revision of the replacement includes. */
+    counted?: readonly string[],
   ): Promise<void>;
 };
 
@@ -253,7 +306,7 @@ export function createTaskSender(
 }
 
 /** The tasks that one command changes. */
-function tasksOf(command: QueuedTaskCommand): readonly string[] {
+export function tasksOf(command: QueuedTaskCommand): readonly string[] {
   if (command.operation === 'createTask') return [command.body.id];
   if (command.operation === 'emptyTaskTrash')
     return command.body.entries.map((entry) => entry.taskId);
@@ -315,16 +368,20 @@ export async function pushTaskQueue(
   confirmRead: () => Promise<PushOutcome>,
   failures: PassFailures = createPassFailures(),
   isCut: () => Promise<boolean> = () => Promise.resolve(false),
+  asksAgain: AskAgain = () => Promise.resolve(false),
 ): Promise<PushOutcome> {
   const clock = ctx.clock ?? Date.now;
   const divide = async (): Promise<DividedQueue<TaskQueueEntry>> =>
     divideCommands(await store.list(accountId, workspaceId), failures, clock());
-  /** Sends one command. Answers `stop` when the account is locked. */
+  /**
+   * Sends one command. Answers `stop` when the account is locked, and `again`
+   * when the server first needs the to-do of the command.
+   */
   const submit = async (
     listed: TaskQueueEntry,
-  ): Promise<PushOutcome | 'stop'> => {
+  ): Promise<PushOutcome | 'stop' | 'again'> => {
     const entry =
-      listed.follows === undefined
+      listed.follows === undefined && !isRaised(listed)
         ? listed
         : await store.release(accountId, workspaceId, listed);
     if (entry === null) return 'done';
@@ -348,6 +405,7 @@ export async function pushTaskQueue(
     const outcome = sent.answer;
     if (outcome.ok) {
       await failures.accepted();
+      if (await asksAgain(entry, outcome.value)) return 'again';
       await store.settle(accountId, workspaceId, entry, outcome.value);
       return 'done';
     }
@@ -361,10 +419,9 @@ export async function pushTaskQueue(
       ctx.announce({ kind: 'account-locked' });
       return 'stop';
     }
-    await store.settle(accountId, workspaceId, entry, {
-      kind: 'refused',
-      reason: code,
-    });
+    const refusal = { kind: 'refused' as const, reason: code };
+    if (status !== 403 && (await asksAgain(entry, refusal))) return 'again';
+    await store.settle(accountId, workspaceId, entry, refusal);
     return 'done';
   };
   let pushed: PushOutcome = 'done';
@@ -387,6 +444,7 @@ export async function pushTaskQueue(
       const sent = await submit(entry);
       if (sent === 'done') continue;
       if (sent === 'stop') return 'done';
+      if (sent === 'again') return pushed;
       if (sent !== 'held') return sent;
       pushed = 'held';
       break;

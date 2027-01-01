@@ -15,6 +15,7 @@ import {
   type PaletteNoteAction,
 } from '../lib/palette-note-actions.ts';
 import { renamePlan } from '../lib/tree-rename.ts';
+import { openToWrite } from '../lib/open-to-write.ts';
 import { copyText } from '../platform.ts';
 import { useFiles } from './files-context.ts';
 import type { PaletteFrame } from './palette-actions.ts';
@@ -75,6 +76,13 @@ export function usePaletteNote({
     setMessage('');
     setQuery(query);
   };
+  const open = ({ fileId }: NotePlace): void =>
+    closeThen(
+      () =>
+        void navigate(`/w/${workspaceId}/notes/${fileId}`, {
+          state: openToWrite,
+        }),
+    );
   const openTab = ({ fileId }: NotePlace): void => {
     window.open(
       `/w/${workspaceId}/notes/${fileId}`,
@@ -119,7 +127,7 @@ export function usePaletteNote({
     const address = `/w/${workspaceId}/notes/${fileId}`;
     switch (action) {
       case 'open':
-        closeThen(() => void navigate(address));
+        open(note);
         return;
       case 'open-tab':
         openTab(note);
@@ -179,6 +187,7 @@ export function usePaletteNote({
   return {
     step: view,
     message,
+    open,
     openTab,
     clearMessage: () => setMessage(''),
     list: (note: NotePlace) => show({ kind: 'actions', note }, ''),

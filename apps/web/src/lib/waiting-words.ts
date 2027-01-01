@@ -8,20 +8,20 @@
  */
 import type { WordsPlace, WordsStore } from './write-waiting-words.ts';
 
+type Writer = typeof import('./write-waiting-words.ts');
+
 /** How long a sign-out waits for the server before it asks. */
 export const settleLimitMs = 2000;
 
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other. `mayWrite` is asked before each note.
+ * other, as `writeWaitingWords` states.
  */
 export async function saveWaitingWords(
-  store: WordsStore,
-  place: WordsPlace,
-  mayWrite: () => Promise<boolean>,
-): Promise<void> {
+  ...args: Parameters<Writer['writeWaitingWords']>
+): ReturnType<Writer['writeWaitingWords']> {
   const writer = await import('./write-waiting-words.ts');
-  await writer.writeWaitingWords(store, place, mayWrite);
+  return writer.writeWaitingWords(...args);
 }
 
 /** Whether a save goes out, or a note holds words that can still go. */
@@ -38,10 +38,10 @@ async function isSending(
   );
 }
 
-/** Waits until nothing is on its way to the server, or until `signal`. */
-async function allSent(
-  store: WordsStore,
-  place: WordsPlace,
+/** Waits until `isDone`, which each change asks again, or until `signal`. */
+export async function waitForStore(
+  store: { readonly subscribe: (listener: () => void) => () => void },
+  isDone: () => Promise<boolean>,
   signal: AbortSignal,
 ): Promise<void> {
   let next = Promise.withResolvers<void>();
@@ -51,7 +51,7 @@ async function allSent(
   try {
     while (!signal.aborted) {
       next = Promise.withResolvers<void>();
-      if (!(await isSending(store, place))) return;
+      if (await isDone()) return;
       await next.promise;
     }
   } finally {
@@ -61,7 +61,7 @@ async function allSent(
 }
 
 /** Settles with the answer of `work`, or with `late` after `limitMs`. */
-async function within<T>(
+export async function within<T>(
   limitMs: number,
   work: Promise<T>,
   late: T,
@@ -80,16 +80,22 @@ export type OpenNotes = {
   readonly save: () => Promise<void>;
   /** Whether a note shows words that this device does not hold. */
   readonly unwritten: () => boolean;
+  /** The images on their way, whose words follow their upload. */
+  readonly images?: {
+    readonly running: () => boolean;
+    readonly settled: () => Promise<void>;
+  };
 };
 
 /**
  * The work that a sign-out finds: `unsent` work is on this device and not on
  * the server, `unwritten` words are only on the screen, `shared` is an item of
- * another app that is in no note yet, and `unknown` means that the store of
- * this device gave no answer.
+ * another app that is in no note yet, `image` is an attached image that is not
+ * in its note yet, `unkept` is one that this device cannot keep, and `unknown`
+ * means that the store of this device gave no answer.
  */
 export type WaitingWork =
-  'none' | 'unsent' | 'unwritten' | 'shared' | 'unknown';
+  'none' | 'unsent' | 'unwritten' | 'shared' | 'image' | 'unkept' | 'unknown';
 
 async function readWaitingWork(
   store: WordsStore,
@@ -120,7 +126,16 @@ export async function findWaitingWork(
     if (!maySend) return;
     const mayWrite = () => Promise.resolve(!signal.aborted);
     await saveWaitingWords(store, place, mayWrite);
-    await allSent(store, place, signal);
+    if (openNotes.images?.running() === true) {
+      await openNotes.images.settled();
+      await openNotes.save();
+      await saveWaitingWords(store, place, mayWrite);
+    }
+    await waitForStore(
+      store,
+      async () => !(await isSending(store, place)),
+      signal,
+    );
   };
   // Work that did not go out stays, and the reads below find it.
   await within(

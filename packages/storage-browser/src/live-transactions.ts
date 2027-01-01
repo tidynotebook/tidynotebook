@@ -1,4 +1,10 @@
-import type { DBCoreTransaction, Dexie } from 'dexie';
+import type { DBCore, DBCoreTransaction, Middleware } from 'dexie';
+
+/** The part of a database that tells of its transactions and its close. */
+type FollowedDatabase = {
+  readonly use: (middleware: Middleware<DBCore>) => unknown;
+  readonly on: (event: 'close', listener: () => void) => unknown;
+};
 
 const isBrowserTransaction = (
   value: DBCoreTransaction,
@@ -8,7 +14,7 @@ const isBrowserTransaction = (
  * Follows the transactions of a database that is not open yet, and answers how
  * to abort those that run.
  */
-export function followTransactions(db: Dexie): () => void {
+export function followTransactions(db: FollowedDatabase): () => void {
   const live = new Set<IDBTransaction>();
   db.use({
     stack: 'dbcore',
@@ -26,6 +32,9 @@ export function followTransactions(db: Dexie): () => void {
       },
     }),
   });
+  // A closed connection lets its transactions end. After an abort there, WebKit
+  // sends no event, and each later write waits for that one until a reload.
+  db.on('close', () => live.clear());
   return () => {
     for (const transaction of live)
       try {

@@ -4,7 +4,7 @@ import {
   fieldClassName,
   taskBoxClassName,
 } from './control-classes.ts';
-import { textAreaClassName } from './field-classes.ts';
+import { textAreaClassName } from './form-field-classes.ts';
 import { transitionSurface } from './motion.ts';
 export { publicLayout } from './public-layout.ts';
 export { codeFigureClassName } from './code-figure.ts';

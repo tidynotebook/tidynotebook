@@ -2,11 +2,11 @@
 
 Learn the app, connect an AI agent, or run your own server.
 
-Tidy Notebook is an app for notes and to-dos in Markdown. Your notes work
+Tidy Notebook is an app for notes and tasks in Markdown. Your notes work
 offline, sync to your server, and export as plain Markdown files. Use
 [Tidy Notebook cloud](https://app.tidynotebook.com) or run your own server.
 
-- [Use the app](getting-started.md) - Write your first note, add a to-do and set
+- [Use the app](getting-started.md) - Write your first note, add a task and set
   a reminder.
 - [Connect an AI agent](mcp.md) - Let Claude, Codex or another agent work with
   your notes.
@@ -18,15 +18,15 @@ offline, sync to your server, and export as plain Markdown files. Use
 - [Your first note](getting-started.md) - make an account and write your first
   note.
 
-## Notes and to-dos
+## Notes and tasks
 
 - [Notes and folders](notes-and-folders.md) - make, name, move, link and delete
   notes.
-- [To-dos and reminders](tasks.md) - write a to-do in plain words, and get a
+- [Tasks and reminders](tasks.md) - write a task in plain words, and get a
   reminder.
 - [Daily notes and templates](daily-notes.md) - a note for each day, and text that
   you use again.
-- [Search](search.md) - find notes, to-dos and text.
+- [Search](search.md) - find notes, tasks and text.
 - [Markdown](markdown.md) - the Markdown that the editor supports.
 - [Offline and history](saving-and-history.md) - work without a connection, and
   restore an older version.
@@ -48,7 +48,7 @@ offline, sync to your server, and export as plain Markdown files. Use
 
 ## AI agents and API
 
-- [Connect an AI agent](mcp.md) - use your notes and to-dos from Claude, Codex
+- [Connect an AI agent](mcp.md) - use your notes and tasks from Claude, Codex
   or another agent.
 - [What an agent can do](mcp-tools.md) - every tool that an agent can call.
 - [API keys](api.md) - make a key and send your first request.

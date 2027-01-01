@@ -4,10 +4,13 @@ export type DensityValue<T> = T | { readonly fine: T; readonly coarse: T };
 
 export type SpaceValue = DensityValue<Space>;
 
+/** `edge` is the inset of a dialog. It is smaller in a low window. */
+export type EdgeValue = DensityValue<Space | 'edge'>;
+
 export type InsetProps = {
   readonly pad?: SpaceValue | undefined;
   readonly padX?: SpaceValue | undefined;
-  readonly padY?: SpaceValue | undefined;
+  readonly padY?: EdgeValue | undefined;
 };
 
 const spaces = {
@@ -65,6 +68,7 @@ const spaces = {
     6: 'py-6',
     8: 'py-8',
     12: 'py-12',
+    edge: 'py-dialog-edge',
   },
   gap: {
     0: 'gap-0',
@@ -76,17 +80,19 @@ const spaces = {
     6: 'gap-6',
     8: 'gap-8',
     12: 'gap-12',
+    edge: 'gap-dialog-edge',
   },
 } as const;
 
-export function spaceClasses(
-  kind: keyof typeof spaces,
-  value: SpaceValue | undefined,
+export function spaceClasses<K extends keyof typeof spaces>(
+  kind: K,
+  value: DensityValue<keyof (typeof spaces)[K]> | undefined,
 ): string {
   if (value === undefined) return '';
-  return typeof value === 'number'
-    ? spaces[kind][value]
-    : `${spaces[kind][value.fine]} narrow-coarse:${spaces[kind][value.coarse]}`;
+  const steps = spaces[kind];
+  return typeof value === 'object'
+    ? `${String(steps[value.fine])} narrow-coarse:${String(steps[value.coarse])}`
+    : String(steps[value]);
 }
 
 export function insetClasses({ pad, padX, padY }: InsetProps): string {
@@ -100,7 +106,7 @@ export function insetClasses({ pad, padX, padY }: InsetProps): string {
 export function compositionData(
   kind: string,
   props: InsetProps & {
-    readonly gap?: SpaceValue | undefined;
+    readonly gap?: EdgeValue | undefined;
     readonly gapX?: SpaceValue | undefined;
     readonly gapY?: SpaceValue | undefined;
   },

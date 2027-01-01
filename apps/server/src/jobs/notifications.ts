@@ -4,6 +4,7 @@ import type {
   SendResult,
 } from '@tidynotebook/core';
 import type { Seal } from '../auth/seal.ts';
+import type { ReminderJob } from './job-faults.ts';
 
 class ReceiptResendStartError extends Error {
   readonly lostClaim: boolean;
@@ -65,7 +66,7 @@ export function createNotificationJobs(
     } catch (error) {
       if (error instanceof ReceiptResendStartError) {
         if (error.lostClaim) return null;
-        throw error;
+        throw error.cause;
       }
       return signal.aborted
         ? { kind: 'retry', failure: 'timeout' }
@@ -88,7 +89,7 @@ export function createNotificationJobs(
 
 export function startNotificationJobs(
   jobs: ReturnType<typeof createNotificationJobs>,
-  failed: (job: 'schedules' | 'planner' | 'sender') => void,
+  failed: (job: ReminderJob, failure: unknown) => void,
   senders = 4,
 ) {
   let stopping = false;
@@ -108,8 +109,8 @@ export function startNotificationJobs(
         while (!stopping && (await jobs.send())) {
           // Each sender releases its claim before it takes another.
         }
-      } catch {
-        failed('sender');
+      } catch (failure) {
+        failed('sender', failure);
       }
     } while (slot.requested && !stopping);
   }
@@ -124,13 +125,13 @@ export function startNotificationJobs(
 
   async function plan() {
     for (let batch = 0; batch < 64 && !stopping; batch++) {
-      const computed = await jobs.compute().catch(() => {
-        failed('schedules');
+      const computed = await jobs.compute().catch((failure: unknown) => {
+        failed('schedules', failure);
         return 0;
       });
       if (stopping) return;
-      const planned = await jobs.plan().catch(() => {
-        failed('planner');
+      const planned = await jobs.plan().catch((failure: unknown) => {
+        failed('planner', failure);
         return 0;
       });
       if (!stopping) slots.forEach(wakeSender);

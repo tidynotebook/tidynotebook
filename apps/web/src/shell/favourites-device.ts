@@ -14,6 +14,7 @@ import {
   followMovedFolder,
   maxFavorites,
 } from '@tidynotebook/core';
+import { isRecordGone } from '../app/kept-account.ts';
 import { parseFavourites } from '../lib/favourites.ts';
 import { memberSettingsKey, settingsAnswer } from '../lib/member-settings.ts';
 import { onWindowReturn } from '../lib/page-return.ts';
@@ -42,6 +43,7 @@ function storeOf(key: string, accountId: string, workspaceId: string) {
       }
     },
     keep(held) {
+      if (isRecordGone(accountId, key)) return true;
       try {
         window.localStorage.setItem(key, JSON.stringify(held));
         return true;

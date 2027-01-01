@@ -125,6 +125,7 @@ function installation() {
         return Promise.resolve(request.accountId);
       },
       invitationAddress: () => Promise.resolve(null),
+      invitationUsed: () => Promise.resolve(false),
       registrationPolicy: () => Promise.resolve(policy),
       accountOf: (id) => Promise.resolve(accounts.get(id) ?? null),
     },

@@ -27,12 +27,7 @@ export function useTaskScope(
     () => (state.status === 'ready' ? state.workspaces : []),
     [state],
   );
-  const key = JSON.stringify([
-    accountId,
-    workspaceId,
-    request,
-    spaces.map((s) => s.workspaceId),
-  ]);
+  const key = JSON.stringify([accountId, workspaceId, request]);
   const [page, setPage] = useState<({ key: string } & WorkspacesPage) | null>(
     null,
   );
@@ -53,9 +48,19 @@ export function useTaskScope(
     );
     return () => controller.abort();
   }, [store, accountId, workspaceId, request, key, spaces, zoneOf]);
-  const others = request && page?.key === key ? page.tasks : undefined;
+  const current = request && page?.key === key ? page : undefined;
+  // The list stays while it reads again after a change of the workspaces.
+  const others = useMemo(() => {
+    const isOpen = (of: { workspaceId: string }) =>
+      spaces.some((space) => space.workspaceId === of.workspaceId);
+    return {
+      tasks: current?.tasks.filter(isOpen) ?? [],
+      refusals: current?.refusals.filter(isOpen) ?? [],
+    };
+  }, [current, spaces]);
   const tasks = useMemo(
-    () => (others ? [...local.tasks, ...others] : local.tasks),
+    () =>
+      others.tasks.length ? [...local.tasks, ...others.tasks] : local.tasks,
     [local.tasks, others],
   );
   return {
@@ -64,14 +69,12 @@ export function useTaskScope(
     roles: new Map(spaces.map((s) => [s.workspaceId, s.role])),
     refusals: [
       ...(local.refused ? [{ workspaceId, count: local.refused }] : []),
-      ...(request && page?.key === key ? page.refusals : []),
+      ...others.refusals,
     ],
     unapplied: (task: Task) =>
       (task.workspaceId === workspaceId
         ? local.unapplied
-        : request && page?.key === key
-          ? page.unapplied.get(task.workspaceId)
-          : undefined
+        : current?.unapplied.get(task.workspaceId)
       )?.get(task.id),
     all: !!request,
   };

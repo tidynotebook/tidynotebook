@@ -25,7 +25,7 @@ import type {
   PaletteChoices,
   PalettePick,
 } from '../lib/palette-items.ts';
-import { emptyStateIcon } from './action-icons.tsx';
+import { everyActionIcon } from './every-action-icon.tsx';
 import { KeyHint } from './key-hint.tsx';
 
 /** What the keys of the field do with the list under it. */
@@ -168,7 +168,7 @@ export function StepState({
   const fill = step.empty.action;
   return (
     <EmptyState
-      icon={action === null ? undefined : emptyStateIcon(action.icon)}
+      icon={action === null ? undefined : everyActionIcon(action.icon, 20)}
       title={step.empty.title}
       description={step.empty.description}
       action={

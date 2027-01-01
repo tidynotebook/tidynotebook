@@ -117,9 +117,9 @@ await test('the cleanup removes what waits under staging for more than a day', a
   const old = new Date(now.getTime() - day - 1);
   const fresh = new Date(now.getTime() - day + 60_000);
   const objects: StoredObject[] = [
-    { key: 'staging/attachments/old', modifiedAt: old },
-    { key: 'staging/attachments/fresh', modifiedAt: fresh },
-    { key: 'workspaces/w/attachments/kept', modifiedAt: old },
+    { key: 'staging/attachments/old', size: 1, modifiedAt: old },
+    { key: 'staging/attachments/fresh', size: 1, modifiedAt: fresh },
+    { key: 'workspaces/w/attachments/kept', size: 1, modifiedAt: old },
   ];
   const uploads: PendingUpload[] = [
     { key: 'staging/imports/old.zip', startedAt: old },

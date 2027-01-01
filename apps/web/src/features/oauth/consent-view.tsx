@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { AuthFrame } from '../accounts/accounts.tsx';
 import {
   oauthAccessChoices,
+  oauthAccessTexts,
   type OAuthAccess,
   type OAuthConsentFacts,
 } from '../../lib/oauth-consent.ts';
@@ -76,7 +77,7 @@ export function OAuthConsentView({
         <span>Set all</span>
         <Button
           variant="secondary"
-          disabled={busy}
+          busy={busy}
           onClick={() =>
             onAccess({
               notes: facts.requested.notes === 'none' ? 'none' : 'read',
@@ -88,7 +89,7 @@ export function OAuthConsentView({
         </Button>
         <Button
           variant="secondary"
-          disabled={busy}
+          busy={busy}
           onClick={() => onAccess(facts.requested)}
         >
           Everything asked
@@ -106,9 +107,7 @@ export function OAuthConsentView({
                 label={area === 'notes' ? 'Notes' : 'Tasks'}
               />
               <p className="text-body text-muted">
-                {area === 'notes'
-                  ? 'Read, create, change and move notes to Trash.'
-                  : 'Read, create, change and complete tasks, and set reminders.'}
+                {oauthAccessTexts[area][access[area]]}
               </p>
               <Grid
                 role="group"
@@ -121,10 +120,11 @@ export function OAuthConsentView({
                   <Button
                     key={value}
                     size="segment"
+                    label={label}
                     variant={access[area] === value ? 'primary' : 'ghost'}
                     ariaPressed={access[area] === value}
+                    busy={busy}
                     disabled={
-                      busy ||
                       (value !== 'none' && facts.requested[area] === 'none') ||
                       (value === 'write' && facts.requested[area] !== 'write')
                     }
@@ -150,20 +150,17 @@ export function OAuthConsentView({
         <Button
           full
           aria-describedby={noAccess ? 'consent-access-help' : undefined}
-          disabled={busy || noAccess}
-          onClick={() => {
-            onAnswer(true);
-          }}
+          busy={busy}
+          disabled={noAccess}
+          onClick={() => onAnswer(true)}
         >
           Allow
         </Button>
         <Button
           full
           variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            onAnswer(false);
-          }}
+          busy={busy}
+          onClick={() => onAnswer(false)}
         >
           Cancel
         </Button>

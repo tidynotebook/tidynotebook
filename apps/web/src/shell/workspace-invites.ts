@@ -20,11 +20,11 @@ export function workspaceInviteItems(
     label: invite.workspaceName,
     icon: icons.mail,
     hint: roleName(invite.role),
-    group: 'Invites',
+    group: 'Invitations',
     submenu: [
       {
         id: 'accept-invite',
-        label: 'Accept invite',
+        label: 'Accept invitation',
         icon: icons.accept,
         disabled: invite.acceptanceMessage !== null,
         detail: invite.acceptanceMessage ?? undefined,
@@ -32,7 +32,7 @@ export function workspaceInviteItems(
       },
       {
         id: 'decline-invite',
-        label: 'Decline invite',
+        label: 'Decline invitation',
         icon: icons.decline,
         danger: true,
         onSelect: () => answer(invite, false),

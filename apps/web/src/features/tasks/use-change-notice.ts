@@ -4,6 +4,9 @@ import type { Task } from '@tidynotebook/core';
 /** How long the page states a change that moved a task out of sight. */
 export const changeNoticeMs = 5000;
 
+/** A change that takes longer than this has a message while it runs. */
+export const slowChangeMs = 300;
+
 export type ChangeUndo = {
   /**
    * The name of the action for a screen reader. It has the word on the button,
@@ -18,6 +21,8 @@ export type ChangeUndo = {
 export type ChangeNotice = {
   readonly text: string;
   readonly undo?: ChangeUndo;
+  /** The change still runs. Its result takes the place of this message. */
+  readonly isRunning?: boolean;
 };
 
 export type ChangeNotices = ReturnType<typeof useChangeNotice>;
@@ -29,7 +34,7 @@ export type ChangeNotices = ReturnType<typeof useChangeNotice>;
 export function useChangeNotice(onShow: () => void) {
   const [notice, setNotice] = useState<ChangeNotice | null>(null);
   useEffect(() => {
-    if (!notice || notice.undo) return;
+    if (!notice || notice.undo || notice.isRunning) return;
     const timeout = window.setTimeout(() => setNotice(null), changeNoticeMs);
     return () => window.clearTimeout(timeout);
   }, [notice]);
@@ -38,6 +43,14 @@ export function useChangeNotice(onShow: () => void) {
     show: (text: string, undo?: ChangeUndo) => {
       onShow();
       setNotice({ text, ...(undo && { undo }) });
+    },
+    /** States a change that runs. Answers how to remove the message. */
+    showRunning: (text: string) => {
+      const running = { text, isRunning: true };
+      onShow();
+      setNotice(running);
+      return () =>
+        setNotice((current) => (current === running ? null : current));
     },
     dismiss: (shown = notice) =>
       setNotice((current) => (current === shown ? null : current)),

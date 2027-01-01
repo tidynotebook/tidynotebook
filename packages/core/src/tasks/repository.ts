@@ -2,6 +2,7 @@ import type { ObservedTaskTrash } from './complete.ts';
 import type { TaskCommand, TaskEditField } from './commands.ts';
 import type { CreateTask } from './create.ts';
 import type { Priority, Task, TaskCompletion } from './model.ts';
+import type { ReturnedTask, TaskReturnResult } from './return.ts';
 import type { TaskListSort } from './sort-choice.ts';
 import type { Result } from '../files/model.ts';
 
@@ -98,4 +99,9 @@ export interface TaskRepository {
   >;
   count(all: boolean): Promise<Result<number>>;
   write(request: TaskWriteRequest): Promise<Result<TaskWriteResult>>;
+  /** Takes the to-dos whose newer state this server lost. */
+  takeBack(
+    deviceId: string,
+    returned: readonly ReturnedTask[],
+  ): Promise<Result<readonly TaskReturnResult[]>>;
 }

@@ -1,5 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<!-- The page and its error reports read the build of this document here. -->
+<html
+  lang="en"
+  data-theme="dark"
+  data-version="__TIDYNOTEBOOK_VERSION__"
+  data-commit="__TIDYNOTEBOOK_COMMIT__"
+>
   <head>
     <meta charset="utf-8" />
     <meta
@@ -23,6 +29,15 @@
         viewport.content += ', maximum-scale=1';
       }
     </script>
+    <script>
+      // The database library closes its connection in `pagehide`. This listener
+      // is older than each module, so the editor writes its last words first.
+      window.addEventListener('pagehide', function (event) {
+        window.dispatchEvent(
+          new CustomEvent('notesapp:page-end', { detail: event }),
+        );
+      });
+    </script>
     <meta name="theme-color" content="__TIDYNOTEBOOK_THEME_COLOUR__" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link
@@ -30,6 +45,15 @@
       href="/fonts/geist-latin.woff2"
       as="font"
       type="font/woff2"
+      crossorigin
+    />
+    <!-- The key hint of Search is in the first screen, but not on touch. -->
+    <link
+      rel="preload"
+      href="/fonts/geist-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      media="(pointer: fine)"
       crossorigin
     />
     <!-- The build gives each icon a URL based on its bytes so a browser
@@ -117,6 +141,23 @@
       } catch (error) {
         // The stylesheet and the theme hold the default values.
       }
+    </script>
+    <script>
+      // The version line of the error screens and of the account menu. It is
+      // here so that a screen shows it also when no code file loads. One press
+      // selects the part that a person copies.
+      customElements.define(
+        'app-version',
+        class extends HTMLElement {
+          connectedCallback() {
+            var version = document.createElement('span');
+            version.className = 'select-all';
+            version.textContent = document.documentElement.dataset.version;
+            this.className = 'block text-secondary text-muted';
+            this.replaceChildren('Version ', version);
+          }
+        },
+      );
     </script>
     <script>
       // A start that fails before React draws, such as a module of the entry

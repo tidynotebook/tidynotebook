@@ -24,11 +24,11 @@ import {
 } from '../database.ts';
 import {
   validateAcceptedFile,
-  validateContent,
   validateDraft,
   validateQueueRow,
   validateRecovery,
 } from '../migrations.ts';
+import { readSearchFiles } from './search-files.ts';
 import {
   draftHoldsWork,
   draftLeads,
@@ -96,6 +96,30 @@ async function movedPaths(
     }
   return { files, drafts };
 }
+
+/** The queued saves of one file, the oldest first. */
+const savesOf = (rows: readonly unknown[], fileId: string) =>
+  rows
+    .map((row) => validateQueueRow(row))
+    .filter(({ input }) =>
+      input.revisions.some((revision) => revision.fileId === fileId),
+    );
+
+/** Whether the server has the file in Trash, or gets its deletion first. */
+const awaitsRestore = (
+  file: FileRow | null,
+  saves: ReturnType<typeof savesOf>,
+): boolean =>
+  (file !== null &&
+    file.acceptedHeadRevisionId !== null &&
+    file.acceptedPath === null) ||
+  saves.some(
+    ({ state, input }) =>
+      state !== 'conflict' &&
+      input.revisions.some(
+        (revision) => revision.fileId === file?.fileId && revision.deleted,
+      ),
+  );
 
 /** The paths that some stored rows hold. */
 type RowsOf = (
@@ -415,14 +439,8 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
                 true,
               )
               .toArray();
-            const queue = queueRows
-              .map((row: unknown) => validateQueueRow(row))
-              .filter((row) =>
-                row.input.revisions.some(
-                  (revision) => revision.fileId === fileId,
-                ),
-              )
-              .at(-1);
+            const saves = savesOf(queueRows, fileId);
+            const queue = saves.at(-1);
             const storedFile: unknown = await tables.acceptedFiles.get([
               serverOrigin,
               accountId,
@@ -448,6 +466,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
               latestMutationId: queue?.mutationId ?? null,
               queueState: queue?.state ?? null,
               acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
+              awaitsRestore: awaitsRestore(file, saves),
               localHeadRevisionId: file?.localHeadRevisionId ?? null,
               hasUncheckpointedDraft,
             };
@@ -456,130 +475,14 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       );
     },
 
-    listSearchFiles(
-      accountId: string,
-      workspaceId: string,
-      draftsOnly = false,
-      fileIds?: readonly string[],
-    ) {
-      const only = fileIds === undefined ? null : new Set(fileIds);
-      return guard('reading local search content', () =>
-        db.transaction(
-          'r',
-          draftsOnly
-            ? [tables.acceptedFiles, tables.drafts]
-            : [tables.acceptedFiles, tables.contents, tables.drafts],
-          async () => {
-            const range = partitionRange(serverOrigin, accountId, workspaceId);
-            const byFile = tables.drafts.where(
-              '[serverOrigin+accountId+workspaceId+fileId]',
-            );
-            const drafts: unknown[] = await (
-              only === null
-                ? byFile.between(range.lower, range.upper, true, true)
-                : byFile.anyOf(
-                    [...only].map((id) => [
-                      serverOrigin,
-                      accountId,
-                      workspaceId,
-                      id,
-                    ]),
-                  )
-            ).toArray();
-            const latest = new Map<string, DraftRow>();
-            for (const raw of drafts) {
-              const draft = validateDraft(raw);
-              const seen = latest.get(draft.fileId);
-              if (seen === undefined || seen.sequence < draft.sequence)
-                latest.set(draft.fileId, draft);
-            }
-            const acceptedRows: unknown[] =
-              draftsOnly || only !== null
-                ? await tables.acceptedFiles.bulkGet(
-                    [...(draftsOnly ? latest.keys() : (only ?? []))].map(
-                      (id) => [serverOrigin, accountId, workspaceId, id],
-                    ),
-                  )
-                : await tables.acceptedFiles
-                    .where('[serverOrigin+accountId+workspaceId+fileId]')
-                    .between(range.lower, range.upper, true, true)
-                    .toArray();
-            const result = new Map<
-              string,
-              {
-                fileId: string;
-                path: string;
-                revisionId: string;
-                text: string;
-              }
-            >();
-            const accepted = new Map<string, FileRow>();
-            const searchable = acceptedRows.flatMap((raw) => {
-              if (raw === undefined) return [];
-              const file = validateAcceptedFile(raw);
-              accepted.set(file.fileId, file);
-              if (
-                draftsOnly ||
-                file.deleted ||
-                file.kind !== 'note' ||
-                file.acceptedHeadRevisionId === null ||
-                file.acceptedHeadDigest === null
-              )
-                return [];
-              return [
-                {
-                  file,
-                  revisionId: file.acceptedHeadRevisionId,
-                  digest: file.acceptedHeadDigest,
-                },
-              ];
-            });
-            const bodies = draftsOnly
-              ? []
-              : await tables.contents.bulkGet(
-                  searchable.map(({ digest }) => [
-                    serverOrigin,
-                    accountId,
-                    workspaceId,
-                    digest,
-                  ]),
-                );
-            for (const [index, { file, revisionId }] of searchable.entries()) {
-              const body: unknown = bodies[index];
-              if (body === undefined) continue;
-              const content = validateContent(body);
-              if (content.text === null) continue;
-              result.set(file.fileId, {
-                fileId: file.fileId,
-                path: file.path,
-                revisionId,
-                text: content.text,
-              });
-            }
-
-            for (const draft of latest.values()) {
-              if (!draftLeads(accepted.get(draft.fileId), draft)) continue;
-              if (draft.deleted) {
-                result.delete(draft.fileId);
-                continue;
-              }
-              result.set(draft.fileId, {
-                fileId: draft.fileId,
-                path: draft.path,
-                revisionId:
-                  draft.lastCheckpointId ??
-                  draft.baseRevisionId ??
-                  draft.workingCopyId,
-                text: draft.text,
-              });
-            }
-            return [...result.values()].sort((left, right) =>
-              left.path < right.path ? -1 : 1,
-            );
-          },
-        ),
-      );
-    },
+    listSearchFiles: (accountId, workspaceId, draftsOnly, fileIds, signal) =>
+      guard('reading local search content', () =>
+        readSearchFiles(ctx, accountId, workspaceId, {
+          draftsOnly: draftsOnly ?? false,
+          fileIds,
+          signal,
+        }),
+      ),
 
     hasContent(
       accountId: string,

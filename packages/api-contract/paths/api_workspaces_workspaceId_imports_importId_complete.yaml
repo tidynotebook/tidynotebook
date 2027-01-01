@@ -24,7 +24,9 @@ post:
     storage failures and after a partial commit, until the import succeeds, is
     cancelled or expires. If the server cannot confirm a commit, it answers 503
     import_commit_unknown. Check the workspace before starting a new import.
-    Completing a saved import again returns its original result.
+    Completing a saved import again returns its original result. An account
+    sends a bounded number of completions in an hour. A completion past it
+    answers 429 rate_limited with Retry-After, and the parts stay.
   tags:
     - files
   parameters:

@@ -28,6 +28,7 @@ export function createLiveRooms(input: LiveRoomsInput): LiveRooms {
     watches: new Map(),
     ended: new WeakSet(),
     joins: new Set(),
+    heavy: new Map(),
     resets: 0,
     memory: 0,
   };

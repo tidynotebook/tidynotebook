@@ -34,6 +34,7 @@ export type SourceFile = {
     | 'zip'
     | 'trash'
     | 'damaged'
+    | 'pixels'
     | 'size'
     | 'limits'
     | 'word'

@@ -4,15 +4,11 @@ import { joinedWorkspaceState } from '../../shell/workspace-invites.ts';
 import {
   acceptWorkspaceInvite,
   declineWorkspaceInvite,
-  getSetupStatus,
-  readWorkspaceInvite,
-  type LegalDocuments,
   type PendingWorkspaceInvite,
 } from '@tidynotebook/api-client';
 import {
   Button,
   Inline,
-  LoadingState,
   Notice,
   Stack,
   ActionGroup,
@@ -20,60 +16,47 @@ import {
 } from '@tidynotebook/ui';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
-import { useTabNoticeStream } from '../../app/sync.ts';
 import { useWorkspace } from '../../app/workspace.ts';
+import { useDocumentTitle } from '../../shell/document-title.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
-import { invitationTokenOf } from '../../lib/accounts.ts';
+import { invitationTokenOf, refusedInvitation } from '../../lib/accounts.ts';
 import { AuthFrame } from './auth-frame.tsx';
 import { AcceptForm } from './invitation.tsx';
+import { NoAnswer } from './no-answer.tsx';
+import {
+  clearToken,
+  keepToken,
+  savedToken,
+  useWorkspaceInvite,
+} from './use-workspace-invite.ts';
 
-const returnToken = 'notesapp:workspace-invite-return';
-
-type JoinState =
-  | { readonly kind: 'loading' | 'invalid' }
-  | { readonly kind: 'error'; readonly message: string }
-  | {
-      readonly kind: 'ready';
-      readonly invite: PendingWorkspaceInvite;
-      readonly documents: LegalDocuments | null;
-      readonly trial: number | null;
-    };
-
-function savedToken(): string | null {
-  try {
-    return sessionStorage.getItem(returnToken);
-  } catch {
-    return null;
-  }
-}
-
-function clearToken(): void {
-  try {
-    sessionStorage.removeItem(returnToken);
-  } catch {
-    /* A tab can block storage. */
-  }
-}
-
-function keepToken(token: string): void {
-  try {
-    sessionStorage.setItem(returnToken, token);
-  } catch {
-    /* The original link still works. */
-  }
+function RefusedInvitation({
+  signedIn,
+}: {
+  readonly signedIn: boolean;
+}): ReactNode {
+  const { message, action } = refusedInvitation(signedIn);
+  return (
+    <AuthFrame title="This invitation no longer works">
+      <Notice message={message} />
+      <Link className={buttonClassName({ variant: 'primary' })} to="/">
+        {action}
+      </Link>
+    </AuthFrame>
+  );
 }
 
 export function JoinWorkspacePage(): ReactNode {
+  useDocumentTitle('Workspace invitation');
   const session = useSession();
   const workspace = useWorkspace();
-  const notices = useTabNoticeStream();
-  const [revision, setRevision] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const incomingToken = invitationTokenOf(location.hash);
   const [retainedToken, setRetainedToken] = useState(savedToken);
   const token = incomingToken ?? retainedToken;
-  const [state, setState] = useState<JoinState>({ kind: 'loading' });
+  const { state, setState, readAgain } = useWorkspaceInvite(token);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -85,53 +68,6 @@ export function JoinWorkspacePage(): ReactNode {
     }
     if (location.hash !== '') void navigate('/join', { replace: true });
   }, [incomingToken, location.hash, navigate]);
-
-  useEffect(
-    () =>
-      notices?.onAccountChanged(() => setRevision((current) => current + 1)),
-    [notices],
-  );
-
-  useEffect(() => {
-    if (token === null) {
-      setState({ kind: 'invalid' });
-      return;
-    }
-    let active = true;
-    void Promise.all([
-      readWorkspaceInvite({ body: { invitation: token } }),
-      getSetupStatus(),
-    ])
-      .then(([link, setup]) => {
-        if (!active) return;
-        if (link.data !== undefined && setup.data !== undefined) {
-          setState({
-            kind: 'ready',
-            invite: link.data,
-            documents: setup.data.legalDocuments,
-            trial: setup.data.newAccountTrialSeconds,
-          });
-        } else if (link.response?.status === 403) {
-          clearToken();
-          setState({ kind: 'invalid' });
-        } else {
-          setState({
-            kind: 'error',
-            message: problemMessage(link.error ?? setup.error),
-          });
-        }
-      })
-      .catch(() => {
-        if (active)
-          setState({
-            kind: 'error',
-            message: 'The invitation could not load.',
-          });
-      });
-    return () => {
-      active = false;
-    };
-  }, [token, revision]);
 
   function goToSignIn(): void {
     void navigate(signInAddress('/join'), {
@@ -195,26 +131,15 @@ export function JoinWorkspacePage(): ReactNode {
   }
 
   if (state.kind === 'loading' || session.status === 'loading')
-    return (
-      <AuthFrame title="Workspace invitation">
-        <LoadingState label="Loading invitation" />
-      </AuthFrame>
-    );
+    return <StartupScreen />;
   if (state.kind === 'error')
     return (
       <AuthFrame title="Workspace invitation">
-        <Notice tone="problem" message={state.message} />
+        <NoAnswer failure={state} onTryAgain={readAgain} />
       </AuthFrame>
     );
   if (state.kind !== 'ready' || token === null)
-    return (
-      <AuthFrame title="This invite no longer works">
-        <Notice message="It expired, someone revoked it, or someone used it. Ask for a new invite." />
-        <Link className={buttonClassName({ variant: 'primary' })} to="/">
-          Go to my notes
-        </Link>
-      </AuthFrame>
-    );
+    return <RefusedInvitation signedIn={session.account !== null} />;
 
   const { invite } = state;
   const role =
@@ -270,9 +195,9 @@ export function JoinWorkspacePage(): ReactNode {
 
   if (session.account.email?.toLowerCase() !== invite.email)
     return (
-      <AuthFrame title="This invite is for another email">
+      <AuthFrame title="This invitation is for another email address">
         <Notice
-          message={`The invite is for ${invite.email}. You are signed in as ${session.account.email ?? 'another account'}.`}
+          message={`The invitation is for ${invite.email}. You are signed in as ${session.account.email ?? 'another account'}.`}
         />
         <ActionGroup>
           <Button
@@ -300,19 +225,16 @@ export function JoinWorkspacePage(): ReactNode {
         <Inline gap={2}>
           <Button
             variant="primary"
-            disabled={busy || invite.acceptanceMessage !== null}
-            onClick={() => {
-              void respond(invite, true);
-            }}
+            busy={busy}
+            disabled={invite.acceptanceMessage !== null}
+            onClick={() => void respond(invite, true)}
           >
             Accept and open
           </Button>
           <Button
             variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              void respond(invite, false);
-            }}
+            busy={busy}
+            onClick={() => void respond(invite, false)}
           >
             Decline
           </Button>

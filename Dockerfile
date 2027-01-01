@@ -32,7 +32,14 @@ COPY packages ./packages
 COPY tools ./tools
 COPY apps ./apps
 
-RUN --network=none pnpm build
+# The web build writes the version into its page. It stops when the version and
+# the commit do not agree. tools/release/app-version.mjs makes the version.
+ARG SOURCE_COMMIT
+ARG APP_VERSION
+RUN --network=none \
+    TIDYNOTEBOOK_BUILD_COMMIT="$SOURCE_COMMIT" \
+    TIDYNOTEBOOK_BUILD_VERSION="$APP_VERSION" \
+    pnpm build
 
 # Make the files of the runner in one step, because a later step copies each
 # file that it changes. /prod/packages holds the packages of other projects,
@@ -107,6 +114,8 @@ USER tidynotebook:tidynotebook
 
 ENV NODE_ENV=production
 ENV TIDYNOTEBOOK_BUILD_COMMIT=$SOURCE_COMMIT
+ARG APP_VERSION
+ENV TIDYNOTEBOOK_BUILD_VERSION=$APP_VERSION
 
 EXPOSE 3000
 

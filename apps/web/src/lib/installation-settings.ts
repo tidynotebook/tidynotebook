@@ -12,7 +12,14 @@ import type {
   MailSecurity,
   MailSettings,
 } from '@tidynotebook/api-client';
-import { blankLabel, fillBlanks, templateBlanks } from '@tidynotebook/core';
+import {
+  blankLabel,
+  documentAddress,
+  fillBlanks,
+  mailHost,
+  mailSender,
+  templateBlanks,
+} from '@tidynotebook/core';
 
 /** The two legal documents, in the order of the page. */
 export const legalDocumentRows = [
@@ -107,11 +114,69 @@ export function mailPortOf(text: string): number | null {
   return port >= 1 && port <= 65535 ? port : null;
 }
 
+/** What is wrong in the mail form, by its field. */
+export type MailFormErrors = Readonly<
+  Partial<Record<'host' | 'port' | 'password' | 'sender', string>>
+>;
+
+/** The errors of the mail form, with the rules of the server. */
+export function mailFormErrors(
+  form: MailForm,
+  keepsPassword: boolean,
+): MailFormErrors {
+  return {
+    ...(form.host.trim() === ''
+      ? { host: 'Enter the mail server name.' }
+      : mailHost(form.host) === null
+        ? { host: 'Enter only the server name.' }
+        : {}),
+    ...(mailPortOf(form.port) === null ? { port: 'Use 1 to 65535.' } : {}),
+    // A new user name needs its password. A saved one is kept when the field
+    // stays empty.
+    ...(form.username.trim() !== '' && form.password === '' && !keepsPassword
+      ? { password: 'Enter the password, or leave both fields empty.' }
+      : {}),
+    ...(form.sender.trim() === ''
+      ? { sender: 'Enter the sender address.' }
+      : mailSender(form.sender) === null
+        ? {
+            sender: 'Enter an address the server can send from.',
+          }
+        : {}),
+  };
+}
+
+/** The errors that stay after a person changes some values of the form. */
+export function mailErrorsAfter(
+  errors: MailFormErrors,
+  form: MailForm,
+  change: Partial<MailForm>,
+): MailFormErrors {
+  const before = new Map(Object.entries(form));
+  const changed = new Set(
+    Object.entries(change)
+      .filter(([field, value]) => value !== before.get(field))
+      .map(([field]) => field),
+  );
+  // The password is necessary only with a user name.
+  if (changed.has('username')) changed.add('password');
+  return Object.fromEntries(
+    Object.entries(errors).filter(([field]) => !changed.has(field)),
+  );
+}
+
+/** What is wrong with the address of a legal document, or nothing. */
+export function legalAddressError(url: string): string | undefined {
+  return documentAddress(url) === null
+    ? 'Enter the full address, with https://.'
+    : undefined;
+}
+
 /** The sentence under the heading of the mail section. */
 export function mailDescription(mail: MailSettings): string {
   switch (mail.source) {
     case 'none':
-      return 'This installation sends no mail. An invitation shows its link once, and nobody can reset a password alone.';
+      return 'This installation sends no email. An invitation shows its link once, and nobody can reset a password alone.';
     case 'environment':
       return 'The server environment sets the mail server, so it changes there and not on this page.';
     case 'application':

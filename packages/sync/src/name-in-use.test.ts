@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizePath, type ChangesetInput } from '@tidynotebook/core';
 import { FakeStore } from '../test-data/fake-store.ts';
-import type { QueueEntry } from './local-port.ts';
+import type { HeldPath, QueueEntry } from './local-port.ts';
 import { numberedPath } from './name-in-use.ts';
 import {
   pushQueue,
   type PushOutcome,
   type QueueNetwork,
+  type DayNotes,
   type SyncContext,
   type SyncNotice,
 } from './queue.ts';
@@ -103,12 +104,16 @@ function server(taken: readonly string[]) {
 async function push(
   store: FakeStore,
   net: QueueNetwork,
-  known: readonly string[],
-  options: { pulled?: PushOutcome; keepsName?: SyncContext['keepsName'] } = {},
+  known: readonly (string | HeldPath)[],
+  options: Partial<Pick<SyncContext, 'dayNotes' | 'sleep' | 'clock'>> & {
+    readonly pulled?: PushOutcome;
+  } = {},
 ) {
   const notices: SyncNotice[] = [];
   store.listHeldPaths = async () => [
-    ...known.map((path) => ({ fileId: `other ${path}`, path })),
+    ...known.map((path) =>
+      typeof path === 'string' ? { fileId: `other ${path}`, path } : path,
+    ),
     ...[...store.entries.values()].flatMap(({ input }) =>
       input.revisions.map(({ fileId, path }) => ({ fileId, path })),
     ),
@@ -120,15 +125,16 @@ async function push(
     net,
     {
       signal: new AbortController().signal,
-      sleep: async () => {},
+      sleep: options.sleep ?? (async () => {}),
+      clock: options.clock ?? (() => Date.parse('2026-12-25T10:05:00.000Z')),
       random: () => 0,
       id: () => 'id',
       announce: (notice) => notices.push(notice),
-      keepsName: options.keepsName,
+      dayNotes: options.dayNotes,
     },
     async () => options.pulled ?? 'done',
   );
-  return { outcome, kinds: notices.map(({ kind }) => kind) };
+  return { outcome, notices, kinds: notices.map(({ kind }) => kind) };
 }
 
 /** A store with these saves in its queue. */
@@ -264,13 +270,283 @@ await test('a restored note whose name is in use now gets a free one', async () 
   nothingWaits(store);
 });
 
-await test('a daily note keeps the name of its date and waits for the person', async () => {
-  const path = 'Daily notes/2026-12-25.md';
+const day = 'Daily notes/2026-12-31.md';
+
+const daysOf =
+  (more: Partial<DayNotes> = {}) =>
+  async (): Promise<DayNotes> => ({
+    isDayPath: (path) => path === day,
+    firstText: async () => '# Plan',
+    whileUnused: (_fileId, remove) => remove(),
+    ...more,
+  });
+const dayNotes = daysOf();
+
+const secondDayNote = { kind: 'second-day-note', fileId: 'mine', path: day };
+
+/** The day `day`, whose second note holds only the text of its template. */
+function emptySecondDay(): FakeStore {
+  const store = queued(save('mine', 'first', { path: day }));
+  store.droppable = '# Plan';
+  return store;
+}
+
+const second = 'first: Daily notes/2026-12-31 2.md';
+
+await test('a second note of a day gets a free name, and the app hears of it', async () => {
+  const taken = [day, 'Daily notes/2026-12-31 2.md'];
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server(taken);
+  const { notices } = await push(store, net, [day], { dayNotes });
+  assert.deepEqual(sent, [
+    [`first: ${day}`],
+    ['first: Daily notes/2026-12-31 2.md'],
+    ['first: Daily notes/2026-12-31 3.md'],
+  ]);
+  assert.deepEqual(notices[0], secondDayNote);
+  nothingWaits(store);
+});
+
+await test('a number that an earlier pass gave to a note of a day counts on', async () => {
+  const path = 'Daily notes/2026-12-31 2.md';
   const store = queued(save('mine', 'first', { path }));
-  const { net, sent } = server([path]);
-  await push(store, net, [path], { keepsName: (name) => name === path });
-  assert.deepEqual(sent, [[`first: ${path}`]]);
-  assert.equal(store.recovery[0]?.path, path);
+  const { net, sent } = server([day, path]);
+  await push(store, net, [day, path], { dayNotes });
+  assert.deepEqual(sent.at(-1), ['first: Daily notes/2026-12-31 3.md']);
+  nothingWaits(store);
+});
+
+await test('a note of a day gets a free name when the app cannot load its days', async () => {
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server([day]);
+  const { notices } = await push(store, net, [day], {
+    dayNotes: () => Promise.reject(new Error('No code.')),
+  });
+  assert.deepEqual(sent.at(-1), ['first: Daily notes/2026-12-31 2.md']);
+  assert.ok(notices.every(({ kind }) => kind !== 'second-day-note'));
+  nothingWaits(store);
+});
+
+await test('a second note of a day with only the text of its template goes away', async () => {
+  const store = emptySecondDay();
+  const { net, sent } = server([day]);
+  const { outcome, notices } = await push(store, net, [day], { dayNotes });
+  assert.equal(outcome, 'done');
+  assert.deepEqual(sent, [[`first: ${day}`]]);
+  assert.deepEqual(notices, []);
+  nothingWaits(store);
+});
+
+await test('an empty second note of a day stays while it is in use or new', async () => {
+  for (const options of [
+    { dayNotes: daysOf({ whileUnused: async () => {} }) },
+    { dayNotes, clock: () => Date.parse('2026-12-25T10:00:59.000Z') },
+  ]) {
+    const store = emptySecondDay();
+    const { net, sent } = server([day]);
+    const { notices } = await push(store, net, [day], options);
+    assert.deepEqual(sent.at(-1), [second]);
+    assert.deepEqual(notices[0], secondDayNote);
+    nothingWaits(store);
+  }
+});
+
+await test('a note that left the name of the day meanwhile stays, with no message', async () => {
+  const other = 'Daily notes/2026-12-30.md';
+  const store = queued(
+    {
+      ...save('mine', 'first', { path: day }),
+      state: 'sending',
+      digest: 'old',
+    },
+    save('mine', 'second', { parent: 'first', path: other }),
+  );
+  store.droppable = '# Plan';
+  const { net, sent } = server([day]);
+  const { notices } = await push(store, net, [day], {
+    dayNotes: daysOf({ isDayPath: (path) => path === day || path === other }),
+  });
+  assert.deepEqual(sent.at(-1), [`first: ${other}`, `second: ${other}`]);
+  assert.ok(notices.every(({ kind }) => kind !== 'second-day-note'));
+  nothingWaits(store);
+});
+
+/** The server `net`, where the save `id` frees each name when it goes up. */
+const freedBy = (
+  net: QueueNetwork,
+  taken: string[],
+  id: string,
+): QueueNetwork => ({
+  ...net,
+  commit: async (input, signal) => {
+    if (input.revisions.some((revision) => revision.id === id))
+      taken.length = 0;
+    return net.commit(input, signal);
+  },
+});
+
+const at = (time: string) => () => Date.parse(`2026-12-25T${time}.000Z`);
+
+for (const [change, more] of [
+  ['another name', { path: 'Party.md' }],
+  ['a move to Trash', { deleted: true, path: day }],
+] as const)
+  await test(`a new note takes the name that the other note leaves with ${change}`, async () => {
+    const store = queued(
+      save('mine', 'first', { path: day }),
+      save(`other ${day}`, 'leaves', { head: 'head', ...more }),
+    );
+    store.entries.set('save-first', {
+      ...save('mine', 'first', { path: day }),
+      state: 'sending',
+      digest: 'old',
+    });
+    const taken = [day];
+    const { net, sent } = server(taken);
+    const { notices } = await push(
+      store,
+      freedBy(net, taken, 'leaves'),
+      [day],
+      { dayNotes },
+    );
+    assert.deepEqual(sent, [
+      [`first: ${day}`],
+      [`leaves: ${more.path}`],
+      [`first: ${day}`],
+    ]);
+    assert.ok(notices.every(({ kind }) => kind !== 'second-day-note'));
+    nothingWaits(store);
+  });
+
+await test('a new note waits one minute for a name that the open editor leaves', async () => {
+  const known = [day, { fileId: `other ${day}`, path: 'Party.md' }];
+  const store = queued(
+    save('mine', 'first', { path: day }),
+    save('third', 'third', { path: 'Third.md' }),
+  );
+  const { net, sent } = server([day]);
+  const clock = at('10:00:05');
+  const first = await push(store, net, known, { dayNotes, clock });
+  assert.equal(first.outcome, 'held');
+  assert.ok(sent.some((names) => names.join() === 'third: Third.md'));
+  assert.deepEqual([...store.entries.keys()], ['save-first']);
+  assert.equal(store.recovery.length, 0);
+  await push(store, net, known, { dayNotes, clock: at('10:01:05') });
+  assert.deepEqual(sent.at(-1), [second]);
+  nothingWaits(store);
+});
+
+await test('a new note takes a free name when the other save never goes up', async () => {
+  const store = queued(
+    save('mine', 'first', { path: day }),
+    save(`other ${day}`, 'large', { head: 'head', path: 'Party.md' }),
+    save('third', 'third', { path: 'Third.md' }),
+  );
+  const { net, sent } = server([day]);
+  const commit: QueueNetwork['commit'] = async (input, signal) =>
+    input.revisions.some(({ id }) => id === 'large')
+      ? {
+          ok: false,
+          problem: { status: 413, code: 'request_too_large', fileIds: [] },
+        }
+      : net.commit(input, signal);
+  const alone = { ...save('mine', 'first', { path: day }), digest: 'old' };
+  store.entries.set('save-first', { ...alone, state: 'sending' });
+  for (const time of ['10:05:00', '10:05:15'])
+    await push(store, { ...net, commit }, [day], { dayNotes, clock: at(time) });
+  assert.deepEqual(sent, [[`first: ${day}`], [`first: ${day}`]]);
+  await push(store, { ...net, commit }, [day], {
+    dayNotes,
+    clock: at('10:06:15'),
+  });
+  assert.deepEqual(sent.at(-1), [second]);
+  assert.equal(store.entries.has('save-first'), false);
+  assert.equal(store.recovery.length, 0);
+});
+
+await test('other saves that go up do not use up the waits of a new note', async () => {
+  const known = [day, { fileId: `other ${day}`, path: 'Party.md' }];
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server([day]);
+  const pushAt = (time: string) =>
+    push(store, net, known, { dayNotes, clock: at(`10:00:${time}`) });
+  await pushAt('01');
+  for (const time of ['03', '05', '07', '16']) {
+    store.enqueue(save(time, time, { path: `${time}.md` }));
+    await pushAt(time);
+    assert.deepEqual([...store.entries.keys()], ['save-first'], time);
+  }
+  assert.equal(store.entries.get('save-first')?.failed?.count, 2);
+  assert.ok(sent.every((names) => !names.includes(second)));
+});
+
+await test('a new note takes a free name when the server refuses the other name', async () => {
+  const store = queued(
+    save('mine', 'first', { path: day }),
+    save(`other ${day}`, 'refused', { head: 'head', path: 'Taken.md' }),
+    save('third', 'third', { path: 'Third.md' }),
+  );
+  const { net, sent } = server([day, 'Taken.md']);
+  await push(store, net, [day, 'Taken.md'], { dayNotes });
+  assert.deepEqual(sent.slice(-3), [
+    ['third: Third.md'],
+    [`first: ${day}`],
+    [second],
+  ]);
+  assert.equal(store.entries.has('save-first'), false);
+  assert.deepEqual(
+    store.recovery.map(({ code }) => code),
+    ['path_conflict'],
+  );
+});
+
+await test('two new notes that take the name of each other do not wait', async () => {
+  const pair = ['A.md', 'B.md'];
+  const store = queued(
+    save('a', 'a1', { path: 'A.md' }),
+    save('b', 'b1', { path: 'B.md' }),
+    save('a', 'a2', { parent: 'a1', path: 'B.md' }),
+    save('b', 'b2', { parent: 'b1', path: 'A.md' }),
+  );
+  const { net, sent } = server(pair);
+  const { outcome } = await push(store, net, pair);
+  assert.equal(outcome, 'done');
+  assert.deepEqual(sent.at(-1), [
+    'a1: B 2.md',
+    'b1: A 2.md',
+    'a2: B 2.md',
+    'b2: A 2.md',
+  ]);
+  nothingWaits(store);
+});
+
+await test('a load of the days that never ends holds the queue for a limited time', async () => {
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server([day]);
+  const waits: number[] = [];
+  await push(store, net, [day], {
+    dayNotes: () => new Promise(() => {}),
+    sleep: async (ms) => {
+      waits.push(ms);
+    },
+  });
+  assert.deepEqual(waits, [3_000]);
+  assert.deepEqual(sent.at(-1), [second]);
+  nothingWaits(store);
+});
+
+await test('a name that can be no day does not load the days', async () => {
+  const store = queued(save('mine', 'first', { path: 'Plan 2.md' }));
+  const { net, sent } = server(['Plan 2.md']);
+  let loads = 0;
+  await push(store, net, ['Plan 2.md'], {
+    dayNotes: () => {
+      loads += 1;
+      return dayNotes();
+    },
+  });
+  assert.equal(loads, 0);
+  assert.deepEqual(sent.at(-1), ['first: Plan 2 2.md']);
 });
 
 await test('a new note keeps its save when the pull has no connection', async () => {

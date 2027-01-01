@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import {
-  Button,
   Inset,
   Notice,
   Stack,
@@ -9,7 +8,8 @@ import {
   noticeStack,
 } from '@tidynotebook/ui';
 import { ReviewNoticeBar } from '../review/review-notice.tsx';
-import type { AttachState } from './image-upload.ts';
+import { ImageNotices } from './image-notices.tsx';
+import type { WaitingImage } from './image-jobs.ts';
 import { noteNameErrorId } from './note-name-error.ts';
 
 export function NoteNotices({
@@ -21,8 +21,7 @@ export function NoteNotices({
   pathError,
   writeFailure,
   editorNotice,
-  attachState,
-  retryUpload,
+  images,
 }: {
   readonly store: LocalStore;
   readonly accountId: string;
@@ -32,9 +31,9 @@ export function NoteNotices({
   readonly pathError: string;
   readonly writeFailure: string | null;
   readonly editorNotice: string;
-  readonly attachState: AttachState;
-  readonly retryUpload: () => void;
+  readonly images: readonly WaitingImage[];
 }): ReactNode {
+  const uploading = images.find(({ state }) => state === 'uploading');
   return (
     <div className={`shrink-0 ${noteNoticeColumn}`}>
       <Stack gap={4} padY={4} className={noticeStack}>
@@ -60,24 +59,12 @@ export function NoteNotices({
           workspaceId={workspaceId}
           fileId={fileId}
         />
-        {attachState.kind === 'uploading' ? (
+        {uploading === undefined ? null : (
           <Inset as="p" className="text-secondary text-muted" role="status">
-            {`Uploading ${attachState.name}.`}
+            {`Uploading ${uploading.fileName}.`}
           </Inset>
-        ) : null}
-        {attachState.kind === 'failed' ? (
-          <Notice tone="problem" message={attachState.message}>
-            <Button
-              variant="secondary"
-              size="compact"
-              onClick={() => {
-                retryUpload();
-              }}
-            >
-              Try again
-            </Button>
-          </Notice>
-        ) : null}
+        )}
+        <ImageNotices images={images} inNote />
       </Stack>
     </div>
   );

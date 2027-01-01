@@ -70,6 +70,14 @@ await test('a narrow frame uses the drawer above the phone breakpoint', () => {
   assert.ok(!open.includes('md:z-40'));
 });
 
+await test('a sidebar slides only after the frame has its size', () => {
+  const size = readPanelSize('left', null);
+  const slides = (settled: boolean) =>
+    drawerClassName(false, size, false, settled).includes('transition');
+  assert.equal(slides(false), false);
+  assert.equal(slides(true), true);
+});
+
 await test('only the tree region scrolls between the fixed top and footer', () => {
   assert.equal(drawerPanelClassName, 'ui-sidebar-panel');
   assert.equal(drawerTreeClassName, 'ui-sidebar-tree ui-drawer-scroll');

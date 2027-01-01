@@ -14,6 +14,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 import { displayNoteName } from '../../lib/note-name.ts';
+import { holdNoteTyping } from '../../lib/note-typing.ts';
 
 type CreationScope = { readonly workspaceId: string; active: boolean };
 
@@ -28,6 +29,7 @@ export function useCreateNote(
   readonly create: (folder?: string) => void;
   readonly openOrCreate: (path: string) => void;
   readonly error: string | null;
+  readonly clearError: () => void;
 } {
   const navigate = useNavigate();
   const currentScope = useRef<CreationScope | null>(null);
@@ -48,7 +50,13 @@ export function useCreateNote(
       const scope = currentScope.current;
       if (scope === null || !scope.active || scope.workspaceId !== workspaceId)
         return;
-      if (creating.current?.scope === scope) return;
+      const typing = holdNoteTyping({
+        accountId,
+        workspaceId,
+        owner: creating,
+        isNew: exactPath === undefined,
+      });
+      if (typing === null) return;
       const attempt = { scope };
       creating.current = attempt;
       const isCurrent = (): boolean =>
@@ -58,6 +66,7 @@ export function useCreateNote(
       const report = (message: string | null): void => {
         onError?.(message);
         if (isCurrent()) setError(message);
+        if (message !== null) typing.failed(message);
       };
       if (store === null || accountId === null) {
         report('Local storage is unavailable, so a note cannot be made.');
@@ -81,7 +90,11 @@ export function useCreateNote(
             return;
           }
           report(null);
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            typing.failed('The new note is not open.');
+            return;
+          }
+          if (!typing.opens(result.fileId)) return;
           await navigate(
             `/w/${workspaceId}/notes/${result.fileId}`,
             result.created
@@ -108,5 +121,6 @@ export function useCreateNote(
     (path: string) => create('', path),
     [create],
   );
-  return { create, openOrCreate, error };
+  const clearError = useCallback(() => setError(null), []);
+  return { create, openOrCreate, error, clearError };
 }

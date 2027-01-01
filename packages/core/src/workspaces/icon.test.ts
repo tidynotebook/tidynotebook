@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   defaultWorkspaceIconColor,
   normalizeWorkspaceIconText,
+  readWorkspaceIconColor,
   workspaceIconColors,
   workspaceMark,
   workspaceMonogram,
@@ -74,4 +75,28 @@ await test('a stored mark replaces only the parts it names', () => {
     workspaceMark({ ...workspace, icon: { text: null, color: 'rose' } }),
     { text: 'PR', color: 'rose' },
   );
+});
+
+await test('a colour is a named one or six hex digits, stored in lower case', () => {
+  for (const color of workspaceIconColors)
+    assert.equal(readWorkspaceIconColor(color), color);
+  assert.equal(readWorkspaceIconColor('#7447A3'), '#7447a3');
+  for (const wrong of [
+    '',
+    'red',
+    'Violet',
+    '7447a3',
+    '#74a',
+    '#7447a3ff',
+    null,
+  ])
+    assert.equal(readWorkspaceIconColor(wrong), null);
+});
+
+await test('a mark shows a free colour, and the default for an unknown one', () => {
+  const workspace = { workspaceId: 'w', name: 'Personal' };
+  const colorOf = (color: string) =>
+    workspaceMark({ ...workspace, icon: { text: null, color } }).color;
+  assert.equal(colorOf('#7447a3'), '#7447a3');
+  assert.equal(colorOf('oklch(1 0 0)'), defaultWorkspaceIconColor('w'));
 });

@@ -14,7 +14,8 @@
  * - `[[Note|label]]`, also as `[[Note\|label]]` in a table, with its label;
  * - `[[Note#Heading]]` with the fragment of the heading, `[[#Heading]]` as a
  *   link inside the note, and `[[Note#^block]]` as a link to the note;
- * - `![[image.png]]` as a picture, and `![[Note]]` as a link, because no
+ * - `![[image.png]]` as a picture, also with a width as in `![[image.png|200]]`,
+ *   and `![[Note]]` as a link, because no
  *   surface draws one note inside another.
  *
  * `wikiLinkResolver` resolves a target the way Obsidian does, from a list of
@@ -24,6 +25,7 @@ import { attachmentMediaTypeOf, normalizePath } from '@tidynotebook/core';
 import type { Nodes } from 'mdast';
 import { visit } from 'unist-util-visit';
 import { headingSlug } from './heading-slug.ts';
+import { imageWidthEnd, sizedImageText } from './image-size.ts';
 import { parseMarkdown } from './parse.ts';
 import { portableRelativePath } from './rewrite.ts';
 
@@ -233,6 +235,8 @@ type WikiParts = {
   readonly target: string;
   readonly heading: string;
   readonly alias: string;
+  /** Whether a backslash is before the bar, as a cell of a table needs it. */
+  readonly inTable: boolean;
 };
 
 /** Splits the text inside the brackets at its alias and its heading. */
@@ -253,6 +257,7 @@ function wikiParts(inner: string): WikiParts {
             .split('#')
             .at(-1) ?? ''),
     alias: alias.trim(),
+    inTable: bar?.[0] === '\\|',
   };
 }
 
@@ -315,9 +320,11 @@ function converted(
   // the one list of `@tidynotebook/core`.
   if (embed && attachmentMediaTypeOf(path) !== null) {
     const name = written.slice(written.lastIndexOf('/') + 1);
-    const alt =
-      parts.alias === '' || pictureSize.test(parts.alias) ? name : parts.alias;
-    return `!${standardNoteLink(sourcePath, path, alt)}`;
+    const sized = sizedImageText(`|${parts.alias}`);
+    const words = sized.alt.slice(1);
+    const alt = words === '' || pictureSize.test(words) ? name : words;
+    const end = imageWidthEnd(sized.width, parts.inTable);
+    return `![${noteLinkLabel(alt)}${end}](${portableRelativePath(sourcePath, path)})`;
   }
   if (!path.endsWith('.md')) return null;
   const label =

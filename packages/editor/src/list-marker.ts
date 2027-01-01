@@ -24,9 +24,16 @@ import {
   type Transaction,
   type TransactionSpec,
 } from '@codemirror/state';
-import { EditorView, ViewPlugin, keymap, type Command } from '@codemirror/view';
+import {
+  Direction,
+  EditorView,
+  ViewPlugin,
+  keymap,
+  type Command,
+} from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { shownPosition } from './heading-fold.ts';
+import { showsSource } from './reveal.ts';
 
 /** The class of the shell of a task box, which owns its own events. */
 export const taskBoxClassName = 'cm-np-task-box';
@@ -118,9 +125,9 @@ export function drawnAtEveryCaret(marker: ListMarker): boolean {
 /**
  * Whether a selection shows the source of a drawn marker.
  *
- * Only a range does, and only when it covers a character of the marker or of
- * the gap after it. A caret never does, so the box stays a box while a person
- * writes the item.
+ * Only a range that starts or ends inside the marker or the gap after it does.
+ * A range that covers them keeps the box (`./reveal.ts`), and so does a caret,
+ * so the box stays a box while a person writes the item.
  */
 export function selectionShowsMarker(
   marker: ListMarker,
@@ -128,8 +135,7 @@ export function selectionShowsMarker(
 ): boolean {
   return (
     selection.from < selection.to &&
-    selection.from < marker.contentFrom &&
-    selection.to > marker.markFrom
+    showsSource(selection, marker.markFrom, marker.contentFrom)
   );
 }
 
@@ -298,16 +304,26 @@ const markerTap = ViewPlugin.define((view) => ({
   }),
 }));
 
+/** The side of the text box that a tap at `x` is beside, or null inside it. */
+export function marginSide(
+  x: number,
+  box: { readonly left: number; readonly right: number },
+): Direction | null {
+  if (x < box.left) return Direction.LTR;
+  return x >= box.right ? Direction.RTL : null;
+}
+
 /**
- * Takes the taps on the page margin to the left of the editor.
+ * Takes the taps on the page margin at the start of the lines of the editor.
  *
  * The page that holds the editor keeps a margin between the edge of the
  * screen and the text, and that margin is outside the editor, so a tap on it
  * never reached `markerTap`. The browser still placed its own caret at the
  * start of the nearest line, left of a task box. The page names its margin
  * here, and a tap on the margin itself, beside a line of the editor, counts
- * as a tap at the start of that line. A tap on anything that stands in the
- * margin keeps its own meaning. The returned function stops it.
+ * as a tap at the start of that line. A line from right to left starts at the
+ * right margin. A tap on anything that stands in the margin keeps its own
+ * meaning. The returned function stops it.
  */
 export function takeMarginTaps(
   view: EditorView,
@@ -316,10 +332,14 @@ export function takeMarginTaps(
   return followTaps(view, margin, (event, touch) => {
     if (event.target !== margin) return null;
     const box = view.scrollDOM.getBoundingClientRect();
-    if (touch.clientX >= box.left) return null;
+    const side = marginSide(touch.clientX, box);
+    if (side === null) return null;
     if (touch.clientY < box.top || touch.clientY > box.bottom) return null;
     if (tapTaskTarget(view, event, touch)) return null;
-    return view.posAtCoords({ x: box.left, y: touch.clientY }, false);
+    if (side === Direction.LTR)
+      return view.posAtCoords({ x: box.left, y: touch.clientY }, false);
+    const place = view.posAtCoords({ x: box.right, y: touch.clientY }, false);
+    return view.textDirectionAt(place) === side ? place : null;
   });
 }
 

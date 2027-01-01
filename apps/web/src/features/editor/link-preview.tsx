@@ -17,7 +17,13 @@ import {
 } from 'react';
 import type { LinkPreviewRequest, LinkTarget } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
-import { Inset, LoadingState, Popover, rowClassName } from '@tidynotebook/ui';
+import {
+  Inset,
+  LoadingState,
+  Popover,
+  rowClassName,
+  useCloseOnBack,
+} from '@tidynotebook/ui';
 import {
   keyEndsPreview,
   onLinkOrCard,
@@ -78,6 +84,7 @@ function useCardEnd(
   onClose: Props['onClose'],
 ): void {
   const close = useEffectEvent(onClose);
+  useCloseOnBack(true, () => onClose(by === 'key'));
   useEffect(() => {
     const events = new AbortController();
     const { signal } = events;

@@ -29,7 +29,12 @@ const cases: readonly (readonly [string, string, string])[] = [
   [
     'a mark stays a highlight',
     '<mark>a <b>b</b></mark> <u>c</u>',
-    '==a **b**== c\n',
+    '==a **b**== <u>c</u>\n',
+  ],
+  [
+    'an underline stays, but not the one of a link',
+    '<p>x<u> a <b>b</b> </u>y <span style="text-decoration:underline">c</span> <u><a href="https://a.example">d</a></u> <a href="https://a.example"><u>e</u></a> <u><i><u>f</u></i></u> <u> </u></p><u><p>g</p><p>h</p></u>',
+    'x <u>a **b**</u> y <u>c</u> [d](https://a.example) [e](https://a.example) <u>*f*</u>\n\n<u>g</u>\n\n<u>h</u>\n',
   ],
   [
     'a block of code of Evernote keeps its lines',

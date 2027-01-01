@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
 import type { StepChange } from '../../lib/task-steps.ts';
+import { slowChangeMs } from './use-change-notice.ts';
+import { counted } from './lists.ts';
+import type { SavedEdit } from './task-edits.ts';
 import type { InTurn, TaskChangePorts } from './task-change-steps.ts';
 import type { createTaskChanges } from './task-changes.ts';
 import type { TaskDatePicker } from './task-date-picker.tsx';
@@ -27,9 +30,16 @@ export function useTaskChanges(ports: TaskChangePorts) {
   };
 
   const run = (
-    change: (changes: ReturnType<typeof createTaskChanges>) => Promise<void>,
-  ) =>
-    inTurn(async () => {
+    change: (
+      changes: ReturnType<typeof createTaskChanges>,
+    ) => Promise<void> | void,
+    count = 1,
+  ) => {
+    let hide: (() => void) | undefined;
+    const slow = setTimeout(() => {
+      if (count > 1) hide = ports.showRunning(`Changing ${counted(count)}…`);
+    }, slowChangeMs);
+    return inTurn(async () => {
       try {
         // The message must be there when the change is saved.
         const [{ createTaskChanges }] = await Promise.all([
@@ -39,8 +49,12 @@ export function useTaskChanges(ports: TaskChangePorts) {
         await change(createTaskChanges(ports, inTurn));
       } catch {
         ports.fail();
+      } finally {
+        clearTimeout(slow);
+        hide?.();
       }
     });
+  };
 
   return {
     asked,
@@ -59,10 +73,14 @@ export function useTaskChanges(ports: TaskChangePorts) {
       );
     },
     closeDate: () => setAsked(null),
+    moved: (edit: SavedEdit, list: string) =>
+      run((changes) => changes.moved(edit, list)),
+    reopened: (task: Task, list: string) =>
+      run((changes) => changes.reopened(task, list)),
     reschedule: (tasks: readonly Task[], date: string | null) =>
-      run((changes) => changes.reschedule(tasks, date)),
+      run((changes) => changes.reschedule(tasks, date), tasks.length),
     prioritize: (tasks: readonly Task[], priority: Task['priority']) =>
-      run((changes) => changes.prioritize(tasks, priority)),
+      run((changes) => changes.prioritize(tasks, priority), tasks.length),
     /** Changes the description. Answers the reason after a failure. */
     async describe(task: Task, change: (description: string) => StepChange) {
       const result: { saved: StepChange | string } = {
@@ -76,16 +94,16 @@ export function useTaskChanges(ports: TaskChangePorts) {
     complete: (
       tasks: readonly Task[],
       closed: (tasks: readonly Task[]) => void,
-    ) => run((changes) => changes.complete(tasks, closed)),
+    ) => run((changes) => changes.complete(tasks, closed), tasks.length),
     moveToToday: (tasks: readonly Task[]) =>
-      run((changes) => changes.moveToToday(tasks)),
+      run((changes) => changes.moveToToday(tasks), tasks.length),
     trash: (
       tasks: readonly Task[],
       opener: Element | null,
       closed: (tasks: readonly Task[]) => void,
     ) => {
       const row = opener?.closest<HTMLElement>('[data-task-row]') ?? null;
-      return run((changes) => changes.trash(tasks, row, closed));
+      return run((changes) => changes.trash(tasks, row, closed), tasks.length);
     },
   };
 }

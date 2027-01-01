@@ -10,6 +10,7 @@ import Fastify from 'fastify';
 import { createServerLogger } from '../logging.ts';
 import { attachLogContext, addRequestLogContext } from '../log-context.ts';
 import { telemetry } from '../telemetry.ts';
+import { shareErrorBudget } from './error-budget.ts';
 import { forgetCapturedRequestHeader, startSentry } from './sentry.ts';
 
 const sent: string[] = [];
@@ -20,6 +21,7 @@ await startSentry(
     environment: 'test',
     tracesSampleRate: 1,
     release: null,
+    appVersion: '0.39.0+main.aaaaaaaa',
   },
   (options) =>
     Sentry.createTransport(options, async (request) => {
@@ -30,6 +32,28 @@ await startSentry(
       return { statusCode: 200 };
     }),
 );
+
+/** Each sent item of the type has the version of the build. */
+function assertVersion(type: string): void {
+  const records = sent.flatMap((body) => {
+    const lines = body.split('\n');
+    return lines.flatMap((line, index) => {
+      if (!line.startsWith(`{"type":"${type}"`)) return [];
+      const payload: unknown = JSON.parse(lines[index + 1] ?? '');
+      assert.ok(typeof payload === 'object' && payload !== null);
+      const items: unknown = 'items' in payload ? payload.items : [payload];
+      assert.ok(Array.isArray(items));
+      return items.map((item: unknown) => item);
+    });
+  });
+  assert.ok(records.length > 0, type);
+  for (const record of records)
+    assert.match(
+      JSON.stringify(record),
+      /"app_version":(?:\{"value":)?"0\.39\.0\+main\.aaaaaaaa"/,
+      type,
+    );
+}
 
 await test('an error, a log and a metric leave the process scrubbed', async () => {
   const app = Fastify({ genReqId: () => 'request-1' });
@@ -88,6 +112,7 @@ await test('an error, a log and a metric leave the process scrubbed', async () =
   ])
     assert.equal(all.includes(secret), false, `sent: ${secret}`);
   assert.match(all, /"type":"Error"/);
+  for (const type of ['event', 'log', 'trace_metric']) assertVersion(type);
   assert.match(all, /database\.query_failed/);
   assert.match(all, /db\.query\.fault/);
   assert.match(all, /"verb":\{"value":"commit"/);
@@ -155,6 +180,7 @@ await test('a listening server sends route templates and no path value', async (
   assert.match(all, /"url":"\/published\/\[redacted\]"/);
   assert.match(all, /"name":"GET \/api\/workspaces\/:workspaceId\/notes"/);
   assert.match(all, /"handled":true/);
+  assertVersion('span');
 });
 
 await test('a span status and the probes send no text and no trace', async () => {
@@ -223,4 +249,32 @@ await test('a removed header leaves the request copy of the SDK', () => {
       },
     );
   });
+});
+
+await test('a fault has its code, leaves each six hours, and takes no place when the budget refuses it', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  t.after(() => shareErrorBudget(null));
+  const leaves = async (): Promise<boolean> => {
+    sent.length = 0;
+    telemetry().reportFault(
+      Object.assign(new Error('person@example.com'), { code: 'ECONNREFUSED' }),
+      {},
+    );
+    await Sentry.flush(2000);
+    return sent.some((body) => body.includes('"value":"ECONNREFUSED"'));
+  };
+  let admitted = false;
+  shareErrorBudget({
+    admit: async () => ({ admitted, ttl: 0 }),
+    count: () => ({ current: 0, ttl: 0 }),
+    read: () => ({ current: 0, ttl: 0 }),
+  });
+  const left: boolean[] = [];
+  // One place in the code, because the SDK compares the stack of two events.
+  for (const step of ['refused', 'admitted', 'again', 'later']) {
+    admitted = step !== 'refused';
+    if (step === 'later') t.mock.timers.tick(6 * 3_600_000);
+    left.push(await leaves());
+  }
+  assert.deepEqual(left, [false, true, false, true]);
 });

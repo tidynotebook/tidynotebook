@@ -24,7 +24,6 @@ import {
 import {
   matchesAccount,
   matchesPartition,
-  signOutMarkerName,
   type AccountRow,
   type LocalStoreContext,
 } from '../shared.ts';
@@ -170,13 +169,9 @@ export async function clearWorkspacePartition(
         parsed.recoveryId,
       ]);
   }
-  // Workspace preferences go, but the account-wide sign-out marker stays:
-  // reconnect must see it before any private content is restored.
   for (const row of await tables.preferences.toArray()) {
     const parsed = validatePreference(row);
     if (!matchesPartition(ctx, parsed, accountId, workspaceId)) continue;
-    if (parsed.workspaceId === accountWide && parsed.name === signOutMarkerName)
-      continue;
     await tables.preferences.delete([
       parsed.serverOrigin,
       parsed.accountId,
@@ -186,7 +181,7 @@ export async function clearWorkspacePartition(
   }
 }
 
-/** Deletes the account-wide settings of one account, keeping the marker. */
+/** Deletes the account-wide settings of one account. */
 export async function clearAccountWideSettings(
   ctx: LocalStoreContext,
   accountId: string,
@@ -196,7 +191,6 @@ export async function clearAccountWideSettings(
     const parsed = validatePreference(row);
     if (!matchesAccount(ctx, parsed, accountId)) continue;
     if (parsed.workspaceId !== accountWide) continue;
-    if (parsed.name === signOutMarkerName) continue;
     await tables.preferences.delete([
       parsed.serverOrigin,
       parsed.accountId,
@@ -206,7 +200,7 @@ export async function clearAccountWideSettings(
   }
 }
 
-/** Deletes every workspace partition of one account, keeping the marker. */
+/** Deletes every workspace partition of one account. */
 export async function clearAccountPartition(
   ctx: LocalStoreContext,
   accountId: string,

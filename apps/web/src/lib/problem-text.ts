@@ -11,8 +11,6 @@ import { accountPlanMessages } from '@tidynotebook/core';
 /** A sentence for one known problem code. */
 const sentences: Readonly<Record<string, string>> = {
   ...accountPlanMessages,
-  api_key_limit:
-    'Your account has 25 API keys. Revoke a key before you create another.',
   account_exists: 'An account already uses this address.',
   account_locked:
     'Your account is locked. Your notes are safe. Open the account page to see how to unlock it.',
@@ -37,6 +35,7 @@ const sentences: Readonly<Record<string, string>> = {
     'This note was deleted on another device. Open Trash to restore it.',
   forbidden: 'This account cannot do that.',
   internal_error: 'The server had a problem. Try again in a moment.',
+  in_trash: 'This note is in Trash. Restore it first.',
   invalid_content: 'The server refused the text of this note.',
   invalid_graph: 'This diagram could not be drawn.',
   invalid_path:
@@ -46,6 +45,8 @@ const sentences: Readonly<Record<string, string>> = {
     'This access request is not valid. Go back to the client and connect again.',
   invalid_response: 'The answer of the server could not be read. Try again.',
   invitation_invalid: 'This invitation is not valid. Ask for a new one.',
+  invitation_used:
+    'This invitation was used already. Sign in to open your account.',
   setup_code_invalid:
     'The setup code is not correct. Find it in the log of the server and try again.',
   registration_closed:
@@ -59,13 +60,6 @@ const sentences: Readonly<Record<string, string>> = {
     'Somebody changed this account at the same time. Read the page again, then make the change.',
   consent_required:
     'The terms or the privacy notice changed. Read them again and accept them.',
-  setting_locked:
-    'The server environment sets this, so it changes there and not on this page.',
-  setting_required:
-    'Anybody can sign up now, and sign-up needs this. Let only invited people make an account first.',
-  legal_document_unfinished: 'Fill each blank of the template before you save.',
-  mail_password_required:
-    'Enter the password of the user name, or leave the user name empty.',
   mail_failed:
     'The mail server did not take the message. Check the settings and try again.',
   last_administrator:
@@ -76,11 +70,8 @@ const sentences: Readonly<Record<string, string>> = {
   mutation_reused: 'That save was already sent. Nothing changed.',
   not_found: 'The server could not find this.',
   not_ready: 'The server is still starting. Try again in a moment.',
-  open_registration_unavailable:
-    'Open sign-up needs a mail server, an address for published pages and legal documents first.',
   origin_required: 'This page is not allowed to reach the server.',
-  password_breached:
-    'This password is in a list of leaked passwords. Choose another one.',
+  password_breached: 'This password was in a data leak. Use another.',
   path_conflict:
     'Another note already uses that name. Choose a different name.',
   payload_too_large: 'That file is too large to upload.',
@@ -93,16 +84,6 @@ const sentences: Readonly<Record<string, string>> = {
   route_not_found: 'That address does not exist on the server.',
   snapshot_required: 'This device needs a fresh copy of your notes.',
   stale_head: 'This note changed. The device reads it again and retries.',
-  tag_rename_open:
-    'Another tag is renamed now. Wait until that is complete, then try again.',
-  tag_rename_limit:
-    'This workspace has 10 renames that can be undone. Undo one, or wait until the time of the oldest one ends.',
-  tag_rename_newer:
-    'A newer rename changed the same tag again. Undo that rename first.',
-  tag_rename_storage:
-    'There is not enough storage to go on with this undo. Permanently delete items from Trash to free space.',
-  tags_unread:
-    'The server still reads the tags of your notes. Try again in a moment.',
   unauthenticated: 'The session ended. Sign in again.',
   unauthorized: 'The session ended. Sign in again.',
   unrenderable_note:

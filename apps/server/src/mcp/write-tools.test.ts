@@ -207,6 +207,29 @@ await test('each existing-note write refuses another head before a write', async
   }
 });
 
+await test('a write to a note that is not available says where the notes in Trash are', async () => {
+  const changes = [{ operation: 'insert_at_end', text: 'new' }];
+  for (const [name, input] of [
+    ['edit_note', { ...existing, text: 'New' }],
+    ['move_note', { ...existing, path: 'Moved.md' }],
+    ['patch_note', { ...existing, changes }],
+    ['append_to_note', { ...existing, text: 'new' }],
+  ] as const) {
+    const refused = await tool(name).run(input, {
+      grantId: 'unit-grant',
+      call: async (id) =>
+        id === 'getMutationReceipt'
+          ? { status: 200, body: { status: 'absent' } }
+          : { status: 404, body: { code: 'not_found' } },
+    });
+    assert.equal(refused.isError, true);
+    assert.match(
+      JSON.stringify(refused.content),
+      /not available.*list_notes with trash set to true/,
+    );
+  }
+});
+
 await test('an unchanged edit or move returns its version without a write', async () => {
   for (const [name, input] of [
     ['edit_note', { ...existing, text: head.head.text }],
@@ -257,6 +280,64 @@ await test('Trash sends only the observed state of the head and no text update',
   assert.equal(record(result.structuredContent).deleted, true);
 });
 
+await test('a path that cannot be used names its input and the reason', async () => {
+  const run = async (name: string, input: Record<string, unknown>) => {
+    const refused = await tool(name).run(input, {
+      grantId: randomUUID(),
+      call: (id) => {
+        assert.ok(id === 'getFile' || id === 'getMutationReceipt', id);
+        return Promise.resolve({
+          status: 200,
+          body: id === 'getFile' ? head : { status: 'absent' },
+        });
+      },
+    });
+    assert.equal(refused.isError, true);
+    const [content] = refused.content;
+    assert.ok(content?.type === 'text');
+    return content.text;
+  };
+  for (const [path, reason] of [
+    [`${'n'.repeat(253)}.md`, 'name is too long. Use at most 255 bytes'],
+    [`${'é'.repeat(127)}.md`, 'name is too long. Use at most 255 bytes'],
+    [`${'folder/'.repeat(145)}${'é'.repeat(6)}.md`, 'at most 1024 bytes'],
+    ['One\\Two.md', 'Use / and not \\'],
+    ['One//Two.md', 'two slashes together'],
+    ['../Two.md', 'without . or ..'],
+    ['One /Two.md', 'Remove the spaces'],
+    ['One/.md', 'Give a name before .md'],
+    ['One\u200bTwo.md', 'characters that do not show'],
+  ] as const) {
+    for (const [name, input] of [
+      ['create_note', { workspaceId, path, text: 'x' }],
+      ['move_note', { ...existing, path }],
+    ] as const) {
+      const text = await run(name, input);
+      assert.ok(text.startsWith('The value of path is not a valid'), text);
+      assert.ok(text.includes(reason), text);
+    }
+  }
+  const bad = `${'n'.repeat(253)}.md`;
+  assert.match(
+    await run('create_note', {
+      workspaceId,
+      requestId: randomUUID(),
+      items: [
+        { path: 'Good.md', text: 'x' },
+        { path: bad, text: 'x' },
+      ],
+    }),
+    /^The value of items\[1\]\.path is not .+ too long/,
+  );
+  assert.match(
+    await run('move_note', {
+      workspaceId,
+      items: [{ fileId, version, path: bad }],
+    }),
+    /^The value of items\[0\]\.path is not .+ too long/,
+  );
+});
+
 await test('write errors keep safe words and no contract detail', async () => {
   for (const status of [400, 401, 403, 404, 409, 412, 413, 422, 423, 500]) {
     const result = await tool('create_note').run(
@@ -272,6 +353,26 @@ await test('write errors keep safe words and no contract detail', async () => {
     assert.equal(result.isError, true);
     assert.doesNotMatch(JSON.stringify(result), /private-engine-notice/);
   }
+});
+
+await test('a refused text names its cause and the next step', async () => {
+  const refuse = async (body: object) => {
+    const { content } = await tool('create_note').run(
+      { workspaceId, path: 'New.md', text: 'Text' },
+      { call: () => Promise.resolve({ status: 422, body }) },
+    );
+    return JSON.stringify(content);
+  };
+  const code = 'unrenderable_note';
+  assert.match(
+    await refuse({ code, noteRefusal: 'note_too_many_marks' }),
+    /too many formatting marks\. Divide the paragraph\. Nothing was changed\./,
+  );
+  assert.match(
+    await refuse({ code, noteRefusal: 'note_too_many_cells' }),
+    /Move some rows to another note\. Nothing was changed\./,
+  );
+  assert.match(await refuse({ code, noteRefusal: 'later' }), /is not valid/);
 });
 
 await test('write input bounds refuse work before a contract call and safe answers stay bounded', async () => {
@@ -424,7 +525,11 @@ async function incremental(
         assert.equal(id, 'commitChangeset');
         assert.deepEqual(request?.params, { workspaceId });
         assert.equal(request?.expectedVersion, undefined);
-        const body = record(request?.body);
+        const { strictHeads, ...body } = record(request?.body);
+        assert.equal(
+          strictHeads,
+          JSON.stringify(input.changes).includes('"replace') ? true : undefined,
+        );
         assert.deepEqual(Object.keys(body).sort(), [
           'deviceId',
           'expectedHeads',
@@ -682,6 +787,97 @@ await test('patch resolves original anchors once, preserves exact text and accep
     'Each accepted call makes a History version.',
   );
 });
+await test('an insert at the start stays below the properties of the note', async () => {
+  const start = (text: string) => ({
+    changes: [{ operation: 'insert_at_start', text }],
+  });
+  const properties = '---\ntags: [garden]\n---';
+  for (const [sourceText, text, expected] of [
+    [`${properties}\n\n# Plan\n`, 'Now\n', `${properties}\nNow\n\n# Plan\n`],
+    [
+      `\uFEFF${properties.replaceAll('\n', '\r\n')}\r\nPlan`,
+      'Now ',
+      `\uFEFF${properties.replaceAll('\n', '\r\n')}\r\nNow Plan`,
+    ],
+    [properties, 'Now', `${properties}\nNow`],
+    ['---\n\nPlan', 'Now', 'Now---\n\nPlan'],
+    ['Plan', `${properties}\n\n`, `${properties}\n\nPlan`],
+  ] as const) {
+    const { answer, saved } = await incremental(
+      'patch_note',
+      start(text),
+      sourceText,
+    );
+    assert.equal(answer.isError, undefined, JSON.stringify(answer));
+    assert.equal(saved, expected);
+  }
+  const twice = await incremental(
+    'patch_note',
+    start(`${properties}\n\nNow`),
+    `${properties}\n\nPlan`,
+  );
+  assert.equal(twice.answer.isError, true);
+  assert.match(JSON.stringify(twice.answer.content), /has properties already/);
+  assert.ok(!twice.calls.includes('commitChangeset'));
+});
+
+await test('a section text that starts with its own heading gives the heading one time', async () => {
+  for (const [heading, text, expected] of [
+    ['## One', '## One\n\nnew', '# A\n\n## One\n\nnew\n\n## Two\n\nb'],
+    ['## One', '\n## One  \r\nnew', '# A\n\n## One\nnew\n\n## Two\n\nb'],
+    ['## One', '## One', '# A\n\n## One\n## Two\n\nb'],
+    ['## One', '## Onelook\n', '# A\n\n## One\n## Onelook\n\n## Two\n\nb'],
+    ['## One', '# One\nnew', '# A\n\n## One\n# One\nnew\n\n## Two\n\nb'],
+    ['## Two', 'x\n## Two', '# A\n\n## One\n\na\n\n## Two\nx\n## Two'],
+  ] as const) {
+    const { answer, saved } = await incremental(
+      'patch_note',
+      { changes: [{ operation: 'replace_section', heading, text }] },
+      '# A\n\n## One\n\na\n\n## Two\n\nb',
+    );
+    assert.equal(answer.isError, undefined, JSON.stringify(answer));
+    assert.equal(saved, expected);
+  }
+});
+
+await test('a new table row must be a row of the table, with no cell that nobody sees', async () => {
+  const table = '| A | B |\n| - | - |\n| 1 | x |\n| 2 | y | z |';
+  const replace = (firstCell: string, text: string, sourceText = table) =>
+    incremental(
+      'patch_note',
+      { changes: [{ operation: 'replace_table_row', firstCell, text }] },
+      sourceText,
+    );
+  for (const [firstCell, text] of [
+    ['1', '| 1 | done |'],
+    ['1', '1 | done'],
+    ['1', '| 1 |'],
+    ['1', '| a\\|b | `c` |'],
+    ['2', '| 2 | y | done |'],
+  ] as const) {
+    const { answer, saved } = await replace(firstCell, text);
+    assert.equal(answer.isError, undefined, JSON.stringify(answer));
+    assert.ok(saved?.split('\n').includes(text));
+  }
+  const quoted = await replace(
+    '1',
+    '| 1 | done |',
+    table.replace(/^/gm, '> - ').replace(/\n> - /g, '\n>   '),
+  );
+  assert.equal(quoted.answer.isError, undefined);
+  for (const [text, reason] of [
+    ['# Done', /not a table row/],
+    ['- done', /not a table row/],
+    ['```', /not a table row/],
+    ['| 1 | a|b |', /has 3 cells and the table has 2 columns/],
+  ] as const) {
+    const { answer, calls } = await replace('1', text);
+    assert.equal(answer.isError, true, text);
+    assert.match(JSON.stringify(answer.content), reason);
+    assert.ok(!calls.includes('commitChangeset'));
+  }
+});
+
 await test('patch refuses missing, overlapping matches, intersecting ranges, pair splits and new anchors', async () => {
   for (const [sourceText, changes] of [
     ['aaa', [{ operation: 'replace', anchor: 'aa', text: 'x' }]],
@@ -796,8 +992,10 @@ await test('identity and probe depend only on canonical input and grant, never o
   assert.deepEqual(query, { digest: probe });
 });
 /** One note that keeps its receipts and versions, as the server does. */
-function savingNote(sourceText: string) {
-  const receipts = new Set<unknown>();
+function savingNote(
+  sourceText: string,
+  receipts: Set<unknown> = new Set<unknown>(),
+) {
   const versions = new Map<unknown, string>();
   let clock = 0;
   let current = noteHead(sourceText);
@@ -823,7 +1021,7 @@ function savingNote(sourceText: string) {
         : { status: 200, body: { serverTime } };
     }
     if (id === 'getFile') return { status: 200, body: current };
-    if (id === 'appendToNote') {
+    if (id === 'appendToNote' || id === 'appendToDailyNote') {
       const { mutationId, revisionId } = record(request?.body);
       assert.ok(typeof revisionId === 'string');
       assert.ok(!versions.has(revisionId), 'a revision ID is used only once');
@@ -866,10 +1064,14 @@ function savingNote(sourceText: string) {
     },
     async send(name: string, input: Record<string, unknown>) {
       const answer = await tool(name).run(
-        { workspaceId, fileId, ...input },
+        {
+          workspaceId,
+          ...(input.daily === undefined ? { fileId } : {}),
+          ...input,
+        },
         { grantId, call },
       );
-      assert.equal(answer.isError, undefined, JSON.stringify(answer));
+      if (answer.isError === true) return JSON.stringify(answer.content);
       return record(answer.structuredContent).changed;
     },
   };
@@ -920,6 +1122,63 @@ await test('the same change with a newer version and the same request ID is save
       assert.equal(await note.send(name, last), true);
       assert.equal(note.text(), 'List without it\n- milk\n- milk');
     }
+});
+await test('a used request ID refuses another input and saves nothing', async () => {
+  const patch = (text: string) => ({
+    changes: [{ operation: 'insert_at_end', text }],
+  });
+  for (const [name, first, second] of [
+    ['append_to_note', { text: 'one' }, { text: 'two' }],
+    ['append_to_note', { text: 'one' }, { text: 'one', heading: '# List' }],
+    ['patch_note', patch('one'), patch('two')],
+    ['append_to_note', { daily: {}, text: 'one' }, { daily: {}, text: 'two' }],
+    [
+      'append_to_note',
+      { daily: { date: '2030-01-01' }, text: 'one' },
+      { daily: { date: '2030-01-02' }, text: 'one' },
+    ],
+  ] as const) {
+    const requestId = randomUUID();
+    const note = savingNote('# List\n');
+    assert.equal(await note.send(name, { ...first, requestId }), true);
+    const saved = note.text();
+    assert.match(
+      String(await note.send(name, { ...second, requestId })),
+      /already used for different input.*nothing was saved.*new request ID/,
+    );
+    assert.equal(note.text(), saved);
+    assert.equal(
+      await note.send(name, { ...second, requestId: randomUUID() }),
+      true,
+    );
+  }
+});
+await test('a retry is known after the note changed and lost the added text', async () => {
+  for (const [name, change] of [
+    ...sameChange,
+    ['append_to_note', { daily: {}, text: '- milk' }],
+  ] as const) {
+    const requestId = randomUUID();
+    const note = savingNote('List');
+    assert.equal(await note.send(name, { ...change, requestId }), true);
+    note.write('Another text');
+    assert.equal(await note.send(name, { ...change, requestId }), false);
+    assert.equal(note.text(), 'Another text');
+  }
+});
+await test('a receipt of an earlier server still counts as a retry', async () => {
+  const requestId = randomUUID();
+  const receipts = new Set<unknown>([
+    toolMutationId(grantId, 'append_to_note', {
+      workspaceId,
+      daily: true,
+      requestId,
+    }),
+  ]);
+  const note = savingNote('List', receipts);
+  const change = { daily: {}, requestId, text: '- milk' };
+  assert.equal(await note.send('append_to_note', change), false);
+  assert.equal(note.text(), 'List');
 });
 await test('another change with the same request ID and a version is saved', async () => {
   const requestId = randomUUID();
@@ -973,8 +1232,14 @@ await test('one note moves to a folder and keeps its name', async () => {
   for (const [input, problem] of [
     [{ folder: 'Archive', path: 'Other.md' }, /folder/],
     [{ folder: 'Archive/Note.md' }, /complete new path of the note as path/],
-    [{ folder: 'Archive/' }, /folder without a slash at the start or the end/],
-    [{ folder: '/Archive' }, /folder without a slash at the start or the end/],
+    [
+      { folder: 'Archive/' },
+      /value of folder is not a valid path\. Do not start or end it with a slash/,
+    ],
+    [
+      { folder: '/Archive' },
+      /value of folder is not a valid path\. Do not start or end it with a slash/,
+    ],
     [{ folder: '' }, /Give path in place of folder/],
     [{ folder: 'Archive', version: undefined }, /^Give version\./],
   ] as const) {
@@ -1040,11 +1305,127 @@ await test('concurrent receipt wins over note-state refusal but never authorizat
     assert.equal(probes, at);
   }
 });
+await test('a replacement is saved on the version that it read, and a merge ends the tries', async () => {
+  const table = '| A | B |\n| - | - |\n| 1 | x |\n| 2 | y |\n\n## One\n\na\n';
+  const patch = async (
+    change: object,
+    sources: readonly string[],
+    { busyReads = false, status = 412, code = 'stale_head' } = {},
+  ) => {
+    const strict: unknown[] = [];
+    let source = sources[0] ?? '';
+    let bytes = Buffer.alloc(0);
+    let saved: string | null = null;
+    const answer = await tool('patch_note').run(
+      { ...existing, changes: [change] },
+      {
+        grantId,
+        call: async (id, request) => {
+          if (id === 'getMutationReceipt')
+            return { status: 200, body: { status: 'absent' } };
+          if (id === 'getFile') {
+            if (busyReads && strict.length > 0)
+              return { status: 503, body: { code: 'storage_unavailable' } };
+            source = sources[strict.length] ?? source;
+            const body = noteHead(source);
+            bytes = Buffer.from(body.head.document, 'base64');
+            return { status: 200, body };
+          }
+          const body = record(request?.body);
+          strict.push(body.strictHeads);
+          if (strict.length < sources.length) return { status, body: { code } };
+          assert.ok(Array.isArray(body.revisions));
+          const revision = record(body.revisions[0]);
+          const update = record(record(revision.content).document);
+          const applied = documents.apply(
+            bytes,
+            Buffer.from(textField(update, 'update'), 'base64'),
+          );
+          assert.ok(applied.ok);
+          saved = applied.value.text;
+          return {
+            status: 200,
+            body: {
+              revisions: [{ ...revision, merged: false }],
+              superseded: [],
+            },
+          };
+        },
+      },
+    );
+    return { answer, strict, saved };
+  };
+  const row = {
+    operation: 'replace_table_row',
+    firstCell: '1',
+    text: '| 1 | done |',
+  };
+  const section = {
+    operation: 'replace_section',
+    heading: '## One',
+    text: 'b\n',
+  };
+  const others = [1, 2, 3].map((at) => table.replace('y', `y${String(at)}`));
+
+  const retried = await patch(row, [table, ...others.slice(0, 1)]);
+  assert.deepEqual(retried.strict, [true, true]);
+  assert.equal(
+    retried.saved,
+    table.replace('| 1 | x |', row.text).replace('y', 'y1'),
+  );
+  assert.equal(record(retried.answer.structuredContent).headMoved, true);
+
+  const busy = await patch(row, [table, ...others]);
+  assert.deepEqual(busy.strict, [true, true, true, undefined]);
+  assert.equal(
+    busy.saved,
+    table.replace('| 1 | x |', row.text).replace('y', 'y3'),
+  );
+
+  const unread = await patch(row, [table, ...others.slice(0, 1)], {
+    busyReads: true,
+  });
+  assert.deepEqual(unread.strict, [true, undefined]);
+  assert.equal(unread.saved, table.replace('| 1 | x |', row.text));
+
+  const same = await patch(row, [table, table.replace('| 1 | x |', row.text)]);
+  assert.equal(same.answer.isError, undefined);
+
+  for (const [change, source, reason] of [
+    [row, table.replace('x', 'x2'), /changed the table row 1 at the same time/],
+    [section, `${table}c\n`, /changed the section ## One at the same time/],
+    [row, table.replace('| 1 |', '| 3 |'), /No row has this first cell/],
+  ] as const) {
+    const refused = await patch(change, [table, source]);
+    assert.equal(refused.answer.isError, true);
+    assert.match(JSON.stringify(refused.answer.content), reason);
+    assert.deepEqual(refused.strict, [true]);
+    assert.equal(refused.saved, null);
+  }
+
+  const replaced = { status: 409, code: 'epoch_mismatch' };
+  const kept = await patch(row, [table, ...others.slice(0, 1)], replaced);
+  assert.equal(
+    kept.saved,
+    table.replace('| 1 | x |', row.text).replace('y', 'y1'),
+  );
+  const lost = await patch(row, [table, table.replace('x', 'x2')], replaced);
+  assert.match(JSON.stringify(lost.answer.content), /changed the table row 1/);
+  assert.equal(lost.saved, null);
+
+  const inserted = await patch(
+    { operation: 'insert_after', anchor: '## One', text: '\nnew' },
+    [table],
+  );
+  assert.deepEqual(inserted.strict, [undefined]);
+});
+
 await test('commit conflicts use their code, retry one epoch, and report stale input or merged work', async () => {
   for (const code of [
     'mutation_reused',
     'epoch_mismatch',
     'path_conflict',
+    'in_trash',
     'success',
   ]) {
     let commits = 0;
@@ -1101,6 +1482,10 @@ await test('an append reports a used request, a refusal, and a note that moved o
     [{ status: 409, body: { code: 'mutation_reused' } }, /earlier attempt/],
     [{ status: 403, body: { code: 'read_only_folder' } }, /only read this/],
     [{ status: 409, body: { code: 'path_conflict' } }, /already uses/],
+    [
+      { status: 409, body: { code: 'in_trash' } },
+      /in Trash.*delete_note and action restore/,
+    ],
     [{ status: 413, body: {} }, /too large/],
     [{ status: 422, body: {} }, /not valid/],
     [appended({ text: 'new' }, 'old', randomUUID()).answer, /"headMoved":true/],
@@ -1149,6 +1534,7 @@ await test('an append to a daily note sends its date and explains a refused one'
         call: async (id, request) => {
           if (id === 'getMutationReceipt')
             return { status: 200, body: { status: 'absent' } };
+          if (id === 'getRevision') return { status: 404, body: {} };
           if (id === 'getDailyNoteSettings')
             return { status: 200, body: settings };
           if (id === 'listFiles') return { status: 200, body: { files: [] } };

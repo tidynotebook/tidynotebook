@@ -50,7 +50,12 @@ import {
   type SiteAssets,
 } from './page.ts';
 import { readSiteSettings, socialPreview, type SiteSettings } from './site.ts';
-import { apiDocumentFile, apiDownload, apiReference } from './api-reference.ts';
+import {
+  apiDocumentFile,
+  apiDownload,
+  apiReference,
+  publicDocument,
+} from './api-reference.ts';
 import { movedHeadings, movedProblems } from './moved.ts';
 import {
   headersFile,
@@ -174,12 +179,11 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
       readGuidePage(file, await readFile(join(input.guide, file), 'utf8')),
     ),
   );
-  const apiSource = await readFile(
-    join(input.repository, apiDocumentFile),
-    'utf8',
+  const apiValue: unknown = JSON.parse(
+    await readFile(join(input.repository, apiDocumentFile), 'utf8'),
   );
-  const apiValue: unknown = JSON.parse(apiSource);
-  const api = apiReference(apiValue);
+  const publicApi = publicDocument(apiValue);
+  const api = apiReference(publicApi);
   const groups = withChildren(listed, apiReferenceFile, api.entries);
   const generated = new Set(api.pages.map((page) => page.file));
   if (names.some((file) => generated.has(file)))
@@ -206,7 +210,10 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
 
   await rm(input.output, { recursive: true, force: true });
   await mkdir(input.output, { recursive: true });
-  await write(join(input.output, apiDownload), apiSource);
+  await write(
+    join(input.output, apiDownload),
+    `${JSON.stringify(publicApi, null, 2)}\n`,
+  );
   const script = await compileClient(input.output);
   const assets = await copyAssets(input, script);
 

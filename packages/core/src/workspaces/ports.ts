@@ -1,9 +1,7 @@
 import type { WorkspaceIcon } from './icon.ts';
 import type { RemadeWorkspace, WorkspaceAccess } from './lost-workspace.ts';
-import type {
-  DisplayPreferences,
-  DisplayPreferencesChange,
-} from './display-preferences.ts';
+import type { DisplayPreferences } from './display-preferences.ts';
+import type { DisplayPreferencesChange } from './read-display-preferences.ts';
 import type { AccountChannels } from '../tasks/channels.ts';
 import type {
   TaskPreferences,
@@ -152,6 +150,8 @@ export type WorkspaceSummary = {
   readonly memberCount?: number;
   /** The account that owns the workspace, when the reader asked for the list. */
   readonly ownerAccountId?: string;
+  /** The name of the owner, or the address, in a list for another member. */
+  readonly ownerName?: string;
   /** The custom mark, absent for the default. A reader then draws the default. */
   readonly icon?: WorkspaceIcon;
 };
@@ -318,13 +318,13 @@ export type WorkspaceAdminTransaction = {
   /** The actor's current role, or `null` for a stranger. */
   role(): Promise<Role | null>;
   /**
-   * How many workspaces the account of this transaction belongs to.
+   * In how many workspaces the account of this transaction can write.
    *
    * The count is read inside the transaction that deletes a workspace, under
    * the lock that transaction already holds, so two tabs that each delete one
    * of the last two workspaces cannot both pass the check.
    */
-  accountWorkspaceCount(): Promise<number>;
+  writableWorkspaceCount(): Promise<number>;
   /** Renames the workspace. */
   rename(name: string): Promise<void>;
   /** Stores the custom mark of the workspace. */

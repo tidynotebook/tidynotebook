@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { textHasFocus, waitForInput } from './waiting-caret.ts';
+import {
+  leaveCaret,
+  readLeftCaret,
+  textHasFocus,
+  waitForInput,
+} from './waiting-caret.ts';
 
 /** A note that takes no input, with a page whose focus the test moves. */
 function openBlockedNote(hadFocus = false) {
@@ -93,4 +98,18 @@ await test('the active element decides, also when the window has no focus', () =
   assert.equal(textHasFocus(view(contentDOM)), true);
   assert.equal(textHasFocus(view(new EventTarget())), false);
   assert.equal(textHasFocus(view(null)), false);
+});
+
+await test('the end says whether the person still waits to type', () => {
+  assert.equal(openBlockedNote().end(false), false);
+  assert.equal(openBlockedNote(true).end(false), true);
+});
+
+await test('an editor that mounts two times in one step reads the caret each time', async () => {
+  leaveCaret({ fileId: 'note', at: 4 });
+  assert.equal(readLeftCaret('note'), 4);
+  assert.equal(readLeftCaret('note'), 4);
+  assert.equal(readLeftCaret('other'), null);
+  await new Promise((done) => setTimeout(done, 5));
+  assert.equal(readLeftCaret('note'), null);
 });

@@ -146,6 +146,7 @@ function parseWorkspace(value: unknown): Workspace | null {
   const role = member(value, 'role');
   const personal = member(value, 'personal');
   const memberCount = member(value, 'memberCount');
+  const ownerName = member(value, 'ownerName');
   const icon = parseIcon(member(value, 'icon'));
   if (typeof workspaceId !== 'string' || workspaceId === '') return null;
   if (typeof name !== 'string' || name === '') return null;
@@ -167,6 +168,7 @@ function parseWorkspace(value: unknown): Workspace | null {
     memberCount > 1
       ? { memberCount }
       : {}),
+    ...(typeof ownerName === 'string' && ownerName !== '' ? { ownerName } : {}),
     ...(icon === undefined ? {} : { icon }),
   };
 }
@@ -197,4 +199,19 @@ export function parseCachedWorkspaces(
     parsed.push(workspace);
   }
   return parsed;
+}
+
+/**
+ * Whether an account has another workspace, so that it can leave this one. An
+ * owner deletes it, and then needs another one to write in, as the server does.
+ */
+export function canRemoveWorkspace(
+  workspaces: readonly Pick<Workspace, 'workspaceId' | 'role'>[],
+  { workspaceId, role }: Pick<Workspace, 'workspaceId' | 'role'>,
+): boolean {
+  return workspaces.some(
+    (other) =>
+      other.workspaceId !== workspaceId &&
+      (role !== 'owner' || other.role !== 'viewer'),
+  );
 }

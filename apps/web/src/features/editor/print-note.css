@@ -20,7 +20,15 @@
 
   [data-note-print] :is(h1, h2, h3, h4, h5, h6) {
     break-after: avoid;
+    break-inside: avoid;
     margin-block: 1em 0.4em;
+  }
+  [data-note-print] > h1:first-child {
+    margin-block-start: 0;
+  }
+  [data-note-print] :is(p, li, blockquote) {
+    orphans: 2;
+    widows: 2;
   }
 
   [data-note-print] :is(p, ul, ol, figure, table, blockquote, pre) {
@@ -36,11 +44,64 @@
   [data-note-print] ol {
     list-style: decimal;
   }
+  [data-note-print] li > :is(ul, ol) {
+    margin-block: 0;
+  }
+
   [data-note-print] .task-list-item {
+    position: relative;
     list-style: none;
+  }
+  [data-note-print] .task-list-item input,
+  [data-note-print] .notes-task-mark {
+    position: absolute;
+    inset-block-start: 0.35em;
+    inset-inline-start: -1.4em;
+    width: 0.95em;
+    height: 0.95em;
+  }
+  [data-note-print] .task-list-item input {
+    appearance: none;
+    border: 1px solid var(--notes-text-strong);
+    border-radius: 0.2em;
   }
   [data-note-print] .notes-task-mark {
     display: none;
+  }
+  [data-note-print] input:checked + .notes-task-mark {
+    display: block;
+  }
+
+  [data-note-print] blockquote {
+    border-inline-start: 2px solid var(--notes-border);
+    padding-inline-start: 1em;
+  }
+  [data-note-print]
+    blockquote:is([data-alert='note'], [data-alert='important']) {
+    border-color: var(--notes-accent-text);
+  }
+  [data-note-print] blockquote[data-alert='tip'] {
+    border-color: var(--notes-success-text);
+  }
+  [data-note-print]
+    blockquote:is([data-alert='warning'], [data-alert='caution']) {
+    border-color: var(--notes-danger-text);
+  }
+
+  [data-note-print] :is(mark, code, kbd, pre, th) {
+    print-color-adjust: exact;
+  }
+  [data-note-print] mark {
+    background: var(--notes-mark-surface);
+    color: inherit;
+  }
+  [data-note-print] :is(code, kbd) {
+    border-radius: 0.2em;
+    padding-inline: 0.25em;
+    background: var(--notes-surface);
+  }
+  [data-note-print] :is(del, s, strike) {
+    color: var(--notes-text-muted);
   }
   [data-note-print] a {
     text-decoration: underline;
@@ -52,7 +113,38 @@
     content: ' (' attr(href) ')';
   }
   [data-note-print] pre {
+    border: 1px solid var(--notes-border-line);
+    border-radius: 0.4em;
+    padding: 0.6em 0.8em;
+    background: var(--notes-surface);
     white-space: pre-wrap;
+  }
+  [data-note-print] pre code {
+    padding: 0;
+    background: none;
+  }
+  [data-note-print] .notes-code-label {
+    break-after: avoid;
+    margin-block-end: 0;
+    color: var(--notes-text-muted);
+  }
+  [data-note-print] .notes-code-keyword {
+    color: var(--notes-syntax-keyword);
+  }
+  [data-note-print] .notes-code-string {
+    color: var(--notes-syntax-string);
+  }
+  [data-note-print] .notes-code-comment {
+    color: var(--notes-syntax-comment);
+  }
+  [data-note-print] .notes-code-number {
+    color: var(--notes-syntax-number);
+  }
+  [data-note-print] .notes-code-tag {
+    color: var(--notes-syntax-tag);
+  }
+  [data-note-print] .notes-code-attribute {
+    color: var(--notes-syntax-attribute);
   }
 
   [data-note-print] table {
@@ -65,6 +157,17 @@
     border: 1px solid var(--notes-border);
     padding: 0.3em 0.5em;
     vertical-align: top;
+  }
+  [data-note-print] th {
+    background: var(--notes-surface);
+  }
+  [data-note-print] tr {
+    break-inside: avoid;
+  }
+
+  [data-note-print] hr {
+    margin-block: 1.2em;
+    border-color: var(--notes-border-line);
   }
 
   [data-note-print] :is(img, .notes-diagram) {

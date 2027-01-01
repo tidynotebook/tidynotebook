@@ -15,12 +15,19 @@ import {
   ResponseReadError,
   responseWithProgress,
 } from './response-progress.ts';
+import { failedStatus, serviceAnswer } from './usable-answer.ts';
 
 /** Returns the current bearer token, or undefined for a cookie session. */
 export type TokenProvider = () => Promise<string | undefined>;
 
 /** Whether a write to this path must not go now. */
 export type WriteHold = (path: string) => boolean;
+
+/**
+ * What must end before a request to this path goes out. A refusal stops the
+ * request, and its caller gets a problem as for a server that does not answer.
+ */
+export type RequestGate = (path: string) => Promise<void>;
 
 /** The code of a write that waits until the server names the account. */
 export const accountUnconfirmedCode = 'account_unconfirmed';
@@ -29,6 +36,7 @@ class HeldWriteError extends Error {}
 
 let tokenProvider: TokenProvider | undefined;
 let writeHold: WriteHold | undefined;
+let requestGate: RequestGate | undefined;
 let interceptorsInstalled = false;
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -66,10 +74,8 @@ export function normalizeProblem(
       requestId: '',
     };
   const aborted = error instanceof Error && error.name === 'AbortError';
-  // Headers can say 200 while the body never finishes. That remains a
-  // transport failure, rather than a permanent successful-status refusal.
   const status =
-    error instanceof ResponseReadError ? 0 : (response?.status ?? 0);
+    error instanceof ResponseReadError ? 0 : failedStatus(response);
   return {
     type: 'about:blank',
     title: aborted
@@ -85,11 +91,31 @@ export function normalizeProblem(
   };
 }
 
+/** A picture has the address of its revision, so its kept copy is never old. */
+const pictureAddress = /^\/api\/workspaces\/[^/]+\/attachments\/[^/]+$/;
+
+/**
+ * A read that takes no kept answer of the browser.
+ *
+ * Firefox gives a kept answer for each read while it has no connection, also
+ * for one that asks to check it first. Only `no-store` stops that. A caller
+ * that chose a rule keeps it.
+ */
+export function readFromServer(request: Request): Request {
+  if (
+    request.method !== 'GET' ||
+    request.cache !== 'default' ||
+    pictureAddress.test(new URL(request.url).pathname)
+  )
+    return request;
+  return new Request(request, { cache: 'no-store' });
+}
+
 /**
  * Points the generated client at one origin.
  *
  * The interceptors are installed once. Later calls only replace the base URL,
- * the token provider and the hold, so repeated configuration cannot stack
+ * the token provider, the hold and the gate, so repeated configuration cannot stack
  * handlers. A write that `hold` names never reaches the transport, and its
  * caller gets a problem as for a server that does not answer.
  */
@@ -97,25 +123,29 @@ export function configureClient(
   baseUrl: string,
   token: TokenProvider | undefined,
   hold?: WriteHold,
+  gate?: RequestGate,
 ): void {
   tokenProvider = token;
   writeHold = hold;
+  requestGate = gate;
   client.setConfig({ baseUrl, credentials: 'include' });
   if (interceptorsInstalled) return;
   interceptorsInstalled = true;
-  client.interceptors.response.use((response, _request, options) =>
-    responseWithProgress(response, options.signal),
+  client.interceptors.response.use((response, request, options) =>
+    responseWithProgress(
+      serviceAnswer(response, request.method, new URL(request.url).pathname),
+      options.signal,
+    ),
   );
   client.interceptors.request.use(async (request) => {
-    if (
-      request.method !== 'GET' &&
-      writeHold?.(new URL(request.url).pathname) === true
-    )
+    const path = new URL(request.url).pathname;
+    await requestGate?.(path);
+    if (request.method !== 'GET' && writeHold?.(path) === true)
       throw new HeldWriteError();
     const value = await tokenProvider?.();
     if (value !== undefined && value !== '')
       request.headers.set('authorization', `Bearer ${value}`);
-    return request;
+    return readFromServer(request);
   });
   client.interceptors.error.use((error, response, request) =>
     normalizeProtocolError(error, response, request),

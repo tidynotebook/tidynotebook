@@ -109,8 +109,6 @@ export async function takeParked(
           (revision) =>
             revision.fileId === fileId && revision.restoredFrom !== null,
         );
-        // A note that only another device deleted is live here, so Trash does
-        // not list it. Its words go to the server, which then brings it back.
         if (
           taken.kind !== 'deletion' &&
           !isRestore &&

@@ -15,7 +15,7 @@ AS $function$
 		SELECT pub.workspace_id, pub.id INTO v_workspace, v_publication
 		FROM public.publications pub
 		WHERE pub.token_digest = p_token_digest
-			AND pub.revoked_at IS NULL
+			AND pub.revoked_at IS NULL AND pub.folder_left_at IS NULL
 			AND (pub.expires_at IS NULL OR pub.expires_at > now());
 		IF v_publication IS NULL THEN
 			RETURN;

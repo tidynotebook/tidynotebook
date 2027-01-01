@@ -60,7 +60,7 @@ window.
 ### Start from the icon
 
 With the app installed from Chrome or Edge, hold its icon on a phone, or
-right-click it on a computer. The menu has **New note**, **New to-do**,
+right-click it on a computer. The menu has **New note**, **New task**,
 **Today's note** and **Search**. **New note** asks before it makes the note.
 
 ### Send something to the app
@@ -72,14 +72,18 @@ what arrived. Change the name or the text, then select one of these:
 - **New note** makes a note.
 - **Add to today's note** puts the text at the end of your
   [daily note](daily-notes.md).
-- **New to-do** opens a new to-do with the name and the text.
+- **New task** opens a new task with the name and the text.
 - **Discard** deletes the item.
 
-Nothing is saved before you select one. The item waits on this device, also when
-you are offline, and a message in the app reminds you of it. Images need a
-connection when you save them. One item can have 50 files, and the items that
-wait can have 100 MB together. If an item is larger, the app tells you and keeps
-the items that wait already.
+If an image is too large or damaged, the page names it and saves the other images.
+If a note cannot hold any of the files, the page names them and shows only
+**Discard**.
+
+Nothing is saved before you select one. The item waits on this device with your
+changes, also when you are offline, and a message in the app reminds you of it.
+Images need a connection when you save them. One item can have 50 files, and the
+items that wait can have 100 MB together. If an item is larger, the app tells
+you and keeps the items that wait already.
 
 An item belongs to the account that was signed in when it arrived. No other
 account on the device can see it. When you sign out while an item waits, the app
@@ -96,14 +100,14 @@ An iPhone, an iPad and Firefox do not give these functions to web apps.
 
 On a Mac, press <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>.
 
-- <kbd>Ctrl + P</kbd>: search for notes, to-dos and actions
+- <kbd>Ctrl + P</kbd>: search for notes, tasks and actions
 - <kbd>Ctrl + Alt + N</kbd>: make a new note
 - <kbd>Ctrl + F</kbd>: find words in the open note
 - <kbd>Ctrl + B</kbd> and <kbd>Ctrl + I</kbd>: bold and italic
 - <kbd>Ctrl + K</kbd>: add a link
 - <kbd>Ctrl + 1</kbd>, <kbd>Ctrl + 2</kbd> and <kbd>Ctrl + 3</kbd>: headings
-- <kbd>Ctrl + Enter</kbd>: set or clear a check box in a note
-- <kbd>Ctrl + Shift + Enter</kbd>: make a to-do from a line of a note
+- <kbd>Ctrl + Enter</kbd>: set or clear a checkbox in a note
+- <kbd>Ctrl + Shift + Enter</kbd>: make a task from a line of a note
 - <kbd>Ctrl + &#92;</kbd>: show or hide the sidebar
 - <kbd>Ctrl + ,</kbd>: open Settings
 

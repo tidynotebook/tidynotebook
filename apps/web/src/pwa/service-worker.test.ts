@@ -13,10 +13,33 @@ type FakeEvent = {
 };
 
 const listeners = new Map<string, (event: FakeEvent) => void>();
-const device = { caches: new Map<string, ReadonlySet<string>>(), claims: 0 };
+const device = {
+  caches: new Map<string, Set<string>>(),
+  claims: 0,
+  preload: false,
+  userAgent: '',
+};
+const addressOf = (request: unknown): string =>
+  request instanceof Request
+    ? request.url.slice(origin.length)
+    : String(request);
 const scope = {
   location: { origin },
-  registration: {},
+  registration: {
+    navigationPreload: {
+      enable: async () => {
+        device.preload = true;
+      },
+      disable: async () => {
+        device.preload = false;
+      },
+    },
+  },
+  navigator: {
+    get userAgent() {
+      return device.userAgent;
+    },
+  },
   clients: {
     claim: async () => {
       device.claims += 1;
@@ -28,9 +51,12 @@ const scope = {
     open: async (name: string) => ({
       keys: async () => [],
       match: async (url: unknown) =>
-        device.caches.get(name)?.has(String(url)) === true
+        device.caches.get(name)?.has(addressOf(url)) === true
           ? new Response()
           : undefined,
+      put: async (url: unknown) => {
+        device.caches.get(name)?.add(addressOf(url));
+      },
     }),
   },
   addEventListener: (type: string, listener: (event: FakeEvent) => void) => {
@@ -89,6 +115,25 @@ await test('an update and a part of a build take no page', async () => {
   assert.equal(part.claims, 0);
 });
 
+await test('only Firefox has no navigation preload, also after an earlier worker', async () => {
+  const held = { [build]: [main, '/index.html'] };
+  device.userAgent =
+    'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+  device.preload = true;
+  await activateOn(held);
+  assert.equal(device.preload, false);
+  for (const name of [
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/140.0 Mobile/15E148 Safari/605.1.15',
+  ]) {
+    device.userAgent = name;
+    device.preload = false;
+    await activateOn(held);
+    assert.equal(device.preload, true, name);
+  }
+});
+
 await test('a page that the worker took keeps its own way to the server', () => {
   assert.ok(answers(main));
   assert.equal(answers('/assets/main-OtherOne.js'), false);
@@ -101,4 +146,29 @@ await test('a page that the worker took keeps its own way to the server', () => 
     assert.equal(answers(path), false, path);
     assert.equal(answers(path, 'POST'), false, path);
   }
+});
+
+await test('a page of the network is not stored as a file of the build', async (t) => {
+  await activateOn({ [build]: ['/index.html'] });
+  let type = 'text/html; charset=utf-8';
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response('', { headers: { 'content-type': type } }),
+  );
+  const load = async () => {
+    let answer: Promise<unknown> | undefined;
+    listeners.get('fetch')?.({
+      request: new Request(`${origin}${main}`),
+      waitUntil: () => {},
+      respondWith: (one) => {
+        answer = one;
+      },
+    });
+    await answer;
+    return device.caches.get(build)?.has(main);
+  };
+  assert.equal(await load(), false);
+  type = 'text/javascript';
+  assert.equal(await load(), true);
 });

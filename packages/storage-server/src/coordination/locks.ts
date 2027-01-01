@@ -127,15 +127,14 @@ async function withJobLock<T>(
         [key],
       );
       if (taken.rows[0]?.taken !== true) return;
-      try {
-        return await run();
-      } finally {
-        if (!signal?.aborted)
-          await client.query(
-            'select pg_advisory_unlock(hashtext($1)::bigint)',
-            [key],
-          );
-      }
+      // A failed run closes the session, and that frees the lock. An unlock
+      // here could fail too and hide the failure of the run.
+      const result = await run();
+      if (!signal?.aborted)
+        await client.query('select pg_advisory_unlock(hashtext($1)::bigint)', [
+          key,
+        ]);
+      return result;
     },
     signal,
   );

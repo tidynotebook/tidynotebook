@@ -225,6 +225,33 @@ await test('a note opened over an older document reads its text once after a sav
   note.release();
 });
 
+await test('a note opened with work that its document lacks keeps the characters of that work', () => {
+  const stored = startDocument('# Note\n');
+  const refused = replaceDocumentText(stored, '# Note\nmine\n');
+  assert.ok(refused.ok);
+  const work = refused.value.document;
+  const note = openBoundNote(stored, '# Note\nmine\n', work);
+  const start = note.startWork;
+  assert.ok(start);
+  // Another device has the same work, and a new character would come two times.
+  const other = replaceDocumentText(work, '# Note\nmine\nyours\n');
+  assert.ok(other.ok);
+  const joined = applyDocumentUpdate(other.value.document, start);
+  assert.ok(joined.ok);
+  assert.equal(joined.value.text, '# Note\nmine\nyours\n');
+  note.join(other.value.document);
+  assert.equal(note.text(), '# Note\nmine\nyours\n');
+  note.release();
+});
+
+await test('a note opened with damaged work has the text of the read', () => {
+  const stored = startDocument('# Note\n');
+  const work = new Uint8Array([9, 200, 200]);
+  const note = openBoundNote(stored, '# Note\nmine\n', work);
+  assert.equal(note.text(), '# Note\nmine\n');
+  note.release();
+});
+
 await test('a note opened over its own document states no start work', () => {
   const note = openBoundNote(startDocument('# Note\n'), '# Note\n');
   assert.equal(note.startWork, null);
@@ -380,4 +407,30 @@ await test('a released note opens again with every change and no start work', ()
   assert.equal(second.text(), 'zero\none\ntwo\n');
   second.release();
   again.release();
+});
+
+await test('the same cursor of another person shows again after a new join', (t) => {
+  const other = openBoundNote(startDocument('one\n'), 'one\n');
+  const note = openBoundNote(startDocument('one\n'), 'one\n');
+  t.after(() => {
+    other.release();
+    note.release();
+  });
+  let sent: Uint8Array | null = null;
+  other.onAwarenessLocal((update) => {
+    sent = update;
+  });
+  other.setLiveUser('Ana', 'teal');
+  assert.ok(sent);
+  const page: Pick<
+    ReturnType<typeof editorBinding>,
+    'awareness'
+  > = EditorState.create({ extensions: note.extension }).facet(ySyncFacet);
+  const shown = () => page.awareness.getStates().has(other.clientId());
+  note.receiveAwareness(sent);
+  assert.equal(shown(), true);
+  note.clearRemoteAwareness();
+  assert.equal(shown(), false);
+  note.receiveAwareness(sent);
+  assert.equal(shown(), true);
 });

@@ -51,6 +51,8 @@ patchedDependencies:
   mermaid@12.4.1: patches/mermaid@12.4.1.patch
   y-codemirror.next@0.3.6: patches/y-codemirror.next@0.3.6.patch
   micromark@4.0.3: patches/micromark@4.0.3.patch
+  micromark-util-edit-map@1.0.0: patches/micromark-util-edit-map@1.0.0.patch
+  unist-util-visit-parents@6.1.0: patches/unist-util-visit-parents@6.1.0.patch
 # The image worker of the server loads this build and no native code, and Sharp
 # names it only in its installation guide. Keep both versions equal.
 packageExtensions:

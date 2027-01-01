@@ -12,6 +12,8 @@ export type {
   DocumentRefusal,
   DocumentRangeEdit,
   DocumentResult,
+  SlotsOf,
+  WrittenDocument,
 } from './document.ts';
 export {
   advanceCoverage,
@@ -24,6 +26,7 @@ export {
   mergeStateVectors,
   noteTextRoot,
   readDocumentText,
+  readSeenText,
   replaceDocumentText,
   startDocument,
   stateVectorCovers,
@@ -47,8 +50,9 @@ export type {
   RecoveryOutcome,
 } from './recovery.ts';
 export { recoverLegacyText } from './recovery.ts';
+export type { TextInsert } from './place.ts';
+export { insertAtPlace, offsetOfPlace, placeAt } from './place.ts';
 export type { TextSlot } from './written-character.ts';
-export { keepWrittenCharacter } from './written-character.ts';
 
 export {
   decodeNoteSync,
@@ -59,3 +63,11 @@ export {
   type NoteSync,
   type AwarenessEntry,
 } from './live.ts';
+
+export {
+  loadsWithin,
+  saveUpdateWithin,
+  writeWithin,
+  type WorkLimits,
+} from './limited-update.ts';
+export { countWork, type CountedWork, type WorkCount } from './work-limit.ts';

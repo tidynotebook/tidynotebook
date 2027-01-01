@@ -97,7 +97,7 @@ The user guide in [docs/guide/](docs/guide/README.md) covers writing notes
 and running a server. It is also at [docs.tidynotebook.com](https://docs.tidynotebook.com).
 
 - [Your first note](docs/guide/getting-started.md) to write your first note.
-- [To-dos and reminders](docs/guide/tasks.md) and
+- [Tasks and reminders](docs/guide/tasks.md) and
   [Daily notes and templates](docs/guide/daily-notes.md).
 - [Markdown](docs/guide/markdown.md) for editor features and supported syntax.
 - [Offline and history](docs/guide/saving-and-history.md) to understand

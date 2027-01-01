@@ -4,6 +4,7 @@ import test from 'node:test';
 import { OperationalError } from '@tidynotebook/core';
 import { MarkdownLimitError } from '@tidynotebook/markdown';
 import { DatabaseFailure } from '@tidynotebook/storage-server';
+import { contractStatus } from './problem-answer.ts';
 import {
   classifyError,
   createProblem,
@@ -17,6 +18,7 @@ import {
   ResponseContractError,
   UsageRefusedError,
 } from './problem.ts';
+import { ImageCheckBusyError } from './busy.ts';
 
 await test('a request contract failure becomes a 400 with its issues', () => {
   const classified = classifyError(
@@ -44,6 +46,15 @@ await test('storage unavailability becomes a 503 without the cause', () => {
   assert.equal(classified.code, 'storage_unavailable');
   assert.doesNotMatch(classified.detail, /driver/);
   assert.deepEqual(classified.issues, []);
+});
+
+await test('work that the server cannot do now becomes a 503 that says so', () => {
+  const classified = classifyError(
+    new ImageCheckBusyError('The server is busy. Try again.'),
+  );
+  assert.equal(classified.status, 503);
+  assert.equal(classified.code, 'storage_unavailable');
+  assert.equal(classified.detail, 'The server is busy. Try again.');
 });
 
 await test('an oversized body becomes a 413', () => {
@@ -355,4 +366,9 @@ await test('every problem type is the guide page of its code', () => {
     requestId: 'trace-1',
   });
   assert.equal(problem.type, `${problemTypeBase}not_found`);
+});
+
+await test('a permanent deletion can answer that the workspace is not there', () => {
+  for (const id of ['previewPurge', 'purgeFiles'] as const)
+    assert.equal(contractStatus(id, 404), 404, id);
 });

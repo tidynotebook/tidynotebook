@@ -1,4 +1,5 @@
 import {
+  CardPart,
   Form,
   ListRow,
   Inset,
@@ -8,19 +9,17 @@ import {
   DialogBody,
   DialogFooter,
   MetaFacts,
-  LoadingState,
-  Notice,
+  FormProblem,
   PlusIcon,
   ReadOnlyField,
   SelectField,
   TextField,
   SectionAddAction,
-  useValidationFocus,
 } from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
 /** Personal API keys are account controls, shared by every API client. */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   createApiKey,
   listApiKeys,
@@ -42,12 +41,46 @@ import {
 import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
+import { LoadProblem } from './load-problem.tsx';
+import { useWaitsForLists } from './settings-lists-context.ts';
 import {
+  SettingListLoading,
   SettingMessage,
-  SettingRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
+
+const fullText =
+  'Your account has 25 API keys. Revoke a key before you create another.';
+
+function ApiKeyRow({
+  apiKey,
+  buttonRef,
+  onRevoke,
+}: {
+  readonly apiKey: ApiKey;
+  readonly buttonRef: Ref<HTMLButtonElement> | undefined;
+  readonly onRevoke: () => void;
+}): ReactNode {
+  const now = useNow();
+  return (
+    <ListRow
+      label={apiKey.name}
+      help={<MetaFacts as="span" facts={apiKeyRowFacts(apiKey, now)} />}
+      control={
+        <Button
+          variant="secondary"
+          tone="danger"
+          label={`Revoke ${apiKey.name}`}
+          buttonRef={buttonRef}
+          onClick={onRevoke}
+        >
+          Revoke
+        </Button>
+      }
+    />
+  );
+}
 
 export function ApiKeySettings(): ReactNode {
   const phone = usePhoneSettings();
@@ -66,7 +99,6 @@ export function ApiKeySettings(): ReactNode {
         : firstRevokeButton.current;
     target?.focus();
   };
-  const now = useNow();
   useEffect(() => {
     let cancelled = false;
     setError('');
@@ -83,17 +115,35 @@ export function ApiKeySettings(): ReactNode {
       cancelled = true;
     };
   }, [load]);
+  const isFull = (keys?.length ?? maxApiKeys) >= maxApiKeys;
+  const waits = useWaitsForLists('api-keys', keys !== null || error !== '');
+  const shown = waits ? null : keys;
+  // The row keeps its place while the keys load, so it pushes nothing down.
+  const createRow = phone ? (
+    <ListRow
+      as="button"
+      density="setting"
+      buttonRef={createButton}
+      aria-label="Create API key"
+      className={`text-left ${shown === null ? 'invisible' : ''}`}
+      labelTone="accent"
+      label="Create API key"
+      leading={<PlusIcon />}
+      disabled={isFull}
+      onClick={() => setCreating(true)}
+    />
+  ) : null;
   return (
     <SettingsSection
       section={sectionOf(settingsSections, 'api-keys')}
       description="Let a program use your account and notes. Each key has your current access, or can only read. No key can change a read-only folder. Keep it as safe as your password."
       action={
-        phone || keys === null ? undefined : (
+        phone ? undefined : (
           <Inline className="grow" justify="end">
             <SectionAddAction
               label="Create API key"
               buttonRef={createButton}
-              disabled={keys.length >= maxApiKeys}
+              disabled={waits || isFull}
               onClick={() => setCreating(true)}
             >
               Create API key
@@ -112,68 +162,35 @@ export function ApiKeySettings(): ReactNode {
           }}
         />
       )}
-      {error === '' ? null : <Notice tone="problem" message={error} />}
-      {keys === null ? (
-        error === '' ? (
-          <LoadingState label="Loading API keys" />
-        ) : (
-          <SettingRow label={null}>
-            <Button variant="secondary" onClick={() => setLoad(load + 1)}>
-              Try again
-            </Button>
-          </SettingRow>
-        )
+      <LoadProblem
+        message={waits ? '' : error}
+        waits={keys === null && error === ''}
+        onRetry={() => setLoad((count) => count + 1)}
+      />
+      {shown === null ? (
+        error === '' || waits ? (
+          <>
+            <SettingListLoading label="Loading API keys" />
+            {createRow}
+          </>
+        ) : null
       ) : (
-        <>
-          {keys.length === 0 ? (
-            <SettingMessage>No API keys yet.</SettingMessage>
+        <Stack gap={0} pad={0} as="ul">
+          {shown.length === 0 ? (
+            <SettingMessage as="li">No API keys yet.</SettingMessage>
           ) : (
-            <Stack gap={0} pad={0} as="ul">
-              {keys.map((key) => (
-                <ListRow
-                  key={key.keyId}
-                  label={key.name}
-                  help={
-                    <MetaFacts as="span" facts={apiKeyRowFacts(key, now)} />
-                  }
-                  control={
-                    <Button
-                      variant="secondary"
-                      tone="danger"
-                      label={`Revoke ${key.name}`}
-                      buttonRef={
-                        key === keys[0] ? firstRevokeButton : undefined
-                      }
-                      onClick={() => setRevoking(key)}
-                    >
-                      Revoke
-                    </Button>
-                  }
-                />
-              ))}
-            </Stack>
+            shown.map((key) => (
+              <ApiKeyRow
+                key={key.keyId}
+                apiKey={key}
+                buttonRef={key === shown[0] ? firstRevokeButton : undefined}
+                onRevoke={() => setRevoking(key)}
+              />
+            ))
           )}
-          {keys.length >= maxApiKeys ? (
-            <SettingMessage>
-              Your account has 25 API keys. Revoke a key before you create
-              another.
-            </SettingMessage>
-          ) : null}
-          {phone ? (
-            <ListRow
-              as="button"
-              density="setting"
-              buttonRef={createButton}
-              aria-label="Create API key"
-              className="text-left"
-              labelTone="accent"
-              label="Create API key"
-              leading={<PlusIcon />}
-              disabled={keys.length >= maxApiKeys}
-              onClick={() => setCreating(true)}
-            />
-          ) : null}
-        </>
+          {isFull ? <SettingMessage as="li">{fullText}</SettingMessage> : null}
+          {createRow === null ? null : <li>{createRow}</li>}
+        </Stack>
       )}
       {creating ? (
         <CreateKeyDialog
@@ -216,14 +233,15 @@ function CreateKeyDialog({
   const [days, setDays] = useState('90');
   const [access, setAccess] = useState<ApiKeyAccess>('change');
   const [error, setError] = useState('');
+  const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const focusInvalid = useValidationFocus();
   const close = (): void => {
     if (!pending.current) onClose();
   };
-  async function submit(form: HTMLFormElement): Promise<void> {
+  async function submit(): Promise<void> {
     if (pending.current) return;
+    setFailure('');
     const problem = apiKeyNameProblem(name);
     if (problem !== null) {
       setError(problem);
@@ -240,15 +258,15 @@ function CreateKeyDialog({
           readOnly: access === 'read',
         },
       });
-      if (result.data === undefined) {
-        setError(problemMessage(result.error));
-        focusInvalid(form);
-      } else {
-        onCreated(result.data);
-      }
+      if (result.data === undefined)
+        setFailure(
+          problemCode(result.error) === 'api_key_limit'
+            ? fullText
+            : problemMessage(result.error),
+        );
+      else onCreated(result.data);
     } catch {
-      setError('The key could not be created. Try again.');
-      focusInvalid(form);
+      setFailure('The key could not be created. Try again.');
     } finally {
       pending.current = false;
       setBusy(false);
@@ -270,7 +288,7 @@ function CreateKeyDialog({
         className="flex overflow-hidden flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(event.currentTarget);
+          void submit();
         }}
       >
         <DialogBody>
@@ -308,12 +326,12 @@ function CreateKeyDialog({
             hint="The program loses access when the key expires."
           />
         </DialogBody>
-        <DialogFooter>
-          <Button variant="ghost" onClick={close} disabled={busy}>
+        <DialogFooter problem={<FormProblem message={failure} />}>
+          <Button variant="ghost" onClick={close} busy={busy}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Creating key' : 'Create key'}
+          <Button type="submit" busyText={busy && 'Creating key'}>
+            Create key
           </Button>
         </DialogFooter>
       </Form>
@@ -343,39 +361,40 @@ function CreatedKey({
   }
 
   return (
-    <Stack
-      aria-label="Copy your API key"
-      pad={3}
-      gap={3}
-      as="section"
-      className="rounded-lg border border-edge-subtle"
-    >
-      <Inset as="h3" className="text-title-header text-strong">
-        Copy your API key
-      </Inset>
-      <Inset id="api-key-secret-help" as="p" className="text-body text-strong">
-        Copy this key now. You cannot read it again after you leave this
-        section. Store it in a safe place. Do not put it in a web address.
-      </Inset>
-      <ReadOnlyField
-        id="api-key-secret"
-        label="API key"
-        value={created.token}
-        describedBy="api-key-secret-help"
-      />
-      {error === '' ? null : <Notice tone="problem" message={error} />}
-      <Inline gap={2} justify="end" as="div">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            void copy();
-          }}
+    <CardPart as="section" aria-label="Copy your API key">
+      <Stack gap={3}>
+        <Inset as="h3" className="text-title-header text-strong">
+          Copy your API key
+        </Inset>
+        <Inset
+          id="api-key-secret-help"
+          as="p"
+          className="text-body text-strong"
         >
-          {copied ? 'Copied' : 'Copy key'}
-        </Button>
-        <Button onClick={onClose}>Done</Button>
-      </Inline>
-    </Stack>
+          Copy this key now. You cannot read it again after you leave this
+          section. Store it in a safe place. Do not put it in a web address.
+        </Inset>
+        <ReadOnlyField
+          id="api-key-secret"
+          label="API key"
+          value={created.token}
+          describedBy="api-key-secret-help"
+        />
+        <Inline gap={2} justify="end" as="div">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void copy();
+            }}
+            doneText={copied && 'Copied'}
+          >
+            Copy key
+          </Button>
+          <Button onClick={onClose}>Done</Button>
+        </Inline>
+        <FormProblem message={error} />
+      </Stack>
+    </CardPart>
   );
 }
 
@@ -426,20 +445,19 @@ function RevokeKeyDialog({
         <p className="m-0 text-body text-strong">
           {apiKeyRevokeText(apiKey.name)}
         </p>
-        {error === '' ? null : <Notice tone="problem" message={error} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={error} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
         <Button
           variant="danger"
-          disabled={busy}
           onClick={() => {
             void submit();
           }}
+          busyText={busy && 'Revoking key'}
         >
-          {busy ? 'Revoking key' : 'Revoke key'}
+          Revoke key
         </Button>
       </DialogFooter>
     </SettingsDialog>

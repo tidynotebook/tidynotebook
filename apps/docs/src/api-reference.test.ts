@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { renderMarkdown } from '@tidynotebook/markdown';
-import { apiReference } from './api-reference.ts';
+import { apiReference, publicDocument } from './api-reference.ts';
 import { htmlDestination } from './links.ts';
 import { markdownCopy } from './agents.ts';
 
@@ -228,4 +228,19 @@ await test('contract text cannot close its schema fence or add a heading through
   const html = await renderMarkdown(schemas.source);
   assert.match(html, /fake heading/);
   assert.equal(html.match(/<h2 /g)?.length, 1);
+});
+
+await test('the public document leaves out what the app alone uses', () => {
+  const shown = { operationId: 'shown' };
+  const hidden = { operationId: 'hidden', 'x-notesapp-internal': true };
+  assert.deepEqual(
+    publicDocument({
+      openapi: '3.1.2',
+      paths: {
+        '/one': { get: shown, post: hidden },
+        '/two': { parameters: [], post: hidden },
+      },
+    }),
+    { openapi: '3.1.2', paths: { '/one': { get: shown } } },
+  );
 });

@@ -56,6 +56,7 @@ const start: Input = {
   zone: 'UTC',
   zoneOf: utc,
   sort: 'default',
+  spaces: undefined,
 };
 
 /** Draws the rows and the count of a list, as the page and the sidebar do. */

@@ -243,6 +243,7 @@ await test('the notes of Google Keep come in with labels, lists and images', asy
         isPinned: true,
         listContent: [
           { text: 'milk', isChecked: true },
+          { text: ' ', isChecked: false },
           { text: 'two\nlines <b>', isChecked: false },
         ],
         labels: [{ name: 'My label' }, { name: '12' }],
@@ -395,14 +396,14 @@ await test('an export of Evernote comes in with its text, files and tasks', asyn
   const { texts, left } = await imported(
     await zipOf({
       'Travel.enex': `<?xml version="1.0"?><en-export>${note(
-        `<div>See <a href="evernote:///view/1">Packing</a> &amp; <b>go</b></div><div><en-todo checked="true"/>book</div><div><en-todo checked="false"/>pay</div><en-media type="image/png" hash="${hash}"/><div><en-media type="application/pdf" hash="${md5(new TextEncoder().encode('pdf'))}"/></div>`,
+        `<div>See <a href="evernote:///view/1">Packing</a> &amp; <b>go</b> <u>now</u></div><div><en-todo checked="true"/>book</div><div><en-todo checked="false"/>pay</div><en-media type="image/png" hash="${hash}"/><div><en-media type="application/pdf" hash="${md5(new TextEncoder().encode('pdf'))}"/></div>`,
         `<tag>Big trip</tag><resource><data encoding="base64">\n${base64}\n</data><mime>image/png</mime><resource-attributes><file-name>map.png</file-name></resource-attributes></resource><resource><data encoding="base64">${btoa('pdf')}</data><mime>application/pdf</mime><resource-attributes><file-name>visa.pdf</file-name></resource-attributes></resource><task><title>Call</title><taskStatus>completed</taskStatus></task>`,
       )}${note('<ul style="--en-todo:true;"><li style="--en-checked:true;"><div>a</div></li><li style="--en-checked:false;"><div>b</div></li></ul>', '')}</en-export>`,
     }),
   );
   assert.deepEqual(texts, {
     'Travel/Trip & plan.md':
-      '---\ntags:\n  - Big-trip\ncreated: 2023-01-02\n---\n\nSee Packing & **go**\n\n- [x] book\n- [ ] pay\n\n![](../attachments/Travel/map.png)\n\nvisa.pdf\n\n- [x] Call\n',
+      '---\ntags:\n  - Big-trip\ncreated: 2023-01-02\n---\n\nSee Packing & **go** <u>now</u>\n\n- [x] book\n- [ ] pay\n\n![](../attachments/Travel/map.png)\n\nvisa.pdf\n\n- [x] Call\n',
     'Travel/Trip & plan 2.md':
       '---\ncreated: 2023-01-02\n---\n\n- [x] a\n- [ ] b\n',
     'attachments/Travel/map.png': '',
@@ -490,6 +491,15 @@ await test('a notebook that stops inside a note is named as damaged', async () =
     { path: 'Cut.enex', reason: 'damaged' },
     { path: 'Between.enex', reason: 'damaged' },
   ]);
+});
+
+await test('an export of Evernote with no note says so', async () => {
+  const { left } = await imported(
+    await zipOf({
+      'Empty.enex': '<?xml version="1.0"?><en-export></en-export>',
+    }),
+  );
+  assert.deepEqual(left, [{ path: 'Empty.enex', reason: 'no-text' }]);
 });
 
 await test('the checkboxes of Evernote make to-dos in each form', async () => {

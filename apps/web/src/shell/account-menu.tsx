@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   avatarClassName,
   FileTextIcon,
+  Inset,
   Menu,
   usePhonePicker,
   type MenuItem,
@@ -112,6 +113,11 @@ export function AccountMenu({
           onSelect: signOut,
         },
       ]}
+      information={
+        <Inset pad={2}>
+          <app-version />
+        </Inset>
+      }
       compact
       trigger="avatar"
     />

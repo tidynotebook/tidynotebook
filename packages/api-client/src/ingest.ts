@@ -16,7 +16,7 @@
  * logs, uses it with its own `toBatch`.
  */
 import { ingestClientBatchBeacon } from './generated/beacons.gen.ts';
-import { ingestClientBatch } from './generated/sdk.gen.ts';
+import { ingestClientBatch } from './generated/later.gen.ts';
 import type { IngestClientBatchData } from './generated/types.gen.ts';
 
 /** One batch of the ingest route, of any kind. */

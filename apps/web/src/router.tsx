@@ -27,8 +27,10 @@ import {
   useRoutes,
   type RouteObject,
 } from 'react-router';
-import { LoadingState, Page } from '@tidynotebook/ui';
+import { LoadingState, noteScreenClassName, Page } from '@tidynotebook/ui';
+import { NoteLoading } from './features/notes/note-loading.tsx';
 import { RouteBoundary } from './shell/route-error.tsx';
+import { LoadingSide } from './shell/loading-side.tsx';
 import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';
 const LoginPage = lazy(async () => ({
@@ -46,6 +48,7 @@ import {
   verificationRoute,
 } from './lib/account-routes.ts';
 import { portalRoute } from './lib/portal-route.ts';
+import { tasksStartRoute } from './features/tasks/tasks-start-route.tsx';
 import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-routes.ts';
 import { loadSignIn } from './sign-in-module.ts';
 const loadShell = () => import('./shell/shell.tsx');
@@ -164,6 +167,27 @@ function deferred(element: ReactNode, fallback?: ReactNode): ReactNode {
   );
 }
 
+/** Holds the task page and its side panel while the module loads. */
+const loadingTasks = (
+  <>
+    <Page>
+      <LoadingState label="Loading screen" />
+    </Page>
+    <LoadingSide />
+  </>
+);
+
+/** Holds the note page and its side panel while the module loads. */
+const loadingNote = (
+  <main className={noteScreenClassName()}>
+    <NoteLoading label="Loading screen" />
+  </main>
+);
+
+/** Holds a page before a session behind the start screen, which it follows. */
+const beforeSession = (element: ReactNode): ReactNode =>
+  deferred(element, <StartupScreen />);
+
 /** The handle of a child route of the frame, checked against the page list. */
 function page(name: FrameHandle['page']): FrameHandle {
   return { page: name };
@@ -184,21 +208,27 @@ const routes: RouteObject[] = [
       </RouteBoundary>
     ),
     children: [
-      { path: '/login', element: deferred(<LoginPage />, <StartupScreen />) },
-      { path: oauthSignInRoute, element: deferred(<OAuthSignInPage />) },
-      { path: oauthConsentRoute, element: deferred(<OAuthConsentPage />) },
+      { path: '/login', element: beforeSession(<LoginPage />) },
+      { path: oauthSignInRoute, element: beforeSession(<OAuthSignInPage />) },
+      { path: oauthConsentRoute, element: beforeSession(<OAuthConsentPage />) },
       // The page that an invitation link opens. It needs no session, and the
       // server writes the same path into every link.
-      { path: invitationRoute, element: deferred(<InvitationPage />) },
-      { path: '/join', element: deferred(<JoinWorkspacePage />) },
+      { path: invitationRoute, element: beforeSession(<InvitationPage />) },
+      { path: '/join', element: beforeSession(<JoinWorkspacePage />) },
       // Open registration. The server writes the verification path into every
       // link.
-      { path: signUpRoute, element: deferred(<SignUpPage />) },
-      { path: verificationRoute, element: deferred(<VerifyPage />) },
+      { path: signUpRoute, element: beforeSession(<SignUpPage />) },
+      { path: verificationRoute, element: beforeSession(<VerifyPage />) },
       // A password reset. The server writes the reset path into every reset
       // message.
-      { path: forgotPasswordRoute, element: deferred(<ForgotPasswordPage />) },
-      { path: resetPasswordRoute, element: deferred(<ResetPasswordPage />) },
+      {
+        path: forgotPasswordRoute,
+        element: beforeSession(<ForgotPasswordPage />),
+      },
+      {
+        path: resetPasswordRoute,
+        element: beforeSession(<ResetPasswordPage />),
+      },
       // The way back to the account portal. A page or a message of the portal
       // links it with a portal path. It takes a session of any standing, so it
       // stays outside the session guard, which shows the locked screen, and it
@@ -232,7 +262,7 @@ const routes: RouteObject[] = [
                 startsEarly(
                   {
                     path: 'notes/:fileId',
-                    element: deferred(<NoteView />),
+                    element: deferred(<NoteView />, loadingNote),
                     handle: page('note'),
                   },
                   () => Promise.all([loadNoteView(), loadNoteEditor()]),
@@ -252,10 +282,11 @@ const routes: RouteObject[] = [
                   element: deferred(<LegacyFolderRedirect />),
                   handle: page('notes'),
                 },
+                tasksStartRoute,
                 startsEarly(
                   {
                     path: 'tasks/:list/:taskId?',
-                    element: deferred(<TasksView />),
+                    element: deferred(<TasksView />, loadingTasks),
                     handle: page('tasks'),
                   },
                   loadTasks,

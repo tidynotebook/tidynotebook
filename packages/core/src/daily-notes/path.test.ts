@@ -4,12 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizePath } from '../files/path.ts';
-import {
-  dailyNoteDate,
-  dailyNoteLayoutProblem,
-  dailyNotePath,
-  defaultDailyNoteLayout,
-} from './path.ts';
+import { dailyNoteLayoutProblem, defaultDailyNoteLayout } from './layout.ts';
+import { dailyNoteDate, dailyNotePath } from './path.ts';
 
 await test('the default path is the folder and the ISO date', () => {
   assert.equal(

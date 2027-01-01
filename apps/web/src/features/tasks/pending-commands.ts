@@ -8,6 +8,7 @@ import {
 } from '@tidynotebook/core';
 import { type Role, type Task, type TaskCompletion } from '@tidynotebook/core';
 import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
+import { newestFirst } from './completion-order.ts';
 import type { ShownTask } from './pending.ts';
 
 /**
@@ -58,12 +59,7 @@ function createHistory(done: ReadonlyMap<string, TaskCompletion>) {
     latest(taskId: string) {
       const [completion = null] = [...done.values()]
         .filter((item) => item.taskId === taskId)
-        .sort(
-          (a, b) =>
-            sequenceOf(b) - sequenceOf(a) ||
-            b.completedAt.localeCompare(a.completedAt) ||
-            b.id.localeCompare(a.id),
-        );
+        .sort((a, b) => sequenceOf(b) - sequenceOf(a) || newestFirst(a, b));
       const after = completion ? sequenceOf(completion) : 0;
       return {
         completion,

@@ -41,12 +41,10 @@ const documentService: DocumentService = {
   },
   replaceText: () =>
     ok({ bytes: new Uint8Array(), text: '', state: new Uint8Array() }),
-  keepWrittenCharacter: () =>
-    ok({ bytes: new Uint8Array(), text: '', state: new Uint8Array() }),
   observe: () => new Uint8Array(),
   stateVector: () => new Uint8Array(),
   delta: () => new Uint8Array(),
-  readText: () => '',
+  readText: () => ok(''),
   covers: () => ok(true),
 };
 
@@ -74,6 +72,10 @@ function fakeStore(
     addReadOnlyFolders: () => Promise.resolve(),
     removeReadOnlyFolders: () => Promise.resolve(),
     filesBelow: () => Promise.resolve(new Map()),
+    folderLinks: () => ({
+      list: () => Promise.resolve([]),
+      follow: () => Promise.resolve(),
+    }),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },

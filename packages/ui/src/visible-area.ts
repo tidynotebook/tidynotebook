@@ -50,6 +50,17 @@ export function visibleArea(
   return area.bottom > area.top && area.right > area.left ? area : whole;
 }
 
+/**
+ * The height at the foot of the layout viewport that the keyboard covers.
+ *
+ * Zero when the browser moved the page, because the area then reaches the
+ * foot. Browsers round the two heights differently, so one pixel is no cover.
+ */
+export function coveredFoot(area: ScreenArea, layoutHeight: number): number {
+  const covered = layoutHeight - area.bottom;
+  return covered > 1 ? covered : 0;
+}
+
 /** The visible part of the screen now. */
 export function readVisibleArea(): ScreenArea {
   const root = document.documentElement;
@@ -81,4 +92,12 @@ export function followVisibleArea(follow: () => void): () => void {
     visual.removeEventListener('resize', follow);
     visual.removeEventListener('scroll', follow);
   };
+}
+
+/**
+ * Whether a person zoomed in on the page. One finger then moves the view, so no
+ * panel follows it.
+ */
+export function isZoomed(): boolean {
+  return (window.visualViewport?.scale ?? 1) > 1.01;
 }

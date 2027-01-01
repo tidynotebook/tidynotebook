@@ -19,6 +19,7 @@
  */
 import { addAbortListener } from 'node:events';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { OperationalError } from '@tidynotebook/core';
 import pg from 'pg';
 import { parseIntoClientConfig } from 'pg-connection-string';
 import {
@@ -46,6 +47,8 @@ import {
   type QueryFaultKind,
 } from './pool-observer.ts';
 
+const queryDeadlineMessage =
+  'The database query did not finish before its deadline.';
 const connectionFailures = new WeakSet<Error>();
 const checkoutFailures = new WeakSet<Error>();
 const startupFailures = new WeakSet<Error>();
@@ -564,9 +567,7 @@ class DeadlineClient extends pg.Client {
         ? undefined
         : startQueryTimer(timeoutMs, () => {
             expired = true;
-            const error = new Error(
-              'The database query did not finish before its deadline.',
-            );
+            const error = new Error(queryDeadlineMessage);
             connectionFailures.add(error);
             disconnectedClients.add(this);
             this.#recordQueryFailure(error);
@@ -639,6 +640,20 @@ export function isPoolConnectionFailure(value: unknown): boolean {
   return (
     isPoolConnectionLost(value) || hasMarkedFailure(value, checkoutFailures)
   );
+}
+
+/** Why the database gave no answer, also when the driver names no code. */
+export function poolFault(value: unknown): OperationalError['fault'] {
+  if (!isPoolConnectionFailure(value)) return null;
+  let current = value;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    if (current.message === queryDeadlineMessage) return 'query_timeout';
+    const outcome = checkoutOutcome(current);
+    if (outcome === 'queue_timeout') return 'checkout_timeout';
+    if (outcome === 'connect_timeout') return outcome;
+    current = current.cause;
+  }
+  return 'connection_lost';
 }
 
 export function isPoolConnectionLost(value: unknown): boolean {

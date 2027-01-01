@@ -7,6 +7,7 @@ export type EditorStore = Pick<
   | 'appendNoteWork'
   | 'checkpoint'
   | 'dropDraft'
+  | 'keepNoteName'
   | 'keepNoteWork'
   | 'listCheckpoints'
   | 'mergeNoteWork'
@@ -70,10 +71,8 @@ export function concernsNote(
 }
 
 /** Whether a change took the notes that it concerns off this device. */
-export function noteLeft(
-  change: LocalChange,
-): change is LocalChange & { readonly kind: 'reset' | 'purge' } {
-  return change.kind === 'reset' || change.kind === 'purge';
+export function noteLeft({ kind, isRestored }: LocalChange): boolean {
+  return kind === 'purge' || (kind === 'reset' && isRestored !== true);
 }
 
 /**

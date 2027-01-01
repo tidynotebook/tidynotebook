@@ -146,7 +146,32 @@ TIDYNOTEBOOK_SENTRY_WEB_DSN=https://key@sentry.example.com/2
 ```
 
 Then start the app again. No report holds note text, an email address or an IP
-address. The app sends at most 15 errors in one hour and 90 in one day.
+address. The app sends at most 15 errors in one hour and 50 in one day.
+
+To find the errors of one version, search for the tag `app_version`. It has the
+same text that a person sees in the app, so you can copy it from a picture:
+
+```text
+app_version:"0.39.0+f42ca30f"
+```
+
+<details>
+<summary>What do the release and the version in Sentry show?</summary>
+
+| Value in Sentry            | Example                                         |
+| -------------------------- | ----------------------------------------------- |
+| `app_version` of a release | `0.39.0+f42ca30f`                               |
+| `app_version` of `main`    | `0.39.0+main.f42ca30f`                          |
+| Release                    | `core@` and the 40 characters of the Git commit |
+
+Errors, request times, logs and metrics of the server have both values. An error
+in the browser has the version of the open page, which can be older than the
+server. If that version is missing or wrong, the tag is `unknown` and the error
+has no release. The tag is `development` when you run the app from its source.
+
+The official image sets these values. There is no setting for them.
+
+</details>
 
 <details>
 <summary>Which requests have no trace?</summary>

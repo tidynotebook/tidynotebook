@@ -5,9 +5,8 @@ import {
   DialogBody,
   DialogFooter,
   ListRow,
-  LoadingState,
-  Notice,
   focusOutline,
+  FormProblem,
 } from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -30,9 +29,11 @@ import {
 import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
+import { LoadProblem } from './load-problem.tsx';
+import { useWaitsForLists } from './settings-lists-context.ts';
 import {
+  SettingListLoading,
   SettingMessage,
-  SettingRow,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
@@ -65,8 +66,13 @@ export function ConnectedAppSettings(): ReactNode {
       cancelled = true;
     };
   }, [load]);
+  const waits = useWaitsForLists(
+    'connected-apps',
+    apps !== null || error !== '',
+  );
   return (
     <SettingsSection
+      isHeld={waits}
       section={sectionOf(settingsSections, 'connected-apps')}
       description="These apps have the access that you allow. Revoke ends an app's access at once."
     >
@@ -76,17 +82,15 @@ export function ConnectedAppSettings(): ReactNode {
         aria-label="Connected apps"
         className={focusOutline}
       >
-        {error === '' ? null : <Notice tone="problem" message={error} />}
+        <LoadProblem
+          message={error}
+          waits={apps === null && error === ''}
+          onRetry={() => setLoad((count) => count + 1)}
+        />
         {apps === null ? (
           error === '' ? (
-            <LoadingState label="Loading connected apps" />
-          ) : (
-            <SettingRow label={null}>
-              <Button variant="secondary" onClick={() => setLoad(load + 1)}>
-                Try again
-              </Button>
-            </SettingRow>
-          )
+            <SettingListLoading label="Loading connected apps" />
+          ) : null
         ) : apps.length === 0 ? (
           <SettingMessage>
             No connected apps. Connect an app from its settings.
@@ -222,20 +226,19 @@ function RevokeAppDialog({
         <p className="m-0 text-body text-strong">
           {connectedAppRevokeText(connectedAppName(app))}
         </p>
-        {error === '' ? null : <Notice tone="problem" message={error} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={error} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
         <Button
           variant="danger"
-          disabled={busy}
           onClick={() => {
             void submit();
           }}
+          busyText={busy && 'Revoking access'}
         >
-          {busy ? 'Revoking access' : 'Revoke access'}
+          Revoke access
         </Button>
       </DialogFooter>
     </SettingsDialog>

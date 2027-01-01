@@ -209,6 +209,55 @@ export function readMutationReceipt(
   );
 }
 
+/** The most versions of one question to the server. */
+export const versionCheckLimit = 200;
+
+/** One version of a file, as a device knows it. */
+export interface FileVersion {
+  readonly fileId: string;
+  readonly revisionId: string;
+}
+
+/** `purged` means that somebody deleted the file for good. */
+export type VersionState = 'known' | 'purged' | 'unknown';
+
+/**
+ * Answers for each version, in the order of the question, whether the workspace
+ * has it. A device asks after a restore of the server, to find the work that
+ * only the device still holds. A version of another workspace is `unknown`.
+ */
+export function checkVersions(
+  store: WorkspaceStore,
+  actor: Actor,
+  workspaceId: string,
+  versions: readonly FileVersion[],
+): Promise<Result<readonly VersionState[]>> {
+  return store.transact<Result<readonly VersionState[]>>(
+    actor,
+    workspaceId,
+    async (tx) => {
+      const permitted = await permitRead(tx, actor, workspaceId);
+      if (!permitted.ok) return permitted;
+      const known = await tx.revisionPaths(
+        versions.map(({ revisionId }) => revisionId),
+      );
+      const purged = new Set(
+        await tx.purgedFiles(versions.map(({ fileId }) => fileId)),
+      );
+      return ok(
+        versions.map(({ fileId, revisionId }) =>
+          known.has(revisionId)
+            ? 'known'
+            : purged.has(fileId)
+              ? 'purged'
+              : 'unknown',
+        ),
+      );
+    },
+    stableRead,
+  );
+}
+
 /** One immutable revision of a workspace. */
 export function readRevision(
   store: WorkspaceStore,

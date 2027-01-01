@@ -36,6 +36,16 @@ await test('the frame of the note draws no space above the text', () => {
   assert.ok(!frame.some((name) => name.startsWith('p-')));
 });
 
+await test('each box around the editor clips outside the page gutter', () => {
+  for (const name of [noteRowClassName(), noteFrameClassName()]) {
+    const box = name.split(' ');
+    assert.ok(box.includes('overflow-hidden'));
+    assert.ok(!box.some((item) => item.endsWith('overflow-visible')));
+    for (const item of ['px-6', '-mx-6', 'narrow-coarse:px-4'])
+      assert.ok(box.includes(item), `the box lacks ${item}`);
+  }
+});
+
 await test('the bottom scroll edge stays outside the layout', () => {
   const edge = fixedRegionClasses('bottom').split(' ');
   assert.ok(edge.includes('before:bottom-0'));

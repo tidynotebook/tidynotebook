@@ -117,6 +117,7 @@ export function fileObjects(
         if (found === null) continue;
         yield {
           key: relative(layout.root, path).split(sep).join('/'),
+          size: found.size,
           modifiedAt: found.mtime,
         };
       }

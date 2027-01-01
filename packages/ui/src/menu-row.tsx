@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { rowClassName } from './control-classes.ts';
+import { menuLeadingSlot } from './menu-row-classes.ts';
 import { CheckIcon, ChevronRightIcon } from './icons.tsx';
-import { Divider, Inline, Stack } from './primitives.tsx';
 
 /** One row of a menu. */
 export type MenuItem = {
@@ -35,11 +35,9 @@ export type MenuItem = {
   /** Place this action beside the preceding item in a popover. */
   readonly inlineAction?: boolean;
   readonly submenu?: readonly MenuItem[];
-  /** Load an action when a pointer or keyboard shows intent. */
+  /** Loads the action when its menu opens, before a person chooses it. */
   readonly onIntent?: () => void;
 };
-
-const menuLeadingSlot = 'w-5 shrink-0';
 
 /** One row of an open menu, in either region. */
 export function MenuRow({
@@ -56,6 +54,8 @@ export function MenuRow({
   readonly onRun: (item: MenuItem) => void;
 }): ReactNode {
   const choice = item.selected !== undefined;
+  const load = useEffectEvent(() => item.onIntent?.());
+  useEffect(() => load(), []);
   return (
     <button
       type="button"
@@ -63,7 +63,11 @@ export function MenuRow({
       aria-checked={item.selected}
       aria-haspopup={item.submenu ? 'menu' : undefined}
       aria-label={item.detail === undefined ? undefined : item.label}
-      aria-description={item.detail}
+      aria-description={
+        item.detail !== undefined && typeof item.hint === 'string'
+          ? `${item.hint}, ${item.detail}`
+          : item.detail
+      }
       tabIndex={tabIndex}
       data-menu-row={item.id}
       data-menu-input={showFocus ? 'keyboard' : 'pointer'}
@@ -110,38 +114,5 @@ export function MenuRow({
         </span>
       ) : null}
     </button>
-  );
-}
-
-export function ChoiceRow({
-  item,
-}: {
-  readonly item: MenuItem & { readonly selected: boolean };
-}): ReactNode {
-  return (
-    <MenuRow
-      item={item}
-      leadingSlot={item.icon !== undefined}
-      tabIndex={0}
-      onRun={(choice) => choice.onSelect?.()}
-    />
-  );
-}
-
-export function MenuInformation({
-  children,
-  className,
-}: {
-  readonly children: ReactNode;
-  readonly className?: string;
-}): ReactNode {
-  return (
-    <Stack gap={1} className={className} role="presentation">
-      <Divider />
-      <Inline gap={2} padX={{ fine: 2, coarse: 3 }} padY={1}>
-        <span aria-hidden="true" className={menuLeadingSlot} />
-        {children}
-      </Inline>
-    </Stack>
   );
 }

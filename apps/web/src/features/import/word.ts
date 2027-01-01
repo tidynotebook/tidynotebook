@@ -382,8 +382,7 @@ async function noteOf(
     }
   }
   await addHeaders(office, links, extras, breathe);
-  if (written.length === 0 && extras.size > 0)
-    throw new WordRefusedError('no-text');
+  if (written.length === 0) throw new WordRefusedError('no-text');
   return {
     parts: [
       ...written.map(({ text, goesOn }) => ({

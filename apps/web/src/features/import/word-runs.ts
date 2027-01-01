@@ -20,6 +20,7 @@ export const markOrder: readonly RunMark[] = [
   'strong',
   'em',
   'del',
+  'u',
   'mark',
   'code',
 ];
@@ -74,7 +75,7 @@ export const maxSigns = markdownLimits.maxBlockMarks;
 export function signsIn(html: string, equations: readonly string[]): number {
   let signs = 0;
   for (const [found, number, code] of html.matchAll(
-    /<(?:strong|em|del|mark|a|img)\b|\ue000|\ue002(\d+)|<code>([^]*?)<\/code>|\]/g,
+    /<(?:strong|em|del|u|mark|a|img)\b|\ue000|\ue002(\d+)|<code>([^]*?)<\/code>|\]/g,
   ))
     if (number !== undefined)
       signs += 2 + inlineMarks(equations[Number(number) - 1] ?? '');

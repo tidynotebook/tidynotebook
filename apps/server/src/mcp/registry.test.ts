@@ -367,6 +367,113 @@ await test('an invalid task cursor tells the caller how to restart the list', as
   );
 });
 
+await test('a refused task names the wrong field in one call and in a batch', async () => {
+  const workspaceId = '14871a5a-da1a-4e90-94da-45c79ac85341';
+  const find = (name: string) => {
+    const found = mcpTools.find(({ definition }) => definition.name === name);
+    assert.ok(found);
+    return found;
+  };
+  const repeat = (pattern: Record<string, unknown>) => ({
+    due: { date: '2026-03-02' },
+    repeat: { pattern, anchor: '2026-03-02', interval: 1 },
+  });
+  const cases = [
+    [
+      { due: { date: '2026-02-30' } },
+      'due.date must be a date such as 2026-01-31.',
+    ],
+    [
+      { due: { date: '2/3/2026', time: '9am' } },
+      'due.time must be a time such as 09:30.',
+    ],
+    [{ assigneeId: 'Ann' }, 'assigneeId must be a UUID.'],
+    [{ title: 'a\nb' }, 'title must be text on one line that is not empty.'],
+    [
+      { source: { url: 'example' } },
+      'source.url must be a complete web address, such as https://example.com/page.',
+    ],
+    [repeat({ frequency: 'weekly' }), 'Add repeat.pattern.weekdays.'],
+    [
+      repeat({ frequency: 'monthly', on: {} }),
+      'Add one of these sets of fields: repeat.pattern.on.day; repeat.pattern.on.ordinal and repeat.pattern.on.weekday.',
+    ],
+    [
+      repeat({ frequency: 'monthly', on: { day: 32 } }),
+      'repeat.pattern.on.day must be a number of at most 31 or "last".',
+    ],
+    [repeat({ frequency: 'yearly', day: 2 }), 'Add repeat.pattern.month.'],
+  ] as const;
+  const refused = { status: 400, body: { code: 'invalid_request' } };
+  for (const [fields, expected] of cases) {
+    const item = { title: 'x', ...fields };
+    const one = await runTool(
+      find('create_task'),
+      { workspaceId, ...item },
+      () => Promise.resolve(refused),
+    );
+    assert.equal(one.isError, true);
+    assert.ok(
+      JSON.stringify(one.content).includes(expected.replaceAll('"', '\\"')),
+      JSON.stringify(one.content),
+    );
+    const batch = await runTool(
+      find('create_task'),
+      { workspaceId, requestId: workspaceId, items: [item] },
+      () =>
+        Promise.resolve({
+          status: 200,
+          body: { results: [{ error: 'invalid_request' }] },
+        }),
+      'grant',
+    );
+    assert.ok(
+      JSON.stringify(batch.structuredContent).includes(
+        expected.replaceAll('"', '\\"'),
+      ),
+      JSON.stringify(batch),
+    );
+  }
+  const edit = await runTool(
+    find('update_task'),
+    {
+      workspaceId,
+      taskId: workspaceId,
+      command: { kind: 'edit', fields: { due: { date: 'tomorrow' } } },
+    },
+    () => Promise.resolve(refused),
+  );
+  assert.match(
+    JSON.stringify(edit.content),
+    /The value of command\.fields\.due\.date must be a date/,
+  );
+});
+
+await test('a task with a reminder and no deadline says to remove the reminder', async () => {
+  const id = '14871a5a-da1a-4e90-94da-45c79ac85341';
+  const tool = mcpTools.find(
+    ({ definition }) => definition.name === 'update_task',
+  );
+  assert.ok(tool);
+  const reply = await runTool(
+    tool,
+    {
+      workspaceId: id,
+      taskId: id,
+      command: { kind: 'edit', fields: { due: null } },
+    },
+    () =>
+      Promise.resolve({
+        status: 200,
+        body: { kind: 'refused', reason: 'invalid' },
+      }),
+  );
+  assert.match(
+    JSON.stringify(reply.content),
+    /remove that reminder before you clear the deadline/,
+  );
+});
+
 await test('complete_task says that an old revision is accepted, and only delete_task requires the current one', async () => {
   const workspaceId = '14871a5a-da1a-4e90-94da-45c79ac85341';
   const taskId = '14871a5b-da1a-4e90-94da-45c79ac85341';

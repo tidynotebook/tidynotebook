@@ -14,6 +14,7 @@ await startSentry(
     environment: 'test',
     tracesSampleRate: 0,
     release: null,
+    appVersion: 'development',
   },
   (options) => Sentry.createTransport(options, () => new Promise(() => {})),
 );

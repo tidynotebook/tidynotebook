@@ -108,6 +108,14 @@ export const movedHeadings: readonly MovedHeading[] = [
   ...moved('analytics.md', {
     'what-a-person-can-stop': 'analytics.md#how-a-person-can-stop-it',
   }),
+  ...moved('tasks.md', {
+    'add-a-to-do': 'tasks.md',
+    'divide-a-to-do-into-steps': 'tasks.md#divide-a-task-into-steps',
+    'make-a-to-do-from-a-note': 'tasks.md#make-a-task-from-a-note',
+  }),
+  ...moved('troubleshooting.md', {
+    'an-invite-does-not-work': 'troubleshooting.md#an-invitation-does-not-work',
+  }),
 ];
 
 /** States each heading that still exists, and each new address that does not. */

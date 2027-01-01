@@ -57,7 +57,7 @@ export interface TaskCompletion {
 }
 
 export function taskDueState(
-  task: Task,
+  task: Pick<Task, 'due' | 'state' | 'trashedAt'>,
   instant: number,
   zone: string,
 ): 'inbox' | 'today' | 'overdue' | 'upcoming' | null {

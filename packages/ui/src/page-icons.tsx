@@ -44,6 +44,27 @@ export function MinusIcon(props: IconProps): ReactNode {
   );
 }
 
+/** An open eye, for a control that shows a hidden value. */
+export function EyeIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+      <circle cx="12" cy="12" r="3" />
+    </IconFrame>
+  );
+}
+
+/** The same eye with a line through it, for a control that hides the value. */
+export function EyeOffIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+      <circle cx="12" cy="12" r="3" />
+      <line x1="4" y1="20" x2="20" y2="4" />
+    </IconFrame>
+  );
+}
+
 /** A chevron down icon. */
 export function ChevronDownIcon(props: IconProps): ReactNode {
   return (
@@ -86,21 +107,22 @@ export function PaletteIcon(props: IconProps): ReactNode {
   );
 }
 
-/** A key for program access. */
-export function KeyIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <circle cx="16" cy="8" r="5" />
-      <path d="m12.5 11.5-9.5 9.5v-5l3-3h3v-3" />
-    </IconFrame>
-  );
-}
-
 /** A report that needs attention. */
 export function FlagIcon(props: IconProps): ReactNode {
   return (
     <IconFrame {...props}>
       <path d="M5 22V3m0 1c5-4 9 4 15 0v11c-6 4-10-4-15 0" />
+    </IconFrame>
+  );
+}
+
+/** A cloud with a line through it, for a device with no connection. */
+export function CloudOffIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2" />
+      <path d="M21.5 16.5A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 10 5.1" />
+      <path d="m2 2 20 20" />
     </IconFrame>
   );
 }

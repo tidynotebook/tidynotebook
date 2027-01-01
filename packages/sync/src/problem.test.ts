@@ -42,3 +42,13 @@ await test('a failure with no problem reads its status from the answer', () => {
   });
   assert.equal(toProblem(null, undefined).code, transportFailedCode);
 });
+
+await test('the wait that the server asks for comes from its header', () => {
+  const waitOf = (value: string) =>
+    toProblem(
+      undefined,
+      new Response(null, { status: 503, headers: { 'retry-after': value } }),
+    ).retryAfterMs;
+  assert.equal(waitOf('5'), 5000);
+  assert.equal(waitOf('Fri, 25 Dec 2026 10:00:00 GMT'), undefined);
+});

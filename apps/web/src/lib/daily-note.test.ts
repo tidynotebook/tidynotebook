@@ -28,7 +28,6 @@ import {
 } from './daily-note.ts';
 import {
   dailyNotePreview,
-  isDailyNotePath,
   layoutProblemSentences,
   layoutToStore,
 } from './daily-note-settings.ts';
@@ -195,23 +194,6 @@ await test('a cached copy reads back as the settings it stored', () => {
     memberSettingsKey(dailyNoteSettingsName, 'account', 'workspace'),
     'notesapp.daily-notes:account:workspace',
   );
-});
-
-await test('the kept settings say which path is a daily note', () => {
-  const kept = formatCachedSettings({
-    templateFileId: null,
-    openOnStart: false,
-    folder: 'Log',
-    format: 'YYYY/MM/DD',
-  });
-  const isDaily = (path: string, source: string | null): boolean =>
-    isDailyNotePath(path, 'account', 'workspace', (key) =>
-      key === 'notesapp.daily-notes:account:workspace' ? source : null,
-    );
-  assert.equal(isDaily('Log/2026/12/25.md', kept), true);
-  assert.equal(isDaily('Daily notes/2026-12-25.md', kept), false);
-  assert.equal(isDaily('Daily notes/2026-12-25.md', null), true);
-  assert.equal(isDaily('New note.md', null), false);
 });
 
 await test('a copy of another shape is no copy at all', () => {

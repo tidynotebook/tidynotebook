@@ -1,18 +1,17 @@
-import { hasEmailProblem } from '../../lib/email-problem.ts';
+import { emailFieldError, hasEmailProblem } from '../../lib/email-problem.ts';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
 import { normalizeEmail } from '@tidynotebook/core';
 import {
   ActionGroup,
-  CheckboxStack,
   Form,
   Inset,
   Stack,
   Button,
   buttonClassName,
-  Checkbox,
-  LoadingState,
+  FormProblem,
   Notice,
   ReadOnlyField,
+  PasswordField,
   TextField,
 } from '@tidynotebook/ui';
 
@@ -56,15 +55,18 @@ import {
 import { oauthRequest } from '../../lib/oauth-consent.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
-import { consentTo } from '../../lib/legal.ts';
+import { consentMissing, consentTo } from '../../lib/legal.ts';
+import { NoAnswer } from './no-answer.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 import { trialOffer } from '../../lib/trial.ts';
 import { AuthFrame } from './accounts.tsx';
 import {
   signUpMailPaused,
   signUpMailPausedSentence,
 } from './sign-up-problem.ts';
-import { ConsentLabel } from './legal-links.tsx';
+import { ConsentBox } from './legal-links.tsx';
+import { useRegistrationConsent } from './use-legal-documents.ts';
 import { AccountFeature } from './account-feature.tsx';
 import { TurnstileWidget } from './turnstile-widget.tsx';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
@@ -101,10 +103,14 @@ function useSignUpEntry(): {
 export function SignUpPage(): ReactNode {
   return (
     <AccountFeature feature="openRegistration">
-      {(status) => <SignUpForm status={status} />}
+      {(status, readAgain) => (
+        <SignUpForm status={status} readStatusAgain={readAgain} />
+      )}
     </AccountFeature>
   );
 }
+
+const sentTitle = 'Open the link in your email';
 
 /** The answer to every sign-up, which is the same for every address. */
 function SignUpSent({
@@ -120,7 +126,8 @@ function SignUpSent({
   return (
     <AuthFrame
       documents={documents}
-      title="Open the link in your mail"
+      followsForm
+      title={sentTitle}
       description={
         <>
           {' '}
@@ -157,8 +164,10 @@ function SignUpSent({
 
 function SignUpForm({
   status,
+  readStatusAgain,
 }: {
   readonly status: GetSetupStatusResponse;
+  readonly readStatusAgain: () => void;
 }): ReactNode {
   const focusInvalid = useAuthValidationFocus();
   const { signUpRef } = useSignUpEntry();
@@ -168,6 +177,7 @@ function SignUpForm({
   const [mailPaused, setMailPaused] = useState(false);
   const [busy, setBusy] = useState<'checking' | 'sending' | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  useDocumentTitle(sentTo === null ? 'Create an account' : sentTitle);
   // The terms and the privacy notice, when the installation names them. The
   // frame links both. The person accepts them at the link, where the account is
   // made.
@@ -216,6 +226,8 @@ function SignUpForm({
         setEmailError('Enter an email address.');
         return;
       }
+      // The installation can have the check since the page got its status.
+      if (problemCode(result.error) === 'human_check_failed') readStatusAgain();
       const paused = signUpMailPaused(result.error);
       setMailPaused(paused);
       setError(
@@ -257,14 +269,8 @@ function SignUpForm({
           const form = event.currentTarget;
           const nativeValid = form.checkValidity();
           const emailValid = normalizeEmail(email) !== null;
-          const emailProblem =
-            email.trim() !== '' &&
-            (!emailValid ||
-              form.querySelector<HTMLInputElement>('input[type=email]')
-                ?.validity.valid === false)
-              ? 'Enter an email address.'
-              : '';
-          setEmailError(emailProblem);
+          setError('');
+          setEmailError(emailFieldError(form, email));
           if (nativeValid && emailValid) void submit();
           else focusInvalid(form);
         }}
@@ -279,7 +285,10 @@ function SignUpForm({
             autoComplete="email"
             required
             autoFocus
-            onChange={setEmail}
+            onChange={(value) => {
+              setEmail(value);
+              setEmailError('');
+            }}
           />
           {turnstileSiteKey === null ? null : (
             <TurnstileWidget
@@ -288,9 +297,9 @@ function SignUpForm({
               onToken={setTurnstileToken}
             />
           )}
-          {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <SignUpActions status={status} busy={busy} mailPaused={mailPaused} />
+        <FormProblem message={error} />
       </Form>
     </AuthFrame>
   );
@@ -313,16 +322,13 @@ function SignUpActions({
       key="email"
       type="submit"
       variant={googleFirst ? 'secondary' : 'primary'}
-      disabled={busy !== null}
       className="w-full"
+      busyText={
+        busy !== null &&
+        (busy === 'checking' ? 'Checking this browser' : 'Sending the link')
+      }
     >
-      {busy === 'checking'
-        ? 'Checking this browser'
-        : busy === 'sending'
-          ? 'Sending the link'
-          : googleFirst
-            ? 'Try email again'
-            : 'Continue'}
+      {googleFirst ? 'Try email again' : 'Continue'}
     </Button>
   );
   const google = status.googleSignIn ? (
@@ -352,7 +358,12 @@ type VerifyState =
       readonly message: string;
       readonly reason: 'registration_closed' | 'verification_invalid';
     }
-  | { readonly kind: 'unreachable'; readonly message: string }
+  | {
+      readonly kind: 'unreachable';
+      readonly message: string;
+      /** Whether the page asks again now. */
+      readonly reading?: boolean;
+    }
   | {
       readonly kind: 'password';
       readonly token: string;
@@ -394,7 +405,11 @@ export function VerifyPage(): ReactNode {
       return;
     }
     let cancelled = false;
-    setState({ kind: 'loading' });
+    setState((shown) =>
+      shown.kind === 'unreachable'
+        ? { ...shown, reading: true }
+        : { kind: 'loading' },
+    );
     // The terms and the privacy notice come with the setup status, so the
     // form links both and asks for consent when the installation names them.
     void Promise.all([
@@ -430,6 +445,7 @@ export function VerifyPage(): ReactNode {
     };
   }, [location.hash, attempt]);
 
+  if (state.kind === 'loading') return <StartupScreen />;
   const recovery =
     state.kind === 'invalid'
       ? verificationRecoveryOf(state.reason)
@@ -443,7 +459,7 @@ export function VerifyPage(): ReactNode {
         state.kind === 'invalid'
           ? state.reason === 'registration_closed'
             ? 'Ask the owner of this server for an invitation.'
-            : 'Links work once and for a short time.'
+            : 'This link is too old or was used already. Get a new link.'
           : state.kind === 'verified'
             ? state.email
             : state.kind === 'password'
@@ -451,9 +467,7 @@ export function VerifyPage(): ReactNode {
               : undefined
       }
     >
-      {state.kind === 'loading' ? (
-        <LoadingState label="Loading link" />
-      ) : state.kind === 'password' ? (
+      {state.kind === 'password' ? (
         <PasswordForm
           token={state.token}
           email={state.email}
@@ -463,16 +477,12 @@ export function VerifyPage(): ReactNode {
           }}
         />
       ) : state.kind === 'unreachable' ? (
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={state.message} />
-          <Button
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Try again
-          </Button>
-        </Stack>
+        <NoAnswer
+          failure={state}
+          onTryAgain={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
       ) : (
         <Stack gap={3} as="div">
           <Link
@@ -499,7 +509,7 @@ export function VerifyPage(): ReactNode {
 function PasswordForm({
   token,
   email,
-  documents,
+  documents: shown,
   onDone,
 }: {
   readonly token: string;
@@ -511,14 +521,14 @@ function PasswordForm({
   const { refresh } = useSession();
   const focusInvalid = useAuthValidationFocus();
   const [password, setPassword] = useState('');
-  const [reveal, setReveal] = useState(false);
-  const [accepted, setAccepted] = useState(false);
+  const { documents, accepted, setAccepted, renew } =
+    useRegistrationConsent(shown);
   const [fieldError, setFieldError] = useState('');
   const [consentError, setConsentError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const submit = async (): Promise<void> => {
+  const submit = async (form: HTMLFormElement): Promise<void> => {
     setBusy(true);
     setError('');
     const result = await verifyAddress({
@@ -528,6 +538,7 @@ function PasswordForm({
         ...(documents === null ? {} : { consent: consentTo(documents) }),
       },
     });
+    await renew(result.error);
     setBusy(false);
     if (result.data !== undefined) {
       if (result.data.signedIn === true) {
@@ -541,6 +552,7 @@ function PasswordForm({
     const code = problemCode(result.error);
     if (code === 'password_breached') {
       setFieldError(problemMessage(result.error));
+      focusInvalid(form);
       return;
     }
     if ((result.response?.status ?? 0) === 403) {
@@ -560,9 +572,8 @@ function PasswordForm({
         const passwordError =
           password === '' ? '' : (passwordProblem(password) ?? '');
         const consentProblem =
-          documents !== null && !accepted
-            ? 'Accept the terms and the privacy notice to make an account.'
-            : '';
+          documents !== null && !accepted ? consentMissing : '';
+        setError('');
         setFieldError(passwordError);
         setConsentError(consentProblem);
         if (
@@ -570,7 +581,7 @@ function PasswordForm({
           passwordError === '' &&
           consentProblem === ''
         )
-          void submit();
+          void submit(form);
         else focusInvalid(form);
       }}
     >
@@ -582,60 +593,43 @@ function PasswordForm({
           autoComplete="username"
           plain
         />
-        <TextField
+        <PasswordField
           id="verify-password"
           label="Password"
           value={password}
-          inputType={reveal ? 'text' : 'password'}
           autoComplete="new-password"
           hint={passwordRule}
           required
           autoFocus
           error={fieldError}
-          onChange={setPassword}
+          onChange={(value) => {
+            setPassword(value);
+            setFieldError('');
+          }}
         />
-        <CheckboxStack>
-          <Inset as="div">
-            <Checkbox
-              id="verify-reveal"
-              label="Show the password"
-              checked={reveal}
-              onChange={setReveal}
-            />
-          </Inset>
-          {documents === null ? null : (
-            <Inset as="div">
-              <Stack gap={2}>
-                <Checkbox
-                  id="verify-consent"
-                  label={<ConsentLabel documents={documents} />}
-                  checked={accepted}
-                  onChange={setAccepted}
-                  invalid={consentError !== ''}
-                  describedBy={
-                    consentError === '' ? undefined : 'verify-consent-error'
-                  }
-                />
-                {consentError === '' ? null : (
-                  <p
-                    id="verify-consent-error"
-                    className="m-0 text-secondary text-danger"
-                    role="alert"
-                  >
-                    {consentError}
-                  </p>
-                )}
-              </Stack>
-            </Inset>
-          )}
-        </CheckboxStack>
-        {error === '' ? null : <Notice tone="problem" message={error} />}
+        {documents === null ? null : (
+          <ConsentBox
+            id="verify-consent"
+            documents={documents}
+            checked={accepted}
+            error={consentError}
+            onChange={(next) => {
+              setAccepted(next);
+              setConsentError('');
+            }}
+          />
+        )}
       </Stack>
       <ActionGroup>
-        <Button type="submit" disabled={busy} className="w-full">
-          {busy ? 'Making your account' : 'Create account'}
+        <Button
+          type="submit"
+          className="w-full"
+          busyText={busy && 'Making your account'}
+        >
+          Create account
         </Button>
       </ActionGroup>
+      <FormProblem message={error} />
     </Form>
   );
 }

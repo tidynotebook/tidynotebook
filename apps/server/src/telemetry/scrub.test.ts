@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { OperationalError } from '@tidynotebook/core';
 import { removedMessage, scrubQueryText } from '@tidynotebook/logging/sentry';
 import {
   scrubAttributes,
@@ -123,6 +124,31 @@ await test('the release attribute keeps its build commit', () => {
     scrubAttributes({ 'sentry.release': `${release} ${'a'.repeat(40)}` }),
     { 'sentry.release': 'core@[redacted] [redacted]' },
   );
+});
+
+await test('the version and the commit leave only in their own fields and only in their exact forms', () => {
+  const commit = '0123456789abcdef'.repeat(2) + '01234567';
+  const version = `0.39.0+main.${commit.slice(0, 8)}`;
+  assert.deepEqual(
+    scrubAttributes({ 'service.version': commit, app_version: version }),
+    { 'service.version': commit, app_version: version },
+  );
+  assert.deepEqual(
+    scrubAttributes({ 'service.version': version, app_version: commit }),
+    { 'service.version': '[removed]', app_version: '[removed]' },
+  );
+  assert.deepEqual(scrubAttributes({ kind: commit, job: `${commit}aa` }), {
+    kind: '[redacted]',
+    job: '[redacted]',
+  });
+  for (const [value, kept] of [
+    [version, version],
+    [commit, '[removed]'],
+    ['Plan for Monday', '[removed]'],
+  ] as const)
+    assert.deepEqual(scrubEvent({ tags: { app_version: value } }).tags, {
+      app_version: kept,
+    });
 });
 
 await test('span attributes keep the listed names only', () => {
@@ -333,4 +359,27 @@ await test('a free text span status becomes a status code', () => {
     scrubEvent({ contexts: { trace: { status: 'not_found' } } }).contexts,
     { trace: { status: 'not_found' } },
   );
+});
+
+await test('a storage failure names its fault or its kind, and not its message', () => {
+  const event = (fault: OperationalError['fault']) =>
+    scrubEvent(
+      { exception: { values: [{ type: 'Error', value: 'a@example.com' }] } },
+      new OperationalError('unavailable', 'a@example.com /home/a tn_token', {
+        fault,
+      }),
+    );
+  for (const fault of ['object_store_unavailable', 'connection_lost'] as const)
+    assert.deepEqual(event(fault), {
+      exception: { values: [{ type: 'Error', value: fault }] },
+      fingerprint: ['Error', fault],
+    });
+  assert.deepEqual(event('query_timeout'), {
+    exception: { values: [{ type: 'Error', value: 'query_timeout' }] },
+    fingerprint: ['{{ default }}', 'query_timeout'],
+  });
+  assert.deepEqual(event(null), {
+    exception: { values: [{ type: 'Error', value: 'storage_unavailable' }] },
+    fingerprint: ['{{ default }}', 'storage_unavailable'],
+  });
 });

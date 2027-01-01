@@ -94,19 +94,18 @@ export function TaskSettings() {
           onClose={() => setEdit(false)}
         >
           <DialogBody>
-            <fieldset disabled={busy}>
-              <SelectField
-                id="automatic-reminder"
-                label="Remind me"
-                value={selectedReminder.value}
-                options={reminders}
-                onChange={(v) => {
-                  const option = reminders.find((r) => r.value === v);
-                  if (option)
-                    void write({ automaticReminderMinutes: option.minutes });
-                }}
-              />
-            </fieldset>
+            <SelectField
+              id="automatic-reminder"
+              label="Remind me"
+              value={selectedReminder.value}
+              options={reminders}
+              busy={busy}
+              onChange={(v) => {
+                const option = reminders.find((r) => r.value === v);
+                if (option)
+                  void write({ automaticReminderMinutes: option.minutes });
+              }}
+            />
             {problem && <Notice tone="problem" message={problem} />}
           </DialogBody>
         </SettingsDialog>

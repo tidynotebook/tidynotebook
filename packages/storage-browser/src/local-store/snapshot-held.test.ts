@@ -33,6 +33,25 @@ const revisionOf = ({ name, version }: Note): string =>
 const textOf = ({ name, version }: Note): string =>
   `# ${name} ${String(version)}\n`;
 
+const documents = new Map<string, Uint8Array>();
+
+/** The document of a version, which continues the version before it. */
+function documentOf(note: Note): Uint8Array {
+  const known = documents.get(revisionOf(note));
+  if (known !== undefined) return known;
+  let document = startDocument(textOf(note));
+  if (note.version > 1) {
+    const next = replaceDocumentText(
+      documentOf({ ...note, version: note.version - 1 }),
+      textOf(note),
+    );
+    assert.ok(next.ok);
+    document = next.value.document;
+  }
+  documents.set(revisionOf(note), document);
+  return document;
+}
+
 async function stagedRevision(
   token: string,
   note: Note,
@@ -46,7 +65,7 @@ async function stagedRevision(
     deleted: false,
     digest: await contentDigest(textOf(note)),
     text: textOf(note),
-    document: startDocument(textOf(note)),
+    document: documentOf(note),
     epoch: 1,
     serverTime: '2026-10-03T12:00:00.000Z',
   };
@@ -575,7 +594,7 @@ const acceptedA2 = async (): Promise<RemoteChange> => ({
     deleted: false,
     digest: await contentDigest(textOf(a2)),
     text: null,
-    document: { kind: 'document', bytes: startDocument(textOf(a2)), epoch: 1 },
+    document: { kind: 'document', bytes: documentOf(a2), epoch: 1 },
   },
 });
 

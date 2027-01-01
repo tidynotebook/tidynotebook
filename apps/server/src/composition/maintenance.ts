@@ -3,11 +3,14 @@ import {
   clearOAuthRepeats,
   expireOAuthClients,
 } from '@tidynotebook/storage-server';
-import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
+import type { Logger } from '@tidynotebook/logging';
 import type { FastifyInstance } from 'fastify';
 import { createAccountRemoval } from '../jobs/account-removal.ts';
 import { createAttachmentCleanup } from '../jobs/attachment-cleanup.ts';
-import { runMaintenanceJob } from '../jobs/maintenance-run.ts';
+import {
+  createMaintenanceRun,
+  type MaintenanceWork,
+} from '../jobs/maintenance-run.ts';
 import {
   createObjectCleanup,
   multipartAbortDelay,
@@ -21,7 +24,7 @@ import {
   workspaceErasureIntervalMs,
 } from '../jobs/workspace-erasure.ts';
 import type { InstallationSettings } from '../installation-settings.ts';
-import { currentLogContext, withJobContext } from '../log-context.ts';
+import { withImportStorage } from '../routes/import/failures.ts';
 import { scratchFolder } from '../routes/scratch.ts';
 import { telemetry } from '../telemetry.ts';
 import type { Authentication } from './authentication.ts';
@@ -30,11 +33,6 @@ import type { Stores } from './stores.ts';
 
 const hourMs = 60 * 60 * 1000;
 const oauthRepeatsIntervalMs = 60 * 1000;
-
-type Job = {
-  readonly name: MaintenanceJob;
-  readonly run: () => Promise<unknown>;
-};
 
 type MaintenanceParts = {
   readonly app: FastifyInstance;
@@ -60,29 +58,19 @@ export function startMaintenance(
   // Each job runs under a lock that one process takes, so two processes of
   // one installation never run one job at once. A process that finds a job
   // running skips that run and tries again next time.
-  const run = (
-    job: Job,
-    reportFailure?: (failure: unknown) => void,
-  ): Promise<void> =>
-    withJobContext(job.name, () =>
-      runMaintenanceJob(
-        job.name,
-        (work) => coordination.runExclusive(job.name, work),
-        job.run,
-        logger,
-        () => stopped,
-        reportFailure,
-      ),
-    );
+  const run = createMaintenanceRun(
+    (job, work) => coordination.runExclusive(job, work),
+    logger,
+    () => stopped,
+  );
   const runHourly = async (): Promise<void> => {
     const runId = telemetry().checkIn('core-maintenance', 'in_progress');
     let failed = false;
     try {
       for (const job of hourly) {
         if (stopped) return;
-        await run(job, (failure) => {
+        await run(job, () => {
           failed = true;
-          telemetry().reportFault(failure, currentLogContext());
         });
       }
     } finally {
@@ -130,7 +118,7 @@ function maintenanceJobs(
 ) {
   const { identity, content, attachments, objects, coordination } = stores;
   const cleanupSync = createSyncCleanup(content, stopped);
-  const erasure: Job = {
+  const erasure: MaintenanceWork = {
     name: 'workspace-erasure',
     run: createWorkspaceErasure(identity, logger),
   };
@@ -155,11 +143,11 @@ function maintenanceJobs(
     // The run is daily: one process claims each day in UTC.
     claimDay: (day) => coordination.claimDailyRun('removals', day),
   });
-  const hourly: Job[] = [
+  const hourly: MaintenanceWork[] = [
     { name: 'sync', run: () => cleanupSync() },
     { name: 'attachments', run: () => cleanupAttachments() },
     // Each staged upload and each import that nobody finished.
-    { name: 'objects', run: () => cleanupObjects() },
+    { name: 'objects', run: () => withImportStorage(cleanupObjects) },
     { name: 'publications', run: () => cleanupPublications() },
     { name: 'tag-renames', run: () => content.cleanupTagRenames() },
     {
@@ -194,7 +182,7 @@ function maintenanceJobs(
       name: 'oauth-clients',
       run: () => expireOAuthClients(access.authPool),
     });
-  const repeats: Job | null =
+  const repeats: MaintenanceWork | null =
     config.mcpOrigin === null
       ? null
       : {

@@ -13,8 +13,10 @@ import type { BrowserErrorSettings } from './settings.ts';
 const settings: BrowserErrorSettings = {
   dsn: 'https://webkey@o1.ingest.de.sentry.io/42',
   environment: 'staging',
-  release: 'c'.repeat(40),
 };
+
+const pageCommit = 'c'.repeat(40);
+const pageVersion = '0.39.0+main.cccccccc';
 
 const id = '0b6f2d1c-9e01-4f1e-9a43-7c0e1a525d8e';
 
@@ -27,11 +29,15 @@ const browserEvent = {
   timestamp: 1_765_000_000,
   platform: 'javascript',
   environment: 'forged',
-  release: 'forged',
+  release: `core@${pageCommit}`,
   message: 'note text',
   extra: { title: 'secret title' },
   user: { id: 'someone-else', email: 'a@example.com', ip_address: '{{auto}}' },
-  tags: { 'http.route': '/forged', note: 'text' },
+  tags: {
+    app_version: pageVersion,
+    'http.route': '/forged',
+    note: 'text',
+  },
   contexts: { browser: { name: 'x' } },
   breadcrumbs: [{ category: 'console', message: 'note text' }],
   debug_meta: {
@@ -79,7 +85,7 @@ await test('a report keeps the closed list of fields', () => {
     platform: 'javascript',
     level: 'error',
     message: '[removed]',
-    tags: { 'http.route': '/w/:id/notes/:id' },
+    tags: { app_version: pageVersion, 'http.route': '/w/:id/notes/:id' },
     request: {
       url: '/w/:id/notes/:id',
       headers: { 'User-Agent': 'Mozilla/5.0 Firefox/150.0' },
@@ -109,6 +115,56 @@ await test('a report keeps the closed list of fields', () => {
     breadcrumbs: [],
     environment: 'staging',
     release: `core@${'c'.repeat(40)}`,
+  });
+});
+
+function versionOf(release: unknown, version: unknown): unknown[] {
+  const event = browserErrorEvent(
+    report({ ...browserEvent, release, tags: { app_version: version } }),
+    settings,
+  );
+  assert.ok(event);
+  return [event['release'], Reflect.get(Object(event['tags']), 'app_version')];
+}
+
+await test('a report names the build of its page', () => {
+  const release = `core@${pageCommit}`;
+  for (const version of [pageVersion, '0.38.40+cccccccc'])
+    assert.deepEqual(versionOf(release, version), [release, version]);
+});
+
+await test('a page without a commit is a development build', () => {
+  assert.deepEqual(versionOf(undefined, 'development'), [
+    undefined,
+    'development',
+  ]);
+});
+
+await test('a wrong or missing build of a page is unknown', () => {
+  const release = `core@${pageCommit}`;
+  for (const [sent, version] of [
+    [undefined, undefined],
+    [undefined, ''],
+    [release, undefined],
+    [undefined, pageVersion],
+    [`core@${'d'.repeat(40)}`, pageVersion],
+    ['core@', 'development'],
+    [pageCommit, pageVersion],
+    [`web@${pageCommit}`, pageVersion],
+    [release, '0.39.0+main.cccccccc <b>'],
+    [release, 'my secret note'],
+    [{ toString: 'x' }, [pageVersion]],
+  ])
+    assert.deepEqual(versionOf(sent, version), [undefined, 'unknown']);
+});
+
+await test('a report without tags is of an unknown build', () => {
+  const { tags: _tags, release: _release, ...older } = browserEvent;
+  const event = browserErrorEvent(report(older), settings);
+  assert.equal(event?.['release'], undefined);
+  assert.deepEqual(event?.['tags'], {
+    app_version: 'unknown',
+    'http.route': '/w/:id/notes/:id',
   });
 });
 
@@ -188,7 +244,7 @@ await test('a path that holds a value does not leave', () => {
     }),
     settings,
   );
-  assert.equal(event?.['tags'] && Object.keys(event['tags']).length, 0);
+  assert.deepEqual(event?.['tags'], { app_version: pageVersion });
   assert.deepEqual(event?.['request'], {
     headers: { 'User-Agent': 'Mozilla/5.0 Firefox/150.0' },
   });

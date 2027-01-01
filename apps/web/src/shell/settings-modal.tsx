@@ -4,8 +4,9 @@
  * The frame mounts {@link SettingsModalHost} once. It reads the `settings`
  * search parameter of the address, so any page of the workspace can show
  * Settings and the page under it stays mounted, with its scroll, caret and
- * unsaved state. Opening adds one history entry, so Back closes the modal.
- * Close removes the parameter: it goes back when this tab opened the modal,
+ * unsaved state. Opening adds one history entry, so Back closes the modal. On
+ * a phone a page that opens from the list adds one more, so Back goes to the
+ * list. Close removes the parameter: it goes back when this tab opened the modal,
  * and replaces the address when a link or a reload opened it.
  *
  * The body of the modal loads when it first opens, in its own suspense
@@ -23,24 +24,37 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Dialog, DialogBody, DialogClose, Inline } from '@tidynotebook/ui';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogSequence,
+  Inline,
+} from '@tidynotebook/ui';
 import { useLocation, useNavigate } from 'react-router';
 import {
   isSettingsRoute,
   lastRouteKey,
   searchWithSettings,
+  settingsMove,
   settingsValueOf,
 } from '../lib/settings-address.ts';
 import { initialOf } from '../lib/initial.ts';
 import { useSession } from '../app/session.ts';
-import { loadSettingsLoading, preloadSettings } from './settings-modules.ts';
+import {
+  loadedSettings,
+  loadSettingsLoading,
+  preloadSettings,
+} from './settings-modules.ts';
 import {
   returnFocus,
   forgetOpener,
-  stateRecord,
-  openedHere,
+  nextSettingsState,
+  settingsEntries,
   settingsOpenerFocus,
 } from './open-settings.ts';
 
@@ -53,6 +67,12 @@ const SettingsModal = lazy(() =>
     () => ({ default: SettingsLoadError }),
   ),
 );
+
+/** Code that is there already opens with no loading state. */
+function SettingsView(props: ComponentProps<typeof SettingsModal>): ReactNode {
+  const [View] = useState(() => loadedSettings() ?? SettingsModal);
+  return <View {...props} />;
+}
 
 function SettingsLoadStatus({
   onClose,
@@ -146,9 +166,10 @@ export function SettingsModalHost({
 
   /** Opens one section in place, or closes Settings for `null`. */
   const show = useCallback(
-    (page: string | null): void => {
-      if (page === null && stateRecord(state)[openedHere] === true) {
-        void navigate(-1);
+    (page: string | null, fromList = false): void => {
+      const move = settingsMove(page, settingsEntries(state), fromList);
+      if (typeof move === 'number') {
+        void navigate(move);
         return;
       }
       void navigate(
@@ -160,7 +181,9 @@ export function SettingsModalHost({
               ? ''
               : location.hash,
         },
-        { replace: true, state },
+        move === 'push'
+          ? { state: nextSettingsState(state) }
+          : { replace: true, state },
       );
     },
     [navigate, location, state],
@@ -177,26 +200,28 @@ export function SettingsModalHost({
 
   if (value === null) return null;
   return (
-    <Suspense
-      fallback={
-        <Suspense fallback={<SettingsLoadStatus onClose={closeLoading} />}>
-          <SettingsLoading
-            listLevel={value === ''}
-            onBack={() => show('')}
-            onClose={closeLoading}
-          />
-        </Suspense>
-      }
-    >
-      <SettingsModal
-        workspaceId={workspaceId}
-        initial={initialOf(account?.name ?? account?.email ?? '')}
-        value={value}
-        onChoose={show}
-        onClose={close}
-        returnFocus={settingsOpenerFocus()}
-        onImport={onImport}
-      />
-    </Suspense>
+    <DialogSequence>
+      <Suspense
+        fallback={
+          <Suspense fallback={<SettingsLoadStatus onClose={closeLoading} />}>
+            <SettingsLoading
+              listLevel={value === ''}
+              onBack={() => show('')}
+              onClose={closeLoading}
+            />
+          </Suspense>
+        }
+      >
+        <SettingsView
+          workspaceId={workspaceId}
+          initial={initialOf(account?.name ?? account?.email ?? '')}
+          value={value}
+          onChoose={show}
+          onClose={close}
+          returnFocus={settingsOpenerFocus()}
+          onImport={onImport}
+        />
+      </Suspense>
+    </DialogSequence>
   );
 }

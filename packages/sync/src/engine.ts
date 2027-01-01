@@ -34,6 +34,7 @@
 import { base64, bytesOfBase64 } from './bytes.ts';
 import { documentWorkOf } from './document-work.ts';
 import {
+  checkVersions,
   commitChangeset,
   getAccount,
   getChanges,
@@ -55,15 +56,17 @@ import {
   type ContentRef,
 } from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
-import { startPass } from './engine-pass.ts';
+import { startPass, type EnginePass } from './engine-pass.ts';
 import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
-import { saveWaits, waitingWork } from './waiting-work.ts';
+import { msUntilNextSave, saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
+import { readServedProtocol } from './served-protocol.ts';
 import {
   SyncFailedError,
   type PushOutcome,
   type QueueNetwork,
+  type ServerHistory,
   type ServiceOutcome,
   type SyncContext,
   type SyncNotice,
@@ -83,13 +86,10 @@ import {
   pullPages,
   type SnapshotNetwork,
 } from './snapshot.ts';
-import {
-  protocolFit,
-  servedProtocolOfProblem,
-  type ProtocolFit,
-} from './protocol.ts';
+import { type ProtocolFit } from './protocol.ts';
 import { pushChanges } from './push.ts';
-import { createTaskSender, type TaskSender } from './task-queue.ts';
+import type { TaskSender } from './task-queue.ts';
+import { taskOperations } from './task-returns.ts';
 import { toProblem } from './problem.ts';
 
 /** The generated body of one submitted revision. */
@@ -168,6 +168,9 @@ export type ProtocolNetwork = {
     ServiceOutcome<{
       readonly versions: readonly number[];
       readonly snapshotRevisionBatches?: boolean;
+      readonly cursorMarks?: boolean;
+      readonly versionChecks?: boolean;
+      readonly taskReturns?: boolean;
     }>
   >;
 };
@@ -213,8 +216,18 @@ export type EngineOptions = {
   readonly interval?: () => number;
   /** Hears each return to the page. A request that died meanwhile ends soon. */
   readonly watchReturn?: SyncContext['watchReturn'];
-  /** Whether a new note keeps its name although another note has it. */
-  readonly keepsName?: SyncContext['keepsName'];
+  /** Loads what the app knows about the notes of a day. */
+  readonly dayNotes?: SyncContext['dayNotes'];
+  /**
+   * Whether the engine finds out that the server went back to an earlier state
+   * and lost accepted work. The device then sends that work again.
+   */
+  readonly followsHistory?: boolean;
+  /**
+   * Whether the person can write in the workspace, or `undefined` while that
+   * is not known. Yes by default.
+   */
+  readonly mayWrite?: () => boolean | undefined;
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -260,6 +273,45 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** Follows the lease, because another tab can find a loss while it has it. */
+function createTurn(
+  history: ServerHistory,
+  clock: () => number,
+  leaseTtlMs: number,
+) {
+  let isLost = false;
+  let heldAt = clock();
+  return {
+    begin(): void {
+      // A page that the browser paused can miss that another tab held it.
+      if (isLost || clock() - heldAt > leaseTtlMs) {
+        history.isUnchecked = true;
+        delete history.lostTasks;
+      }
+      isLost = false;
+      heldAt = clock();
+    },
+    /** Answers whether this tab had the lease until now. */
+    end(): boolean {
+      const isNew = !isLost;
+      isLost = true;
+      return isNew;
+    },
+  };
+}
+
+/** The shortest of these times and the one that a busy server named. */
+const soonest = (
+  { returnsAt = 0 }: ServerHistory,
+  now: number,
+  ...times: readonly number[]
+): number => Math.min(...times, returnsAt > now ? returnsAt - now : Infinity);
+
+const newHistory = ({ mayWrite }: EngineOptions): ServerHistory => ({
+  isUnchecked: true,
+  mayWrite,
+});
+
 /** The code of a failure that ends only one pass, or `null` for a defect. */
 function cycleErrorCode(error: unknown): string | null {
   if (error instanceof SyncFailedError) return error.code;
@@ -299,8 +351,9 @@ export function createSyncEngine(
   let wakesAtRead = -1;
   let wake: (() => void) | null = null;
   let connectionPending = true;
+  const history = newHistory(options);
   const report = (notice: SyncNotice): void => {
-    if (notice.kind === 'retry') connectionPending = true;
+    if (notice.kind === 'retry') connectionPending = history.isUnchecked = true;
     announce(notice);
   };
   const environment: Omit<SyncContext, 'signal'> = {
@@ -309,9 +362,10 @@ export function createSyncEngine(
     clock,
     id: newId,
     announce: report,
+    history: options.followsHistory === true ? history : undefined,
     watchResponse: observeResponseProgress,
     watchReturn: options.watchReturn,
-    keepsName: options.keepsName,
+    dayNotes: options.dayNotes,
   };
 
   /**
@@ -335,37 +389,6 @@ export function createSyncEngine(
     }
   }
 
-  /**
-   * Reads how this client stands against the server, or `null` when the read
-   * failed in transport and a later cycle asks again.
-   *
-   * A failure that names no legacy server is not a protocol answer, so it
-   * stops the cycle as an unexpected answer and sends nothing.
-   */
-  async function readProtocolFit(
-    ctx: SyncContext,
-  ): Promise<{ fit: ProtocolFit; snapshotRevisionBatches: boolean } | null> {
-    const outcome = await readWithRetry(ctx, (signal) =>
-      operations.syncProtocol(signal),
-    );
-    if (outcome === null) return null;
-    if (outcome.ok)
-      return {
-        fit: protocolFit(syncProtocolVersion, {
-          kind: 'served',
-          versions: outcome.value.versions,
-        }),
-        snapshotRevisionBatches: outcome.value.snapshotRevisionBatches === true,
-      };
-    const served = servedProtocolOfProblem(outcome.problem);
-    if (served === null)
-      throw new SyncFailedError(outcome.problem.code, outcome.problem.status);
-    return {
-      fit: protocolFit(syncProtocolVersion, served),
-      snapshotRevisionBatches: false,
-    };
-  }
-
   /** Waits out a delay; returns `false` when the run stopped meanwhile. */
   async function rest(ms: number, signal: AbortSignal): Promise<boolean> {
     if (wakeRequested) {
@@ -378,9 +401,7 @@ export function createSyncEngine(
     // every change of the queue, so a long writing session held one live
     // timer and one live listener for each early wake.
     const own = new AbortController();
-    const stopEarly = (): void => {
-      own.abort();
-    };
+    const stopEarly = (): void => own.abort();
     // A signal that already aborted fires no listener, so the run signal is
     // read as well as listened to. Without that read the sleep would wait on
     // a signal that never aborts and the run would never return.
@@ -409,10 +430,12 @@ export function createSyncEngine(
     }
   }
 
+  const untilSave = ({ startedAt }: EnginePass): Promise<number> =>
+    msUntilNextSave(local, accountId, workspaceId, startedAt, clock());
+
   /** A failed pass uses the polling rest even with a live notice stream. */
-  function retryRest(signal: AbortSignal): Promise<boolean> {
-    return rest(Math.min(interval(), pollIntervalMs), signal);
-  }
+  const retryRest = (signal: AbortSignal): Promise<boolean> =>
+    rest(soonest(history, clock(), interval(), pollIntervalMs), signal);
 
   /**
    * The rest of a session that serves no sync. The application must read a
@@ -478,13 +501,12 @@ export function createSyncEngine(
       };
       // The changes that the last pass left in the queue.
       let left: string | null = null;
-      let lost = false;
+      const turn = createTurn(history, clock, leaseTtlMs);
       for (;;) {
         if (signal.aborted) return;
         const renewed = await lease.hold();
         if (!renewed) {
-          if (!lost) announce({ kind: 'lease-lost' });
-          lost = true;
+          if (turn.end()) announce({ kind: 'lease-lost' });
           sessionNews.leaseLost();
           // Another tab took a lease that this engine took itself, so the run
           // ends as it always did. The keeper of a gate can take the lease
@@ -493,10 +515,10 @@ export function createSyncEngine(
           if (!(await rest(Math.min(interval(), leaseTtlMs), signal))) return;
           continue;
         }
-        lost = false;
+        turn.begin();
         // The protocol read of this pass ends with the pass when the session
         // check stops it early.
-        const pass = startPass(signal, lease, operations);
+        const pass = startPass(signal, lease, operations, clock());
         try {
           const ctx: SyncContext = {
             owner: ownerId,
@@ -507,7 +529,7 @@ export function createSyncEngine(
           // saves one round trip before a save. Nothing is sent before both
           // answered, so a session of another account and a client that does
           // not fit still send nothing.
-          const protocolRead = readProtocolFit(ctx).then(
+          const protocolRead = readServedProtocol(pass.operations, ctx).then(
             (fit) => ({ read: true as const, fit }),
             (error: unknown) => ({ read: false as const, error }),
           );
@@ -531,12 +553,12 @@ export function createSyncEngine(
           noteSession('ok');
           const protocol = await protocolRead;
           if (!protocol.read) throw protocol.error;
-          const readProtocol = protocol.fit;
-          if (readProtocol === null) {
+          const served = protocol.fit;
+          if (served === null) {
             if (!(await retryRest(signal))) return;
             continue;
           }
-          const { fit, snapshotRevisionBatches } = readProtocol;
+          const { fit, reads } = served;
           noteFit(fit);
           if (fit !== 'compatible') {
             if (!(await rest(interval(), signal))) return;
@@ -544,15 +566,13 @@ export function createSyncEngine(
           }
           // A refused precondition makes the queue read the server again
           // before it decides what to do with the refused mutation.
-          const network: SnapshotNetwork = {
-            ...operations,
-            changes: (cursor, attempt, limit) => {
+          const network: EngineOperations = {
+            ...pass.operations,
+            changes: (cursor, attempt, limit, mark) => {
               wakesAtRead = wakes;
-              return operations.changes(cursor, attempt, limit);
+              return operations.changes(cursor, attempt, limit, mark);
             },
-            revisionBatch: snapshotRevisionBatches
-              ? operations.revisionBatch
-              : undefined,
+            ...reads,
           };
           const pull = (): Promise<PushOutcome> =>
             pullAll(local, accountId, workspaceId, network, ctx);
@@ -560,7 +580,7 @@ export function createSyncEngine(
             local,
             accountId,
             workspaceId,
-            pass.operations,
+            network,
             ctx,
             pull,
             async () => {
@@ -623,7 +643,7 @@ export function createSyncEngine(
           if (
             !(await (pulled === 'deferred' || pushed !== 'done' || stuck
               ? retryRest(signal)
-              : rest(interval(), signal)))
+              : rest(Math.min(interval(), await untilSave(pass)), signal)))
           )
             return;
         } catch (error: unknown) {
@@ -646,9 +666,7 @@ export function createSyncEngine(
   return {
     run(signal: AbortSignal): Promise<void> {
       if (signal.aborted || internal.signal.aborted) return Promise.resolve();
-      const onExternalAbort = (): void => {
-        internal.abort();
-      };
+      const onExternalAbort = (): void => internal.abort();
       signal.addEventListener('abort', onExternalAbort, { once: true });
       return loop(internal.signal)
         .catch((error: unknown) => {
@@ -688,7 +706,7 @@ function createOperations(
   extraHeaders: () => Record<string, string>,
 ): EngineOperations {
   return {
-    sendTask: createTaskSender(workspaceId, extraHeaders),
+    ...taskOperations(workspaceId, extraHeaders),
     async prepareCommit(input: ChangesetInput): Promise<string> {
       return requestDigest(
         'commitChangeset',
@@ -750,6 +768,7 @@ function createOperations(
           token: sent.data.token,
           cursor: sent.data.cursor,
           itemCount: sent.data.itemCount,
+          mark: sent.data.cursorMark,
         },
       };
     },
@@ -828,15 +847,12 @@ function createOperations(
         })),
       };
     },
-    async changes(cursor, signal, limit) {
+    checkVersions: versionChecks(workspaceId, extraHeaders),
+    async changes(cursor, signal, limit, mark) {
       const sent = await getChanges({
         headers: extraHeaders(),
         path: { workspaceId },
-        // Earlier version 1 servers accept only the cursor parameter.
-        query:
-          syncProtocolVersion >= 2
-            ? { cursor, version: syncProtocolVersion, limit }
-            : { cursor },
+        query: feedQuery(cursor, limit, mark),
         signal,
       });
       if (sent.error !== undefined || sent.data === undefined)
@@ -883,6 +899,7 @@ function createOperations(
             };
           }),
           nextCursor: sent.data.nextCursor,
+          nextMark: sent.data.nextCursorMark,
         },
       };
     },
@@ -895,10 +912,7 @@ function createOperations(
         };
       return {
         ok: true as const,
-        value: {
-          versions: sent.data.versions,
-          snapshotRevisionBatches: sent.data.snapshotRevisionBatches === true,
-        },
+        value: sent.data,
       };
     },
     async verifySession(signal: AbortSignal) {
@@ -912,6 +926,34 @@ function createOperations(
     },
   };
 }
+
+const versionChecks =
+  (
+    workspaceId: string,
+    headers: () => Record<string, string>,
+  ): NonNullable<SnapshotNetwork['checkVersions']> =>
+  async (versions, signal) => {
+    const sent = await checkVersions({
+      headers: headers(),
+      path: { workspaceId },
+      body: { versions: [...versions] },
+      signal,
+    });
+    return sent.error !== undefined || sent.data === undefined
+      ? { ok: false, problem: toProblem(sent.error, sent.response) }
+      : { ok: true, value: sent.data.states };
+  };
+
+/** Earlier version 1 servers accept only the cursor parameter. */
+const feedQuery = (cursor: string, limit: number, mark: string | undefined) =>
+  syncProtocolVersion >= 2
+    ? {
+        cursor,
+        version: syncProtocolVersion,
+        limit,
+        ...(mark !== undefined && { cursorMark: mark }),
+      }
+    : { cursor };
 
 /** The domain shape of one accepted changeset that the server answered. */
 function toAccepted(data: GeneratedAccepted): AcceptedChangeset {
@@ -942,6 +984,7 @@ function toAccepted(data: GeneratedAccepted): AcceptedChangeset {
       previousHeadRevisionId: entry.previousHeadRevisionId,
       acceptedRevisionId: entry.acceptedRevisionId,
     })),
+    ...(data.appAccess === undefined ? {} : { appAccess: data.appAccess }),
   };
 }
 

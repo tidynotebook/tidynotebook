@@ -50,14 +50,14 @@ export function GoogleSignIn(start: ProviderSignInStart): ReactNode {
     <Stack gap={3}>
       <Button
         variant="secondary"
-        aria-disabled={busy}
         className="w-full"
         icon={<img src={googleMark} alt="" width={20} height={20} />}
         onClick={() => {
           void open();
         }}
+        busyText={busy && 'Opening Google'}
       >
-        {busy ? 'Opening Google' : 'Continue with Google'}
+        Continue with Google
       </Button>
       {error === '' ? null : <Notice tone="problem" message={error} />}
     </Stack>

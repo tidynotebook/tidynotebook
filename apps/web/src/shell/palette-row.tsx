@@ -18,7 +18,7 @@ import {
   type PaletteChoice,
 } from '../lib/palette-items.ts';
 import type { FilterChoice } from '../lib/palette-filters.ts';
-import { actionIcon } from './action-icons.tsx';
+import { everyActionIcon } from './every-action-icon.tsx';
 import { KeyHint } from './key-hint.tsx';
 
 /** One row of the rendered list. */
@@ -66,7 +66,7 @@ const filterIcons = {
 } as const;
 
 function RowGlyph({ row }: { readonly row: Row }): ReactNode {
-  if (row.kind === 'action') return actionIcon(row.action.icon);
+  if (row.kind === 'action') return everyActionIcon(row.action.icon);
   if (row.kind === 'task') return <TaskListIcon />;
   if (row.kind === 'page') return <SearchIcon />;
   if (row.kind !== 'filter') return <FileTextIcon />;

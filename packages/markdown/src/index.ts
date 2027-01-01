@@ -184,6 +184,7 @@ export {
   attachmentsFolder,
   entryRole,
   importedNoteText,
+  missingPicturesPath,
   placedPictures,
   skippedFiles,
   skippedKind,

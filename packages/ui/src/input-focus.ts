@@ -16,10 +16,11 @@ export function isTouchInput(): boolean {
 export function inputSettings(
   type: string | undefined,
 ): React.InputHTMLAttributes<HTMLInputElement> {
-  if (type !== 'exact') return { type: type ?? 'text' };
+  if (type !== 'exact' && type !== 'shown-password')
+    return { type: type ?? 'text' };
   return {
     type: 'text',
-    autoComplete: 'off',
+    ...(type === 'exact' ? { autoComplete: 'off' } : {}),
     autoCapitalize: 'none',
     autoCorrect: 'off',
     spellCheck: false,
@@ -29,7 +30,12 @@ export function inputSettings(
 /** Types the text in the field that has the focus, as the person would. */
 export function typeInFocusedField(text: string): void {
   const field = document.activeElement;
-  if (text === '' || !(field instanceof HTMLInputElement)) return;
+  if (text === '') return;
+  if (
+    !(field instanceof HTMLInputElement) &&
+    !(field instanceof HTMLTextAreaElement)
+  )
+    return;
   // A checkbox and a button are inputs too, and have no selection.
   if (field.selectionStart === null) return;
   field.setRangeText(

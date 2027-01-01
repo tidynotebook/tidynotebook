@@ -79,6 +79,6 @@ export function noteElementLook(
   if (tag === 'th' && !names.some((name) => name.startsWith('align-')))
     return `${cell} bg-surface text-start`;
   if (tag === 'pre')
-    return `${block} ${parent === 'figure' ? 'pt-12 pb-3' : 'py-3'}`;
+    return `${block} ${names.includes('with-label') ? 'pt-12 pb-3' : 'py-3'}`;
   return Object.hasOwn(tags, tag) ? (tags[tag] ?? '') : '';
 }

@@ -14,6 +14,7 @@ import {
   attachmentsFolder,
   markdownLimits,
   skippedKind,
+  missingPicturesPath,
   toolEntry,
 } from '@tidynotebook/markdown';
 import { counted } from '../../lib/import-result.ts';
@@ -49,6 +50,25 @@ export type PlannedFile = {
   /** The path in the workspace. */
   readonly to: string;
 };
+
+/** The files, with the reason of each one that could not come in. */
+export function withReasons(
+  files: readonly SourceFile[],
+  left: readonly LeftFile[],
+): readonly SourceFile[] {
+  const reasons = new Map(left.map(({ path, reason }) => [path, reason]));
+  return files.map((file) => {
+    const reason = reasons.get(file.path.normalize('NFC'));
+    return file.refused !== undefined ||
+      reason === undefined ||
+      reason === 'settings' ||
+      reason === 'kind' ||
+      reason === 'name' ||
+      reason === 'exists'
+      ? file
+      : { ...file, refused: reason };
+  });
+}
 
 export type ImportChoices = {
   /** The folder that receives everything, or an empty text for none. */
@@ -163,6 +183,22 @@ function topFolder(sources: readonly SourceFile[]): string {
   return top ?? '';
 }
 
+const placeOf = ({ origin, path }: SourceFile) => `${String(origin)}/${path}`;
+
+/** Where an export of this app can name its missing pictures. */
+function missingPicturesNotices(
+  sources: readonly SourceFile[],
+): ReadonlySet<string> {
+  return new Set(
+    sources.flatMap((source) => {
+      const manifest = placeOf(source);
+      return manifest.endsWith(`/${manifestPath}`)
+        ? [manifest.slice(0, -manifestPath.length) + missingPicturesPath]
+        : [];
+    }),
+  );
+}
+
 type Wanted = Omit<PlannedFile, 'to'> & { readonly wanted: string };
 
 /** What one file becomes, or why it stays out. `null` needs no words. */
@@ -170,12 +206,14 @@ function wantedOf(
   source: SourceFile,
   folder: string,
   top: string,
+  isNotice: boolean,
 ): Wanted | LeftFile | null {
   const from = source.path.normalize('NFC');
   const left = (reason: LeftReason): LeftFile => ({ path: from, reason });
   if (source.refused !== undefined) return left(source.refused);
   if (from === manifestPath) return null;
   if (toolEntry(from)) return left('settings');
+  if (isNotice) return null;
   const named = (source.name ?? source.path).normalize('NFC');
   const inner = named.slice(top.length);
   const inFolder = (path: string) =>
@@ -215,8 +253,9 @@ export function planImport(
   const left: LeftFile[] = [];
   const wanted: Wanted[] = [];
   const top = newFolder ? topFolder(sources).normalize('NFC') : '';
+  const notices = missingPicturesNotices(sources);
   for (const source of sources) {
-    const next = wantedOf(source, folder, top);
+    const next = wantedOf(source, folder, top, notices.has(placeOf(source)));
     if (next === null) continue;
     if ('reason' in next) left.push(next);
     else wanted.push(next);
@@ -256,7 +295,7 @@ export function planImport(
 const reasonWords: Readonly<Record<LeftReason, string>> = {
   settings: 'settings of an app',
   kind: 'files that a note cannot hold',
-  tasks: 'the to-dos of an export, which did not open',
+  tasks: 'the tasks of an export, which did not open',
   size: 'larger than 1 MB for a note or 20 MB for an image',
   name: 'names that the workspace cannot keep',
   exists: 'names that the workspace has already',
@@ -271,7 +310,7 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
     'files with a password. Remove the password in the other app, then import again',
   large: 'Word files that are too large to open',
   'no-text':
-    'Word files with no text for a note, only parts such as text boxes or comments',
+    'files with no text, or with text only in parts such as the text boxes or comments of Word',
 };
 
 /** What stays out of the notes that come in, or an empty text. */

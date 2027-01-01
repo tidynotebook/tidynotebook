@@ -59,9 +59,7 @@ export default function NotePreview({
   // A card names a picture and does not load it.
   const scannedText = plain ? '' : text;
   const { attachmentUrls, scan } = useAttachmentUrls(
-    store,
-    accountId,
-    workspaceId,
+    { store, accountId, workspaceId },
     pathRef,
     scannedText,
     noUploads,

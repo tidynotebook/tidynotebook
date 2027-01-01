@@ -14,7 +14,8 @@ box, a formula, a diagram, a divider, a footnote, a link to a note, the properti
 and the date. Your last choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block
-for Python code, and `/template` shows your templates.
+for Python code, and `/template` shows your templates, or helps you to
+make the first one.
 
 If you like to type the marks, these are the most common ones:
 
@@ -24,12 +25,15 @@ If you like to type the marks, these are the most common ones:
 - `==important==` puts a colour behind the text, like a marker pen.
 - `- milk` makes a list.
 - `1. first step` makes a numbered list.
-- `- [ ] buy milk` makes a check box.
+- `- [ ] buy milk` makes a checkbox.
 - `> a quote` makes a quote.
 - `[the site](https://example.com)` makes a link.
 
 The app hides the marks when you move to another line. To see them again, put
 the cursor on that line.
+
+To write a mark as a normal character, type a backslash before it, for example
+`\*`. The app shows the backslash only when the cursor is beside it.
 
 To move a block without cut and paste, press <kbd>Alt + Up</kbd> or
 <kbd>Alt + Down</kbd>. You can also use the arrow buttons above the note.
@@ -64,8 +68,8 @@ To copy, duplicate, move or delete a block, put the cursor in it and press
 - Press <kbd>Alt + Up</kbd> or <kbd>Alt + Down</kbd> to move an item up or down.
 - Press <kbd>Shift + Enter</kbd> for a new line in the same item.
 
-A check box in a note is only a mark in the text. It has no date and no
-reminder. For those, [add a to-do](tasks.md).
+A checkbox in a note is only a mark in the text. It has no date and no
+reminder. For those, [add a task](tasks.md).
 
 ## Write with less on the screen
 
@@ -84,7 +88,8 @@ show the text again.
 
 You can also press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> + <kbd>P</kbd> and choose
 **Fold this section**, **Fold all sections** or **Open all sections**. On a phone,
-use these actions in the search.
+use these actions in the search. An action is in the list only when it changes
+something, so **Fold this section** needs your cursor in a section.
 
 A fold changes only what you see on this device. The text of the note stays the
 same, and a print, a copy and a published page have all of it. A section opens by
@@ -104,6 +109,10 @@ section is open.
 
 Paste the picture, or drag it onto the note. You can also select **Attach an
 image** in **Note actions**. You need a connection for this.
+
+You can open another note while a picture uploads. The picture goes into its note,
+at the place where you put it. If that is not possible, a message names the file
+and the note.
 
 You can use PNG, JPEG, GIF and WebP pictures of up to 20 MiB. Select a picture
 to see it larger.

@@ -11,9 +11,8 @@ import {
   analyticsPriorities,
   analyticsOwners,
   analyticsSources,
-  countBucket,
-  sizeBucket,
 } from './model.ts';
+import { countBucket, sizeBucket } from './buckets.ts';
 import {
   analyticsAllows,
   defaultAnalyticsPolicy,

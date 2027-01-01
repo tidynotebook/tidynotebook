@@ -53,7 +53,11 @@ export { repairTable, repairTableSpec } from './repair-table.ts';
 export { showFoundPlace } from './found-place.ts';
 export type { NoteMemory } from './fold-memory.ts';
 export type { FoldAction } from './heading-fold.ts';
-export { runFoldAction, showHiddenText } from './heading-fold.ts';
+export {
+  foldActionsOf,
+  runFoldAction,
+  showHiddenText,
+} from './heading-fold.ts';
 export type { NoteTagSource, TagChoice } from './note-tags.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';
@@ -80,11 +84,13 @@ export type { EditorState } from '@codemirror/state';
 export { EditorView } from '@codemirror/view';
 export {
   findTaskBox,
+  insertPlacedText,
   insertText,
   linkSpanAt,
   taskToggleAt,
   toggleTaskSpec,
 } from './commands.ts';
+export { appendText, opensAtTextStart, typeEarlyWords } from './early-words.ts';
 export {
   editorTheme,
   editorThemeVariables,

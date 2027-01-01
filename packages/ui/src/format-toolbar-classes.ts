@@ -1,7 +1,5 @@
-import {
-  fixedRegionClasses,
-  horizontalScrollFadeClassName,
-} from './scroll-classes.ts';
+import { fixedRegionClasses } from './scroll-classes.ts';
+import { horizontalScrollFadeClassName } from './scroll-fade-classes.ts';
 
 export function formatToolbarFrameClassName(): string {
   // The end padding keeps the last tool clear of the edge of the column.

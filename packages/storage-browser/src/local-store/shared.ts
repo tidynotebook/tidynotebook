@@ -103,9 +103,6 @@ export async function writeRecovery(
   return record;
 }
 
-/** The account-wide preference that records an offline sign-out. */
-export const signOutMarkerName = 'signout-marker';
-
 /** One state of a file that a draft can be compared with. */
 export type HeadState = {
   readonly path: string;
@@ -136,14 +133,15 @@ export function byteLength(text: string): number {
  * It does not lead when the server moved the file past the anchor and nothing
  * local is pending. The accepted row is then the newer statement of the path
  * and of the deletion state, so a draft left over from an earlier deletion
- * cannot hide a note that the server brought back.
+ * cannot hide a note that the server brought back. Nor does it lead when it
+ * only waits for Needs attention with the words of an earlier deletion.
  */
 export function draftLeads(
   file: FileRow | null | undefined,
   draft: DraftRow,
 ): boolean {
-  if (file === null || file === undefined) return true;
-  if (file.acceptedHeadRevisionId === null) return true;
+  if (!file || file.acceptedHeadRevisionId === null) return true;
+  if (!file.deleted && canHoldLostWords(draft)) return false;
   const anchor = draft.lastCheckpointId ?? draft.baseRevisionId;
   if (file.acceptedHeadRevisionId === anchor) return true;
   return file.localHeadRevisionId !== file.acceptedHeadRevisionId;
@@ -540,26 +538,12 @@ export const moveOffRemoved = async (
   }
 };
 
-/** The stored form of a draft the caller supplied. */
-export const draftRow = (
-  ctx: LocalStoreContext,
-  draft: Draft,
-  lastCheckpointId: string | null,
-): DraftRow => ({
-  serverOrigin: ctx.serverOrigin,
-  accountId: draft.accountId,
-  workspaceId: draft.workspaceId,
-  workingCopyId: draft.workingCopyId,
-  fileId: draft.fileId,
-  baseRevisionId: draft.baseRevisionId,
-  text: draft.text,
-  path: draft.path,
-  deleted: draft.deleted,
-  sequence: draft.sequence,
-  documentVector: draft.documentVector ?? null,
-  lastCheckpointId,
-  savedAt: ctx.nowIso(),
-});
+/**
+ * Whether a draft has work that can join the document. The words of a note in
+ * Trash go to Needs attention as text.
+ */
+export const hasWork = (draft: DraftRow): boolean =>
+  !draft.deleted && (draft.work ?? null) !== null;
 
 /** Every stored draft of one file, newest first. */
 export const draftsOfFile = (
@@ -584,7 +568,17 @@ export const draftsOfFile = (
         }),
     );
 
-/** Removes each draft of one file that records its deletion. */
+/**
+ * Whether a draft of a deletion can hold words that no document took, because
+ * the browser refused that write.
+ */
+export const canHoldLostWords = (draft: DraftRow): boolean =>
+  draft.deleted && (draft.documentVector ?? null) === null;
+
+/**
+ * Removes each draft of one file that records its deletion. One that can hold
+ * words that no document took stays.
+ */
 export const dropDeletedDrafts = async (
   ctx: LocalStoreContext,
   accountId: string,
@@ -592,7 +586,7 @@ export const dropDeletedDrafts = async (
   fileId: string,
 ): Promise<void> => {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-    if (draft.deleted)
+    if (draft.deleted && !canHoldLostWords(draft))
       await ctx.tables.drafts.delete([
         ctx.serverOrigin,
         accountId,
@@ -612,6 +606,8 @@ export const dropSavedDrafts = async (
 ): Promise<void> => {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
     if (
+      !canHoldLostWords(draft) &&
+      !hasWork(draft) &&
       draft.lastCheckpointId === version.revisionId &&
       draft.path === version.path &&
       draft.deleted === version.deleted &&
@@ -794,7 +790,8 @@ const nameStart = (path: string): number => path.lastIndexOf('/') + 1;
  *
  * Work that builds on `base`, an older head of the server, keeps the path that
  * its editor knew. The server reads a newer path on an older head as a rename
- * of this device, which would undo the next rename of another device.
+ * of this device, which would undo the next rename of another device. The next
+ * version of a note in Trash is its restore, which builds on the deletion.
  *
  * The caller runs inside a transaction that covers the drafts and the
  * checkpoints.
@@ -814,7 +811,7 @@ export const statedPath = async (
   if (saved === null) return path;
   const name = path.slice(nameStart(path));
   const onOlderHead =
-    file !== null &&
+    file?.deleted === false &&
     saved === file.acceptedPath &&
     base !== file.acceptedHeadRevisionId;
   if (onOlderHead && path === knownPath) return path;
@@ -941,15 +938,16 @@ export const matchesPartition = (
   row.accountId === accountId &&
   row.workspaceId === workspaceId;
 
-/** Marks each draft of one file as part of its deletion. */
-async function markDraftsDeleted(
+/** Marks each draft of one file as part of its deletion, or as live again. */
+async function markDrafts(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   fileId: string,
+  deleted: boolean,
 ): Promise<void> {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
-    await ctx.tables.drafts.put({ ...draft, deleted: true });
+    await ctx.tables.drafts.put({ ...draft, deleted });
 }
 
 /** One revision of a mutation that leaves this device. */
@@ -1067,7 +1065,7 @@ export const forgetMutationWork = async (
         ? await deletionAfter(ctx, file, revisions)
         : null;
       if (ended !== null)
-        await markDraftsDeleted(ctx, accountId, workspaceId, fileId);
+        await markDrafts(ctx, accountId, workspaceId, fileId, true);
       await tables.acceptedFiles.put({
         ...file,
         deleted: ended !== null || (!wasDeletion && file.deleted),
@@ -1090,9 +1088,12 @@ export const forgetMutationWork = async (
     // A refused deletion keeps the note live, because it was changed
     // on another device. The tombstone draft that recorded the
     // deletion is stale now, and a leftover would shadow the live
-    // note, so it goes with the deletion it recorded.
-    if (wasDeletion)
+    // note, so it goes with the deletion it recorded. One with words that no
+    // document took is a draft of the live note again.
+    if (wasDeletion) {
       await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
+      await markDrafts(ctx, accountId, workspaceId, fileId, false);
+    }
     changes.push({
       accountId,
       workspaceId,

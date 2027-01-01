@@ -1,4 +1,5 @@
 import type { WorkspaceRecoveryNotice } from '../lib/workspace-recovery.ts';
+import { recoveryText, recoveryWords } from './recovery-text.ts';
 import {
   useCallback,
   useEffect,
@@ -6,7 +7,7 @@ import {
   useState,
   type RefObject,
 } from 'react';
-import type { Workspace } from '@tidynotebook/api-client';
+import { failedStatus, type Workspace } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 import { earlyFor } from '../lib/early-list.ts';
 import {
@@ -18,7 +19,8 @@ import {
 } from '../lib/workspace-choice.ts';
 import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
 import { problemMessage } from './problem-message.ts';
-import { readStored, writeStored } from './stored-value.ts';
+import { writeRecord } from './kept-account.ts';
+import { readStored } from './stored-value.ts';
 import type { SessionValue } from './session-context.ts';
 import type { WorkspaceState, WorkspaceValue } from './workspace-context.ts';
 import {
@@ -76,9 +78,8 @@ function settleWorkspaceList(
         message: failure ?? 'Your notes did not open. Try again.',
       },
     };
-  if (source === 'mutation')
-    writeStored(workspaceListKey(accountId), JSON.stringify(workspaces));
-  writeStored(workspaceChoiceKey(accountId), chosen.workspaceId);
+  if (source === 'mutation') keepWorkspaces(accountId, workspaces);
+  writeRecord(accountId, workspaceChoiceKey(accountId), chosen.workspaceId);
   return {
     ...current,
     revision,
@@ -94,25 +95,51 @@ function settleWorkspaceList(
   };
 }
 
+function keepWorkspaces(
+  accountId: string,
+  workspaces: readonly Workspace[],
+): void {
+  writeRecord(
+    accountId,
+    workspaceListKey(accountId),
+    JSON.stringify(workspaces),
+  );
+}
+
 /** The list that this device keeps for one account. */
 function keptWorkspaces(accountId: string): readonly Workspace[] {
   return parseCachedWorkspaces(readStored(workspaceListKey(accountId)));
 }
 
-/** The status of an answer, or 0 when none arrived. */
-const statusOf = (response: Response | undefined): number =>
-  response?.status ?? 0;
-
 /** Whether a failed read says nothing about the workspaces of the account. */
 const keepsList = (responseStatus: number): boolean =>
   responseStatus === 0 || responseStatus >= 500;
 
-/** The workspaces that the account lost, or can only read now. */
-function lostAccess(
+/** Whether this device holds work that the account cannot send. */
+async function holdsRefusedWork(
+  store: LocalStore,
+  accountId: string,
+  { workspaceId, role }: Workspace,
+): Promise<boolean> {
+  if (role !== 'viewer') return false;
+  const [saves, tasks] = await Promise.all([
+    store.pending(accountId, workspaceId),
+    store.tasks.list(accountId, workspaceId),
+  ]).catch(() => [[], []]);
+  return saves.length > 0 || tasks.some(({ accepted }) => !accepted);
+}
+
+/**
+ * The workspaces that the account lost, or can only read now, and those that
+ * it can only read while this device still holds work for them.
+ */
+async function lostAccess(
+  store: LocalStore | null,
+  accountId: string,
   previous: readonly Workspace[],
   workspaces: readonly Workspace[],
-): readonly Workspace[] {
-  return previous.filter((old) => {
+): Promise<readonly Workspace[]> {
+  const lost = previous.filter((old) => {
     const current = workspaces.find(
       (entry) => entry.workspaceId === old.workspaceId,
     );
@@ -121,6 +148,17 @@ function lostAccess(
       (current.role === 'viewer' && old.role !== 'viewer')
     );
   });
+  if (store === null) return lost;
+  const held = await Promise.all(
+    workspaces.map((entry) => holdsRefusedWork(store, accountId, entry)),
+  );
+  return [
+    ...lost,
+    ...workspaces.filter(
+      ({ workspaceId }, index) =>
+        held[index] === true && !isMemberOf(lost, workspaceId),
+    ),
+  ];
 }
 
 /** Keeps the work of each workspace that the account lost. */
@@ -139,6 +177,8 @@ function recoverAccess(
       old,
       available,
       !isMemberOf(available, old.workspaceId),
+      recoveryText,
+      recoveryWords,
     ),
   );
 }
@@ -205,7 +245,6 @@ export function useWorkspaceLoader(
   const [retryGeneration, setRetryGeneration] = useState(0);
   const [recoveryNotice, setRecoveryNotice] =
     useState<WorkspaceRecoveryNotice | null>(null);
-  const dismissRecoveryNotice = useCallback(() => setRecoveryNotice(null), []);
   const recoveryAccount = useRef<string | null>(null);
   recoveryAccount.current = status === 'signed-in' ? accountId : null;
   const recoveryBaseline = useRef<{
@@ -248,7 +287,7 @@ export function useWorkspaceLoader(
 
     const rememberAccess = (workspaces: readonly Workspace[]): void => {
       recoveryBaseline.current = { accountId: activeAccount, workspaces };
-      writeStored(workspaceListKey(activeAccount), JSON.stringify(workspaces));
+      keepWorkspaces(activeAccount, workspaces);
     };
     if (mutation.current.accountId !== activeAccount)
       mutation.current = { accountId: activeAccount };
@@ -274,19 +313,19 @@ export function useWorkspaceLoader(
       setSnapshot((current) => askedAgain(current, activeAccount));
     }
 
+    // An adopt or forget after the start of this read is newer than its list.
+    const isOld = (): boolean => {
+      if (cancelled || mutation.current === requestedMutation) return cancelled;
+      setRetryGeneration((current) => current + 1);
+      return true;
+    };
     // Opening the local store can enable recovery from this answer. Only a
     // fresh server request can settle a new list revision.
     async function load(
       request: NonNullable<typeof listRead.current>,
     ): Promise<void> {
       const result = await request.asked.result;
-      if (cancelled) return;
-      if (mutation.current !== requestedMutation) {
-        // An adopt or forget completed after this read started. Ask again
-        // instead of replacing that newer server fact with an older list.
-        setRetryGeneration((current) => current + 1);
-        return;
-      }
+      if (isOld()) return;
       request.isEarly = !confirmed;
       if (!confirmed && result.data !== undefined) {
         openKept(activeAccount, setSnapshot);
@@ -298,7 +337,7 @@ export function useWorkspaceLoader(
       let failure: string | null = null;
       let allowPrevious = false;
       if (result.error !== undefined || result.data === undefined) {
-        const responseStatus = statusOf(result.response);
+        const responseStatus = failedStatus(result.response);
         allowPrevious = !confirmed || keepsList(responseStatus);
         if (responseStatus === 401 && !request.published) recheck();
         workspaces = allowPrevious ? keptWorkspaces(activeAccount) : null;
@@ -310,22 +349,21 @@ export function useWorkspaceLoader(
           recoveryBaseline.current?.accountId === activeAccount
             ? recoveryBaseline.current.workspaces
             : keptWorkspaces(activeAccount);
-        changes = lostAccess(previous, workspaces);
+        changes = await lostAccess(store, activeAccount, previous, workspaces);
+        if (isOld()) return;
         if (changes.length === 0) rememberAccess(workspaces);
       }
-      const needsRecovery =
-        changes.length > 0 && store !== null && workspaces !== null;
+      const needsRecovery = changes.length > 0 && store !== null;
       const recoveryModule = needsRecovery
         ? await import('../lib/workspace-recovery.ts').catch(() => null)
         : null;
-      if (cancelled) return;
-      const available = workspaces;
+      if (isOld()) return;
       const recovery = recoverAccess(
         recoveryModule,
         store,
         activeAccount,
         changes,
-        available,
+        workspaces,
       );
       // Keep completion numbers across loading, failures and repeated reads.
       if (!request.published) {
@@ -361,11 +399,11 @@ export function useWorkspaceLoader(
             setRecoveryNotice(result.value);
         if (
           !cancelled &&
-          available !== null &&
+          workspaces !== null &&
           recoveryModule !== null &&
           results.every((result) => result.status === 'fulfilled')
         )
-          rememberAccess(available);
+          rememberAccess(workspaces);
       }
     }
     openWhenLate(read.asked, activeAccount, setSnapshot);
@@ -396,7 +434,7 @@ export function useWorkspaceLoader(
           ready.workspaceId === workspaceId
         )
           return current;
-        writeStored(workspaceChoiceKey(accountId), workspaceId);
+        writeRecord(accountId, workspaceChoiceKey(accountId), workspaceId);
         return { ...current, state: { ...ready, workspaceId } };
       });
     },
@@ -457,6 +495,6 @@ export function useWorkspaceLoader(
     adopt,
     forget,
     recoveryNotice,
-    dismissRecoveryNotice,
+    showRecoveryNotice: setRecoveryNotice,
   };
 }

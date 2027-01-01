@@ -5770,7 +5770,7 @@
       "delete": {
         "operationId": "deleteWorkspace",
         "summary": "Delete a workspace and every record that belongs to it.",
-        "description": "Deletes a workspace and its complete content history. Only its owner may do this. The confirmation uses the member count from listWorkspaceMembers.",
+        "description": "Deletes a workspace and its complete content history. Only its owner may do this, and only while the account can write in another workspace. The confirmation uses the member count from listWorkspaceMembers.",
         "tags": [
           "workspaces"
         ],
@@ -5797,6 +5797,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceMembershipConflict"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
@@ -6459,7 +6462,7 @@
       "get": {
         "operationId": "exportWorkspace",
         "summary": "Download the notes, images and tasks of a workspace as a zip archive.",
-        "description": "Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, then streams it with its exact length. If a read fails during streaming, the server closes the connection before the archive is complete. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter. Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.",
+        "description": "Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. A picture that the server cannot find is not in the archive either, and the text file Missing pictures.txt at its top names it. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, then streams it with its exact length. If a read fails during streaming, the server closes the connection before the archive is complete. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter. Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.",
         "x-notesapp-browser-address": true,
         "tags": [
           "files"
@@ -7319,7 +7322,7 @@
       "put": {
         "operationId": "updateWorkspaceIcon",
         "summary": "Set the mark of a workspace.",
-        "description": "Replaces the custom mark of a workspace: its letters and its colour. A null member clears that part, so the default shows again. An owner or an administrator of that workspace may do this. Text that is not one or two letters or digits, or one emoji, is refused as a bad request.",
+        "description": "Replaces the custom mark of a workspace: its letters and its colour. A null member clears that part, so the default shows again. An owner or an administrator of that workspace may do this. Text that is not one or two letters or digits, or one emoji, is refused as a bad request. The colour is a named colour or a free colour such as `#7447a3`.",
         "tags": [
           "workspaces"
         ],
@@ -7431,7 +7434,7 @@
       "delete": {
         "operationId": "abortWorkspaceImport",
         "summary": "Remove an import upload and every part that it holds.",
-        "description": "Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped. A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion.",
+        "description": "Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped. A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion. An account sends a bounded number of these requests in an hour. A request past it answers 429 rate_limited with Retry-After. The next startWorkspaceImport of the account then removes the upload, or the daily cleanup does.",
         "tags": [
           "files"
         ],
@@ -7478,7 +7481,7 @@
       "post": {
         "operationId": "completeWorkspaceImport",
         "summary": "Complete an import and read its zip archive into the workspace.",
-        "description": "Joins the parts of an import into one archive and imports it. Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link. The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. The work is bounded: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result.",
+        "description": "Joins the parts of an import into one archive and imports it. Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link. The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. The work is bounded: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result. An account sends a bounded number of completions in an hour. A completion past it answers 429 rate_limited with Retry-After, and the parts stay.",
         "tags": [
           "files"
         ],
@@ -7540,7 +7543,7 @@
       "put": {
         "operationId": "sendWorkspaceImportPart",
         "summary": "Send one part of a workspace zip archive.",
-        "description": "Stores one part of an import that startWorkspaceImport started. The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read.",
+        "description": "Stores one part of an import that startWorkspaceImport started. The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read. An account, and each import by its declared size, sends a bounded number of parts in an hour. A part past it answers 429 rate_limited with Retry-After, and the import can go on after that time.",
         "tags": [
           "files"
         ],
@@ -7588,6 +7591,9 @@
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -8340,6 +8346,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -8395,6 +8404,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -8899,6 +8911,125 @@
           },
           "503": {
             "$ref": "#/components/responses/SyncProtocolUnsupported"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/sync/versions": {
+      "post": {
+        "operationId": "checkVersions",
+        "x-notesapp-internal": true,
+        "summary": "Ask which versions of files the server has.",
+        "description": "The app asks about the versions that it kept when the server came back from a backup. The answer holds one state for each version, in the order of the request. It changes nothing.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "versions"
+                ],
+                "properties": {
+                  "versions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "description": "One version of one file.",
+                      "additionalProperties": false,
+                      "required": [
+                        "fileId",
+                        "revisionId"
+                      ],
+                      "properties": {
+                        "fileId": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "revisionId": {
+                          "$ref": "#/components/schemas/Uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The state of each version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "states"
+                  ],
+                  "properties": {
+                    "states": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "`purged` means that somebody deleted the file for good. `unknown` means that this workspace does not have the version.",
+                        "enum": [
+                          "known",
+                          "purged",
+                          "unknown"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -9931,6 +10062,381 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/return": {
+      "post": {
+        "operationId": "returnTasks",
+        "x-notesapp-internal": true,
+        "summary": "Give back tasks that the server lost.",
+        "description": "The app sends the tasks that it kept when the server came back from a backup. The server joins each one with its own state. A part of a task that somebody changed after the device last read the task stays as it is. Repeat a request to retry it. A repeated request changes nothing.",
+        "tags": [
+          "tasks"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "deviceId",
+                  "tasks"
+                ],
+                "properties": {
+                  "deviceId": {
+                    "$ref": "#/components/schemas/DeviceId"
+                  },
+                  "tasks": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "description": "One task as the server gave it to the device.",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "pattern": "^[^\\r\\n]+$"
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 10000
+                        },
+                        "due": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/TaskDue"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "priority": {
+                          "type": "integer",
+                          "enum": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ]
+                        },
+                        "assigneeId": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/Uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "repeat": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/TaskRepeat"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "occurrenceId": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "position": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "completed"
+                          ]
+                        },
+                        "source": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "description": "The source of the task.",
+                              "additionalProperties": false,
+                              "properties": {
+                                "url": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2048,
+                                      "format": "uri"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "key": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 1024
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "clientId": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "key",
+                                "clientId"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reminders": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "$ref": "#/components/schemas/TaskReminder"
+                          }
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "minLength": 20,
+                          "maxLength": 64,
+                          "format": "date-time"
+                        },
+                        "completions": {
+                          "type": "array",
+                          "description": "All completions of this task that the device had, also the ones that the server has. When there are more than 100, the ones that the server does not have go first.",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "description": "One completed occurrence of this task.",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "$ref": "#/components/schemas/Uuid"
+                              },
+                              "occurrenceId": {
+                                "$ref": "#/components/schemas/Uuid"
+                              },
+                              "due": {
+                                "oneOf": [
+                                  {
+                                    "$ref": "#/components/schemas/TaskDue"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "completedAt": {
+                                "type": "string",
+                                "minLength": 20,
+                                "maxLength": 64,
+                                "format": "date-time"
+                              },
+                              "checkedSteps": {
+                                "description": "The numbers of the steps that the completion unchecked.",
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 10000,
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9999
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "occurrenceId",
+                              "due",
+                              "completedAt"
+                            ]
+                          }
+                        },
+                        "reopened": {
+                          "type": "array",
+                          "description": "Completions that the server has, and that somebody took back before the server lost its newer state.",
+                          "maxItems": 100,
+                          "items": {
+                            "$ref": "#/components/schemas/Uuid"
+                          }
+                        },
+                        "knownFor": {
+                          "type": "integer",
+                          "description": "How many milliseconds ago the device last knew that this state was the newest one.",
+                          "minimum": 0,
+                          "maximum": 1000000000000
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "due",
+                        "priority",
+                        "assigneeId",
+                        "repeat",
+                        "occurrenceId",
+                        "position",
+                        "revision",
+                        "state",
+                        "source",
+                        "reminders",
+                        "completions",
+                        "reopened",
+                        "knownFor"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result for each task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "results"
+                  ],
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "What the server did with one task.",
+                        "additionalProperties": false,
+                        "properties": {
+                          "taskId": {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          "result": {
+                            "type": "string",
+                            "description": "`purged` means that somebody deleted the task for good. `expired` means that the server does not have the task, and that the device read it too long ago to know if somebody deleted it. `refused` means that the server cannot store the task. The device keeps the task in these two cases.",
+                            "enum": [
+                              "returned",
+                              "unchanged",
+                              "purged",
+                              "expired",
+                              "refused"
+                            ]
+                          },
+                          "task": {
+                            "$ref": "#/components/schemas/WorkspaceTask"
+                          },
+                          "conflicts": {
+                            "type": "array",
+                            "description": "The sent texts that the task did not get, because somebody wrote a later text on the server.",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "title",
+                                "description"
+                              ]
+                            }
+                          },
+                          "completionIds": {
+                            "type": "array",
+                            "description": "The sent completions that the server has now.",
+                            "items": {
+                              "$ref": "#/components/schemas/Uuid"
+                            }
+                          }
+                        },
+                        "required": [
+                          "taskId",
+                          "result"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
@@ -11124,7 +11630,7 @@
       "post": {
         "operationId": "openPublishedPage",
         "summary": "Give the password of a published link from its page.",
-        "description": "Takes the password that the form of the published page carries and answers the page again. A served page holds no script, so the form sends a form encoded body and the answer is a document rather than a program. The right password answers the note, and every address on that page carries the reading ticket. A wrong password answers the same form and the same words as a link that was never opened. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route guards the password check.",
+        "description": "Takes the password that the form of the published page carries and answers the page again. A served page holds no script, so the form sends a form encoded body and the answer is a document rather than a program. The right password answers 303 with the address of the page and its reading ticket, so the browser reads the page and sends the password one time. A wrong password answers the same form and the same words as a link that was never opened. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route guards the password check.",
         "tags": [
           "published"
         ],
@@ -11146,6 +11652,9 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/PublishedPage"
+          },
+          "303": {
+            "$ref": "#/components/responses/PublishedPageOpened"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -11217,7 +11726,7 @@
       "get": {
         "operationId": "getReportPage",
         "summary": "Read the report form of a published link.",
-        "description": "Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. A token of a link that opens nothing answers the page of a link that is not available, whatever the cause.",
+        "description": "Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. A token of a link that opens nothing answers the page of a link that is not available, whatever the cause. The note and the ticket only make the address of the way back to the shared page.",
         "tags": [
           "published"
         ],
@@ -11228,6 +11737,12 @@
           },
           {
             "$ref": "#/components/parameters/PublishedToken"
+          },
+          {
+            "$ref": "#/components/parameters/PublishedNote"
+          },
+          {
+            "$ref": "#/components/parameters/ReadingTicket"
           }
         ],
         "responses": {
@@ -13009,6 +13524,13 @@
               "type": "string",
               "maxLength": 8192
             }
+          },
+          "notesapp-missing-pictures": {
+            "description": "How many pictures of the archive or part the server cannot find. They are not in the archive, and Missing pictures.txt in it names them. Absent when the server has them all.",
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
           }
         }
       },
@@ -13123,7 +13645,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
+        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13163,7 +13685,7 @@
         }
       },
       "UnprocessableContent": {
-        "description": "The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.",
+        "description": "The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13822,7 +14344,7 @@
         }
       },
       "InvitationUnavailable": {
-        "description": "The invitation opens nothing. The code is invitation_invalid for a token that expired, that somebody used, that an administrator revoked, or that never existed. The answer does not say which.",
+        "description": "The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when an account that still exists used the invitation, also after its time ended.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -14080,7 +14602,7 @@
         }
       },
       "RegistrationInvitationForbidden": {
-        "description": "The invitation is invalid (invitation_invalid), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).",
+        "description": "The invitation is invalid (invitation_invalid) or an account that still exists used it (invitation_used), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -14143,6 +14665,25 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/TagRenameNoteList"
+            }
+          }
+        }
+      },
+      "PublishedPageOpened": {
+        "description": "The password is right. The address of the page is in the header.",
+        "headers": {
+          "location": {
+            "description": "The address of the page, with its reading ticket.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          "cache-control": {
+            "description": "States that no cache keeps the address.",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
             }
           }
         }
@@ -14216,6 +14757,9 @@
             "items": {
               "$ref": "#/components/schemas/SupersededHead"
             }
+          },
+          "appAccess": {
+            "$ref": "#/components/schemas/AppAccessChange"
           }
         }
       },
@@ -15653,6 +16197,34 @@
             "maxItems": 25,
             "items": {
               "$ref": "#/components/schemas/ApiKey"
+            }
+          }
+        }
+      },
+      "AppAccessChange": {
+        "type": "object",
+        "readOnly": true,
+        "description": "What a changeset changed for connected apps and API keys in the folders that they can only read. It is absent when nothing changed for them.",
+        "additionalProperties": false,
+        "required": [
+          "openedFileIds",
+          "markedFolders"
+        ],
+        "properties": {
+          "openedFileIds": {
+            "type": "array",
+            "description": "The files that left the read-only folders. Apps could only read them before, and can change them now.",
+            "maxItems": 4000,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "markedFolders": {
+            "type": "array",
+            "description": "The new folders that became read-only, because a file came to them from a read-only folder.",
+            "maxItems": 4000,
+            "items": {
+              "$ref": "#/components/schemas/FilePath"
             }
           }
         }
@@ -17415,7 +17987,7 @@
       },
       "ErrorReportBatch": {
         "type": "object",
-        "description": "A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account and the release itself, and sends the report to the error tracker of the installation within its daily limits.",
+        "description": "A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account itself, checks the release and the version of the page, and sends the report to the error tracker of the installation within its daily limits.",
         "additionalProperties": false,
         "required": [
           "kind",
@@ -21240,7 +21812,8 @@
           "createdAt",
           "expiresAt",
           "passwordProtected",
-          "takenDown"
+          "takenDown",
+          "folderLeftAt"
         ],
         "properties": {
           "publicationId": {
@@ -21291,6 +21864,20 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days."
+          },
+          "folderLeftAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "Instant at which a folder link closed because its notes left the folder and another note came in, or null. A closed link opens nothing, and nothing opens it again. It stays in the list for 30 days."
           }
         }
       },
@@ -23321,6 +23908,16 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether this server can make a lost workspace again and states how an access to a workspace ended."
+          },
+          "versionChecks": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server answers which versions of files it has."
+          },
+          "taskReturns": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server takes back the tasks that a device kept when the server lost their newer state."
           },
           "liveNotificationProtocol": {
             "allOf": [
@@ -25772,6 +26369,11 @@
             "readOnly": true,
             "description": "The account that owns the workspace. The list states it."
           },
+          "ownerName": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The name of the owner, or the email address of an owner with no name. The list states it for a workspace that another account owns."
+          },
           "icon": {
             "allOf": [
               {
@@ -26128,16 +26730,26 @@
         }
       },
       "WorkspaceIconColor": {
-        "type": "string",
-        "description": "Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.",
-        "enum": [
-          "neutral",
-          "violet",
-          "blue",
-          "amber",
-          "rose",
-          "green",
-          "indigo"
+        "description": "Colour of a workspace mark: a named colour of the theme, or a free colour. A client that does not know a value shows the default colour.",
+        "anyOf": [
+          {
+            "type": "string",
+            "description": "A named colour, with a light and a dark value. `neutral` is the plain surface colour.",
+            "enum": [
+              "neutral",
+              "violet",
+              "blue",
+              "amber",
+              "rose",
+              "green",
+              "indigo"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "A free colour, as a hash and six hexadecimal digits. The server stores it in lower case. It is the same on a light and a dark theme.",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
         ]
       },
       "WorkspaceImportPart": {

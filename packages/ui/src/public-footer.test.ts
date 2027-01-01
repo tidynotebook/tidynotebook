@@ -37,6 +37,7 @@ await test('static and React footers use one structure and the approved links', 
     'Fair use',
   ])
     assert.ok(linkText.includes(label), label);
+  assert.match(html, /<span class="whitespace-nowrap">Source code<\/span>/);
   assert.equal((html.match(/<footer/g) ?? []).length, 1);
   assert.ok(
     html.includes('Open source. Write in Markdown. Export your notes.'),

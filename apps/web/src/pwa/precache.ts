@@ -26,7 +26,9 @@ import { relative, resolve, sep } from 'node:path';
 import { build, defaultClientConditions, type Plugin } from 'vite';
 import { isAssetPath, kindOf } from './asset-kinds.ts';
 import { socialCard, isRootIcon } from './icons.ts';
-import { appCachePrefix } from './page-store.ts';
+import { appCachePrefix, pagePath } from './page-store.ts';
+import type { AppBuild } from '@tidynotebook/core';
+import { withoutCommit } from '../app-build.ts';
 
 /** The served name of the worker. The server and the page both know it. */
 export const workerFileName = 'service-worker.js';
@@ -179,18 +181,30 @@ export type BundleEntry = {
  * Every file that a finished bundle holds.
  *
  * The bundle is the list that Rollup emits, so it needs no directory walk and
- * it holds the bytes that were just built. It does not hold the public
+ * it holds the bytes that were just built. The commit of the build in the
+ * shell document does not count as a change. The list does not hold the public
  * directory, which Vite copies into the output on its own; `directoryFiles`
  * reads that directory instead.
  */
 export function bundleFiles(
   bundle: Readonly<Record<string, BundleEntry>>,
+  build: AppBuild,
 ): readonly BuiltFile[] {
   const files: BuiltFile[] = [];
   for (const [name, item] of Object.entries(bundle)) {
     const source = item.code ?? item.source;
+    const url = `/${name}`;
     if (source !== undefined)
-      files.push(builtFile(`/${name}`, bytesOf(source)));
+      files.push(
+        builtFile(
+          url,
+          url === pagePath
+            ? Buffer.from(
+                withoutCommit(Buffer.from(source).toString('utf8'), build),
+              )
+            : bytesOf(source),
+        ),
+      );
   }
   return files;
 }
@@ -297,7 +311,7 @@ export async function buildWorker(
  * emitted as an asset of the same build, so Vite writes it into the output
  * directory before `tools/release/precompress-assets.mjs` runs.
  */
-export function precacheWorker(): Plugin {
+export function precacheWorker(appBuild: AppBuild): Plugin {
   let root = '';
   let publicDirectory = '';
   return {
@@ -311,7 +325,7 @@ export function precacheWorker(): Plugin {
       order: 'post',
       async handler(_options, bundle): Promise<void> {
         const precache = derivePrecache([
-          ...bundleFiles(bundle),
+          ...bundleFiles(bundle, appBuild),
           ...(await directoryFiles(publicDirectory)),
         ]);
         for (const [name, item] of Object.entries(bundle))

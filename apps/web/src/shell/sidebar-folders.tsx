@@ -23,13 +23,10 @@ import { allNotesTitle } from './page-titles.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
 import { SidebarTags } from './sidebar-tags.tsx';
+import { SidebarMessage } from './sidebar-message.tsx';
 
 const NoteTree = lazy(async () => ({
   default: (await import('./tree.tsx')).NoteTree,
-}));
-
-const SidebarFavourites = lazy(async () => ({
-  default: (await import('./sidebar-favourites.tsx')).SidebarFavourites,
 }));
 
 /**
@@ -143,25 +140,38 @@ function AllNotesRow({
   );
 }
 
-/** The folders and the notes of the workspace, below the row of all notes. */
-export function SidebarFolders({
-  frame,
-  tree,
-}: {
+type SidebarFoldersProps = {
   readonly frame: ShellFrameModel;
   readonly tree: SidebarTree;
-}): ReactNode {
+};
+
+/**
+ * The folders and the notes of the workspace, below the row of all notes. With
+ * this boundary, late code in the tree cannot hide the page around it.
+ */
+export function SidebarFolders(props: SidebarFoldersProps): ReactNode {
+  return (
+    <Suspense>
+      <FolderRows {...props} />
+    </Suspense>
+  );
+}
+
+function FolderRows({ frame, tree }: SidebarFoldersProps): ReactNode {
   const { workspaceId, fileId, files } = frame;
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;
-  const hasFavourites = useFavourites().list.length > 0;
+  const favourites = useFavourites();
+  if (favourites.reading === true) return null;
+  // The favourites take the names of their rows from the files. With no list
+  // of the server, the names come from the notes of this device.
+  const hasNames = files.shown && (files.complete || !files.listUnavailable);
+  if (favourites.waits === true && !hasNames) return null;
   return (
     <>
       <Stack gap={3}>
-        {hasFavourites && (
-          <Suspense fallback={null}>
-            <SidebarFavourites frame={frame} drag={drag} />
-          </Suspense>
+        {favourites.list.length > 0 && favourites.List !== undefined && (
+          <favourites.List frame={frame} drag={drag} />
         )}
         <Stack
           as="section"
@@ -176,15 +186,13 @@ export function SidebarFolders({
             onNavigate={sidebar.closeDrawer}
           />
           {!files.shown ? (
-            <div className="ui-sidebar-message">
-              <LoadingState shape="list" rows={4} label="Loading notes" />
-            </div>
+            <LoadingState shape="list" rows={4} label="Loading notes" />
           ) : nodes.length === 0 ? (
-            <p className="ui-sidebar-message text-secondary text-muted">
+            <SidebarMessage>
               {files.listUnavailable
                 ? 'The note list did not load.'
                 : 'No notes yet.'}
-            </p>
+            </SidebarMessage>
           ) : (
             <Stack gap={0.5} pad={0} className={treeListClassName}>
               <Suspense
@@ -212,6 +220,9 @@ export function SidebarFolders({
                   onAppAccess={(folder) =>
                     frame.openDialog({ kind: 'app-access', folder })
                   }
+                  onExportFolder={(folder) =>
+                    frame.openDialog({ kind: 'export-folder', folder })
+                  }
                   onMove={(items, returnFocus) =>
                     frame.openDialog({ kind: 'move', items, returnFocus })
                   }
@@ -220,20 +231,14 @@ export function SidebarFolders({
             </Stack>
           )}
           {files.limitNotice === null ? null : (
-            <p
-              className="ui-sidebar-message text-secondary text-muted"
-              role="status"
-              aria-live="polite"
-            >
-              {files.limitNotice}
-            </p>
+            <SidebarMessage live>{files.limitNotice}</SidebarMessage>
           )}
         </Stack>
       </Stack>
       {drag.problem === null ? null : (
-        <p className={treeMessageClassName('problem')} role="alert">
+        <SidebarMessage tone="problem" className={treeMessageClassName}>
           {drag.problem}
-        </p>
+        </SidebarMessage>
       )}
     </>
   );

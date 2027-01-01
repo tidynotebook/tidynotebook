@@ -9,24 +9,45 @@ import { OperationalError } from '@tidynotebook/core';
 import {
   isDatabaseTimeout,
   isDatabaseUnavailable,
+  operational,
 } from '@tidynotebook/storage-server';
 
 export const storageUnavailableCode = 'AUTH_STORAGE_UNAVAILABLE';
 export const storageUnavailableMessage =
   'Authentication storage is temporarily unavailable.';
 
+const isDatabaseAway = (error: unknown): boolean =>
+  isDatabaseUnavailable(error) || isDatabaseTimeout(error);
+
+/** The database failure behind each error and each answer of this module. */
+const failures = new WeakMap<object, unknown>();
+
+function authStorageUnavailable(error: unknown): OperationalError {
+  const failure =
+    typeof error === 'object' && error !== null
+      ? (failures.get(error) ?? error)
+      : error;
+  // Only this one reduces the failure to fields that hold no stored content.
+  const { cause, fault } = isDatabaseAway(failure)
+    ? operational(failure)
+    : { cause: undefined, fault: null };
+  return new OperationalError('unavailable', storageUnavailableMessage, {
+    cause,
+    fault: fault ?? 'auth_storage_unavailable',
+  });
+}
+
 export function authStorageFailure(
   error: unknown,
 ): OperationalError | undefined {
   if (
-    isDatabaseUnavailable(error) ||
-    isDatabaseTimeout(error) ||
+    isDatabaseAway(error) ||
     (error instanceof Response && error.status === 503) ||
     (isAPIError(error) &&
       error.statusCode === 503 &&
       error.body?.code === storageUnavailableCode)
   )
-    return new OperationalError('unavailable', storageUnavailableMessage);
+    return authStorageUnavailable(error);
 }
 
 export function rethrowAuthError(error: unknown): never {
@@ -34,21 +55,25 @@ export function rethrowAuthError(error: unknown): never {
 }
 
 /** Whether the database failed to answer a query of the current work. */
-type DatabaseWork = { failed: boolean };
+type DatabaseWork = { failed: boolean; failure?: unknown };
 const databaseWork = new AsyncLocalStorage<DatabaseWork>();
 
-export function recordDatabaseFailure(): void {
+export function recordDatabaseFailure(failure: unknown): void {
   const work = databaseWork.getStore();
-  if (work !== undefined) work.failed = true;
+  if (work === undefined) return;
+  work.failed = true;
+  work.failure ??= failure;
 }
 
 function rethrowAuthDatabaseFailure(error: unknown): never {
-  if (isDatabaseUnavailable(error) || isDatabaseTimeout(error)) {
-    recordDatabaseFailure();
-    throw APIError.from('SERVICE_UNAVAILABLE', {
+  if (isDatabaseAway(error)) {
+    recordDatabaseFailure(error);
+    const unavailable = APIError.from('SERVICE_UNAVAILABLE', {
       code: storageUnavailableCode,
       message: storageUnavailableMessage,
     });
+    failures.set(unavailable, error);
+    throw unavailable;
   }
   throw error;
 }
@@ -78,11 +103,20 @@ export function answerDatabaseFailures<
       (!work.failed || (!oauth && response.status < 400))
     )
       return response;
-    if (oauth)
-      throw new OperationalError('unavailable', storageUnavailableMessage);
-    return Response.json({ code: storageUnavailableCode }, { status: 503 });
+    if (oauth) throw authStorageUnavailable(work.failure);
+    const answer = Response.json(
+      { code: storageUnavailableCode },
+      { status: 503 },
+    );
+    failures.set(answer, work.failure);
+    return answer;
   };
   return { ...auth, handler };
+}
+
+/** The failure behind a finished answer of `answerDatabaseFailures`. */
+export function answeredFailure(answer: Response): OperationalError | null {
+  return failures.has(answer) ? authStorageUnavailable(answer) : null;
 }
 
 function preserveAuthDatabaseFailure(
@@ -142,7 +176,6 @@ export async function requireDatabase<Result>(
 ): Promise<Result> {
   const work: DatabaseWork = { failed: false };
   const result = await databaseWork.run(work, run);
-  if (work.failed)
-    throw new OperationalError('unavailable', storageUnavailableMessage);
+  if (work.failed) throw authStorageUnavailable(work.failure);
   return result;
 }

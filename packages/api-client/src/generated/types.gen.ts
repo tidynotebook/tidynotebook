@@ -28,6 +28,7 @@ export type AcceptedChangeset = {
      * Every file whose accepted head this changeset rebased, empty for the normal case. A client shows the person that a save from another device is now only in the history of the file.
      */
     readonly superseded: Array<SupersededHead>;
+    appAccess?: AppAccessChange;
 };
 
 /**
@@ -657,6 +658,20 @@ export type ApiKeyList = {
      * Keys of the account, newest first.
      */
     readonly keys: Array<ApiKey>;
+};
+
+/**
+ * What a changeset changed for connected apps and API keys in the folders that they can only read. It is absent when nothing changed for them.
+ */
+export type AppAccessChange = {
+    /**
+     * The files that left the read-only folders. Apps could only read them before, and can change them now.
+     */
+    openedFileIds: Array<Uuid>;
+    /**
+     * The new folders that became read-only, because a file came to them from a read-only folder.
+     */
+    markedFolders: Array<FilePath>;
 };
 
 /**
@@ -1520,7 +1535,7 @@ export type EmptyTaskTrashInput = {
 export type EntityTagCondition = string;
 
 /**
- * A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account and the release itself, and sends the report to the error tracker of the installation within its daily limits.
+ * A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account itself, checks the release and the version of the page, and sends the report to the error tracker of the installation within its daily limits.
  */
 export type ErrorReportBatch = {
     kind: 'errors';
@@ -3155,6 +3170,10 @@ export type PublishedLink = {
      * Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days.
      */
     readonly takenDown: boolean;
+    /**
+     * Instant at which a folder link closed because its notes left the folder and another note came in, or null. A closed link opens nothing, and nothing opens it again. It stays in the list for 30 days.
+     */
+    readonly folderLeftAt: string | null;
 };
 
 /**
@@ -4099,6 +4118,14 @@ export type SyncProtocolReport = {
      */
     readonly workspaceRecovery?: boolean;
     /**
+     * Whether this server answers which versions of files it has.
+     */
+    readonly versionChecks?: boolean;
+    /**
+     * Whether this server takes back the tasks that a device kept when the server lost their newer state.
+     */
+    readonly taskReturns?: boolean;
+    /**
      * The subprotocol of the current sync stream when it is available. The ready frame states if this connection can also open note rooms.
      */
     readonly liveNotificationProtocol?: LiveSyncNoticeProtocol;
@@ -4957,6 +4984,10 @@ export type Workspace = {
      */
     readonly ownerAccountId?: Uuid;
     /**
+     * The name of the owner, or the email address of an owner with no name. The list states it for a workspace that another account owns.
+     */
+    readonly ownerName?: string;
+    /**
      * The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default.
      */
     readonly icon?: WorkspaceIcon;
@@ -5113,9 +5144,9 @@ export type WorkspaceIcon = {
 };
 
 /**
- * Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.
+ * Colour of a workspace mark: a named colour of the theme, or a free colour. A client that does not know a value shows the default colour.
  */
-export type WorkspaceIconColor = 'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo';
+export type WorkspaceIconColor = 'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo' | string;
 
 /**
  * The bytes of one part of a portable workspace zip archive.
@@ -5312,6 +5343,13 @@ export type WorkspaceTask = {
 };
 
 /**
+ * The outcome of one accepted changeset.
+ */
+export type AcceptedChangesetWritable = {
+    appAccess?: AppAccessChangeWritable;
+};
+
+/**
  * The signed in account and its settings.
  */
 export type AccountWritable = {
@@ -5424,6 +5462,20 @@ export type AddressVerificationInputWritable = {
  */
 export type ApiKeyCreatedWritable = {
     [key: string]: never;
+};
+
+/**
+ * What a changeset changed for connected apps and API keys in the folders that they can only read. It is absent when nothing changed for them.
+ */
+export type AppAccessChangeWritable = {
+    /**
+     * The files that left the read-only folders. Apps could only read them before, and can change them now.
+     */
+    openedFileIds: Array<Uuid>;
+    /**
+     * The new folders that became read-only, because a file came to them from a read-only folder.
+     */
+    markedFolders: Array<FilePath>;
 };
 
 /**
@@ -5590,6 +5642,13 @@ export type ExpectedHeadsWritable = {
 };
 
 /**
+ * The revision that one single file operation accepted.
+ */
+export type FileChangeWritable = {
+    [key: string]: never;
+};
+
+/**
  * Display and usage for the signed-in hosted account.
  */
 export type HostedPlanViewWritable = {
@@ -5678,6 +5737,13 @@ export type MailSettingsInputWritable = {
      * The sender of every message, an address or a name and an address, for example Tidy Notebook <no-reply@notes.example.com>.
      */
     sender: string;
+};
+
+/**
+ * What the workspace knows about one mutation identity. A device reads it when it does not know whether a save reached the server, before it transforms work that may already have committed. The answer states the outcome and never the text of a note.
+ */
+export type MutationReceiptWritable = {
+    [key: string]: never;
 };
 
 /**
@@ -7080,7 +7146,7 @@ export type AcceptLegalDocumentsErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -7189,7 +7255,7 @@ export type CreateApiKeyErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -11091,11 +11157,11 @@ export type RegisterAccountErrors = {
      */
     400: ProblemDetails;
     /**
-     * The invitation is invalid (invitation_invalid), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).
+     * The invitation is invalid (invitation_invalid) or an account that still exists used it (invitation_used), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -11188,7 +11254,7 @@ export type ReadInvitationErrors = {
      */
     400: ProblemDetails;
     /**
-     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that somebody used, that an administrator revoked, or that never existed. The answer does not say which.
+     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when an account that still exists used the invitation, also after its time ended.
      */
     403: ProblemDetails;
     /**
@@ -11244,7 +11310,7 @@ export type SignUpAccountErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -11410,7 +11476,7 @@ export type ReadWorkspaceInviteErrors = {
      */
     400: ProblemDetails;
     /**
-     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that somebody used, that an administrator revoked, or that never existed. The answer does not say which.
+     * The invitation opens nothing. The code is invitation_invalid for a token that expired, that an administrator revoked, or that never existed. The answer does not say which. The read of an account invitation answers invitation_used when an account that still exists used the invitation, also after its time ended.
      */
     403: ProblemDetails;
     /**
@@ -12005,6 +12071,10 @@ export type DeleteWorkspaceErrors = {
      */
     404: ProblemDetails;
     /**
+     * The operation would remove the last workspace of the acting account (last_workspace).
+     */
+    409: ProblemDetails;
+    /**
      * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
@@ -12207,7 +12277,7 @@ export type UploadAttachmentErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12286,7 +12356,7 @@ export type FinalizeAttachmentErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12306,7 +12376,7 @@ export type FinalizeAttachmentErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12463,7 +12533,7 @@ export type ListWorkspaceChangesErrors = {
      */
     410: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12549,7 +12619,7 @@ export type CommitChangesetErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12569,7 +12639,7 @@ export type CommitChangesetErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12704,7 +12774,7 @@ export type UpdateDailyNoteSettingsErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12771,7 +12841,7 @@ export type AppendToDailyNoteErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12787,7 +12857,7 @@ export type AppendToDailyNoteErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12856,11 +12926,11 @@ export type ExportWorkspaceErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -12929,11 +12999,11 @@ export type InspectWorkspaceExportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13076,7 +13146,7 @@ export type ChangeFavoritesErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13228,7 +13298,7 @@ export type CreateFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13248,7 +13318,7 @@ export type CreateFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13323,7 +13393,7 @@ export type DeleteFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13343,7 +13413,7 @@ export type DeleteFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13499,7 +13569,7 @@ export type UpdateFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13519,7 +13589,7 @@ export type UpdateFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13594,7 +13664,7 @@ export type AppendToNoteErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13610,7 +13680,7 @@ export type AppendToNoteErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -13903,7 +13973,7 @@ export type RestoreRevisionErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13923,7 +13993,7 @@ export type RestoreRevisionErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -14205,7 +14275,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -14213,7 +14283,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     413: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -14311,6 +14381,10 @@ export type SendWorkspaceImportPartErrors = {
      * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
+     */
+    429: ProblemDetails;
     /**
      * The service failed to complete the request.
      */
@@ -14982,7 +15056,7 @@ export type GetMutationReceiptErrors = {
      */
     404: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15117,7 +15191,7 @@ export type CreatePublishedLinkErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15244,7 +15318,11 @@ export type PurgeFilesErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -15256,7 +15334,7 @@ export type PurgeFilesErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15319,6 +15397,10 @@ export type PreviewPurgeErrors = {
      */
     403: ProblemDetails;
     /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
      * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
      */
     413: ProblemDetails;
@@ -15327,7 +15409,7 @@ export type PreviewPurgeErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15531,7 +15613,7 @@ export type AddReadOnlyFolderErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15754,7 +15836,7 @@ export type GetChangesErrors = {
      */
     410: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -15898,7 +15980,7 @@ export type StartSnapshotErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16011,6 +16093,81 @@ export type GetSnapshotPageResponses = {
 
 export type GetSnapshotPageResponse = GetSnapshotPageResponses[keyof GetSnapshotPageResponses];
 
+export type CheckVersionsData = {
+    body: {
+        versions: Array<{
+            fileId: Uuid;
+            revisionId: Uuid;
+        }>;
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/sync/versions';
+};
+
+export type CheckVersionsErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type CheckVersionsError = CheckVersionsErrors[keyof CheckVersionsErrors];
+
+export type CheckVersionsResponses = {
+    /**
+     * The state of each version.
+     */
+    200: {
+        states: Array<'known' | 'purged' | 'unknown'>;
+    };
+};
+
+export type CheckVersionsResponse = CheckVersionsResponses[keyof CheckVersionsResponses];
+
 export type ListTagRenamesData = {
     body?: never;
     headers?: {
@@ -16110,7 +16267,7 @@ export type StartTagRenameErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16122,7 +16279,7 @@ export type StartTagRenameErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16262,7 +16419,7 @@ export type StepTagRenameErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16274,7 +16431,7 @@ export type StepTagRenameErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16602,11 +16759,11 @@ export type ListTasksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16673,7 +16830,7 @@ export type CreateTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16685,7 +16842,7 @@ export type CreateTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16920,11 +17077,11 @@ export type ListCompletionsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -16993,11 +17150,11 @@ export type CountTasksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17024,6 +17181,134 @@ export type CountTasksResponses = {
 };
 
 export type CountTasksResponse = CountTasksResponses[keyof CountTasksResponses];
+
+export type ReturnTasksData = {
+    body: {
+        deviceId: DeviceId;
+        tasks: Array<{
+            id: Uuid;
+            title: string;
+            description: string;
+            due: TaskDue | null;
+            priority: 1 | 2 | 3 | 4;
+            assigneeId: Uuid | null;
+            repeat: TaskRepeat | null;
+            occurrenceId: Uuid;
+            position: string;
+            revision: number;
+            state: 'open' | 'completed';
+            source: {
+                url: string | null;
+                key: string | null;
+                clientId: string | null;
+            } | null;
+            reminders: Array<TaskReminder>;
+            createdAt?: string;
+            /**
+             * All completions of this task that the device had, also the ones that the server has. When there are more than 100, the ones that the server does not have go first.
+             */
+            completions: Array<{
+                id: Uuid;
+                occurrenceId: Uuid;
+                due: TaskDue | null;
+                completedAt: string;
+                /**
+                 * The numbers of the steps that the completion unchecked.
+                 */
+                checkedSteps?: Array<number>;
+            }>;
+            /**
+             * Completions that the server has, and that somebody took back before the server lost its newer state.
+             */
+            reopened: Array<Uuid>;
+            /**
+             * How many milliseconds ago the device last knew that this state was the newest one.
+             */
+            knownFor: number;
+        }>;
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/return';
+};
+
+export type ReturnTasksErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ReturnTasksError = ReturnTasksErrors[keyof ReturnTasksErrors];
+
+export type ReturnTasksResponses = {
+    /**
+     * One result for each task.
+     */
+    200: {
+        results: Array<{
+            taskId: Uuid;
+            /**
+             * `purged` means that somebody deleted the task for good. `expired` means that the server does not have the task, and that the device read it too long ago to know if somebody deleted it. `refused` means that the server cannot store the task. The device keeps the task in these two cases.
+             */
+            result: 'returned' | 'unchanged' | 'purged' | 'expired' | 'refused';
+            task?: WorkspaceTask;
+            /**
+             * The sent texts that the task did not get, because somebody wrote a later text on the server.
+             */
+            conflicts?: Array<'title' | 'description'>;
+            /**
+             * The sent completions that the server has now.
+             */
+            completionIds?: Array<Uuid>;
+        }>;
+    };
+};
+
+export type ReturnTasksResponse = ReturnTasksResponses[keyof ReturnTasksResponses];
 
 export type EmptyTaskTrashData = {
     /**
@@ -17064,7 +17349,7 @@ export type EmptyTaskTrashErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17076,7 +17361,7 @@ export type EmptyTaskTrashErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17144,11 +17429,11 @@ export type GetTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17219,7 +17504,7 @@ export type UpdateTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17231,7 +17516,7 @@ export type UpdateTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17302,7 +17587,7 @@ export type CompleteTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17314,7 +17599,7 @@ export type CompleteTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17385,7 +17670,7 @@ export type PurgeTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17397,7 +17682,7 @@ export type PurgeTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17468,7 +17753,7 @@ export type ReopenTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17480,7 +17765,7 @@ export type ReopenTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17551,7 +17836,7 @@ export type RestoreTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17563,7 +17848,7 @@ export type RestoreTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17634,7 +17919,7 @@ export type TrashTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17646,7 +17931,7 @@ export type TrashTaskErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17781,7 +18066,7 @@ export type UpdateTemplateSettingsErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -17933,7 +18218,7 @@ export type RestoreFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17953,7 +18238,7 @@ export type RestoreFileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, document_unsupported for work that writes anything other than the text of the note, document_too_complex for work that needs too much computing to join the note or that is too much together with the other saves of the request, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.
      */
     422: ProblemDetails;
     /**
@@ -18398,7 +18683,16 @@ export type GetReportPageData = {
          */
         token: PublishedSecret;
     };
-    query?: never;
+    query?: {
+        /**
+         * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
+         */
+        note?: PublishedNoteReference;
+        /**
+         * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Without a ticket, the page asks for the password.
+         */
+        ticket?: PublishedSecret;
+    };
     url: '/published/{token}/report';
 };
 

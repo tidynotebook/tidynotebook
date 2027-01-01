@@ -7,22 +7,27 @@ import {
   FileTextIcon,
   Inline,
   LinkIcon,
+  PriorityLabel,
   RepeatIcon,
-  PriorityMark,
   taskBoxClassName,
   taskCheckTargetClassName,
+  taskControlSurface,
+  taskBellIconClassName,
+  taskDetailIconClassName,
+  taskFactsClassName,
   taskMarkClassName,
+  taskPickedDotClassName,
 } from '@tidynotebook/ui';
-import {
-  taskDueState,
-  type Task,
-  type TaskCompletion,
-} from '@tidynotebook/core';
-import { stepCount } from '../../lib/task-step-count.ts';
+import type { Task, TaskCompletion } from '@tidynotebook/core';
+import { stepCountOf } from '../../lib/task-step-count.ts';
 import { NoteSourceName } from './note-source-name.tsx';
 import { sourceNote } from './note-source.ts';
 import { sourceAddress, sourceHost } from './source-link.ts';
-import { deadlineLabel } from './date-labels.ts';
+import {
+  deadlineLabel,
+  openDeadline,
+  type DeadlinePlace,
+} from './date-labels.ts';
 import { taskCheckLabel } from './row-press.ts';
 import type { TaskPanelField } from './task-panel-field.ts';
 import { repeatLabel } from './repeat-label.ts';
@@ -56,16 +61,21 @@ export function TaskCheck({
       <span
         data-task-check-pulse={checking ? '' : undefined}
         className={
-          'inline-flex items-center justify-center ' + taskBoxClassName(checked)
+          'inline-flex items-center justify-center ' +
+          taskBoxClassName(checked, picked)
         }
       >
-        <CheckIcon
-          className={
-            checked
-              ? undefined
-              : 'stroke-transparent forced-colors:forced-color-adjust-none'
-          }
-        />
+        {picked && !checked ? (
+          <span className={taskPickedDotClassName()} />
+        ) : (
+          <CheckIcon
+            className={
+              checked
+                ? undefined
+                : 'stroke-transparent forced-colors:forced-color-adjust-none'
+            }
+          />
+        )}
       </span>
     </button>
   );
@@ -79,10 +89,13 @@ function PanelMark({
   field,
   label,
   open,
+  inForm = false,
   children,
 }: {
   field: TaskPanelField;
   label: string;
+  /** Whether the mark shows a surface, beside the controls of the form. */
+  inForm?: boolean | undefined;
   open: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
   children: ReactNode;
 }) {
@@ -96,7 +109,10 @@ function PanelMark({
     <button
       type="button"
       aria-label={label + '. Show in the side panel'}
-      className={taskMarkClassName()}
+      className={
+        taskMarkClassName() +
+        (inForm ? ` ${taskControlSurface} text-muted!` : '')
+      }
       onClick={(event: MouseEvent<HTMLButtonElement>) =>
         open(field, event.currentTarget)
       }
@@ -109,18 +125,27 @@ function PanelMark({
 /** The marks of the fields that only the side panel edits. */
 export function TaskPanelMarks({
   task,
+  completion,
   open,
+  inForm,
   linkNote = false,
 }: {
   task: Pick<
     Task,
-    'description' | 'reminders' | 'repeat' | 'source' | 'workspaceId'
+    | 'description'
+    | 'occurrenceId'
+    | 'reminders'
+    | 'repeat'
+    | 'source'
+    | 'workspaceId'
   >;
+  completion?: TaskCompletion | undefined;
+  inForm?: boolean;
   /** Opens the note that the task comes from, in place of the side panel. */
   linkNote?: boolean;
   open?: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
 }) {
-  const steps = stepCount(task.description);
+  const steps = stepCountOf(task, completion);
   const source = sourceAddress(task.source?.url);
   const note = sourceNote(task);
   return (
@@ -129,9 +154,10 @@ export function TaskPanelMarks({
         <PanelMark
           field="steps"
           open={open}
+          inForm={inForm}
           label={`${steps.done} of ${steps.total} steps done`}
         >
-          <CheckIcon className="size-icon-property shrink-0" />
+          <CheckIcon className={taskDetailIconClassName} />
           {steps.done}/{steps.total}
         </PanelMark>
       )}
@@ -139,13 +165,14 @@ export function TaskPanelMarks({
         <PanelMark
           field="reminders"
           open={open}
+          inForm={inForm}
           label={
             task.reminders.length === 1
               ? '1 reminder'
               : String(task.reminders.length) + ' reminders'
           }
         >
-          <BellIcon className="size-icon-property shrink-0" />
+          <BellIcon className={taskBellIconClassName} />
           {task.reminders.length}
         </PanelMark>
       )}
@@ -153,9 +180,10 @@ export function TaskPanelMarks({
         <PanelMark
           field="repeat"
           open={open}
+          inForm={inForm}
           label={'Repeat, ' + repeatLabel(task.repeat)}
         >
-          <RepeatIcon className="size-icon-property shrink-0" />
+          <RepeatIcon className={taskDetailIconClassName} />
           {repeatLabel(task.repeat)}
         </PanelMark>
       )}
@@ -165,24 +193,25 @@ export function TaskPanelMarks({
           className={taskMarkClassName() + ' min-w-0'}
           data-tooltip="Open the note"
         >
-          <FileTextIcon className="size-icon-property shrink-0" />
-          <NoteSourceName fileId={note.fileId} />
+          <FileTextIcon className={taskDetailIconClassName} />
+          <NoteSourceName note={note} />
         </Link>
       )}
       {source && !(note && linkNote) && (
         <PanelMark
           field="source"
           open={open}
+          inForm={inForm}
           label={note ? 'Source, a note' : 'Source, ' + sourceHost(source)}
         >
           {note ? (
             <>
-              <FileTextIcon className="size-icon-property shrink-0" />
-              <NoteSourceName fileId={note.fileId} />
+              <FileTextIcon className={taskDetailIconClassName} />
+              <NoteSourceName note={note} />
             </>
           ) : (
             <>
-              <LinkIcon className="size-icon-property shrink-0" />
+              <LinkIcon className={taskDetailIconClassName} />
               <span className="truncate">{sourceHost(source)}</span>
             </>
           )}
@@ -194,53 +223,46 @@ export function TaskPanelMarks({
 
 export function TaskFacts({
   task,
-  now,
-  zone,
-  displayZone,
-  overdueGroup,
   workspace,
   completion,
   openPanel,
-}: {
+  ...place
+}: DeadlinePlace & {
   openPanel?:
     ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
   task: Task;
-  now: number;
-  zone: string;
-  displayZone: string;
-  overdueGroup: boolean;
   workspace?: string | undefined;
   completion?: TaskCompletion | undefined;
 }) {
   const due = completion ? completion.due : task.due;
-  const state = completion ? undefined : taskDueState(task, now, zone);
+  const deadline =
+    due &&
+    (completion
+      ? {
+          words: deadlineLabel(due, place.now, place.zone, place.displayZone),
+          tone: undefined,
+        }
+      : openDeadline(due, place));
   return (
-    <Inline gapX={2} gapY={1} wrap className="text-secondary text-muted">
+    <Inline gapX={4} gapY={2} wrap className={taskFactsClassName}>
       {task.priority !== 4 && (
-        <Inline as="span" gap={1}>
-          <PriorityMark priority={task.priority} />P{task.priority}
+        <span>
+          <span className="sr-only">Priority </span>
+          <PriorityLabel priority={task.priority} isDone={!!completion} />
+        </span>
+      )}
+      {deadline && (
+        <Inline as="span" gap={1} className={deadline.tone}>
+          <CalendarIcon className={taskDetailIconClassName} />
+          {deadline.words}
         </Inline>
       )}
-      {due && (
-        <Inline
-          as="span"
-          gap={1}
-          className={
-            state === 'overdue'
-              ? 'text-danger'
-              : state === 'today'
-                ? 'text-success'
-                : ''
-          }
-        >
-          <CalendarIcon className="size-icon-property shrink-0" />
-          <span>
-            {state === 'overdue' && !overdueGroup && 'Overdue, '}
-            {deadlineLabel(due, now, zone, displayZone)}
-          </span>
-        </Inline>
-      )}
-      <TaskPanelMarks task={task} open={openPanel} linkNote />
+      <TaskPanelMarks
+        task={task}
+        completion={completion}
+        open={openPanel}
+        linkNote
+      />
       {workspace && <span className="min-w-0 truncate">{workspace}</span>}
     </Inline>
   );

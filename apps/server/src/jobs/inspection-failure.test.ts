@@ -18,14 +18,10 @@ await test('each image failure has one fixed cause and action', () => {
   }
 });
 
-await test('timeout keeps the size status code and states its own cause', () => {
+await test('a check that takes too long says nothing about the image', () => {
   assert.deepEqual(inspectionFailure('timeout'), {
     ok: false,
-    error: 'payload_too_large',
-    reason: 'The image check took too long. Use a smaller image.',
+    error: 'timeout',
+    reason: 'The server is busy. Try again.',
   });
-  assert.notEqual(
-    inspectionFailure('timeout').reason,
-    inspectionFailure('payload_too_large').reason,
-  );
 });

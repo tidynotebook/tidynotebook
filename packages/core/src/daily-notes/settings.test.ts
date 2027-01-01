@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ok } from '../files/model.ts';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import type {
   FileRecord,
@@ -11,7 +12,7 @@ import type {
   WorkspaceTransaction,
 } from '../files/ports.ts';
 import { defaultDailyNoteSettings, type DailyNoteSettings } from './model.ts';
-import { defaultDailyNoteLayout } from './path.ts';
+import { defaultDailyNoteLayout } from './layout.ts';
 import {
   isTemplateNote,
   readDailyNoteSettings,
@@ -63,6 +64,10 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     addReadOnlyFolders: () => Promise.resolve(),
     removeReadOnlyFolders: () => Promise.resolve(),
     filesBelow: () => Promise.resolve(new Map()),
+    folderLinks: () => ({
+      list: () => Promise.resolve([]),
+      follow: () => Promise.resolve(),
+    }),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -131,13 +136,10 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
       replaceText: () => {
         throw new Error('unused');
       },
-      keepWrittenCharacter: () => {
-        throw new Error('unused');
-      },
       observe: () => new Uint8Array(),
       stateVector: () => new Uint8Array(),
       delta: () => new Uint8Array(),
-      readText: () => '',
+      readText: () => ok(''),
       covers: () => {
         throw new Error('unused');
       },
@@ -291,4 +293,20 @@ await test('a member stores a folder and a name format of their own', async () =
     ),
     { ok: true, value: settings },
   );
+});
+
+await test('a viewer reads the settings and cannot change them', async () => {
+  const store = fakeStore([]);
+  store.roles.set(alice, 'viewer');
+  const actor = actorFor(alice, ['read', 'write']);
+  assert.equal(
+    (await readDailyNoteSettings(store, actor, workspaceId)).ok,
+    true,
+  );
+  const write = await updateDailyNoteSettings(store, actor, workspaceId, {
+    ...defaultDailyNoteSettings,
+    format: 'YYYY-MM-DD',
+  });
+  assert.equal(write.ok ? null : write.error.code, 'forbidden');
+  assert.equal(store.stored.size, 0);
 });

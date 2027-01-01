@@ -7,6 +7,7 @@ const item = {
   id: '1-a',
   owner: 'ann',
   saved: 0,
+  edit: null,
   title: '',
   text: '',
   url: '',
@@ -43,4 +44,26 @@ await test('a text file that no note can hold is named and stays out', async () 
   const draft = await draftOf({ ...item, files: [large, file('b.md')] });
   assert.deepEqual(draft.refused, ['large.txt']);
   assert.equal(draft.first.name, 'b');
+});
+
+await test('an item of files that no note can hold has nothing to save', async () => {
+  const photo = file('photo.heic');
+  assert.equal((await draftOf({ ...item, files: [photo] })).isEmpty, true);
+  assert.equal(
+    (await draftOf({ ...item, files: [photo], title: 'photo' })).isEmpty,
+    true,
+  );
+  assert.equal(
+    (await draftOf({ ...item, files: [photo], text: 'words' })).isEmpty,
+    false,
+  );
+  assert.equal((await draftOf(item)).isEmpty, false);
+});
+
+await test('the typed words come back for the part that they are for', async () => {
+  const edit = { saved: 0, name: 'Mine', text: 'typed' };
+  const draft = await draftOf({ ...item, edit });
+  assert.deepEqual(draft.first, { name: 'Mine', text: 'typed' });
+  const rest = await draftOf({ ...item, edit, saved: 1 });
+  assert.equal(rest.first.name, 'b');
 });

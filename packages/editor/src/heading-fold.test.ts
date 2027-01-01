@@ -9,6 +9,7 @@ import {
 } from '@codemirror/state';
 import {
   foldActionSpec,
+  foldActionsOf,
   foldedSections,
   foldsOf,
   isHidden,
@@ -95,6 +96,16 @@ await test('all sections fold and open', () => {
   assert.equal(foldsOf(all).length, 5);
   assert.equal(shown(run(all, 'open')), note);
   assert.equal(foldActionSpec(stateOf(note), 'open'), null);
+});
+
+await test('only the actions that change something are there', () => {
+  const doc = `Plan\n\n${note}`;
+  assert.deepEqual(foldActionsOf(stateOf(doc)), ['all']);
+  const inBeds = stateOf(doc, doc.indexOf('Herbs'));
+  assert.deepEqual(foldActionsOf(inBeds), ['section', 'all']);
+  const all = run(inBeds, 'all');
+  assert.deepEqual(foldActionsOf(all), ['open']);
+  assert.deepEqual(foldActionsOf(stateOf('Plan\n\n# Empty\n')), []);
 });
 
 await test('headings of each form fold, and code or an empty heading does not', () => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTask, type Task } from '@tidynotebook/core';
 import {
+  copyOfOther,
   openableTask,
   taskDuringCompletion,
   type LinkedTask,
@@ -46,6 +47,18 @@ await test('a notification waits for the server before it shows a task', () => {
 await test('a change on this device wins over an older answer of the server', () => {
   const changed = { ...task, revision: task.revision + 1 };
   assert.equal(openableTask(changed, linked(task), true), changed);
+});
+
+await test('the newer copy of the list and of the store shows', () => {
+  const newer = { ...task, revision: task.revision + 1 };
+  const shown = (listed: Task, stored: Task) =>
+    copyOfOther(
+      listed,
+      { task: stored, completions: new Map(), isNew: false },
+      null,
+    ).cached;
+  assert.equal(shown(newer, task), newer);
+  assert.equal(shown(task, newer), newer);
 });
 
 await test('the panel keeps the task as it was while its row leaves', () => {

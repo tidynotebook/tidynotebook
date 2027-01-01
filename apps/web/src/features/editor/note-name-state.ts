@@ -8,7 +8,7 @@
  * save snapshot. While the store is the older statement of the name, the editor
  * does not adopt it and the typed words survive.
  */
-import type { Draft } from '@tidynotebook/sync';
+import type { Draft, UnconfirmedName } from '@tidynotebook/sync';
 import { createFactStore, sameMembers } from '../../lib/fact-store.ts';
 import type { FactStore } from '../../lib/fact-store.ts';
 import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
@@ -51,6 +51,13 @@ export type NoteNameState = {
   readonly forWrite: () => Required<Pick<Draft, 'path' | 'knownPath'>>;
   /** States that the store took a draft of this editor. */
   readonly stored: (draft: Pick<Draft, 'path' | 'knownPath'>) => void;
+  /**
+   * Copies a name that waits for its write, because the page can end. `copy`
+   * answers how to remove the copy, which goes when the store took the name.
+   */
+  readonly keep: (
+    copy: (name: Pick<UnconfirmedName, 'path' | 'from'>) => () => void,
+  ) => void;
 };
 
 const shownName = (path: string): string => displayNoteName(baseNameOf(path));
@@ -67,6 +74,11 @@ export function createNoteNameState(initialPath: string): NoteNameState {
   // person went back to the path before, so the next write names both.
   let written = initialPath;
   const pending = (): boolean => path.current !== path.known;
+  let removeCopy: (() => void) | null = null;
+  const dropCopy = (): void => {
+    removeCopy?.();
+    removeCopy = null;
+  };
   return {
     view,
     path,
@@ -124,6 +136,14 @@ export function createNoteNameState(initialPath: string): NoteNameState {
       // the write ran, still waits, so a later read of the store cannot put
       // the older path back.
       if (draft.path !== draft.knownPath) path.known = draft.path;
+      if (!pending()) dropCopy();
+    },
+    keep: (copy) => {
+      dropCopy();
+      // The store can hold the name that an older write states.
+      const from = [path.known, written];
+      if (from.some((held) => held !== path.current))
+        removeCopy = copy({ path: path.current, from });
     },
   };
 }

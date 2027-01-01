@@ -1,5 +1,5 @@
 import { Decoration } from '@codemirror/view';
-import type { SyntaxNodeRef } from '@lezer/common';
+import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common';
 import { readWikiLink } from '@tidynotebook/markdown';
 import { hidesItsMarkers } from '../heading-text.ts';
 import { isLinkTarget, linkAround, namesTarget } from '../link-target.ts';
@@ -9,42 +9,40 @@ import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
 /**
  * Marks one link, and says whether a plain click on it opens it.
  *
- * A link the selection touches shows its source, so the person is editing
- * that link and a click there places the caret. The open class carries that
+ * A link that shows its source is one that the person is editing,
+ * and a click there places the caret. The open class carries that
  * one fact to the theme, which turns the pointer back into a text cursor,
  * so the shape of the cursor and what the click does cannot disagree.
  */
-function linkMark(draw: PreviewCanvas, from: number, to: number): void {
+function linkMark(draw: PreviewCanvas, node: SyntaxNode): void {
   draw.mark(
-    from,
-    to,
-    draw.touches(from, to) ? 'cm-np-link cm-np-link-open' : 'cm-np-link',
+    node.from,
+    node.to,
+    draw.showsMarks(node) ? 'cm-np-link cm-np-link-open' : 'cm-np-link',
   );
 }
 
 /** Marks a bare address. The link around a label already marks its address. */
 function addressMark(draw: PreviewCanvas, node: SyntaxNodeRef): void {
-  if (linkAround(node.node) === null) linkMark(draw, node.from, node.to);
+  if (linkAround(node.node) === null) linkMark(draw, node.node);
 }
 
 function drawWikiLink(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
-  if (draw.touches(node.from, node.to)) {
-    linkMark(draw, node.from, node.to);
-  } else {
-    const link = readWikiLink(draw.doc.sliceString(node.from, node.to), 0);
-    if (link) {
-      const from = node.from + link.labelFrom;
-      const to = node.from + link.labelTo;
-      draw.hide(node.from, from);
-      draw.add(
-        Decoration.mark({
-          class: 'cm-np-link',
-          attributes: { role: 'link' },
-        }).range(from, to),
-      );
-      draw.hide(to, node.to);
-    }
-  }
+  const source = draw.showsMarks(node.node);
+  if (source) linkMark(draw, node.node);
+  const link = readWikiLink(draw.doc.sliceString(node.from, node.to), 0);
+  if (link === null) return false;
+  const from = node.from + link.labelFrom;
+  const to = node.from + link.labelTo;
+  draw.marker(node.from, from, source);
+  if (!source)
+    draw.add(
+      Decoration.mark({
+        class: 'cm-np-link',
+        attributes: { role: 'link' },
+      }).range(from, to),
+    );
+  draw.marker(to, node.to, source);
   return false;
 }
 
@@ -68,7 +66,7 @@ function drawLinkTarget(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
     draw.marker(
       joined ? before : node.from,
       node.to,
-      owner !== null && draw.touches(owner.from, owner.to),
+      owner !== null && draw.showsMarks(owner),
     );
     return false;
   }
@@ -89,7 +87,7 @@ export const linkNodes = (draw: PreviewCanvas): NodeDrawers => {
     Link: (node) => {
       // A bare `[word]` with no definition is plain text, so its brackets
       // stay exactly as written.
-      if (namesTarget(node.node)) linkMark(draw, node.from, node.to);
+      if (namesTarget(node.node)) linkMark(draw, node.node);
       return true;
     },
     LinkReference: (node) => {
@@ -107,7 +105,7 @@ export const linkNodes = (draw: PreviewCanvas): NodeDrawers => {
       draw.marker(
         node.from,
         node.to,
-        !hidesItsMarkers(owner) || draw.touches(owner.from, owner.to),
+        !hidesItsMarkers(owner) || draw.showsMarks(owner),
       );
       return false;
     },

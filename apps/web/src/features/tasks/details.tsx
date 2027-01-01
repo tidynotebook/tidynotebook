@@ -5,7 +5,6 @@ import {
   useLayoutEffect,
   type RefObject,
 } from 'react';
-import { useLocation, useNavigate } from 'react-router';
 import {
   floatingTimeAt,
   generateUUID,
@@ -33,12 +32,13 @@ import { useReminderReach } from '../../pwa/channel-attention.ts';
 import { SetupHint } from '../setup-hints/setup-hint.tsx';
 import { reminderChannelsGuide } from '../setup-hints/reminder-channels-guide.ts';
 import { useSession } from '../../app/session.ts';
+import { KeyHint } from '../../shell/key-hint.tsx';
+import { sidePanelKeys } from '../../shell/frame-keys.ts';
 import { writableRepeat } from './input.ts';
-import { taskPath } from './task-path.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import { panelEscapeTarget } from './panel-escape.ts';
+import { taskAfterCompletion } from '../../lib/task-after-completion.ts';
 import {
-  taskAfterCompletion,
   taskRowElement,
   type TaskCompletionContext,
 } from '../../lib/task-completion-selection.ts';
@@ -71,7 +71,9 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
             and source link.
           </p>
         </Stack>
-        <p>Cmd or Ctrl + Shift + \ shows or hides this panel.</p>
+        <p className="coarse:hidden">
+          <KeyHint keys={sidePanelKeys} /> shows or hides this panel.
+        </p>
       </Stack>
     </Stack>
   );
@@ -100,6 +102,18 @@ function TaskName({
   );
 }
 
+/** The completion of the occurrence that the task shows. */
+const completionOf = (
+  task: Task,
+  completions: ReadonlyMap<string, TaskCompletion>,
+) =>
+  Array.from(completions.values()).find(
+    (entry) =>
+      entry.workspaceId === task.workspaceId &&
+      entry.taskId === task.id &&
+      entry.occurrenceId === task.occurrenceId,
+  );
+
 /**
  * The full description of a task, and the fields that a person does not always
  * need. The row cuts the description to one line. The editor of the row keeps
@@ -111,7 +125,6 @@ export function TaskDetails({
   createdAt,
   displayZone,
   now,
-  list,
   members,
   write,
   describe,
@@ -121,6 +134,7 @@ export function TaskDetails({
   accountId,
   selection,
   checking,
+  show,
   close,
   edit: openEditor,
   overlay,
@@ -129,7 +143,6 @@ export function TaskDetails({
   createdAt: string | undefined;
   displayZone: string;
   now: number;
-  list: string;
   members: readonly TaskMember[];
   write: (command: UpdateTaskInput['command']) => Promise<boolean>;
   describe: ChangeDescription;
@@ -145,24 +158,17 @@ export function TaskDetails({
     detailOpener: RefObject<HTMLElement | null>;
     addButton: RefObject<HTMLButtonElement | null>;
   };
+  /** Selects another task of the list. */
+  show: (workspaceId: string, taskId: string) => void;
   close: () => void;
   /** Opens the editor of the task. Only the sheet of a phone offers it. */
   edit: (() => void) | undefined;
   overlay: boolean;
 }) {
   useEmptyClickClose(!overlay, close);
-  const navigate = useNavigate();
-  const location = useLocation();
   useLayoutEffect(() => {
     const { context, rows, knownCompletions, detailOpener, addButton } =
       selection;
-    if (location.state?.focusTaskAfterCompletion === true) {
-      const row = taskRowElement(task);
-      if (row && detailOpener.current !== row) {
-        detailOpener.current = row;
-        if (document.activeElement === document.body) row.focus();
-      }
-    }
     const intent = context.intent;
     if (checking) return;
     if (!intent?.completionIds.some((id) => knownCompletions.has(id))) return;
@@ -179,14 +185,7 @@ export function TaskDetails({
     context.intent = null;
     detailOpener.current = (next && taskRowElement(next)) || addButton.current;
     if (active === document.body) detailOpener.current?.focus();
-    if (next)
-      void navigate(taskPath(next.workspaceId, list, next.id), {
-        replace: true,
-        state: {
-          taskDetailsOpenedHere: location.state?.taskDetailsOpenedHere === true,
-          focusTaskAfterCompletion: next.workspaceId !== task.workspaceId,
-        },
-      });
+    if (next) show(next.workspaceId, next.id);
     else close();
   });
   const closeDetails = useEffectEvent(() => close());
@@ -235,12 +234,7 @@ export function TaskDetails({
     });
   const done = task.state === 'completed';
   const completion = done
-    ? Array.from(selection.knownCompletions.values()).find(
-        (entry) =>
-          entry.workspaceId === task.workspaceId &&
-          entry.taskId === task.id &&
-          entry.occurrenceId === task.occurrenceId,
-      )
+    ? completionOf(task, selection.knownCompletions)
     : undefined;
   const stamp = Date.parse(createdAt ?? '');
   const created = Number.isFinite(stamp)
@@ -261,7 +255,11 @@ export function TaskDetails({
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={3} padX={4} padY={3}>
         <TaskName title={task.title} edit={openEditor} />
-        <TaskDescription task={task} change={readOnly ? undefined : describe} />
+        <TaskDescription
+          accountId={accountId}
+          task={task}
+          change={readOnly ? undefined : describe}
+        />
         <fieldset className="min-w-0" disabled={readOnly}>
           <legend className="sr-only">Fields of {task.title}</legend>
           <Stack gap={0}>

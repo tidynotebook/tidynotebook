@@ -1,4 +1,4 @@
-import { hasEmailProblem } from '../../lib/email-problem.ts';
+import { emailFieldError, hasEmailProblem } from '../../lib/email-problem.ts';
 import { AuthFrame } from './auth-frame.tsx';
 import { SignedInFooter } from './signed-in-footer.tsx';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
@@ -10,11 +10,11 @@ import {
   Stack,
   Button,
   buttonClassName,
-  Checkbox,
   DownloadIcon,
   ExternalLinkIcon,
-  LoadingState,
+  FormProblem,
   Notice,
+  PasswordField,
   TextField,
   focusOutline,
 } from '@tidynotebook/ui';
@@ -38,15 +38,13 @@ import {
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import {
-  createOwner,
-  type LegalDocuments,
-  signInWithPassword,
-} from '@tidynotebook/api-client';
+import { createOwner, signInWithPassword } from '@tidynotebook/api-client';
+import { RemovalRefused } from './removal-refused.tsx';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteGlyph } from '../../lib/delete-label.ts';
+import { deletedAccount } from '../../app/kept-account.ts';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
@@ -56,7 +54,14 @@ import { lockedSentences } from '../../lib/locked-words.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
-import { readSetupStatus } from '../../lib/sign-in-start.ts';
+import { StartupScreen } from '../../shell/startup-screen.ts';
+import { NoAnswer } from './no-answer.tsx';
+import {
+  clearingDifference,
+  clearingError,
+  without,
+} from './clearing-error.ts';
+import { useSetupStatus } from './use-setup-status.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
 import {
@@ -68,7 +73,7 @@ import {
 import { useOpenPortal } from './open-portal.ts';
 import { useNow } from '../../shell/now.ts';
 
-import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
+import { newPasswordError, passwordRule } from '../../lib/password-policy.ts';
 
 import {
   downloadOwnedWorkspaces,
@@ -141,7 +146,7 @@ export function LockedPage(): ReactNode {
       footer={
         <SignedInFooter
           email={account.email}
-          disabled={busy}
+          busy={busy}
           onSignOut={() => {
             void session.signOut();
           }}
@@ -169,7 +174,7 @@ export function LockedPage(): ReactNode {
         <Button
           className="w-full"
           variant={account.supportLock === undefined ? 'primary' : 'secondary'}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setExportError('');
             void portal.open(portalHome, true);
@@ -188,7 +193,7 @@ export function LockedPage(): ReactNode {
           className="grow basis-0"
           variant="secondary"
           icon={<DownloadIcon />}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             void exportNotes();
           }}
@@ -200,7 +205,7 @@ export function LockedPage(): ReactNode {
           variant="secondary"
           tone="danger"
           icon={actionIcon(deleteGlyph)}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setRemoving(true);
           }}
@@ -224,32 +229,23 @@ export function LockedPage(): ReactNode {
   );
 }
 
-/** How far the setup status call got. */
-type SetupStatus =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'unreachable'; readonly message: string }
-  /** True when the owner account of this installation already exists. */
-  | {
-      readonly kind: 'ready';
-      readonly initialized: boolean;
-      /** Whether setup asks for the code from the log of the server. */
-      readonly setupCodeRequired: boolean;
-      /** Whether a person can ask for an account. */
-      readonly openRegistration: boolean;
-      /** Whether a person can reset a password by mail. */
-      readonly passwordReset: boolean;
-      /** The terms and the privacy notice, or `null`. */
-      readonly legalDocuments: LegalDocuments | null;
-      /** Whether the page offers **Continue with Google**. */
-      readonly googleSignIn: boolean;
-      /** The client ID of the Google account button, or `null`. */
-      readonly googleAccountButton: string | null;
-    };
-
-/** Only the committed plain sign-in screen owns this title. */
-function PlainLoginTitle({ screen }: { readonly screen: string }): ReactNode {
+/** What only the committed plain sign-in screen has. */
+function PlainLogin({ screen }: { readonly screen: string }): ReactNode {
   useDocumentTitle(screen);
-  return null;
+  return <RemovalRefused />;
+}
+
+/**
+ * The sign-in screen before the server said which fields and ways in it has.
+ * The start screen stays until the form can take its final place.
+ */
+function LoginStart({ plain }: { readonly plain: boolean }): ReactNode {
+  return (
+    <>
+      {plain ? <PlainLogin screen="Loading sign-in screen" /> : null}
+      <StartupScreen />
+    </>
+  );
 }
 
 /** The other ways in, under the card of the sign-in screen. */
@@ -295,6 +291,33 @@ function SignInFooter({
   );
 }
 
+/** Why the person must sign in, or why the last try failed. */
+function SignInNotices({
+  providerFailure,
+}: {
+  readonly providerFailure: string | null;
+}): ReactNode {
+  const { ended } = useSession();
+  return (
+    <>
+      {providerFailure !== null && (
+        <Notice tone="problem" message={providerFailure} />
+      )}
+      {deletedAccount.isLast && (
+        <Notice tone="info" message="Your account is deleted." />
+      )}
+      {ended && (
+        <Notice
+          tone="info"
+          message="You were signed out. Changes that wait on this device go up after you sign in."
+        />
+      )}
+    </>
+  );
+}
+
+const mismatch = 'This address and password do not match.';
+
 /**
  * First-run setup and email and password sign in.
  *
@@ -331,53 +354,22 @@ export function LoginPage({
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [setupCode, setSetupCode] = useState('');
-  const [reveal, setReveal] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<SetupStatus>({ kind: 'loading' });
+  const { status, readAgain } = useSetupStatus();
   const pending = useRef(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setStatus({ kind: 'loading' });
-    void readSetupStatus().then((result) => {
-      if (cancelled) return;
-      if (result.error !== undefined || result.data === undefined) {
-        setStatus({
-          kind: 'unreachable',
-          message: problemMessage(result.error),
-        });
-        return;
-      }
-      setStatus({ kind: 'ready', ...result.data });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
+  const clearEmailErrors = (): void => {
+    setEmailError('');
+    setFieldError(without(mismatch));
+  };
 
   const setup = status.kind === 'ready' && !status.initialized;
   const askSetupCode = setup && status.setupCodeRequired;
 
   async function submitPassword(form: HTMLFormElement): Promise<void> {
-    if (pending.current) return;
-    setFieldError('');
-    const problem = setup ? passwordProblem(password) : null;
-    if (problem !== null) {
-      setFieldError(problem);
-      focusInvalid(form);
-      return;
-    }
-    if (setup && confirmation !== password) {
-      setFieldError('The two passwords are not the same.');
-      focusInvalid(form);
-      return;
-    }
     pending.current = true;
     setBusy(true);
-    setError('');
     const result = await (
       setup
         ? createOwner({
@@ -401,6 +393,7 @@ export function LoginPage({
     if (result.error !== undefined || result.data === undefined) {
       if (hasEmailProblem(result.error)) {
         setEmailError('Enter an email address.');
+        focusInvalid(form);
         return;
       }
       const code = problemCode(result.error);
@@ -415,11 +408,14 @@ export function LoginPage({
         code === 'unauthenticated' ||
         code === 'invalid_request'
       ) {
-        setError(
-          setup
-            ? 'The account could not be created. Check the address and the password.'
-            : 'That address and password do not match an account.',
-        );
+        if (setup)
+          setError(
+            'The account could not be created. Check the address and the password.',
+          );
+        else {
+          setFieldError(mismatch);
+          focusInvalid(form);
+        }
         return;
       }
       setError(problemMessage(result.error));
@@ -443,6 +439,8 @@ export function LoginPage({
     return <Navigate to={back} replace />;
 
   const title = setup ? 'Create your account' : 'Sign in';
+  if (status.kind === 'loading')
+    return <LoginStart plain={oauthQuery === undefined} />;
   const documents = status.kind === 'ready' ? status.legalDocuments : null;
   return (
     <AuthFrame
@@ -470,29 +468,12 @@ export function LoginPage({
         ) : null
       }
     >
-      {oauthQuery === undefined ? (
-        <PlainLoginTitle
-          screen={status.kind === 'loading' ? 'Loading sign-in screen' : title}
-        />
-      ) : null}
-      {status.kind === 'loading' ? (
-        <LoadingState label="Loading sign-in screen" />
-      ) : status.kind === 'unreachable' ? (
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={status.message} />
-          <Button
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Try again
-          </Button>
-        </Stack>
+      {oauthQuery === undefined ? <PlainLogin screen={title} /> : null}
+      {status.kind === 'unreachable' ? (
+        <NoAnswer failure={status} onTryAgain={readAgain} />
       ) : (
         <>
-          {providerFailure === null ? null : (
-            <Notice tone="problem" message={providerFailure} />
-          )}
+          <SignInNotices providerFailure={providerFailure} />
           <Form
             gap={{ fine: 6, coarse: 4 }}
             noValidate
@@ -501,17 +482,15 @@ export function LoginPage({
             onSubmit={(event): void => {
               event.preventDefault();
               if (pending.current) return;
-              setEmailError(
-                email.trim() !== '' &&
-                  (normalizeEmail(email) === null ||
-                    event.currentTarget.querySelector<HTMLInputElement>(
-                      'input[type=email]',
-                    )?.validity.valid === false)
-                  ? 'Enter an email address.'
-                  : '',
-              );
+              setError('');
+              setEmailError(emailFieldError(event.currentTarget, email));
+              const passwordError = setup
+                ? newPasswordError(password, confirmation)
+                : '';
+              setFieldError(passwordError);
               if (
                 event.currentTarget.checkValidity() &&
+                passwordError === '' &&
                 normalizeEmail(email) !== null
               )
                 void submitPassword(event.currentTarget);
@@ -528,28 +507,26 @@ export function LoginPage({
                 autoComplete={setup ? 'email' : 'username'}
                 required
                 autoFocus
-                onChange={setEmail}
+                onChange={clearingError(setEmail, clearEmailErrors)}
               />
-              <TextField
+              <PasswordField
                 id="login-password"
                 label="Password"
                 value={password}
-                inputType={reveal ? 'text' : 'password'}
                 autoComplete={setup ? 'new-password' : 'current-password'}
                 hint={setup ? passwordRule : undefined}
                 required
                 error={fieldError}
-                onChange={setPassword}
+                onChange={clearingError(setPassword, () => setFieldError(''))}
               />
               {setup ? (
-                <TextField
+                <PasswordField
                   id="login-password-again"
                   label="Password again"
                   value={confirmation}
-                  inputType={reveal ? 'text' : 'password'}
                   autoComplete="new-password"
                   required
-                  onChange={setConfirmation}
+                  onChange={clearingDifference(setConfirmation, setFieldError)}
                 />
               ) : null}
               {askSetupCode ? (
@@ -563,29 +540,14 @@ export function LoginPage({
                   onChange={setSetupCode}
                 />
               ) : null}
-              <Inset as="div">
-                <Checkbox
-                  id="login-reveal"
-                  label="Show the password"
-                  checked={reveal}
-                  onChange={setReveal}
-                />
-              </Inset>
-              {error === '' ? null : (
-                <div id="login-form-error">
-                  <Notice tone="problem" message={error} />
-                </div>
-              )}
             </Stack>
             <ActionGroup>
-              <Button type="submit" aria-disabled={busy} className="w-full">
-                {busy
-                  ? setup
-                    ? 'Creating your account'
-                    : 'Signing in'
-                  : setup
-                    ? 'Create account'
-                    : 'Sign in'}
+              <Button
+                type="submit"
+                busyText={busy && (setup ? 'Creating account' : 'Signing in')}
+                className="w-full"
+              >
+                {setup ? 'Create account' : 'Sign in'}
               </Button>
             </ActionGroup>
           </Form>
@@ -597,6 +559,7 @@ export function LoginPage({
               oauthQuery={oauthQuery}
             />
           ) : null}
+          <FormProblem id="login-form-error" message={error} />
         </>
       )}
     </AuthFrame>

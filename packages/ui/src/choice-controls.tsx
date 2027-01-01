@@ -62,7 +62,10 @@ export function Checkbox({
   );
 }
 
-/** A full row switch states its value and any unavailable reason. */
+/**
+ * A full row switch states its value and any unavailable reason. A switch that
+ * cannot change now keeps the focus, for example while its change is saved.
+ */
 export function Switch({
   hideLabel = false,
   contentEdge = false,
@@ -72,17 +75,25 @@ export function Switch({
   disabled = false,
   onChange,
 }: {
-  readonly hideLabel?: boolean;
   readonly contentEdge?: boolean;
   readonly label: string;
   readonly hint?: string;
-  readonly checked: boolean;
   readonly disabled?: boolean;
   readonly onChange: (checked: boolean) => void;
-}): ReactNode {
+} & (
+  | { readonly hideLabel: true; readonly checked: boolean }
+  | {
+      readonly hideLabel?: false;
+      /** Without a known value, the row keeps its place and shows no switch. */
+      readonly checked: boolean | null;
+    }
+)): ReactNode {
   const hintId = useId(),
-    classes = switchClassNames(checked);
+    classes = switchClassNames(checked === true);
   const settingsRow = useSettingsRowActions();
+  const change = (): void => {
+    if (!disabled && checked !== null) onChange(!checked);
+  };
   if (hideLabel)
     return (
       <span className="inline-flex shrink-0 items-center justify-center">
@@ -90,10 +101,10 @@ export function Switch({
           type="button"
           role="switch"
           aria-label={label}
-          aria-checked={checked}
-          disabled={disabled}
+          aria-checked={checked === true}
+          aria-disabled={disabled}
           className={`${classes.compact} ${settingsRow ? 'justify-end' : 'justify-center'}`}
-          onClick={() => onChange(!checked)}
+          onClick={change}
         >
           <span className={classes.track}>
             <span className={classes.thumb} />
@@ -110,11 +121,11 @@ export function Switch({
       help={hint ? <WrapText>{hint}</WrapText> : undefined}
       helpId={hintId}
       trailing={{ kind: 'switch', checked }}
-      role="switch"
-      aria-checked={checked}
+      {...(checked === null ? {} : { role: 'switch', 'aria-checked': checked })}
       aria-describedby={hint ? hintId : undefined}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
+      aria-disabled={disabled || checked === null}
+      className="aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent"
+      onClick={change}
     />
   );
 }
@@ -131,7 +142,7 @@ export function SegmentedControl({
     <div
       role="group"
       aria-label={label}
-      className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-hover p-1"
+      className="grid auto-cols-fr grid-flow-col max-stacked:grid-flow-row gap-1 rounded-lg bg-hover p-1"
     >
       {children}
     </div>

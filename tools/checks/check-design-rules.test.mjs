@@ -766,7 +766,7 @@ await test('the bin reaches a screen only through its owner, by any name', () =>
   // as the move to Trash, so a screen could draw it with no label module.
   for (const source of [
     "icon: actionIcon('delete'),",
-    "emptyStateIcon('trash')",
+    "everyActionIcon('trash')",
     'icon={<TrashIcon />}',
   ])
     assert.equal(
@@ -776,7 +776,7 @@ await test('the bin reaches a screen only through its owner, by any name', () =>
     );
   assert.deepEqual(
     fileRules['trash-label'](
-      "export const deleteGlyph: ActionIconName = 'delete';",
+      "export const deleteGlyph: FrameIconName = 'delete';",
       deleteLabelModule,
     ),
     [],
@@ -832,6 +832,82 @@ await test('a control hidden from assistive software fails', () => {
       '<button type="button" tabIndex={-1} aria-label="Actions"><span aria-hidden="true">x</span></button>',
     ).includes('hidden-control'),
   );
+});
+
+await test('a button whose words change while it works or is done fails', () => {
+  const breaks = (/** @type {string} */ source) =>
+    rulesOf(source).includes('changing-button');
+  assert.ok(breaks("<Button>{busy ? 'Saving' : 'Save'}</Button>"));
+  assert.ok(breaks("<Button>{copied ? 'Copied' : 'Copy link'}</Button>"));
+  assert.ok(
+    breaks(
+      "<Button>{busy ? (first ? 'Creating' : 'Saving') : 'Save'}</Button>",
+    ),
+  );
+  for (const words of [
+    "'Saved' : 'Save'",
+    "'Added' : 'Add this browser'",
+    "'Sent' : 'Send'",
+    "'Adding' : 'Add'",
+    "'Copied!' : 'Copy'",
+    "'Copied to clipboard' : 'Copy'",
+    "'Opening Google' : 'Continue'",
+  ])
+    assert.ok(breaks(`<Button>{done ? ${words}}</Button>`), words);
+  for (const words of [
+    "'Bring back' : 'Restore'",
+    "'Meeting notes' : 'Notes'",
+    "'Nothing' : 'Everything'",
+    "'Bring back' : 'Bring here'",
+    "'Saved searches' : 'Saved notes'",
+    "'Copied notes' : 'Notes'",
+    "'Billing' : 'Plan'",
+  ])
+    assert.ok(!breaks(`<Button>{open ? ${words}}</Button>`), words);
+  assert.ok(!breaks("<Button busyText={busy && 'Saving'}>Save</Button>"));
+  assert.ok(!breaks("<Button>{failed ? 'Try again' : 'Load more'}</Button>"));
+  assert.ok(!breaks("<p>{busy ? 'Saving' : 'Saved'}</p>"));
+});
+
+await test('a problem that moves the buttons of a dialog fails', () => {
+  const breaks = (/** @type {string} */ body, footer = '<DialogFooter />') =>
+    rulesOf(
+      `<><DialogBody><p>x</p>${body}\n</DialogBody>${footer}</>`,
+    ).includes('dialog-problem');
+  const notice = '<Notice tone="problem" message={text} />';
+  assert.ok(breaks(`{text === '' ? null : ${notice}}`));
+  assert.ok(breaks(`{text && (${notice})}`));
+  assert.ok(breaks(`{text && (more ? ${notice} : null)}`));
+  assert.ok(breaks("{text && <Notice tone={'problem'} message={text} />}"));
+  assert.ok(breaks(`{text && ${notice}}{/* a comment */}`));
+  assert.ok(!breaks(notice));
+  assert.ok(!breaks(`{text && ${notice}}`, ''));
+  assert.ok(breaks(`{text && ${notice}}<p>y</p>`));
+  assert.ok(!breaks('{text && <Notice message={text} />}'));
+  assert.ok(breaks(`<Stack>{text && ${notice}}</Stack>`));
+  assert.ok(breaks(`{text && <Stack><p>y</p>${notice}</Stack>}`));
+  assert.ok(breaks(`<>{text === '' ? null : ${notice}}</>`));
+  assert.ok(!breaks(`{failed ? ${notice} : <List />}`));
+  assert.ok(
+    !breaks(`{list === null ? failed ? ${notice} : <Loading /> : <List />}`),
+  );
+  for (const between of [
+    notice,
+    `{text && ${notice}}`,
+    `<Stack>${notice}</Stack>`,
+    `<>{text && ${notice}}</>`,
+  ])
+    assert.ok(breaks('', `${between}<DialogFooter />`), between);
+  assert.ok(!breaks('', `<p>y</p><DialogFooter />${notice}`));
+});
+
+await test('the stylesheet has the colours of a busy button', () => {
+  const css = readFileSync(join(root, 'packages/ui/src/theme.css'), 'utf8');
+  for (const line of [
+    '@custom-variant disabled (&:is(:disabled, [data-busy]));',
+    '  --color-system-gray: GrayText;',
+  ])
+    assert.ok(css.split('\n').includes(line), line);
 });
 
 /** @param {string} source @returns {string[]} */

@@ -276,6 +276,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
           ...workspace,
           memberCount: 2,
           ownerAccountId: randomUUID(),
+          ownerName: 'Ann',
           icon: { text: 'SH', color: 'violet' },
         },
       ],
@@ -443,6 +444,7 @@ await test('workspace lists keep every REST role and omit REST-only fields', asy
     ...workspace,
     memberCount: 2,
     ownerAccountId: randomUUID(),
+    ownerName: 'Ann',
     icon: { text: null, color: null },
   }));
   checkRestFixture('listWorkspaces', {
@@ -1034,6 +1036,15 @@ await test('contract errors use safe messages with no source detail', async () =
     assert.doesNotMatch(message, /secret-engine-detail/);
     assert.match(message, /\./);
   }
+});
+
+await test('the list of published links says who can read it', async () => {
+  assert.match(
+    await fails('list_published_links', { workspaceId: randomUUID() }, () =>
+      Promise.resolve({ status: 403, body: { code: 'forbidden' } }),
+    ),
+    /^Only an owner or an admin of the workspace/,
+  );
 });
 
 await test('an empty account-search page still continues past the first ten workspaces', async () => {

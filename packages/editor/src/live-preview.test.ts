@@ -16,6 +16,7 @@ import {
   RangeSet,
   type Extension,
   type Range,
+  type TransactionSpec,
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { noteMarkdown, parsedWhole } from './language.ts';
@@ -104,7 +105,7 @@ type Described = {
  */
 function describe(
   doc: string,
-  selection: { from: number; to: number } = {
+  selection: { from: number; to: number; caret?: number } = {
     from: doc.length,
     to: doc.length,
   },
@@ -197,6 +198,42 @@ function visibleText(
   return text + doc.slice(at);
 }
 
+/** The labels that give a hanging source the box of its drawn marker. */
+function hangingLabels(
+  doc: string,
+  selection: { from: number; to: number },
+): readonly string[] {
+  const state = stateOf(doc);
+  const built = buildPreview(state, [{ from: 0, to: doc.length }], selection);
+  const labels: string[] = [];
+  eachDecoration(built, 0, doc.length, (_from, _to, value) => {
+    const label: unknown = value.spec.attributes?.['data-label'];
+    if (typeof label === 'string') labels.push(label);
+  });
+  return labels;
+}
+
+await test('each mark that the caret opens is quiet', () => {
+  for (const [doc, caret, marks] of [
+    ['a [[Note|name]] b', 10, ['[[Note|', ']]']],
+    ['a [[Note]] b', 5, ['[[', ']]']],
+    ['a $x^2$ b', 4, ['$', '$']],
+    ['$$\nx\n$$', 3, ['$$', '$$']],
+    ['a\n\n---', 5, ['---']],
+    ['Title\n===', 7, ['===']],
+    ['a \\* b', 3, ['\\']],
+    ['a\\\nb', 1, ['\\']],
+  ] as const) {
+    const found = describe(doc, { from: caret, to: caret });
+    let at = 0;
+    for (const mark of marks) {
+      const from = doc.indexOf(mark, at);
+      at = from + mark.length;
+      assert.ok(has(found, 'mark', 'cm-np-marker', from, at), `${mark} ${doc}`);
+    }
+  }
+});
+
 await test('every heading level gets its own line class', () => {
   const doc = '# a\n\n## b\n\n### c\n\n#### d\n\n##### e\n\n###### f\n';
   const found = describe(doc);
@@ -232,10 +269,17 @@ await test('emphasis hides both delimiters and reveals both together', () => {
   assert.equal(visibleText(doc, { from: 6, to: 6 }), 'a **bold** b\n');
 });
 
-await test('an escaped star is never emphasis and never disappears', () => {
+await test('an escaped star is never emphasis and shows without its backslash', () => {
   const doc = 'plain \\*star\\* text\n';
-  assert.equal(visibleText(doc), doc);
+  assert.equal(visibleText(doc), 'plain *star* text\n');
   assert.ok(!has(describe(doc), 'mark', 'cm-np-italic'));
+  // Only the escape that the cursor touches shows its source.
+  assert.equal(visibleText(doc, { from: 8, to: 8 }), 'plain \\*star* text\n');
+});
+
+await test('a backslash that escapes nothing stays', () => {
+  for (const doc of ['C:\\notes and \\d\n', '`a \\* b`\n', '```\n\\*\n```\n'])
+    assert.ok(visibleText(doc).includes('\\'), doc);
 });
 
 await test('an intraword underscore is not emphasis', () => {
@@ -440,14 +484,19 @@ await test('an ordered marker keeps its label while the caret edits its item', (
   assert.ok(has(found, 'widget', 'OrderedMarkerWidget', marker, marker + 2));
 });
 
-await test('an ordered marker shows its source while the selection touches it', () => {
+await test('an ordered marker shows its source in the place of its label', () => {
   const doc = '1. one\n   1. inner\n2. two\n';
   const marker = doc.indexOf('1. inner');
   const selection = { from: marker, to: marker + 2 };
   const found = describe(doc, selection);
   assert.ok(has(found, 'mark', 'cm-np-list-number', marker, marker + 2));
   assert.deepEqual(orderedLabels(doc, selection), ['1.', '2.']);
-  assert.equal(visibleText(doc, selection), 'one\n   1. inner\ntwo\n');
+  // The defect this covers: the indentation and the gap came back with the
+  // source, so the number and the text of the item moved.
+  assert.equal(visibleText(doc, selection), 'one\n1.inner\ntwo\n');
+  assert.ok(has(found, 'line', 'cm-np-list-nested'));
+  // The label keeps its width, so a wider or a narrower source moves nothing.
+  assert.deepEqual(hangingLabels(doc, selection), ['a.']);
 });
 
 await test('the count of a long list starts at its first item inside the viewport', () => {
@@ -469,6 +518,126 @@ await test('the count of a long list starts at its first item inside the viewpor
     ),
     [30, 31],
   );
+});
+
+await test('a range that covers the note draws it as a range outside of it does', () => {
+  // The defect this covers: Select all showed every source, so the text moved.
+  const doc = [
+    '# One ##',
+    '',
+    '3. a',
+    '3. b',
+    '   - c',
+    '',
+    '- [ ] d',
+    '',
+    '- [x] e',
+    '',
+    '> [!NOTE]',
+    '> > f',
+    '',
+    '**g** *h* ~~i~~ ==j== `k` [l](https://l.example) [[m]] \\* <kbd>n</kbd>',
+    '',
+    '---',
+    '',
+    'o[^1]',
+    '',
+    '[^1]: p',
+    '',
+    '```js',
+    'q',
+    '```',
+    '',
+    'r',
+  ].join('\n');
+  const drawn = (from: number, to: number): readonly string[] =>
+    describe(doc, { from, to })
+      .filter(({ value }) => value !== 'cm-np-task-selected')
+      .map((item) => JSON.stringify(item))
+      .sort();
+  assert.deepEqual(drawn(0, doc.length), drawn(-1, -1));
+});
+
+await test('a copy of a drawn task takes its Markdown', () => {
+  const doc = '- [ ] text\n\nEnd\n';
+  const state = EditorState.create({
+    doc,
+    extensions: [noteMarkdown({ headless: true }), livePreview()],
+  }).update({
+    selection: { anchor: 0, head: 10 },
+  }).state;
+  const { from, to } = state.selection.main;
+  const copied = state
+    .facet(EditorView.clipboardOutputFilter)
+    .reduce((text, filter) => filter(text, state), state.sliceDoc(from, to));
+  assert.equal(copied, '- [ ] text');
+  assert.equal(visibleText(doc, { from, to }).slice(0, 4), 'text');
+});
+
+await test('a range that ends in an inline construct keeps its marks hidden', () => {
+  for (const [element, shown] of [
+    ['**ab**', 'ab'],
+    ['*ab*', 'ab'],
+    ['~~ab~~', 'ab'],
+    ['==ab==', 'ab'],
+    ['`ab`', 'ab'],
+    ['[ab](https://l.example "t")', 'ab'],
+    ['<https://l.example>', 'https://l.example'],
+    ['[[ab]]', 'ab'],
+    ['[[note|ab]]', 'ab'],
+    ['[^ab]', 'ab'],
+    ['<kbd>ab</kbd>', 'ab'],
+  ] as const) {
+    const rest = '\n\n[^ab]: n\n';
+    const doc = `x ${element} y${rest}`;
+    const at = 2 + element.lastIndexOf(shown) + 1;
+    const text = (from: number, to: number) =>
+      visibleText(doc, { from, to }).split('\n')[0];
+    assert.equal(text(at, at), `x ${element} y`);
+    for (const [from, to] of [
+      [0, at],
+      [at, doc.indexOf(' y') + 2],
+      [at - 1, at - 1 + shown.length],
+    ] as const)
+      assert.equal(text(from, to), `x ${shown} y`, element);
+  }
+});
+
+await test('the hidden marks of a link are two ranges', () => {
+  const doc = 'x [ab](https://l.example "t") y';
+  const state = stateOf(doc);
+  const { hidden } = buildPreview(state, [{ from: 0, to: doc.length }], {
+    from: 0,
+    to: 1,
+  });
+  const steps: number[][] = [];
+  hidden.between(0, doc.length, (from, to) => {
+    steps.push([from, to]);
+  });
+  assert.deepEqual(steps, [
+    [2, 3],
+    [5, doc.length - 2],
+  ]);
+});
+
+await test('the source of a block marker hangs beside the text', () => {
+  // An element after the source keeps composed text out of the margin.
+  for (const [doc, from, to, className] of [
+    ['## One', 0, 3, 'cm-np-heading-mark'],
+    ['> ###### One', 2, 9, 'cm-np-heading-mark-long'],
+    ['> One', 0, 2, 'cm-np-quote-mark'],
+    ['[^1]: One', 0, 5, 'cm-np-footnote-mark'],
+  ] as const) {
+    const at = doc.length - 1;
+    const found = describe(doc, { from: at, to: at });
+    assert.ok(has(found, 'mark', 'cm-np-hang', from, to), doc);
+    assert.ok(has(found, 'mark', className, from, to), doc);
+    assert.ok(has(found, 'mark', 'cm-np-hang-source', from, to), doc);
+    assert.ok(
+      found.some((item) => item.kind === 'widget' && item.from === to),
+      doc,
+    );
+  }
 });
 
 await test('the marker line of an item is one row of a lead and a body', () => {
@@ -532,7 +701,8 @@ await test('a nested item uses the list indent while its marker is drawn', () =>
   assert.ok(has(found, 'mark', 'cm-np-list-lead', 6, 14));
   assert.ok(has(found, 'mark', 'cm-np-list-body', 14, 17));
   assert.equal(visibleText(doc), 'one\ntwo\n');
-  assert.equal(visibleText(doc, { from: 6, to: 14 }), 'one\n  - [ ] two\n');
+  assert.equal(visibleText(doc, { from: 6, to: 17 }), 'one\ntwo\n');
+  assert.equal(visibleText(doc, { from: 13, to: 17 }), 'one\n- [ ]two\n');
 });
 
 await test('the line of a nested item carries the depth of its indent', () => {
@@ -567,12 +737,41 @@ await test('only the marker line of an item is a row', () => {
 await test('loose tasks use the regular gap within the same list', () => {
   const doc = '- [x] Parent\n  - [x] Child\n\n- [ ] Next\n\n* [ ] New list\n';
   const between = doc.indexOf('\n\n') + 1;
-  const separators = (selection?: { from: number; to: number }) =>
+  const separators = (selection?: {
+    from: number;
+    to: number;
+    caret?: number;
+  }) =>
     describe(doc, selection)
       .filter((item) => item.value === 'cm-np-task-separator')
       .map((item) => item.from);
   assert.deepEqual(separators(), [between]);
   assert.deepEqual(separators({ from: between, to: between }), []);
+  assert.deepEqual(separators({ from: 0, to: doc.length }), [between]);
+  // A line that the caret opened stays open while a range grows from it.
+  const grown = { from: between, to: between + 1, caret: between };
+  assert.deepEqual(separators(grown), []);
+});
+
+await test('each quote mark of a line hangs in a place of its own', () => {
+  const placesOf = (doc: string): readonly string[] => {
+    const state = stateOf(doc);
+    const { decorations } = buildPreview(state, [{ from: 0, to: doc.length }], {
+      from: doc.length,
+      to: doc.length,
+    });
+    const places: string[] = [];
+    decorations.between(0, doc.length, (_from, _to, { spec }) => {
+      const style: unknown = spec.attributes?.style;
+      if (typeof style === 'string' && style.includes('--cm-np-quote-after'))
+        places.push(style.replaceAll(/[^\d;]/g, ''));
+    });
+    return places;
+  };
+  assert.deepEqual(placesOf('> > a'), ['1;0', '0;0']);
+  assert.deepEqual(placesOf('> - > a'), ['1;0', '0;1']);
+  assert.deepEqual(placesOf('> 1. > > a'), ['2;0', '1;1', '0;1']);
+  assert.deepEqual(placesOf('> - a > b'), ['0;0']);
 });
 
 await test('sibling nested task lists keep their separator', () => {
@@ -721,12 +920,10 @@ await test('a bullet is drawn only once a space follows it', () => {
   );
 });
 
-await test('a range over a drawn marker shows the source that a copy takes', () => {
-  // The defect this covers: a selection over a task still showed the box, so
-  // what a person saw was not the `- [ ]` that the copy took.
+await test('a range that ends inside a drawn marker shows its source', () => {
   const task = 'a\n- [ ] one\n';
   for (const range of [
-    { from: 0, to: 11 },
+    { from: 0, to: 6 },
     { from: 7, to: 11 },
     { from: 3, to: 4 },
   ]) {
@@ -738,15 +935,18 @@ await test('a range over a drawn marker shows the source that a copy takes', () 
     assert.ok(has(found, 'mark', 'cm-np-marker', 2, 3));
     assert.ok(has(found, 'mark', 'cm-np-marker', 4, 7));
   }
-  const bullet = describe('- one\n', { from: 0, to: 5 });
+  const bullet = describe('- one\n', { from: 1, to: 5 });
   assert.ok(has(bullet, 'mark', 'cm-np-marker', 0, 1));
   assert.ok(!has(bullet, 'widget', 'BulletWidget'));
 });
 
-await test('a range that stops at a drawn marker keeps it drawn', () => {
+await test('a range that covers or stops at a drawn marker keeps it drawn', () => {
   const doc = 'a\n- [ ] one\n';
-  // The text of the item alone, and the line above with its line break.
+  // The whole note, the whole item, the text of the item alone, and the line
+  // above with its line break.
   for (const range of [
+    { from: 0, to: doc.length },
+    { from: 2, to: 11 },
     { from: 8, to: 11 },
     { from: 0, to: 2 },
   ]) {
@@ -1032,7 +1232,7 @@ await test('an escaped pipe in a cell shows as a pipe', () => {
   const doc = '| a \\| b | c |\n| --- | --- |\n| 1 | 2 |\n';
   assert.equal(visibleText(doc).split('\n')[0], 'a | bc');
   // The backslash comes back under the selection, so the source stays
-  // editable, and an escape outside a table keeps it at every moment.
+  // editable.
   const onEscape = doc.indexOf('\\') + 1;
   assert.equal(
     visibleText(doc, { from: onEscape, to: onEscape }).split('\n')[0],
@@ -1284,16 +1484,20 @@ await test('the fence lines of a block are quiet until the caret is on them', ()
   assert.ok(has(away, 'line', 'cm-np-code-fence', open, open));
   assert.ok(has(away, 'line', 'cm-np-code-fence', close, close));
   assert.ok(!has(away, 'line', 'cm-np-code-fence', code, code));
+  assert.ok(has(away, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(away, 'line', 'cm-np-code-fence-quiet', close, close));
   // The language stays a small label on the opening fence.
   assert.ok(has(away, 'mark', 'cm-np-code-info', open + 3, open + 5));
   // The caret in the code keeps both fences quiet.
   const inCode = describe(doc, { from: code, to: code });
-  assert.ok(has(inCode, 'line', 'cm-np-code-fence', open, open));
-  assert.ok(has(inCode, 'line', 'cm-np-code-fence', close, close));
-  // The caret on a fence line shows that line fully.
+  assert.ok(has(inCode, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(inCode, 'line', 'cm-np-code-fence-quiet', close, close));
+  // The caret on a fence line shows that line fully, and keeps its size, so
+  // the text below the block does not move.
   const onOpen = describe(doc, { from: open + 5, to: open + 5 });
-  assert.ok(!has(onOpen, 'line', 'cm-np-code-fence', open, open));
-  assert.ok(has(onOpen, 'line', 'cm-np-code-fence', close, close));
+  assert.ok(!has(onOpen, 'line', 'cm-np-code-fence-quiet', open, open));
+  assert.ok(has(onOpen, 'line', 'cm-np-code-fence', open, open));
+  assert.ok(has(onOpen, 'line', 'cm-np-code-fence-quiet', close, close));
   // No range of the block is hidden, so editing and a copy read the source.
   assert.equal(visibleText(doc), doc);
   assert.equal(visibleText(doc, { from: code, to: code }), doc);
@@ -1548,10 +1752,13 @@ await test('a reference link keeps its brackets and is styled', () => {
  * every intermediate state, so a decoration that appears for one keystroke
  * and disappears again cannot hide from the assertion.
  */
-function typeInto(text: string, onStep: (state: EditorState) => void): void {
+function typeInto(
+  text: string,
+  onStep: (state: EditorState) => void,
+): EditorState {
   let state = EditorState.create({
     doc: '',
-    extensions: [noteMarkdown({ headless: true })],
+    extensions: [noteMarkdown({ headless: true }), livePreview()],
   });
   for (const character of text) {
     const at = state.doc.length;
@@ -1559,10 +1766,12 @@ function typeInto(text: string, onStep: (state: EditorState) => void): void {
       state.update({
         changes: { from: at, insert: character },
         selection: { anchor: at + 1 },
+        userEvent: 'input.type',
       }).state,
     );
     onStep(state);
   }
+  return state;
 }
 
 /** The heading line classes of one state, as `from:class` entries. */
@@ -1604,12 +1813,208 @@ await test('typing a second paragraph never resizes the first one', () => {
 });
 
 await test('a setext heading keeps its size while the text line is edited', () => {
-  // The underline is the marker line of the construct, so only a cursor on
-  // the underline shows the construct as source.
   const doc = 'Title\n=====\n';
   assert.ok(has(describe(doc, { from: 2, to: 2 }), 'line', 'cm-np-h1'));
-  assert.ok(!has(describe(doc, { from: 8, to: 8 }), 'line', 'cm-np-h1'));
   assert.ok(has(describe(doc), 'line', 'cm-np-h1'));
+});
+
+await test('a setext heading keeps its size while the caret visits its underline', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  const change = (state: EditorState, spec: TransactionSpec) =>
+    parsedWhole(state.update(spec).state);
+  let state = parsedWhole(
+    EditorState.create({
+      doc: 'Title\n=====\n',
+      extensions: [noteMarkdown({ headless: true }), livePreview()],
+    }),
+  );
+  state = change(state, { selection: { anchor: 11 } });
+  assert.deepEqual(headingLines(state), title, 'a visit');
+  state = change(state, {
+    changes: { from: 10, to: 11 },
+    selection: { anchor: 10 },
+    userEvent: 'delete.backward',
+  });
+  assert.deepEqual(headingLines(state), title, 'a shorter underline');
+});
+
+await test('a setext heading keeps its size when an edit brings the caret to its underline', () => {
+  for (const [name, doc, head, spec] of [
+    [
+      'Backspace on the line below',
+      'Title\n===\n',
+      10,
+      { changes: { from: 9, to: 10 }, selection: { anchor: 9 } },
+    ],
+    [
+      'Backspace below an underline that ends with a space',
+      'Title\n=== \n',
+      11,
+      { changes: { from: 10, to: 11 }, selection: { anchor: 10 } },
+    ],
+    [
+      'Backspace after the space of an underline',
+      'Title\n=== ',
+      10,
+      { changes: { from: 9, to: 10 }, selection: { anchor: 9 } },
+    ],
+    [
+      'a delete from the underline to a later line',
+      'Title\n===\nMore\n',
+      14,
+      { changes: { from: 8, to: 14 }, selection: { anchor: 8 } },
+    ],
+  ] as const) {
+    let state = parsedWhole(
+      EditorState.create({
+        doc,
+        selection: { anchor: head },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    state = parsedWhole(
+      state.update({ ...spec, userEvent: 'delete.backward' }).state,
+    );
+    assert.deepEqual(headingLines(state), ['0:cm-np-heading cm-np-h1'], name);
+  }
+});
+
+await test('Enter and Backspace at the end of an underline keep the heading', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  const typed = typeInto('Title\n===\n', () => undefined);
+  assert.deepEqual(headingLines(typed), title, 'Enter');
+  const back = parsedWhole(
+    typed.update({
+      changes: { from: 9, to: 10 },
+      selection: { anchor: 9 },
+      userEvent: 'delete.backward',
+    }).state,
+  );
+  assert.deepEqual(headingLines(back), title, 'Backspace');
+});
+
+await test('a rule typed directly below a paragraph makes no heading while it is typed', () => {
+  const typed = typeInto('Title\n---', (state) => {
+    assert.deepEqual(headingLines(state), []);
+  });
+  const left = typed.update({ selection: { anchor: 0 } }).state;
+  assert.deepEqual(headingLines(left), ['0:cm-np-heading cm-np-h2']);
+});
+
+await test('a pasted heading and an undone edit have the size of a heading at once', () => {
+  const title = ['0:cm-np-heading cm-np-h1'];
+  for (const [name, doc, insert, userEvent] of [
+    ['a paste', '', 'Title\n===', 'input.paste'],
+    ['an undo', 'Title\n==', '=', 'undo'],
+    ['a remote edit', 'Title\n', '===', undefined],
+  ] as const) {
+    const state = parsedWhole(
+      EditorState.create({
+        doc,
+        selection: { anchor: doc.length },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    const end = doc.length + insert.length;
+    const next = parsedWhole(
+      state.update({
+        changes: { from: doc.length, insert },
+        selection: { anchor: end },
+        ...(userEvent === undefined ? {} : { userEvent }),
+      }).state,
+    );
+    assert.deepEqual(headingLines(next), title, name);
+  }
+});
+
+await test('a typed underline makes its heading when the caret leaves it', () => {
+  const typed = typeInto('Title\n===', (state) => {
+    assert.deepEqual(headingLines(state), []);
+  });
+  const left = typed.update({ selection: { anchor: 0 } }).state;
+  assert.deepEqual(headingLines(left), ['0:cm-np-heading cm-np-h1']);
+  const back = left.update({ selection: { anchor: 9 } }).state;
+  assert.deepEqual(headingLines(back), ['0:cm-np-heading cm-np-h1']);
+});
+
+await test('a paste on the typed line shows the heading, and a remote edit above keeps the typing', () => {
+  const extend = (text: string, insert: string, at: number, event?: string) => {
+    const state = typeInto(text, () => undefined);
+    const caret = state.selection.main.head;
+    return headingLines(
+      parsedWhole(
+        state.update({
+          changes: { from: at, insert },
+          selection: { anchor: caret + insert.length },
+          ...(event === undefined ? {} : { userEvent: event }),
+        }).state,
+      ),
+    );
+  };
+  assert.deepEqual(
+    extend('Title\n==', '=', 8, 'input.paste'),
+    ['0:cm-np-heading cm-np-h1'],
+    'a paste',
+  );
+  assert.deepEqual(extend('Title\n==', 'My ', 0), [], 'a remote edit above');
+});
+
+await test('an undo, a redo and a remote edit of the typed line make no heading above it', () => {
+  for (const [name, text, changes, caret, userEvent] of [
+    ['undo of a list', 'Para\n- item', { from: 7, to: 11 }, 7, 'undo'],
+    ['undo of a rule', 'Para\n---', { from: 7, to: 8 }, 7, 'undo'],
+    ['redo of a list', 'Para\n-', { from: 6, insert: ' ' }, 7, 'redo'],
+    ['a remote edit', 'Para\n-', { from: 6, insert: '-' }, 6, undefined],
+    [
+      'remote words at the start',
+      'Para\n-',
+      { from: 5, insert: '-' },
+      7,
+      undefined,
+    ],
+    [
+      'a remote line above',
+      'Para\n-',
+      { from: 5, insert: 'x\n' },
+      8,
+      undefined,
+    ],
+  ] as const) {
+    const next = typeInto(text, () => undefined).update({
+      changes,
+      selection: { anchor: caret },
+      ...(userEvent === undefined ? {} : { userEvent }),
+    }).state;
+    assert.deepEqual(headingLines(parsedWhole(next)), [], name);
+  }
+});
+
+await test('an undo that removes the typed line keeps the heading above it', () => {
+  for (const userEvent of ['undo', undefined]) {
+    const opened = parsedWhole(
+      EditorState.create({
+        doc: 'Title\n===',
+        selection: { anchor: 9 },
+        extensions: [noteMarkdown({ headless: true }), livePreview()],
+      }),
+    );
+    let typed = opened;
+    for (const character of '\nMore')
+      typed = typed.update({
+        ...typed.replaceSelection(character),
+        userEvent: 'input.type',
+      }).state;
+    const next = typed.update({
+      changes: { from: 9, to: 14 },
+      selection: { anchor: 9 },
+      ...(userEvent === undefined ? {} : { userEvent }),
+    }).state;
+    assert.deepEqual(
+      headingLines(parsedWhole(next)),
+      ['0:cm-np-heading cm-np-h1'],
+      userEvent ?? 'a remote edit',
+    );
+  }
 });
 
 await test('the preview rebuilds when the parser produced more tree', () => {

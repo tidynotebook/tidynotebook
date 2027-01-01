@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  forgetIdleKeptNoteKeys,
-  forgetKeptNoteKeys,
   parseKeptNoteKeys,
   withKeptNoteKeys,
   type KeptNoteKeys,
@@ -39,27 +37,4 @@ await test('a damaged record is no record', () => {
       ['c', ['2-y-1']],
     ],
   );
-});
-
-await test('a sign-out forgets the record of the account', () => {
-  const kept = new Set([
-    'notesapp.closed-sections:a:one',
-    'notesapp.note-places:a:one',
-    'notesapp.closed-sections:ab:one',
-    'notesapp.note-places:ab:one',
-    'notesapp.theme',
-  ]);
-  const device = {
-    get length() {
-      return kept.size;
-    },
-    key: (at: number) => [...kept][at] ?? null,
-    removeItem: (key: string) => void kept.delete(key),
-  };
-  forgetKeptNoteKeys('a', device);
-  assert.equal(kept.size, 3);
-  forgetIdleKeptNoteKeys('ab', device);
-  assert.equal(kept.size, 3);
-  forgetIdleKeptNoteKeys(null, device);
-  assert.deepEqual([...kept], ['notesapp.theme']);
 });

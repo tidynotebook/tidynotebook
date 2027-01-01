@@ -2,92 +2,57 @@
  * The confirmation of Sign out when saves wait on this device (issue 517,
  * item 10). It loads only when the account menu needs it.
  */
-import { useId, useState, type ReactNode } from 'react';
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  Notice,
-} from '@tidynotebook/ui';
-import { problemMessage } from '../app/problem-message.ts';
+import { useId, type ReactNode } from 'react';
+import { Button, Dialog, DialogBody, DialogFooter } from '@tidynotebook/ui';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import type { WaitingWork } from '../lib/waiting-words.ts';
+import { signOutRemovingWork } from '../pwa/sign-out.ts';
 import {
-  signOut as endSession,
-  revokeSessionViaClient,
-} from '../pwa/sign-out.ts';
-
-/** What Sign out found waiting on this device. */
-export type Waiting = Exclude<WaitingWork, 'none'>;
-
-/** The text of the confirmation for each state of the waiting saves. */
-const questions: Record<Waiting, string> = {
-  unsent:
-    'Some changes are only on this device. Keep them here for the next sign-in, or remove them now.',
-  shared:
-    'An item from another app waits on this device and is not in a note yet. Keep it here for your next sign-in, or remove it now.',
-  unwritten:
-    'This device did not store the last words of the open note yet. A sign-out can remove them. Copy them to a safe place first.',
-  unknown:
-    'This device cannot say what is still waiting to reach the server. Sign out keeps your work on this device.',
-};
-
-const signOutLabels: Record<Waiting, string> = {
-  unsent: 'Sign out and keep them',
-  shared: 'Sign out and keep it',
-  unwritten: 'Sign out anyway',
-  unknown: 'Sign out',
-};
+  signOutQuestion,
+  type Besides,
+  type Waiting,
+} from './sign-out-question.ts';
 
 /** Asks how to sign out while saves wait, then signs out. */
 export function SignOutDialog({
-  workspaceId,
   waiting,
-  sharedToo,
+  besides,
   onClose,
 }: {
-  readonly workspaceId: string;
   readonly waiting: Waiting;
-  /** An item from another app waits besides the other work. */
-  readonly sharedToo: boolean;
+  readonly besides: readonly Besides[];
   readonly onClose: () => void;
 }): ReactNode {
   const session = useSession();
   const store = useLocalStore();
-  const [problem, setProblem] = useState('');
   const titleId = useId();
   const accountId = session.account?.accountId ?? null;
+  const { lines, canRemove, losesWork, label } = signOutQuestion(
+    waiting,
+    besides,
+  );
 
   /**
    * Ends the session on this device. `discard` removes the work that never
    * reached the server; without it the work waits for the next sign-in.
    */
   function finish(discard: boolean): void {
-    setProblem('');
     const activeStore = store.store;
     if (!discard || activeStore === null || accountId === null) {
       onClose();
       void session.signOut();
       return;
     }
-    const online = typeof navigator === 'undefined' ? true : navigator.onLine;
-    void endSession(
-      activeStore,
-      accountId,
-      [workspaceId],
-      online,
-      true,
-      revokeSessionViaClient,
-    )
-      .then(() => {
-        onClose();
-        session.refresh();
-      })
-      .catch((failure: unknown) => {
-        setProblem(problemMessage(failure));
-      });
+    void signOutRemovingWork(activeStore, accountId).then(leave, leave);
+  }
+
+  /**
+   * The account is closed, so the page goes to the sign-in, which also says
+   * when the browser kept a part of the data.
+   */
+  function leave(): void {
+    onClose();
+    session.refresh();
   }
 
   return (
@@ -100,19 +65,17 @@ export function SignOutDialog({
       align="center"
     >
       <DialogBody>
-        <p className="m-0 text-body text-strong">{questions[waiting]}</p>
-        {waiting === 'unsent' && sharedToo ? (
-          <p className="m-0 text-body text-strong">
-            This is also for an item from another app that is not in a note yet.
+        {lines.map((line) => (
+          <p key={line} className="m-0 text-body text-strong">
+            {line}
           </p>
-        ) : null}
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
+        ))}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter fullSecondary>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        {waiting === 'unsent' || waiting === 'shared' ? (
+        {canRemove ? (
           <Button
             variant="secondary"
             tone="danger"
@@ -124,13 +87,13 @@ export function SignOutDialog({
           </Button>
         ) : null}
         <Button
-          variant={waiting === 'unwritten' ? 'secondary' : 'primary'}
-          {...(waiting === 'unwritten' ? { tone: 'danger' } : {})}
+          variant={losesWork ? 'secondary' : 'primary'}
+          {...(losesWork ? { tone: 'danger' } : {})}
           onClick={() => {
             finish(false);
           }}
         >
-          {signOutLabels[waiting]}
+          {label}
         </Button>
       </DialogFooter>
     </Dialog>

@@ -56,6 +56,7 @@ export async function loadAttachmentBinary(
   workspaceId: string,
   revisionId: string,
   signal: AbortSignal,
+  prepare?: (picture: Blob) => Promise<Blob>,
 ): Promise<LoadedAttachment> {
   const result = await getAttachmentRevision({
     path: { workspaceId, revisionId },
@@ -65,7 +66,8 @@ export async function loadAttachmentBinary(
     throw new Error(
       `Tidy Notebook attachment ${problemCode(result.error) === '' ? 'unavailable' : problemCode(result.error)}: revision ${revisionId} did not load`,
     );
-  const body: Blob = result.data;
+  const body: Blob =
+    prepare === undefined ? result.data : await prepare(result.data);
   const url = URL.createObjectURL(body);
   let revoked = false;
   return {
@@ -85,11 +87,14 @@ export async function loadAttachmentBinary(
  * The returned `loadAttachment` takes only the revision ID and the signal,
  * so widgets can resolve old revision selections without knowing the
  * workspace plumbing. Each call creates its own object URL with its own
- * `dispose`.
+ * `dispose`. `prepare` can change the bytes before they are shown.
  */
-export function createAttachmentLoader(workspaceId: string): AttachmentLoader {
+export function createAttachmentLoader(
+  workspaceId: string,
+  prepare?: (picture: Blob) => Promise<Blob>,
+): AttachmentLoader {
   return {
     loadAttachment: (revisionId: string, signal: AbortSignal) =>
-      loadAttachmentBinary(workspaceId, revisionId, signal),
+      loadAttachmentBinary(workspaceId, revisionId, signal, prepare),
   };
 }

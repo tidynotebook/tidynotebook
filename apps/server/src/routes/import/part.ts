@@ -1,5 +1,5 @@
 import { finished, PassThrough } from 'node:stream';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { authorize, importPartSize, maxImportParts } from '@tidynotebook/core';
 import {
   type AttachmentStore,
@@ -21,6 +21,7 @@ import { readText } from '../files.ts';
 import { noImport, withImportStorage } from './failures.ts';
 import { type ImportService, readCount, writer } from './intake.ts';
 import { checkStoreRoom } from './room.ts';
+import { accountPartSends, countImportSend, importPartSends } from './sends.ts';
 
 /** The length that a request states for its body, or `null`. */
 function statedLength(request: FastifyRequest): number | null {
@@ -213,14 +214,21 @@ function watchAccess(assertOpen: () => Promise<void>): {
 }
 
 export async function sendImportPart(
-  { store, attachments, limits }: ImportService,
+  { store, attachments, limits, attempts }: ImportService,
   request: FastifyRequest,
+  reply: FastifyReply,
 ): Promise<HandlerResult> {
   const { actor, workspaceId } = writer(request);
   const importId = readText(request.params, 'importId');
   const partNumber = readCount(request.params, 'partNumber');
   const stated = readPartLength(request, partNumber, limits.importPartBytes);
   const key = importKey(workspaceId, actor.accountId, importId);
+  await countImportSend(
+    attempts,
+    reply,
+    `parts:${actor.accountId}`,
+    accountPartSends,
+  );
   // Order the check with retirement and workspace deletion. The sender's
   // stream stays outside the workspace write lock.
   const assertOpen = (recordActivity = false) =>
@@ -239,6 +247,12 @@ export async function sendImportPart(
   );
   if (declared === null) throw noImport();
   checkPartPlace(declared, partNumber, stated);
+  await countImportSend(
+    attempts,
+    reply,
+    `parts:${actor.accountId}:${importId}`,
+    importPartSends(declared),
+  );
   await checkStoreRoom(attachments, stated);
   await assertOpen(true);
   const discardPart = () =>

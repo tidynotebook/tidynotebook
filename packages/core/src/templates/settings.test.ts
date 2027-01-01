@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ok } from '../files/model.ts';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
@@ -47,6 +48,10 @@ function fakeStore(): WorkspaceStore & {
     addReadOnlyFolders: () => Promise.resolve(),
     removeReadOnlyFolders: () => Promise.resolve(),
     filesBelow: () => Promise.resolve(new Map()),
+    folderLinks: () => ({
+      list: () => Promise.resolve([]),
+      follow: () => Promise.resolve(),
+    }),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -114,13 +119,10 @@ function fakeStore(): WorkspaceStore & {
       replaceText: () => {
         throw new Error('unused');
       },
-      keepWrittenCharacter: () => {
-        throw new Error('unused');
-      },
       observe: () => new Uint8Array(),
       stateVector: () => new Uint8Array(),
       delta: () => new Uint8Array(),
-      readText: () => '',
+      readText: () => ok(''),
       covers: () => {
         throw new Error('unused');
       },
@@ -208,4 +210,19 @@ await test('a template is a note below the folder, also in a subfolder', () => {
   assert.equal(isTemplatePath('templates/Day.md', 'Templates'), false);
   // The top of the workspace is no template folder.
   assert.equal(isTemplatePath('Groceries.md', ''), false);
+});
+
+await test('a viewer reads the settings and cannot change them', async () => {
+  const store = fakeStore();
+  store.roles.set(alice, 'viewer');
+  const actor = actorFor(alice, ['read', 'write']);
+  assert.equal(
+    (await readTemplateSettings(store, actor, workspaceId)).ok,
+    true,
+  );
+  const write = await updateTemplateSettings(store, actor, workspaceId, {
+    folder: 'Models',
+  });
+  assert.equal(write.ok ? null : write.error.code, 'forbidden');
+  assert.equal(store.stored.size, 0);
 });

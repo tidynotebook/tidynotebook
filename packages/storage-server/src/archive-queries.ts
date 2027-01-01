@@ -21,7 +21,8 @@
  * skip files after a cursor issued before this change.
  */
 
-const archivePlanSelect = `SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at
+const archivePlanSelect = `SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, c.object_id,
+    r.content_digest AS digest, f.updated_at
   FROM files f
   CROSS JOIN LATERAL (
     SELECT r.content_digest FROM revisions r
@@ -30,7 +31,7 @@ const archivePlanSelect = `SELECT f.id, f.path, f.kind, f.head_revision_id, c.si
     LIMIT 1
   ) r
   CROSS JOIN LATERAL (
-    SELECT c.size FROM contents c
+    SELECT c.size, c.object_id FROM contents c
     WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest
     LIMIT 1
   ) c

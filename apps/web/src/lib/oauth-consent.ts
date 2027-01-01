@@ -6,6 +6,7 @@ import {
   oauthRedirectAddress,
   oauthScopeAllowed,
 } from '@tidynotebook/core';
+import { claimedAppName } from './connected-apps.ts';
 import { oauthInvalidMessage, oauthSignInAddress } from './oauth-entry.ts';
 import { queryValue, queryValues } from './address-query.ts';
 import { waitsForConsent } from './legal-wait.ts';
@@ -22,6 +23,22 @@ export const oauthAccessChoices = [
   { value: 'read', label: 'Read' },
   { value: 'write', label: 'Read and write' },
 ] as const;
+
+/** What the app can do with each choice. */
+export const oauthAccessTexts: Readonly<
+  Record<keyof OAuthAccess, Readonly<Record<AreaAccess, string>>>
+> = {
+  notes: {
+    none: 'The app cannot see your notes.',
+    read: 'Find and read notes.',
+    write: 'Read, create, change and move notes to Trash.',
+  },
+  tasks: {
+    none: 'The app cannot see your tasks.',
+    read: 'Find and read tasks.',
+    write: 'Read, create, change and complete tasks, and set reminders.',
+  },
+};
 
 export function oauthAreaAccess(scopes: readonly string[]): OAuthAccess {
   const level = (area: string): AreaAccess =>
@@ -113,7 +130,7 @@ export function oauthConsentFacts(
   const identity = oauthClientIdentity(client.client_id);
   if (target.kind === 'invalid' || identity.kind === 'invalid') return null;
   return {
-    claimedName: client.client_name?.trim() || 'No name given',
+    claimedName: claimedAppName(client.client_name) || 'No name given',
     clientHost: identity.kind === 'cimd' ? identity.host : null,
     redirectHost: target.kind === 'web' ? target.host : null,
     localWarning:

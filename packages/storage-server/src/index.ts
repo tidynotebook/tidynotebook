@@ -6,7 +6,11 @@
  * migrations, and the roles and row access policies that protect the data.
  * A browser package must never import it.
  */
-export { createDocumentService } from './document-service.ts';
+export {
+  createDocumentService,
+  documentWorkLimits,
+} from './document-service.ts';
+export { setLargeDocumentObserver } from './large-document-loads.ts';
 export {
   openPool,
   poolSizes,
@@ -79,6 +83,7 @@ export {
   isDatabaseUnavailable,
   isLockTimeout,
   isLockedRefusal,
+  operational,
 } from './workspace-store/errors.ts';
 export {
   openAttachmentStore,
@@ -87,6 +92,7 @@ export {
 } from './attachments.ts';
 export type {
   ArchivePlanRow,
+  UncheckedImages,
   AttachmentBytes,
   AttachmentStore,
 } from './attachments/port.ts';
@@ -112,6 +118,7 @@ export {
   s3CallKind,
   type ObjectCallCounter,
   type ObjectCallKind,
+  givenNames,
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,
@@ -224,7 +231,8 @@ export {
 } from './oauth-store.ts';
 
 export {
-  applyDocumentUpdate,
+  loadsWithin,
+  saveUpdateWithin,
   decodeNoteAwareness,
   decodeNoteSync,
   documentStateVector,
@@ -233,6 +241,7 @@ export {
   encodeNoteSync,
   updateActors,
   type AwarenessEntry,
+  type WorkLimits,
 } from '@tidynotebook/note-document';
 
 export { openNotificationWork } from './notification-worker.ts';

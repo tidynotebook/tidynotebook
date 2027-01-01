@@ -8,6 +8,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
+import { lockPageScroll, useCloseOnBack } from '@tidynotebook/ui';
 
 /**
  * Match Tailwind's md breakpoint so only the phone overlay is modal.
@@ -79,13 +80,18 @@ export function useNavigationDrawer(
             window.getComputedStyle(target).visibility,
           ),
       );
-    const frame = modal
-      ? window.requestAnimationFrame(() =>
-          (tabStops()[0] ?? sidebar).focus({ preventScroll: true }),
-        )
-      : null;
-    const previousOverflow = document.body.style.overflow;
-    if (modal) document.body.style.overflow = 'hidden';
+    let frame = 0;
+    /** The drawer is hidden in the first frame of its transition. */
+    const takeFocus = () => {
+      (tabStops()[0] ?? sidebar).focus({ preventScroll: true });
+      if (
+        !sidebar.closest('[inert]') &&
+        !sidebar.contains(document.activeElement)
+      )
+        frame = window.requestAnimationFrame(takeFocus);
+    };
+    if (modal) frame = window.requestAnimationFrame(takeFocus);
+    const unlockScroll = modal ? lockPageScroll() : undefined;
     /** Close on Escape. Only the phone overlay keeps Tab inside the drawer. */
     const onKey = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || sidebar.closest('[inert]') !== null) return;
@@ -115,12 +121,13 @@ export function useNavigationDrawer(
     };
     window.addEventListener('keydown', onKey);
     return () => {
-      if (frame !== null) window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(frame);
       window.removeEventListener('keydown', onKey);
-      if (modal) document.body.style.overflow = previousOverflow;
+      unlockScroll?.();
     };
   }, [drawerOpen, modal, setOpen]);
 
+  useCloseOnBack(modal, () => setOpen(false));
   useEffect(() => {
     if (
       !modal ||

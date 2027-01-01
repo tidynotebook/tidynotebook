@@ -18,9 +18,8 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 
 - **General:** choose what opens first, and set your time zone.
 - **Appearance and editor:** choose light or dark, a theme, and the spelling check.
-- **Tasks:** show to-dos from all workspaces, and set the automatic reminder.
+- **Tasks:** show tasks from all workspaces, and set the automatic reminder.
 - **Notifications:** choose where reminders arrive.
-- **Offline:** choose if this device keeps pictures and older versions.
 
 ## Workspace
 
@@ -38,6 +37,13 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 
 <!-- generated:settings-pages:end -->
 
+## The version of the app
+
+The version is below the list of pages. Select it to copy it, for example when you
+[report a problem](troubleshooting.md#find-the-version-of-the-app). If the browser
+does not permit the copy, for example on a server without HTTPS, open the menu of
+your account and select the text there.
+
 ## If you do not see a page
 
 - **Plan and billing** shows only on a server that has paid plans, such as Tidy
@@ -50,7 +56,7 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 ## Learn more
 
 - [Account and plans](account.md)
-- [To-dos and reminders](tasks.md)
+- [Tasks and reminders](tasks.md)
 - [Appearance and shortcuts](appearance-and-shortcuts.md)
 - [Daily notes and templates](daily-notes.md)
 - [Share a workspace](workspaces.md)

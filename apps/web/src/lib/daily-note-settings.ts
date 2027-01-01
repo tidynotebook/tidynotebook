@@ -1,31 +1,12 @@
 import {
   cleanFolderPath,
-  dailyNoteDate,
   dailyNoteLayoutProblem,
   dailyNotePath,
-  defaultDailyNoteLayout,
   type CalendarDate,
   type DailyNoteLayout,
   type DailyNoteLayoutProblem,
 } from '@tidynotebook/core';
-import { memberSettingsKey } from './member-settings.ts';
 import { displayNoteName } from './note-name.ts';
-import { dailyNoteSettingsName, parseCachedSettings } from './daily-note.ts';
-
-/**
- * Whether a path is the path of a daily note, by the settings that this device
- * keeps. The default layout answers while it keeps none.
- */
-export function isDailyNotePath(
-  path: string,
-  accountId: string,
-  workspaceId: string,
-  readSetting: (key: string) => string | null,
-): boolean {
-  const key = memberSettingsKey(dailyNoteSettingsName, accountId, workspaceId);
-  const layout = parseCachedSettings(readSetting(key));
-  return dailyNoteDate(path, layout ?? defaultDailyNoteLayout) !== null;
-}
 
 /**
  * What a person reads when a folder or a name format cannot name every date,
@@ -38,7 +19,7 @@ export const layoutProblemSentences: Readonly<
   no_year: 'Add a year to the format, for example YYYY.',
   no_month: 'Add a month to the format, for example MM.',
   no_day: 'Add a day to the format, for example DD.',
-  path: 'That format makes a name that cannot be stored. Remove the empty folder or the space at the end.',
+  path: 'This format makes a name that cannot be stored.',
 };
 
 /**

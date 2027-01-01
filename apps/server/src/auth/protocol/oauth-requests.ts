@@ -5,6 +5,7 @@ import {
   oauthConsentScopeAllowed,
   oauthGrantTypes,
   oauthScopeAllowed,
+  withoutHiddenCharacters,
 } from '@tidynotebook/core';
 import type { ServerConfig } from '../../config.ts';
 import type { ProtocolResult } from '../../plugins/register.ts';
@@ -107,6 +108,9 @@ function registrationRefusal(
 ): ProtocolResult | null {
   if (request.headers.authorization !== undefined)
     return oauthFailure('invalid_request');
+  const name = fields.get('client_name') ?? '';
+  if (name !== withoutHiddenCharacters(name))
+    return oauthFailure('invalid_client_metadata');
   return fields.has('token_endpoint_auth_method') &&
     !['none', 'client_secret_basic', 'client_secret_post'].includes(
       fields.get('token_endpoint_auth_method') ?? '',

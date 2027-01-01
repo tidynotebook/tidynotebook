@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
-import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
+import type { LocalChange, LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { createSyncSession } from '../pwa/sync-session.ts';
 import {
@@ -45,15 +45,28 @@ function openTab(t: TestContext) {
     configurable: true,
     value: setTimeout,
   });
+  const listeners = new Set<(change: LocalChange) => void>();
+  let wakes = 0;
+  let reads = 0;
   const store: unknown = {
     readCurrentAt: async () => twoDaysBefore,
-    pending: async () => [],
+    pending: async () => {
+      reads += 1;
+      return [];
+    },
     tasks: { list: async () => [] },
-    subscribe: () => () => {},
+    subscribe: (listener: (change: LocalChange) => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
   const engine = {
     run: () => new Promise<void>(() => {}),
-    requestSync: () => {},
+    requestSync: () => {
+      wakes += 1;
+    },
     stop: () => {},
   };
   let announce: (notice: SyncNotice) => void = () => {};
@@ -88,6 +101,7 @@ function openTab(t: TestContext) {
     account: null,
     error: null,
     confirmed,
+    ended: false,
     refresh: () => {},
     recheck,
     signOut: () => Promise.resolve(),
@@ -98,6 +112,18 @@ function openTab(t: TestContext) {
   t.after(() => act(async () => root.unmount()));
   return {
     rechecks: () => rechecks,
+    counts: () => ({ wakes, reads }),
+    queueChanges: (more = {}) =>
+      act(async () => {
+        for (const listener of listeners)
+          listener({
+            accountId: 'me',
+            workspaceId: 'area',
+            fileId: null,
+            kind: 'queue',
+            ...more,
+          });
+      }),
     announce: (notice: SyncNotice) => act(async () => announce(notice)),
     show: (tab: {
       engine: boolean;
@@ -197,4 +223,15 @@ await test('an ended session of a page that opened from the device reads the acc
   await tab.show({ engine: true, loadFailed: false, confirmed: false });
   await tab.announce({ kind: 'paused', reason: 'session' });
   assert.equal(tab.rechecks(), 1);
+});
+
+await test('a save that is on its way is read again and does not wake the engine', async (t) => {
+  const tab = openTab(t);
+  await tab.show({ engine: true, loadFailed: false });
+  const { wakes, reads } = tab.counts();
+  await tab.queueChanges({ sending: true });
+  await tab.pass(1_000);
+  assert.deepEqual(tab.counts(), { wakes, reads: reads + 1 });
+  await tab.queueChanges();
+  assert.equal(tab.counts().wakes, wakes + 1);
 });

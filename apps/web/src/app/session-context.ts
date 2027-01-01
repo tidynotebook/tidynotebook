@@ -11,6 +11,8 @@ export type SessionValue = {
   readonly error: string | null;
   /** The server named this account in this start, and not only the device. */
   readonly confirmed: boolean;
+  /** The server ended the session. The person did not sign out here. */
+  readonly ended: boolean;
   /** Reads the session again. A sign-in names the account that it opened. */
   readonly refresh: (accountId?: string) => void;
   /**
@@ -34,6 +36,7 @@ export const SessionContext = createContext<SessionValue>({
   account: null,
   error: null,
   confirmed: false,
+  ended: false,
   refresh: () => {},
   recheck: () => {},
   signOut: () => Promise.resolve(),

@@ -72,25 +72,41 @@ export const transitionRaise =
 export const transitionAction =
   'motion-safe:transition motion-safe:duration-150 motion-safe:ease-soft motion-safe:starting:translate-x-2 motion-safe:starting:opacity-0';
 
+const buildStep =
+  'motion-safe:transition motion-safe:duration-150 motion-safe:ease-soft motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0';
+
+/** How the arrows of a new priority build, from the lowest to the highest. */
+export const transitionBuild = [
+  buildStep,
+  `${buildStep} motion-safe:delay-75`,
+  `${buildStep} motion-safe:delay-150`,
+] as const;
+
 /**
- * How the line below a text field arrives.
- *
- * The line grows from its center to both ends when the field takes the caret,
- * and goes back when the caret leaves.
+ * The milliseconds of a CSS time. A production build writes `.2s` where the
+ * stylesheet says `200ms`, so the number alone tells nothing.
  */
-export const transitionFieldLine =
-  'motion-safe:before:transition-all motion-safe:before:duration-200 motion-safe:before:ease-quick';
+export function cssMilliseconds(time: string): number {
+  const [, number, unit] = /^([\d.]+)(ms|s)$/.exec(time.trim()) ?? [];
+  const value = Number(number);
+  if (Number.isNaN(value)) return 0;
+  return unit === 's' ? value * 1000 : value;
+}
 
 /** Pointer gestures use the same timing as the frame transition. */
 export function panelMotion(panel: HTMLElement): KeyframeAnimationOptions {
   const style = getComputedStyle(panel);
-  const duration = Number.parseFloat(
-    style.getPropertyValue('--transition-duration-panel'),
-  );
   return {
-    duration: Number.isFinite(duration) ? duration : 0,
+    duration: cssMilliseconds(
+      style.getPropertyValue('--transition-duration-panel'),
+    ),
     easing: style.getPropertyValue('--ease-soft').trim() || 'ease',
   };
+}
+
+/** How far an element is from its place now, also in the middle of a movement. */
+export function shiftOf(element: Element): DOMMatrixReadOnly {
+  return new DOMMatrixReadOnly(getComputedStyle(element).transform);
 }
 
 /** Scroll shadows change while content passes under a fixed region. */

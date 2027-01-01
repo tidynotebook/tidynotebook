@@ -7,7 +7,7 @@
  * for a new one after each sign-up that it sends.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Notice } from '@tidynotebook/ui';
+import { botCheckSpaceClassName, Notice } from '@tidynotebook/ui';
 import { useTheme } from '../../app/theme.ts';
 
 const scriptAddress =
@@ -140,14 +140,18 @@ export function TurnstileWidget({
   }, [round]);
 
   return (
-    <>
-      <div ref={container} className="w-full" />
+    <div className="grid w-full items-center *:col-start-1 *:row-start-1">
+      <div
+        ref={container}
+        className={`${botCheckSpaceClassName} ${failed ? 'invisible' : ''}`}
+      />
       {failed ? (
         <Notice
+          compact
           tone="problem"
-          message="The security check did not load. Make sure that this browser can reach challenges.cloudflare.com, then reload the page."
+          message="The security check did not load. Allow challenges.cloudflare.com, then reload."
         />
       ) : null}
-    </>
+    </div>
   );
 }

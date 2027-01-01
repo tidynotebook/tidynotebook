@@ -10,11 +10,12 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
+  AlertCircleIcon,
   Button,
   Dialog,
   DialogBody,
   DialogFooter,
-  Notice,
+  FormProblem,
   buttonClassName,
 } from '@tidynotebook/ui';
 import { useSyncState } from '../../app/sync.ts';
@@ -56,7 +57,9 @@ export function SaveProblemControl({
         ariaHasPopup="dialog"
         onClick={() => setOpen(true)}
       >
-        {problem.label}
+        {/* A phone has no space for the words beside the name of the note. */}
+        <AlertCircleIcon className="size-icon-inline md:hidden" />
+        <span className="max-md:sr-only">{problem.label}</span>
       </Button>
       <Dialog
         open={open}
@@ -69,17 +72,13 @@ export function SaveProblemControl({
       >
         <DialogBody>
           <p className="m-0 text-secondary text-muted">{problem.detail}</p>
-          {retryProblem === '' ? null : (
-            <Notice tone="problem" message={retryProblem} />
-          )}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter problem={<FormProblem message={retryProblem} />}>
           {failed ? (
             <>
               <Button onClick={onCopyText}>Copy text</Button>
               <Button
                 variant="secondary"
-                disabled={busy}
                 onClick={() => {
                   setBusy(true);
                   setRetryProblem('');
@@ -91,8 +90,9 @@ export function SaveProblemControl({
                     )
                     .finally(() => setBusy(false));
                 }}
+                busyText={busy && 'Saving'}
               >
-                {busy ? 'Saving' : 'Try again'}
+                Try again
               </Button>
             </>
           ) : null}

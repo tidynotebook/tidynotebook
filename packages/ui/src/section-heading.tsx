@@ -8,29 +8,38 @@ export function SectionHeading({
   divider = false,
   danger = false,
   id,
+  level = 3,
 }: {
   readonly label: ReactNode;
   readonly count?: ReactNode;
   readonly action?: ReactNode;
-  readonly divider?: boolean;
+  /** `space` keeps the place of the line, for a card that starts on it. */
+  readonly divider?: boolean | 'space';
   readonly danger?: boolean;
   readonly id?: string;
+  /** `2` when the group stands directly under the title of the page. */
+  readonly level?: 2 | 3;
 }): ReactNode {
+  const Heading = level === 2 ? 'h2' : 'h3';
   return (
     <Stack gap={2}>
       <Inline gap={2} wrap>
-        <h3
+        <Heading
           id={id}
           className={`min-w-0 flex-1 text-group ${danger ? 'text-danger' : 'text-muted'}`}
         >
           {label}
-        </h3>
+        </Heading>
         {count === undefined ? null : (
           <span className="shrink-0 text-secondary text-muted">{count}</span>
         )}
         {action}
       </Inline>
-      {divider ? <Divider /> : null}
+      {divider ? (
+        <div className={divider === 'space' ? 'invisible' : undefined}>
+          <Divider />
+        </div>
+      ) : null}
     </Stack>
   );
 }

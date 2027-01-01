@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import {
   createNotificationChannel,
   updateNotificationChannel,
@@ -11,21 +11,45 @@ import {
   type NotificationService,
 } from '@tidynotebook/core';
 import {
+  FormProblem,
   Button,
   DialogBody,
   DialogFooter,
   Form,
-  Stack,
   Switch,
+  PasswordField,
   TextField,
-  Notice,
   useValidationFocus,
 } from '@tidynotebook/ui';
 import { problemCode } from '../../lib/problem-text.ts';
-import { HostedPlanUpgrade } from './hosted-plan-action.tsx';
+import { PlanProblem } from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { serviceTestSent } from './service-test-sent.ts';
+
+type Work = 'save' | 'test' | null;
+
+function TestButton({
+  full,
+  working,
+  onPress,
+}: {
+  readonly full: boolean;
+  readonly working: Work;
+  readonly onPress: (form: HTMLFormElement | null) => void;
+}): ReactNode {
+  return (
+    <Button
+      variant="secondary"
+      full={full}
+      busy={working === 'save'}
+      busyText={working === 'test' && 'Sending a test'}
+      onClick={(event) => onPress(event.currentTarget.form)}
+    >
+      Send a test
+    </Button>
+  );
+}
 
 export function ServiceChannelSettings({
   service,
@@ -62,7 +86,7 @@ export function ServiceChannelSettings({
   const [showTaskName, setShowTaskName] = useState(
     channel?.showTaskName ?? defaultShowName,
   );
-  const [busy, setBusy] = useState(false);
+  const [working, setWorking] = useState<Work>(null);
   const focusInvalid = useValidationFocus();
   const [planLimit, setPlanLimit] = useState(false);
   const [problem, setProblem] = useState(''),
@@ -87,7 +111,7 @@ export function ServiceChannelSettings({
     setFields((previous) => ({ ...previous, [key]: value }));
   }
 
-  async function submit(test: boolean) {
+  async function submit(kind: NonNullable<Work>) {
     setProblem('');
     setPlanLimit(false);
     setResult('');
@@ -131,9 +155,9 @@ export function ServiceChannelSettings({
       showTaskName,
       ...(typeof accessToken === 'string' ? { accessToken } : {}),
     };
-    setBusy(true);
+    setWorking(kind);
     try {
-      if (test) {
+      if (kind === 'test') {
         const reply = await testNotificationChannel({
           body: legacy
             ? legacyInput
@@ -184,23 +208,19 @@ export function ServiceChannelSettings({
         error instanceof Error ? error.message : 'The channel request failed.',
       );
     } finally {
-      setBusy(false);
+      setWorking(null);
     }
   }
 
   const testButton = (
-    <Button
-      variant="secondary"
-      type="button"
+    <TestButton
       full={phone}
-      disabled={busy}
-      onClick={(event) => {
-        void submit(true);
-        if (event.currentTarget.form) focusInvalid(event.currentTarget.form);
+      working={working}
+      onPress={(form) => {
+        void submit('test');
+        if (form) focusInvalid(form);
       }}
-    >
-      Send a test
-    </Button>
+    />
   );
 
   return (
@@ -224,7 +244,7 @@ export function ServiceChannelSettings({
         }}
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(false);
+          void submit('save');
         }}
       >
         <DialogBody>
@@ -232,7 +252,7 @@ export function ServiceChannelSettings({
             id="service-channel-name"
             label="Name"
             value={name}
-            error={invalid?.field === 'name' ? invalid.message : undefined}
+            error={invalid?.field === 'name' ? invalid.message : ''}
             onChange={(value) => {
               if (invalid?.field === 'name') setInvalid(null);
               setName(value);
@@ -242,13 +262,14 @@ export function ServiceChannelSettings({
           />
           {service.fields.map((field) => {
             const value = fields[field.key];
+            const Field = field.secret ? PasswordField : TextField;
             const keepSecret =
               field.secret &&
               channel &&
               (field.destination || !destinationChanged);
             return (
-              <Stack gap={2} key={field.key}>
-                <TextField
+              <Fragment key={field.key}>
+                <Field
                   id={service.kind + '-' + field.key}
                   label={field.label}
                   value={value ?? ''}
@@ -258,10 +279,7 @@ export function ServiceChannelSettings({
                       ? 'Leave this empty to keep the saved value.'
                       : field.help
                   }
-                  error={
-                    invalid?.field === field.key ? invalid.message : undefined
-                  }
-                  inputType={field.secret ? 'password' : 'text'}
+                  error={invalid?.field === field.key ? invalid.message : ''}
                   autoComplete={field.secret ? 'new-password' : undefined}
                   placeholder={field.optional ? 'Optional' : undefined}
                   required={!field.optional && !keepSecret}
@@ -276,7 +294,7 @@ export function ServiceChannelSettings({
                     }
                   />
                 )}
-              </Stack>
+              </Fragment>
             );
           })}
           <Switch
@@ -294,19 +312,24 @@ export function ServiceChannelSettings({
             <p className="text-secondary text-muted">{service.notice}</p>
           )}
           {phone && testButton}
-          {problem && (
-            <Notice tone="problem" message={problem}>
-              {planLimit ? <HostedPlanUpgrade /> : null}
-            </Notice>
-          )}
-          {result && <p role="status">{result}</p>}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter
+          problem={
+            <>
+              <PlanProblem message={problem} upgrade={planLimit} />
+              <FormProblem tone="success" message={result} />
+            </>
+          }
+        >
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           {!phone && testButton}
-          <Button type="submit" disabled={busy}>
+          <Button
+            type="submit"
+            busy={working === 'test'}
+            busyText={working === 'save' && 'Saving'}
+          >
             {channel ? 'Save changes' : 'Add channel'}
           </Button>
         </DialogFooter>

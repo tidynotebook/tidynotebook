@@ -5,7 +5,10 @@
  * so a person with no session waited for three answers one after another. A
  * start that probably ends at sign-in asks for it at once.
  */
-import { getSetupStatus } from '@tidynotebook/api-client';
+import {
+  getSetupStatus,
+  type GetSetupStatusResponse,
+} from '@tidynotebook/api-client';
 
 type SetupAnswer = ReturnType<typeof getSetupStatus<false>>;
 
@@ -35,4 +38,20 @@ export function readSetupStatus(
   return asked !== null && Date.now() - asked.at < freshMs
     ? asked.answer
     : read();
+}
+
+let known: GetSetupStatusResponse | null = null;
+
+/**
+ * Keeps an answer for the next page before a session, so that page shows its
+ * form at once. An installation with no account is about to change, so its
+ * answer does not stay.
+ */
+export function keepSetupStatus(status: GetSetupStatusResponse): void {
+  known = status.initialized ? status : null;
+}
+
+/** The answer that an earlier page got, or `null`. */
+export function knownSetupStatus(): GetSetupStatusResponse | null {
+  return known;
 }

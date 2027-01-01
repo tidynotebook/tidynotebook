@@ -1,8 +1,9 @@
-import { Decoration } from '@codemirror/view';
+import { Decoration, Direction } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
 import { cellMark } from './cells.ts';
 import { isTableDraft } from '../table-draft.ts';
+import { hasRightToLeft, startsRightToLeft } from '../text-direction.ts';
 import { tableAlignments, type ColumnAlign } from './delimiter-row.ts';
 
 /** The hidden separator between two cells of a table row, as a cell. */
@@ -26,8 +27,10 @@ function tableCellMark(
   // The cell that holds the caret carries the mark of the active cell, as
   // a spreadsheet marks it, so a person sees which cell the next key
   // writes into.
-  const active =
-    draw.selection.from === draw.selection.to && draw.touches(from, to);
+  const active = draw.holdsCaret(from, to);
+  // The text of the other cells is no reason to turn the text of this one.
+  const isMixed = hasRightToLeft(draw.doc.lineAt(from).text);
+  const isRightToLeft = isMixed && startsRightToLeft(draw.state, { from, to });
   // The cell is inclusive (`cellMark`), so the hidden padding at its start
   // and at its end lands inside it.
   if (to > from)
@@ -38,7 +41,11 @@ function tableCellMark(
           align === null ? '' : `cm-np-align-${align}`,
           active ? 'cm-np-table-active' : '',
         ],
-        { style: `grid-column: ${String(column + 2)}; grid-row: 1` },
+        {
+          style: `grid-column: ${String(column + 2)}; grid-row: 1`,
+          ...(isRightToLeft ? { dir: 'rtl' } : {}),
+        },
+        isMixed ? (isRightToLeft ? Direction.RTL : Direction.LTR) : undefined,
       ).range(from, to),
     );
   tablePaddingHide(draw, from, to);
@@ -219,20 +226,13 @@ export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
     },
     TableHeader: row,
     TableRow: row,
-    // A pipe in a cell is text a person wrote, and its backslash exists only
-    // because a bare pipe would start a new cell in the source. The grid
-    // shows the pipe alone, and the backslash comes back when the selection
-    // touches it, as the source of every inline construct does. An escape
-    // anywhere else keeps its backslash.
+    // The backslash only says that the next character is text, such as a pipe
+    // in a cell. A draft table shows its source.
     Escape: (node, parent) => {
-      if (
-        draft ||
-        parent !== 'TableCell' ||
-        draw.doc.sliceString(node.from, node.to) !== '\\|' ||
-        draw.touches(node.from, node.to)
-      )
-        return true;
-      draw.hide(node.from, node.from + 1);
+      const isInDraft = draft && parent === 'TableCell';
+      if (isInDraft) return false;
+      if (draw.showsMarks(node.node)) draw.dim(node.from, node.from + 1);
+      else draw.hide(node.from, node.from + 1);
       return false;
     },
     TableDelimiter: (node, parent) => {

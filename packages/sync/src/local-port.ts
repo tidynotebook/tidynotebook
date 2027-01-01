@@ -18,6 +18,7 @@
 import type {
   AcceptedChangeset,
   ChangesetInput,
+  FileVersion,
   NoteRefusal,
   FrozenTaskItem,
   TaskFeedRecord,
@@ -86,7 +87,23 @@ export type Draft = {
    * document, and an editor whose local write failed, leave it out.
    */
   readonly documentVector?: Uint8Array | null | undefined;
+  /**
+   * The state vector of the document of the editor, when `documentVector` is
+   * absent because a local write failed. The open of a note offers a choice
+   * when the document holds insertions that this vector does not name, because
+   * the text of the draft would remove them.
+   */
+  readonly seenVector?: Uint8Array | null | undefined;
+  /**
+   * The document of the editor, stated with `seenVector`. The store keeps it
+   * until the stored document has all of it, also when a later write of the
+   * same draft does not state it.
+   */
+  readonly work?: DraftWork | null | undefined;
 };
+
+/** Work for the stored document of one generation. */
+export type DraftWork = { readonly epoch: number; readonly bytes: Uint8Array };
 
 /**
  * Where one queued mutation stands.
@@ -171,6 +188,21 @@ export type LocalChange = {
    */
   readonly writer?: string | undefined;
   readonly accessReset?: 'viewer' | 'removed';
+  /**
+   * Present on the `reset` of a server that went back to an earlier state. The
+   * notes stay on this device, and an open editor opens its note again.
+   */
+  readonly isRestored?: true;
+  /**
+   * Set on a `queue` change that only says that a save is on its way. It
+   * brings no new work, so it does not wake the engine.
+   */
+  readonly sending?: true;
+  /**
+   * Set on a `file` change of a note that another device brought back from
+   * Trash. Its words that no version holds can go to the server now.
+   */
+  readonly restored?: true;
 };
 
 /** The stored sync worker lease. */
@@ -183,6 +215,16 @@ export type LeaseState = {
    * without it lasts until its end time.
    */
   readonly provable: boolean;
+};
+
+/** What the reads of a snapshot told about the server. */
+export type SnapshotFacts = {
+  /** The mark of the cursor of the snapshot, when the server gave one. */
+  readonly mark?: string | undefined;
+  /** Whether the server went back to an earlier state. */
+  readonly isRestored?: boolean;
+  /** The accepted revisions of this device that the server does not know. */
+  readonly lostRevisions?: ReadonlySet<string>;
 };
 
 /** One file as it must appear in local navigation. */
@@ -238,6 +280,12 @@ export type FileSaveSnapshot = {
   readonly latestMutationId: string | null;
   readonly queueState: QueueState | null;
   readonly acceptedHeadRevisionId: string | null;
+  /**
+   * Whether the server has the file in Trash, or gets its deletion from this
+   * device first. A restore of this device can wait, and `deleted` is then
+   * false.
+   */
+  readonly awaitsRestore: boolean;
   readonly localHeadRevisionId: string | null;
   readonly hasUncheckpointedDraft: boolean;
 };
@@ -299,6 +347,18 @@ export type LocalFileKind = 'note' | 'attachment';
 export type FileMove = {
   readonly fileId: string;
   readonly toPath: string;
+  /** The file moves only from one of these paths. Absent, from each path. */
+  readonly from?: readonly string[];
+};
+
+/** A new name that an editor gave a note, which no write confirmed. */
+export type UnconfirmedName = {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly fileId: string;
+  readonly path: string;
+  /** The paths that this device can hold while the name is not there. */
+  readonly from: readonly string[];
 };
 
 /**
@@ -365,6 +425,17 @@ export type LocalAcceptedFile = {
    * later work moves the row.
    */
   readonly acceptedAt?: string | null | undefined;
+  /**
+   * Whether a full download left the note out while a save of it waited. A save
+   * that the server accepted before that download then says that the note is in
+   * Trash or deleted for good.
+   */
+  readonly isLeftOut?: boolean;
+  /**
+   * The name that the server has for a note in Trash. `path` can state another
+   * one, of work of this device that waits or that the server did not take.
+   */
+  readonly trashPath?: string;
 };
 
 /**
@@ -431,13 +502,13 @@ export type LocalCachedNote = {
   readonly unversioned: boolean;
 };
 
-/** A live note whose document holds words that no version holds. */
+/** A note whose document holds words that no version holds. */
 export type WaitingWords = {
   readonly fileId: string;
   /**
    * Whether the next start of the app sends them. Words that a Discard left
    * wait for an open of the note, and so do words of an earlier release that
-   * did not mark them, and a note that another device moved to Trash.
+   * did not mark them. Words of a note in Trash wait for a restore.
    */
   readonly sendsAtStart: boolean;
 };
@@ -482,6 +553,12 @@ export type LocalCursor = {
    * device held every change of the server at that time.
    */
   readonly currentAt?: string;
+  /**
+   * The mark that the server gave with `cursor`. The server compares it with
+   * its own history, so a device sees that the server went back to a backup.
+   * Absent when the server gave none.
+   */
+  readonly mark?: string;
 };
 
 /**
@@ -571,6 +648,11 @@ export type SnapshotRevision = {
 export type NoteDocument = {
   readonly bytes: Uint8Array;
   readonly epoch: number;
+  /**
+   * Work of a draft that the stored document lacks, when the text of the read
+   * holds it. The open joins it, and the editor writes it to the store.
+   */
+  readonly work?: Uint8Array | undefined;
 };
 
 /**
@@ -582,13 +664,19 @@ export type NoteDocument = {
  * document, and a diff of it would write a revert or a second copy of remote
  * work as work of this device. `epoch` is the generation of the document
  * that the editor holds. A stored document of another generation holds none
- * of its work, so the checkpoint is refused as `stale`.
+ * of its work, so the checkpoint is refused as `stale`. `wasStored` has the
+ * meaning that it has in `mergeNoteWork`.
  *
  * `text`: a writer with no open document, such as a new note or a text that
  * a person places, so the checkpoint writes the text into the document.
  */
 export type CheckpointSource =
-  { readonly kind: 'document'; readonly epoch: number } | 'text';
+  | {
+      readonly kind: 'document';
+      readonly epoch: number;
+      readonly wasStored?: boolean;
+    }
+  | 'text';
 
 /** One parked save of one note, with the kept text that shows it. */
 export type ParkedSaveKey = {
@@ -839,6 +927,8 @@ export type AccessRecoveryCopy = {
   readonly identity: string;
   readonly path: string;
   readonly text: string;
+  /** The change of a to-do that `text` holds, so a person can read it. */
+  readonly task?: import('./task-queue.ts').QueuedTaskCommand;
 };
 
 export type LocalStore = {
@@ -862,9 +952,13 @@ export type LocalStore = {
    *
    * The design's target is at most 150 ms after input. A write with a lower
    * `sequence` than the stored one is ignored, so a late save cannot undo a
-   * newer one.
+   * newer one. `wasStored` states that this device held the document of the
+   * note. When the document and the cursor of the workspace are both missing,
+   * the data of the account left this device and the draft is refused as
+   * `stale`. A note that only itself was deleted for good keeps its cursor, so
+   * its last words are still stored.
    */
-  saveDraft(draft: Draft): Promise<void>;
+  saveDraft(draft: Draft, wasStored?: boolean): Promise<void>;
 
   /**
    * The text of one local revision, or `null` when this device holds none.
@@ -892,7 +986,9 @@ export type LocalStore = {
    * Used when a person keeps a draft that was written over an older head.
    * The text is untouched; only the parent that the next checkpoint names
    * changes, so the following Save reaches the server instead of naming a
-   * head the server no longer has. Does nothing when no draft is stored.
+   * head the server no longer has. The draft then names the whole stored
+   * document as seen, so the choice does not come back. Does nothing when no
+   * draft is stored.
    */
   rebaseDraft(
     accountId: string,
@@ -1035,6 +1131,18 @@ export type LocalStore = {
     accountId: string,
     workspaceId: string,
   ): Promise<readonly QueueEntry[]>;
+
+  /**
+   * The saves of `mutationIds` that the server accepted.
+   *
+   * A save also leaves the queue without the server, for example when its
+   * words go to a recovered note.
+   */
+  acceptedSaves(
+    accountId: string,
+    workspaceId: string,
+    mutationIds: readonly string[],
+  ): Promise<ReadonlySet<string>>;
 
   /**
    * Every workspace of one account that still holds a queued mutation.
@@ -1390,13 +1498,13 @@ export type LocalStore = {
   ): Promise<LocalCachedNote | null>;
 
   /**
-   * The notes with words that no version holds, as after a crash, or the note
-   * `fileId` alone.
+   * The notes with words that no version holds, as after a crash, or those of
+   * `fileIds` alone.
    */
   waitingWords(
     accountId: string,
     workspaceId: string,
-    fileId?: string,
+    fileIds?: readonly string[],
   ): Promise<readonly WaitingWords[]>;
 
   /**
@@ -1460,6 +1568,11 @@ export type LocalStore = {
    * it. With `pageEnds` the store therefore aborts its transactions first. They
    * could not commit without the page. When the person stays, each of them fails
    * as `aborted`, and its owner tries again.
+   *
+   * The browser can drop the write all the same, so the store also copies the
+   * work outside of the database until the write arrives. An open editor whose
+   * `updates` always hold all of its work that no write confirmed gives itself
+   * as `editor`. The store then keeps only its newest copy.
    */
   keepNoteWork(
     accountId: string,
@@ -1469,7 +1582,16 @@ export type LocalStore = {
     updates: readonly Uint8Array[],
     writer: string,
     pageEnds: boolean,
+    editor?: object,
   ): Promise<void>;
+
+  /**
+   * Copies a new name outside of the database while its page ends, before the
+   * call returns. The next open gives it to the note, unless the note got
+   * another name in the meantime. Answers what to call when the database holds
+   * the name.
+   */
+  keepNoteName(name: UnconfirmedName): () => void;
 
   /**
    * Merges a whole piece of work into the stored document of a note.
@@ -1481,7 +1603,9 @@ export type LocalStore = {
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
    * it. `isOwn` states that the person typed the work, so it waits as an
-   * append does until a version holds it.
+   * append does until a version holds it. `wasStored` states that this device
+   * held the document, so a missing one left the device, for example at a
+   * sign-out in another tab, and the work is refused as `stale`.
    */
   mergeNoteWork(
     accountId: string,
@@ -1490,18 +1614,23 @@ export type LocalStore = {
     epoch: number,
     update: Uint8Array,
     isOwn?: boolean,
+    wasStored?: boolean,
   ): Promise<NoteDocument>;
 
   /**
    * Local note bodies with current drafts applied, or the leading drafts
    * alone. `fileIds` limits the read to those notes; a note of the list that
    * is not searchable, such as a deleted one, is not in the answer.
+   *
+   * A read of every body goes in parts, so a write can come between two of
+   * them. `signal` stops that read.
    */
   listSearchFiles(
     accountId: string,
     workspaceId: string,
     draftsOnly?: boolean,
     fileIds?: readonly string[],
+    signal?: AbortSignal,
   ): Promise<readonly LocalSearchFile[]>;
 
   /** Whether the content body of one digest is stored locally. */
@@ -1511,59 +1640,14 @@ export type LocalStore = {
     digest: string,
   ): Promise<boolean>;
 
-  /** Pins or unpins one attachment digest for offline use. */
-  setAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one attachment digest is pinned for offline use. */
-  isAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-  ): Promise<boolean>;
-
-  /** Pins or unpins one historic revision for offline use. */
-  setHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one historic revision is pinned for offline use. */
-  isHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
-  ): Promise<boolean>;
-
-  /**
-   * Records that one account signed out while offline.
-   *
-   * The marker survives `clearPrivateData` so reconnect can revoke the
-   * server session before any private content is restored. It is cleared
-   * only after that revocation succeeds.
-   */
-  setSignOutMarker(accountId: string): Promise<void>;
-
-  /** Whether one account carries a pending offline sign-out marker. */
-  hasSignOutMarker(accountId: string): Promise<boolean>;
-
-  /** Clears the offline sign-out marker after revocation succeeds. */
-  clearSignOutMarker(accountId: string): Promise<void>;
-
   /**
    * Deletes the private local data of one account.
    *
    * With a workspace ID only that partition is cleared, otherwise every
    * workspace of the account. Drafts, checkpoints, contents, accepted
    * metadata, queue entries, receipts, staged snapshots, cursors, recovery
-   * records, and workspace preferences are removed. The account-wide
-   * sign-out marker and the device identity survive.
+   * records, and workspace preferences are removed. The device identity
+   * survives.
    */
   clearPrivateData(accountId: string, workspaceId?: string): Promise<void>;
 
@@ -1592,7 +1676,7 @@ export type LocalStore = {
    * stays, out of view, until its own account signs in or signs out. Every
    * other partition of another account goes, as `clearPrivateData` removes
    * one, and so do the account-wide settings of an account that keeps no
-   * partition. The sign-out marker and the device identity survive.
+   * partition. The device identity survives.
    *
    * The check and the deletion are one transaction, so no write of another
    * tab lands between them. Answers the accounts that keep a partition.
@@ -1711,11 +1795,54 @@ export type LocalStore = {
    * their drafts, and their queued mutations: a remote head never replaces a
    * dirty working copy. A draft that differs from the snapshot head counts as
    * local work.
+   *
+   * Accepted work of this device that the server lost becomes work with no
+   * version again, so it goes back to the server. The answer is the number of
+   * notes with such work.
    */
   activateSnapshot(
     token: string,
     taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
-  ): Promise<void>;
+    facts?: SnapshotFacts,
+  ): Promise<number>;
+
+  /**
+   * The accepted versions of the notes of this device that a snapshot does not
+   * name. The server lost the ones that it does not know. `served` names the
+   * files of the snapshot.
+   */
+  versionsToCheck(
+    accountId: string,
+    workspaceId: string,
+    served: readonly SnapshotFile[],
+  ): Promise<readonly FileVersion[]>;
+
+  /**
+   * The versions that the server accepted after this device last held every
+   * change. The feed did not bring them yet, so the mark of the cursor says
+   * nothing about them.
+   */
+  savesToCheck(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly FileVersion[]>;
+
+  /**
+   * Puts a save that the server refused, and each other save of its notes, on
+   * the versions that the server has now. The answer is `false` when the save
+   * names no version that the server can lack.
+   */
+  followServedHead(
+    accountId: string,
+    workspaceId: string,
+    mutationId: string,
+  ): Promise<boolean>;
+
+  /** The mark of the stored cursor, or `null`. */
+  readCursorMark(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<string | null>;
 
   /** The commit ordered position this device consumed, or `null`. */
   readCursor(
@@ -1759,6 +1886,10 @@ export type LocalStore = {
      * current as of that time, not as of its arrival.
      */
     readStartedAt?: string,
+    /** The mark of `nextCursor`, when the server gave one. */
+    mark?: string,
+    /** Keeps the state of `taskAnswers` that the feed did not bring. */
+    keepsLostTasks?: boolean,
   ): Promise<boolean>;
 
   /**
@@ -1774,6 +1905,44 @@ export type LocalStore = {
     workspaceId: string,
     fileIds: readonly string[],
   ): Promise<void>;
+
+  /**
+   * Keeps the words of notes for which the server refused a save, because they
+   * are in Trash. The saves leave the queue, and their words stay in the
+   * document until a restore. The notes are then in Trash here too, also when a
+   * restore of this device waited. A save of a new name alone still goes to the
+   * server.
+   *
+   * Answers `false` when the newest head that this device read of a note is
+   * live. With `unknownDeletion`, such a note leaves the list, because this
+   * device read a state of the server that does not name the deletion. A note
+   * also leaves the list when the server refused the restore of the newest
+   * deletion that this device knows, because each later restore would name it.
+   */
+  keepInTrash(
+    accountId: string,
+    workspaceId: string,
+    fileIds: readonly string[],
+    unknownDeletion: boolean,
+  ): Promise<boolean>;
+
+  /**
+   * Removes a note that the server never held and in which no person wrote.
+   * `madeText` is the text that the app wrote in it, `null` for none.
+   *
+   * Answers `false` and changes nothing when the note or a version of it holds
+   * another text, when it has another path, when a to-do that waits names it, or
+   * when a save of it holds another file too.
+   */
+  dropUnsentNote(
+    accountId: string,
+    workspaceId: string,
+    note: {
+      readonly fileId: string;
+      readonly path: string;
+      readonly madeText: string | null;
+    },
+  ): Promise<boolean>;
 
   /**
    * Notes that the person deletes these files for good on this device, or that

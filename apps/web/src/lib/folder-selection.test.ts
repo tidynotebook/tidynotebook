@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   childFolderPath,
+  isAllNotes,
   knownFolderPaths,
   selectedFolderOrRoot,
   selectionForOpenNote,
@@ -36,4 +37,11 @@ await test('the open note decides the create parent', () => {
   assert.equal(selectionForOpenNote('Archive', 'One.md'), '');
   // No open note leaves the choice of the person alone.
   assert.equal(selectionForOpenNote('Archive', null), 'Archive');
+});
+
+await test('only the address of All notes is outside every folder', () => {
+  assert.ok(isAllNotes('/w/one'));
+  assert.ok(isAllNotes('/w/one/'));
+  for (const path of ['/w/one/notes/two', '/w/one/tasks/today', '/settings'])
+    assert.ok(!isAllNotes(path), path);
 });

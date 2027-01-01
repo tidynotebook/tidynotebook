@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   blankFields,
   blanksOf,
+  legalAddressError,
   legalDescription,
   legalDocumentFact,
   legalRemovedText,
@@ -10,6 +11,8 @@ import {
   mailDescription,
   mailFacts,
   mailFormChanged,
+  mailErrorsAfter,
+  mailFormErrors,
   mailFailureReasonOf,
   mailFailureText,
   mailPortOf,
@@ -30,7 +33,7 @@ const none = {
 };
 
 await test('the mail section says where its server comes from', () => {
-  assert.match(mailDescription(none), /sends no mail/);
+  assert.match(mailDescription(none), /sends no email/);
   assert.match(
     mailDescription({ ...none, source: 'environment' }),
     /environment/,
@@ -214,4 +217,52 @@ await test('each document takes its own verb', () => {
     legalRemovedText('privacy notice'),
     /^The privacy notice is removed\./,
   );
+});
+
+await test('the mail form names each wrong field with the rules of the server', () => {
+  const form = {
+    host: 'smtp.example.com',
+    security: 'starttls',
+    port: '587',
+    username: '',
+    password: '',
+    sender: 'Notes <no-reply@example.com>',
+  } as const;
+  assert.deepEqual(mailFormErrors(form, false), {});
+  assert.deepEqual(mailFormErrors({ ...form, username: 'notes' }, true), {});
+  const wrong = {
+    ...form,
+    host: 'smtp://smtp.example.com',
+    port: '0',
+    username: 'notes',
+    sender: 'no address',
+  };
+  assert.deepEqual(Object.keys(mailFormErrors(wrong, false)), [
+    'host',
+    'port',
+    'password',
+    'sender',
+  ]);
+});
+
+await test('an error of the mail form goes away when its value changes', () => {
+  const errors = { host: 'a', port: 'b', password: 'c', sender: 'd' };
+  const form = {
+    host: '',
+    security: 'starttls',
+    port: '0',
+    username: 'notes',
+    password: '',
+    sender: '',
+  } as const;
+  const left = (change: Parameters<typeof mailErrorsAfter>[2]) =>
+    Object.keys(mailErrorsAfter(errors, form, change));
+  assert.deepEqual(left({ host: 'x' }), ['port', 'password', 'sender']);
+  assert.deepEqual(left({ username: '' }), ['host', 'port', 'sender']);
+  assert.deepEqual(left({ security: 'tls', port: '0' }), Object.keys(errors));
+});
+
+await test('the address of a legal document is a full address', () => {
+  assert.equal(legalAddressError('https://example.com/terms'), undefined);
+  assert.match(legalAddressError('example.com/terms') ?? '', /full address/);
 });

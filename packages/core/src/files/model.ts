@@ -229,6 +229,32 @@ export type AcceptedChangeset = {
   readonly cursor: string;
   readonly revisions: readonly AcceptedRevision[];
   readonly superseded: readonly SupersededHead[];
+  /** Absent when the changeset changed nothing for the connected apps. */
+  readonly appAccess?: AppAccessChange;
+};
+
+/**
+ * What a changeset changed for the connected apps in the read-only folders.
+ *
+ * Only the workspace knows the marks at the time of the change, so it says
+ * this, and no device compares paths to find it.
+ */
+export type AppAccessChange = {
+  /** The files that apps could only read before, and can change now. */
+  readonly openedFileIds: readonly string[];
+  /** The folders that got the mark of a folder that one of the files left. */
+  readonly markedFolders: readonly string[];
+};
+
+/** The work that the documents of one changeset needed until now. */
+export type RequestWork = {
+  spent: number;
+  /** The file of the operation, for the log of the server. */
+  fileId: string;
+  /** Starts the work of the next file. Other requests can run before it. */
+  readonly start: (fileId: string) => Promise<void>;
+  /** As `start`, but refuses the file when no work is left. */
+  readonly open: (fileId: string) => Promise<Result<void>>;
 };
 
 /**
@@ -243,6 +269,7 @@ export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   readonly documents: readonly DocumentWrite[];
   /** The saves of the request that the workspace held before it. */
   readonly held?: HeldSaves | null;
+  readonly appAccess?: AppAccessChange | undefined;
   /** The server made this changeset to update links. No request can say so. */
   readonly linkUpdate?: boolean;
   /**
@@ -267,6 +294,7 @@ export type HeldSaves = {
   readonly order: readonly string[];
   readonly revisions: readonly AcceptedRevision[];
   readonly cursor: string;
+  readonly appAccess?: AppAccessChange | undefined;
 };
 
 /**
@@ -296,14 +324,20 @@ export type HeldSaves = {
  * reads the current document and saves again.
  *
  * `unseen_work` means that a deletion would hide text work that the device
- * has not seen. An edit wins over Trash in either arrival order, so the
- * deletion is refused and the device reads the text first.
+ * has not seen, so the deletion is refused and the device reads the text
+ * first.
+ *
+ * `in_trash` means that a save has new text for a note that is in Trash. Only
+ * a restore brings a note back, so the save is refused and the device keeps
+ * its text until then.
  *
  * `document_malformed`, `document_dependency_missing`, `document_unsupported`
  * and `document_too_large` are the refusals of one update: bytes that are not
  * an update, work that names an insertion or a deletion the document lacks,
  * work that writes anything other than the text of the note, and work that
- * passes a bound. Each leaves the accepted state exactly as it was.
+ * passes a bound. `document_too_complex` means that the work needs too much
+ * computing to join the note, or that the changeset needs too much together.
+ * Each leaves the accepted state exactly as it was.
  *
  * `published_link_unavailable` is the one refusal of the reader path of a
  * published link. A link that never existed, a revoked link, an expired link
@@ -324,9 +358,9 @@ export type HeldSaves = {
  * the sync feed.
  *
  * `last_administrator` refuses a change that leaves the installation with no
- * enabled administrator. `invitation_invalid` is the one refusal of an invitation:
- * an expired, a used, a revoked and an unknown token all take it, so the answer
- * states nothing about the invitation. `account_exists` refuses an invitation to an
+ * enabled administrator. `invitation_invalid` refuses an expired, a revoked and an
+ * unknown invitation alike, so the answer states nothing about the invitation.
+ * `invitation_used` refuses an invitation that an account used. `account_exists` refuses an invitation to an
  * address that already signs in. `open_registration_unavailable` refuses the open
  * policy while the installation lacks a part that the policy needs.
  * `password_breached` refuses a new password that the breach service lists.
@@ -398,10 +432,12 @@ export type DomainErrorCode =
   | 'unsupported_version'
   | 'epoch_mismatch'
   | 'unseen_work'
+  | 'in_trash'
   | 'document_malformed'
   | 'document_dependency_missing'
   | 'document_unsupported'
   | 'document_too_large'
+  | 'document_too_complex'
   | NoteRefusal
   | 'published_link_unavailable'
   | 'not_found'
@@ -409,6 +445,7 @@ export type DomainErrorCode =
   | 'member_limit'
   | 'collaboration_off'
   | 'invitation_invalid'
+  | 'invitation_used'
   | 'account_exists'
   | 'open_registration_unavailable'
   | 'password_breached'

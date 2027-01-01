@@ -5,6 +5,7 @@ import { SettingsDialog } from '../accounts/settings-dialog.tsx';
  * The tree selects a folder. Done applies it; Back cancels the draft.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router';
 import {
   cleanFolderPath,
   templateFolderProblem,
@@ -26,16 +27,23 @@ import {
   templateCountLine,
   templateFolderToStore,
 } from '../../lib/templates.ts';
-import { SettingChoiceRow } from '../accounts/settings-section.tsx';
+import {
+  SettingChoiceRow,
+  ViewerSettingsMessage,
+} from '../accounts/settings-section.tsx';
+import { useWorkspaceRole } from '../../app/workspace.ts';
+import { useSettingSaves } from '../accounts/use-setting-saves.ts';
 import { useTemplates } from './templates-context.ts';
 
 /** The folder choice, applied with Done. */
 function FolderField({
   settings,
+  readOnly,
   onSave,
 }: {
   readonly settings: TemplateSettings;
-  readonly onSave: (next: TemplateSettings) => void;
+  readonly readOnly: boolean;
+  readonly onSave: (folder: string) => void;
 }): ReactNode {
   const files = useFiles();
   const [folder, setFolder] = useState(settings.folder);
@@ -64,10 +72,10 @@ function FolderField({
             ? 'Loading templates'
             : templateCountLine(count, files.limitNotice === null)
         }
-        onClick={() => setChanging(true)}
+        onClick={readOnly ? undefined : () => setChanging(true)}
       />
       <SettingsDialog
-        open={changing}
+        open={changing && !readOnly}
         onClose={() => {
           setFolder(settings.folder);
           setChanging(false);
@@ -112,7 +120,7 @@ function FolderField({
             onClick={() => {
               if (problem === null) {
                 const next = templateFolderToStore(folder, settings);
-                if (next !== null) onSave({ folder: next });
+                if (next !== null) onSave(next);
                 setChanging(false);
               }
             }}
@@ -127,7 +135,10 @@ function FolderField({
 
 /** The template folder of the member in the open workspace. */
 export function TemplateSettingsFields(): ReactNode {
+  const { workspaceId = '' } = useParams();
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const templates = useTemplates();
+  const { choose, problem } = useSettingSaves(templates.save);
   const state = templates.settings;
 
   if (state.status === 'loading')
@@ -143,10 +154,15 @@ export function TemplateSettingsFields(): ReactNode {
     );
   return (
     <>
-      <FolderField settings={state.settings} onSave={templates.save} />
-      {templates.saveProblem === null ? null : (
-        <Notice tone="problem" message={templates.saveProblem} />
-      )}
+      {readOnly ? <ViewerSettingsMessage /> : null}
+      <FolderField
+        settings={state.settings}
+        readOnly={readOnly}
+        onSave={(folder) =>
+          void choose('Templates folder', folder, () => ({ folder }))
+        }
+      />
+      {problem === null ? null : <Notice tone="problem" message={problem} />}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { requestDigest, type DocumentRangeEdit } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
+import { frontMatterLines } from '@tidynotebook/markdown';
 import type { Tool } from '@modelcontextprotocol/server';
 import type { ContractCall, ContractAnswer } from './registry.ts';
 import {
@@ -15,6 +16,7 @@ import {
   ToolFailure,
 } from './read-support.ts';
 import {
+  assertTableRow,
   headingSchema,
   headingOccurrenceSchema,
   headingSelection,
@@ -29,11 +31,13 @@ import {
   dailyTargetSchema,
   findDailyNote,
 } from './daily-note.ts';
-import { toolMutationId } from './mutation-id.ts';
+import { reusedRequestMessage, toolMutationId } from './mutation-id.ts';
 import {
   accepted,
+  documentText,
   exactMatch,
   maxWriteTextUnits,
+  unsavedText,
   writeContract,
   writeTool,
 } from './write-tools.ts';
@@ -74,11 +78,6 @@ const outputSchema = {
     ),
   ],
 };
-function cannotSave(): never {
-  throw new NoteStateFailure(
-    'The text cannot be saved. Use less text or check its characters and try again.',
-  );
-}
 /** Reserved operation names cannot equal a commitChangeset request digest. */
 export function incrementalProbe(
   name: string,
@@ -123,7 +122,7 @@ async function readHead(input: Record<string, unknown>, call: ContractCall) {
   if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
     throw new Error('The document generation is missing.');
   const bytes = Buffer.from(text(head, 'document'), 'base64');
-  const source = documents.readText(bytes);
+  const source = documentText(bytes);
   if (source !== text(head, 'text'))
     throw new Error('The document and text do not match.');
   return { file, head, epoch, bytes, source };
@@ -136,6 +135,29 @@ function exactOffset(source: string, anchor: string): number {
     throw error;
   }
 }
+/** Text for the start of a note goes below its properties, which stay first. */
+function startInsert(source: string, value: string): DocumentRangeEdit {
+  const properties = frontMatterLines(source);
+  if (properties === null) return { offset: 0, length: 0, text: value };
+  if (frontMatterLines(value) !== null)
+    throw new NoteStateFailure(
+      'The note has properties already, so the new text cannot start with properties. To change the properties, replace their exact text. To add other text, leave out the properties.',
+    );
+  const lineBreak = /\r?\n/g;
+  lineBreak.lastIndex = properties.close;
+  return lineBreak.test(source)
+    ? { offset: lineBreak.lastIndex, length: 0, text: value }
+    : { offset: source.length, length: 0, text: `\n${value}` };
+}
+
+/** The new body of a section. An app can also give the heading that stays. */
+function sectionBody(heading: string, value: string): string {
+  const text = value.replace(/^(?:[ \t]*\r?\n)+/, '');
+  const rest = text.startsWith(heading) ? text.slice(heading.length) : null;
+  const end = rest === null ? null : /^[ \t]*(?:\r?\n|$)/.exec(rest);
+  return rest === null || end === null ? value : rest.slice(end[0].length);
+}
+
 function patchRanges(
   input: Record<string, unknown>,
   source: string,
@@ -144,20 +166,20 @@ function patchRanges(
   return rows(input, 'changes').map((change) => {
     const operation = text(change, 'operation');
     const value = text(change, 'text');
-    if (operation === 'insert_at_start')
-      return { offset: 0, length: 0, text: value };
+    if (operation === 'insert_at_start') return startInsert(source, value);
     if (operation === 'insert_at_end')
       return { offset: source.length, length: 0, text: value };
     if (operation === 'replace_section') {
       const { occurrence } = headingSelection(change);
-      const { headingEnd, end } = selection.section(
+      const { start, headingEnd, end } = selection.section(
         text(change, 'heading'),
         occurrence,
       );
       const newline =
         /^\r\n|^[\r\n]/.exec(source.slice(headingEnd))?.[0] ?? '\n';
-      let body = newline + value;
-      if (end < source.length && value !== '') {
+      const given = sectionBody(source.slice(start, headingEnd), value);
+      let body = newline + given;
+      if (end < source.length && given !== '') {
         const trailing = /(?:\r\n|[\r\n])$/.exec(body);
         if (trailing === null) body += newline + newline;
         else if (!/[\r\n][\t ]*$/.test(body.slice(0, trailing.index)))
@@ -171,11 +193,13 @@ function patchRanges(
           'Give the replacement table row as one line of Markdown.',
         );
       const { heading, occurrence } = headingSelection(change);
-      const { start, end } = selection.tableRow(
+      const row = selection.tableRow(
         text(change, 'firstCell'),
         heading,
         occurrence,
       );
+      assertTableRow(row, value);
+      const { start, end } = row;
       return { offset: start, length: end - start, text: value };
     }
     const anchor = text(change, 'anchor');
@@ -187,14 +211,53 @@ function patchRanges(
     };
   });
 }
-/** What makes a second call a retry of the first one. */
-function callIdentity(edit: Record<string, unknown>): Record<string, unknown> {
-  const { workspaceId, fileId, requestId, version } = edit;
-  if (requestId === undefined || version !== undefined) return edit;
+
+/** The ranges of a change, and the text that each of them replaces. */
+type PatchTargets = {
+  readonly ranges: readonly DocumentRangeEdit[];
+  readonly replaced: readonly string[];
+};
+
+function patchTargets(
+  input: Record<string, unknown>,
+  source: string,
+): PatchTargets {
+  const ranges = patchRanges(input, source);
   return {
+    ranges,
+    replaced: ranges.map(({ offset, length }) =>
+      source.slice(offset, offset + length),
+    ),
+  };
+}
+
+/**
+ * What makes a second call a retry of the first one. Without a version, the
+ * request ID alone names the call, so its content needs a comparison.
+ */
+function callIdentity(
+  grantId: string,
+  name: string,
+  edit: Record<string, unknown>,
+) {
+  const { workspaceId, fileId, requestId, version } = edit;
+  if (requestId === undefined || version !== undefined)
+    return {
+      mutationId: toolMutationId(grantId, name, edit),
+      uncomparedId: null,
+    };
+  const identity = {
     workspaceId,
     ...(fileId === undefined ? { daily: true } : { fileId }),
     requestId,
+  };
+  return {
+    mutationId: toolMutationId(grantId, `${name}:request`, identity),
+    /**
+     * Earlier servers saved under this ID. Their daily notes have no revision
+     * ID to compare, so such a receipt always counts as a retry.
+     */
+    uncomparedId: toolMutationId(grantId, name, identity),
   };
 }
 
@@ -208,7 +271,7 @@ function changeRevision(
   edit: Record<string, unknown>,
 ): string | null {
   const { version: _version, ...change } = edit;
-  return change.requestId === undefined || change.fileId === undefined
+  return change.requestId === undefined
     ? null
     : toolMutationId(grantId, `${name}:revision`, change);
 }
@@ -244,32 +307,47 @@ async function changeState(
     : 'saved';
 }
 
-/** Finds the save of an earlier attempt of the same change. */
+/**
+ * Finds the save of an earlier attempt of the same change. Refuses a request
+ * ID that already saved another change.
+ */
 async function earlierChange(
   call: ContractCall,
   grantId: string,
   name: string,
   edit: Record<string, unknown>,
-  mutationId: string,
 ) {
   const workspaceId = text(edit, 'workspaceId');
   const probe = await incrementalProbe(name, edit);
+  const { mutationId, uncomparedId } = callIdentity(grantId, name, edit);
   const changeId = changeRevision(grantId, name, edit);
   let revisionId = changeId ?? randomUUID();
+  async function hasReceipt(id: string) {
+    const receipt = await writeContract(call, 'getMutationReceipt', {
+      params: { workspaceId, mutationId: id },
+      query: { digest: probe },
+    });
+    if (
+      !['absent', 'other_request', 'accepted'].includes(text(receipt, 'status'))
+    )
+      throw new Error('The receipt state is missing.');
+    return receipt.status !== 'absent';
+  }
   return {
+    mutationId,
     revisionId: () => revisionId,
     async isSaved() {
-      const receipt = await writeContract(call, 'getMutationReceipt', {
-        params: { workspaceId, mutationId },
-        query: { digest: probe },
-      });
-      if (
-        !['absent', 'other_request', 'accepted'].includes(
-          text(receipt, 'status'),
+      if (await hasReceipt(mutationId)) {
+        if (
+          uncomparedId !== null &&
+          changeId !== null &&
+          (await changeState(call, workspaceId, changeId, undefined)) === 'new'
         )
-      )
-        throw new Error('The receipt state is missing.');
-      if (receipt.status !== 'absent') return true;
+          throw new ToolFailure(reusedRequestMessage);
+        return true;
+      }
+      if (uncomparedId !== null && (await hasReceipt(uncomparedId)))
+        return true;
       if (changeId === null) return false;
       const state = await changeState(
         call,
@@ -389,60 +467,150 @@ const saveAppend: Save = async (input, call, { mutationId, revisionId }) => {
   };
 };
 
-const savePatch: Save = async (input, call, { mutationId, revisionId }) => {
+/**
+ * Refuses a change whose target another save changed after the first read, so
+ * no text is replaced that the app did not know.
+ */
+function assertSameTargets(
+  input: Record<string, unknown>,
+  before: PatchTargets,
+  { ranges, replaced }: PatchTargets,
+): void {
+  const changed = replaced.findIndex(
+    (target, index) =>
+      target !== before.replaced[index] && target !== ranges[index]?.text,
+  );
+  if (changed === -1) return;
+  const change = record(rows(input, 'changes')[changed]);
+  const target =
+    change.operation === 'replace_section'
+      ? `the section ${text(change, 'heading')}`
+      : `the table row ${text(change, 'firstCell')}`;
+  throw new NoteStateFailure(
+    `Another save changed ${target} at the same time. Nothing was changed. Read the note again before you change it.`,
+  );
+}
+
+/**
+ * Two saves of the same row or section at the same time merge to a text that
+ * holds both. A change that replaces text is thus saved only on the version
+ * that it read. After these tries the save merges, so that a note with many
+ * changes at the same time refuses no change of another part. In a large note
+ * each try is slow, so no new try starts after this time.
+ */
+const strictTries = 3;
+const strictTimeMs = 2000;
+
+type NoteHead = Awaited<ReturnType<typeof readHead>>;
+
+/** Reads the note for a new try, or gives `null` if the storage is busy. */
+async function readAgain(
+  input: Record<string, unknown>,
+  call: ContractCall,
+): Promise<NoteHead | null> {
+  try {
+    return await readHead(input, call);
+  } catch (error) {
+    if (error instanceof ToolFailure && !(error instanceof NoteStateFailure))
+      return null;
+    throw error;
+  }
+}
+
+/** The request that saves the ranges on the version that they come from. */
+function patchRequest(
+  input: Record<string, unknown>,
+  { file, head, epoch, bytes }: NoteHead,
+  ranges: readonly DocumentRangeEdit[],
+  { mutationId, revisionId }: Attempt,
+) {
+  const fileId = text(input, 'fileId');
+  const written = documents.editRanges(bytes, ranges);
+  if (!written.ok) {
+    if (written.error.code === 'invalid_content')
+      throw new NoteStateFailure(
+        'The changes overlap or split a character, or their text is not valid. Read the note again and use separate ranges and complete characters.',
+      );
+    throw new NoteStateFailure(unsavedText(written.error.code));
+  }
+  const version = text(head, 'revisionId');
+  return {
+    mutationId,
+    deviceId: 'mcp',
+    expectedHeads: { [fileId]: version },
+    revisions: [
+      {
+        revisionId: revisionId(),
+        fileId,
+        parents: [version],
+        path: text(file, 'path'),
+        deleted: false,
+        clientTime: new Date().toISOString(),
+        content: {
+          kind: 'markdown',
+          document: {
+            update: Buffer.from(
+              documents.delta(
+                written.value.bytes,
+                documents.stateVector(bytes),
+              ),
+            ).toString('base64'),
+            epoch,
+            observed: Buffer.from(documents.observe(bytes)).toString('base64'),
+          },
+        },
+      },
+    ],
+  };
+}
+
+const savePatch: Save = async (input, call, attempt) => {
   const workspaceId = text(input, 'workspaceId');
   const fileId = text(input, 'fileId');
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const head = await readHead(input, call);
-    const written = documents.editRanges(
-      head.bytes,
-      patchRanges(input, head.source),
+  const replaces = rows(input, 'changes').some(({ operation }) =>
+    ['replace', 'replace_section', 'replace_table_row'].includes(
+      String(operation),
+    ),
+  );
+  const startedAt = performance.now();
+  let head = await readHead(input, call);
+  const first = patchTargets(input, head.source);
+  let targets = first;
+  let staleTries = 0;
+  let epochTries = 0;
+  for (;;) {
+    const strict =
+      replaces &&
+      (staleTries === 0 ||
+        (staleTries < strictTries &&
+          performance.now() - startedAt < strictTimeMs));
+    const request = patchRequest(input, head, targets.ranges, attempt);
+    const send = (body: object) =>
+      call('commitChangeset', { params: { workspaceId }, body });
+    let answer = await send(
+      strict ? { ...request, strictHeads: true } : request,
     );
-    if (!written.ok) {
-      if (written.error.code === 'invalid_content')
-        throw new NoteStateFailure(
-          'The changes overlap or split a character, or their text is not valid. Read the note again and use separate ranges and complete characters.',
-        );
-      cannotSave();
+    if (strict && answer.status === 412) {
+      staleTries += 1;
+      const next = await readAgain(input, call);
+      if (next !== null) {
+        head = next;
+        targets = patchTargets(input, head.source);
+        assertSameTargets(input, first, targets);
+        continue;
+      }
+      answer = await send(request);
     }
-    const version = text(head.head, 'revisionId');
-    const answer = await call('commitChangeset', {
-      params: { workspaceId },
-      body: {
-        mutationId,
-        deviceId: 'mcp',
-        expectedHeads: { [fileId]: version },
-        revisions: [
-          {
-            revisionId: revisionId(),
-            fileId,
-            parents: [version],
-            path: text(head.file, 'path'),
-            deleted: false,
-            clientTime: new Date().toISOString(),
-            content: {
-              kind: 'markdown',
-              document: {
-                update: Buffer.from(
-                  documents.delta(
-                    written.value.bytes,
-                    documents.stateVector(head.bytes),
-                  ),
-                ).toString('base64'),
-                epoch: head.epoch,
-                observed: Buffer.from(documents.observe(head.bytes)).toString(
-                  'base64',
-                ),
-              },
-            },
-          },
-        ],
-      },
-    });
     if (answer.status === 409) {
       const code = record(answer.body).code;
       if (code === 'mutation_reused') return null;
-      if (code === 'epoch_mismatch' && attempt === 0) continue;
+      if (code === 'epoch_mismatch' && epochTries === 0) {
+        epochTries += 1;
+        head = await readHead(input, call);
+        targets = patchTargets(input, head.source);
+        assertSameTargets(input, first, targets);
+        continue;
+      }
     }
     const body = await contractBody('commitChangeset', answer);
     const revisions = rows(body, 'revisions');
@@ -457,11 +625,12 @@ const savePatch: Save = async (input, call, { mutationId, revisionId }) => {
     return {
       ...accepted(workspaceId, { revision }),
       headMoved:
-        (typeof input.version === 'string' && version !== input.version) ||
+        staleTries > 0 ||
+        (typeof input.version === 'string' &&
+          text(head.head, 'revisionId') !== input.version) ||
         (Array.isArray(body.superseded) && body.superseded.length > 0),
     };
   }
-  throw new Error('The bounded edit did not end.');
 };
 
 function incrementalTool(
@@ -529,8 +698,7 @@ function incrementalTool(
       if (grantId === undefined)
         throw new Error('The grant identity is missing.');
       const { returnText, ...edit } = input;
-      const mutationId = toolMutationId(grantId, name, callIdentity(edit));
-      const change = await earlierChange(call, grantId, name, edit, mutationId);
+      const change = await earlierChange(call, grantId, name, edit);
       const earlier = {
         workspaceId: text(input, 'workspaceId'),
         ...(typeof input.fileId === 'string' ? { fileId: input.fileId } : {}),
@@ -540,10 +708,10 @@ function incrementalTool(
       };
       if (await change.isSaved()) return earlier;
       try {
-        const saved = await save(input, call, { mutationId, ...change });
-        return saved === null
-          ? earlier
-          : await withSavedText(saved, returnText, call);
+        const saved = await save(input, call, change);
+        if (saved !== null) return await withSavedText(saved, returnText, call);
+        await change.isSaved();
+        return earlier;
       } catch (error) {
         if (error instanceof NoteStateFailure && (await change.isSaved()))
           return earlier;

@@ -12,11 +12,11 @@
  * notes, so no note is without a mark between two changesets.
  *
  * The server cannot tell a rename from notes that a person moves to another
- * folder, so the old folder keeps its mark. Only a person removes a mark that a
- * person set.
+ * folder, so the old folder keeps its mark, and each folder that held no note
+ * before gets one. Only a person removes a mark that a person set.
  */
 import { actsAsApp, type Actor } from '../identity/actor.ts';
-import { fail, ok, type Result } from './model.ts';
+import { fail, ok, type AppAccessChange, type Result } from './model.ts';
 import { isBelowFolder } from './path.ts';
 import type { HeadState } from './ports.ts';
 
@@ -116,12 +116,46 @@ export function changedPaths(
   return [...paths].map(([fileId, all]) => ({ fileId, paths: all }));
 }
 
-/** A marked folder that notes leave, and where they go. */
+/** The new path of a note that leaves a marked folder. */
+type NewPlace = {
+  readonly fileId: string;
+  readonly path: string;
+  /** The folders that can take the mark, the highest one first. */
+  readonly folders: readonly string[];
+};
+
+/**
+ * A marked folder that notes leave, and where they go. A note that is in Trash
+ * after the change is not one of these notes, because no folder shows it.
+ */
 type Departure = {
   readonly from: ReadOnlyFolder;
-  /** Each folder that took the place of the marked one in a new path. */
-  readonly to: ReadonlySet<string>;
+  readonly to: readonly NewPlace[];
 };
+
+/**
+ * The folders of a new path that can be the new name of a folder that held the
+ * note, the highest one first.
+ *
+ * The last folders that have the same names in both paths moved with the note.
+ * The folder above them has the new name, and the next notes of a rename arrive
+ * there. The name of the marked folder is not one of the same names.
+ */
+function newNames(
+  marked: string,
+  oldPath: string,
+  newPath: string,
+): readonly string[] {
+  const below = oldPath.split('/').slice(marked.split('/').length, -1);
+  const folders = newPath.split('/').slice(0, -1);
+  let same = 0;
+  while (same < below.length && below.at(-1 - same) === folders.at(-1 - same))
+    same += 1;
+  const first = Math.max(folders.length - same, 1);
+  return folders
+    .map((_, index) => folders.slice(0, index + 1).join('/'))
+    .slice(first - 1);
+}
 
 function departures(
   marks: readonly ReadOnlyFolder[],
@@ -130,16 +164,15 @@ function departures(
 ): readonly Departure[] {
   const tips = new Map(revisions.map((tip) => [tip.fileId, tip]));
   return marks.flatMap((from) => {
-    const to = new Set<string>();
+    const to: NewPlace[] = [];
     let left = false;
     for (const [fileId, { path, deleted }] of tips) {
       const old = heads.get(fileId)?.path;
       if (old === undefined || !isBelow(from.path, old)) continue;
-      if (deleted || isBelow(from.path, path)) continue;
+      if (isBelow(from.path, path)) continue;
       left = true;
-      const tail = old.slice(from.path.length);
-      const folder = path.endsWith(tail) ? path.slice(0, -tail.length) : '';
-      if (folder !== '') to.add(folder);
+      if (deleted) continue;
+      to.push({ fileId, path, folders: newNames(from.path, old, path) });
     }
     return left ? [{ from, to }] : [];
   });
@@ -161,20 +194,37 @@ function filesGained(
   );
 }
 
+/** Joins what two parts of one answer changed for the apps. */
+export function joinedAppAccess(
+  one: AppAccessChange | undefined,
+  other: AppAccessChange | undefined,
+): AppAccessChange | undefined {
+  if (one === undefined || other === undefined) return one ?? other;
+  return {
+    openedFileIds: [...new Set([...one.openedFileIds, ...other.openedFileIds])],
+    markedFolders: [...new Set([...one.markedFolders, ...other.markedFolders])],
+  };
+}
+
+type FolderGuard = {
+  /** Moves the marks. It runs after the write, in the same transaction. */
+  readonly follow: () => Promise<void>;
+  readonly appAccess?: AppAccessChange | undefined;
+};
+
 /**
  * Refuses the change of an app in a marked folder, and prepares the marks that
  * follow the notes of a renamed folder.
  *
  * It runs before the files are written, because a folder is new only when it
- * held no file before. The caller runs `follow` after the write, in the same
- * transaction.
+ * held no file before.
  */
 export async function guardReadOnlyFolders(
   tx: ReadOnlyFolderRepository,
   actor: Actor,
   heads: ReadonlyMap<string, HeadState>,
   revisions: readonly NewState[],
-): Promise<Result<{ readonly follow: () => Promise<void> }>> {
+): Promise<Result<FolderGuard>> {
   const marks = await tx.readOnlyFolders();
   const refused = readOnlyFor(actor, marks, changedPaths(heads, revisions));
   if (refused.length > 0) return fail('read_only_folder', refused);
@@ -185,18 +235,37 @@ export async function guardReadOnlyFolders(
   const followed = leaving.filter(({ from }) => from.movedFrom !== null);
   const before = await tx.filesBelow([
     ...new Set([
-      ...leaving.flatMap(({ to }) => [...to]).filter((path) => !held.has(path)),
+      ...leaving
+        .flatMap(({ to }) => to)
+        .flatMap(({ folders }) => {
+          const marked = folders.findIndex((path) => held.has(path));
+          return marked < 0 ? folders : folders.slice(0, marked);
+        }),
       ...followed.map(({ from }) => from.path),
     ]),
   ]);
 
   const added: ReadOnlyFolder[] = [];
-  for (const { from, to } of leaving)
-    for (const path of to) {
-      if (held.has(path) || before.get(path)?.live !== 0) continue;
-      held.add(path);
-      added.push({ path, movedFrom: from.movedFrom ?? from.path });
+  for (const { from, to } of leaving) {
+    const origin = from.movedFrom ?? from.path;
+    for (const { path, folders } of to) {
+      if (held.has(origin) && isBelow(origin, path)) continue;
+      const taken = folders.find(
+        (folder) => held.has(folder) || before.get(folder)?.live === 0,
+      );
+      if (taken === undefined || held.has(taken)) continue;
+      held.add(taken);
+      added.push({ path: taken, movedFrom: origin });
     }
+  }
+  const openedFileIds = [
+    ...new Set(
+      leaving
+        .flatMap(({ to }) => to)
+        .filter(({ path }) => ![...held].some((mark) => isBelow(mark, path)))
+        .map(({ fileId }) => fileId),
+    ),
+  ];
   // No person set a mark that followed a note, so it goes with the last file.
   const emptied = followed
     .map(({ from }) => from.path)
@@ -210,6 +279,10 @@ export async function guardReadOnlyFolders(
       await tx.addReadOnlyFolders(added);
       await tx.removeReadOnlyFolders(emptied);
     },
+    appAccess:
+      openedFileIds.length + added.length === 0
+        ? undefined
+        : { openedFileIds, markedFolders: added.map(({ path }) => path) },
   });
 }
 

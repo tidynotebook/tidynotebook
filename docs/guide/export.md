@@ -51,8 +51,9 @@ Your notes keep their folders. The app also does this for you:
 - It leaves out files that are not notes or pictures, damaged files, and the
   settings folders of other apps. It tells you which files it left out.
 
-An import needs a connection. If the connection stops, select **Retry the
-import** to continue, or **Cancel the import**.
+An import needs a connection. If the connection stops, the app tells you. Select
+**Retry the import** to continue, or **Cancel the import**. If you close or reload
+the page while an import runs, the browser asks you first.
 
 The app also reads text in UTF-16 and in the older encoding of Windows. A file
 that is not text stays out, and the report tells you its name.
@@ -79,9 +80,10 @@ In Evernote, export a notebook in the **ENEX** format. Then choose the `.enex`
 file. You can choose more than one. The app also does this:
 
 - It puts the notes of each file in a folder with the name of that file.
-- It keeps the text styles, highlights, lists, tables, blocks of code, pictures
-  and tags.
-- It changes checkboxes and tasks to to-dos, at their place in the note.
+- It keeps the text styles, underlines, highlights, lists, tables, blocks of
+  code, pictures and tags.
+- It keeps checkboxes, and changes tasks to checkboxes at their place in the
+  note.
 - It changes a link to another note to a link that works here, when you import
   the two notes together and only one note has that title.
 - It writes in the properties of the note the days when you made and changed it,
@@ -97,9 +99,9 @@ text stays in Evernote.
 Choose the `.docx` files. Google Docs, LibreOffice and Pages can save a document
 as `.docx` too. Each document becomes one note. The app also does this:
 
-- It keeps the headings, text styles, highlights, links, lists, tables, blocks
-  of code, footnotes and pictures.
-- It changes checkboxes to to-dos, equations to formulas, and the signs of the
+- It keeps the headings, text styles, underlines, highlights, links, lists,
+  tables, blocks of code, footnotes and pictures.
+- It keeps checkboxes. It changes equations to formulas, and the signs of the
   fonts Symbol and Wingdings to characters.
 - It gives a list with letters or Roman numbers the numbers 1, 2 and 3.
 - It uses the text as it is after the tracked changes.
@@ -145,7 +147,7 @@ app also does this:
 
 - It puts the notes in the folder `Keep`, and the notes from your archive in the
   folder `Archive` below it.
-- It changes your labels to tags, and lists to to-dos with a checkbox.
+- It changes your labels to tags, and the items of lists to checkboxes.
 - It keeps the pictures and the links that Keep saved, with their titles.
 - It writes in the properties of the note the days when you made and changed it,
   and if it was pinned.
@@ -169,8 +171,10 @@ and the comments of the note, or the address of another note. A picture of
 another website is a link. A diagram shows its source. The file takes 15 MB of
 pictures, and a message tells you when a picture is not in the file.
 
-A picture keeps the data that the camera wrote in it, which can include the
-place where you took it. This is true for each export, and for a shared file.
+A camera writes data in a picture, such as the place, the date and its own name.
+The HTML file, a shared file and a note printed with **Print note** do not have
+this data. The print command of the browser can keep it. The zip file of an
+export is your own copy, so its pictures keep it.
 
 ## Share a note with another app
 
@@ -181,6 +185,21 @@ Open the note, select **Note actions**, and then select **Share…**. Select
 You see **Share…** only if your browser has a share window. Most phones have
 one. To give a person a link in place of a copy, [publish the
 note](published-links.md).
+
+## Export one folder
+
+In the sidebar, open the menu of the folder and select **Export as ZIP**. Keep
+the window open until your browser saves the file.
+
+The zip file has the notes of the folder and of the folders in it, and the
+pictures that these notes show. The notes keep their place, so the links between
+them work after you unpack the file. A link to a note in a different folder does
+not open. Tasks with a date or a reminder are not in this file. For these,
+export all your notes.
+
+If a note or a picture does not load, the app tells you before you save the file.
+A folder can have up to 250 MB. An import of the zip file puts the notes and the
+pictures back in the same folders.
 
 ## Export all your notes
 
@@ -195,23 +214,41 @@ The zip file has:
 
 - your notes, in their folders
 - your pictures, in the folder `attachments`
-- your to-dos, with reminders and finished ones, in the file
+- your tasks, with reminders and finished ones, in the file
   `.tidynotebook/tasks.json`
 
 It does not have notes that are in Trash, older versions of notes, or the list of
 folders that are read-only for AI apps.
 
+The zip file has the name of the workspace.
+
 An export works on every plan. It needs a connection, and it has only the text
 that is already on the server. If something is waiting at the bottom of the
 sidebar, wait until the message goes away.
 
+If the download stops before the end, export again.
+
+### A file with the name `Missing pictures.txt`
+
+The zip file has this text file only if the server cannot find some of your
+pictures. All your notes are in the zip file, and the text file has the paths of
+the pictures that are not. The app also tells you how many there are. If you get
+more than one zip file, each one names only its own pictures.
+
+A device that showed such a picture before can still have it. Do not delete the
+data of the app on your devices, and tell the person who runs your server.
+
+An import leaves this text file out.
+
 ## Good to know
 
-- If you import an export again, you get your notes, pictures and open to-dos
-  back. Finished to-dos and to-dos from Trash stay out. A to-do that is in the
+- If you import an export again, you get your notes, pictures and open tasks
+  back. Finished tasks and tasks from Trash stay out. A task that is in the
   workspace already does not change, so you can import the same export two times.
-- A to-do of a person who is not in the workspace has no person after the import.
+- A task of a person who is not in the workspace has no person after the import.
   In a workspace with only you, it is yours.
+- A name with `?`, `:`, `"` or `|` goes into a zip file as it is. Windows does not
+  permit these signs in file names. An import into Tidy Notebook keeps them.
 - One import can have up to 65,534 files and 4 GiB. If you have more, import one
   folder at a time.
 - A note can have up to 1 MB of text, and a picture up to 20 MB.

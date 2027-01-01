@@ -16,7 +16,11 @@ export {
   type S3StoreSettings,
   type S3Timeouts,
 } from './s3-store/bucket.ts';
-export { isTemporaryObjectError } from './s3-store/errors.ts';
+export {
+  IncompleteListError,
+  isRefusedObjectError,
+  isTemporaryObjectError,
+} from './s3-store/errors.ts';
 export { BodyLengthError } from './exact-length.ts';
 export {
   s3CallKind,
@@ -37,9 +41,11 @@ export {
   isObjectKey,
   stagingKey,
   stagingPrefix,
+  workspaceAttachmentsPrefix,
   workspacePrefix,
 } from './keys.ts';
 export {
+  givenNames,
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,

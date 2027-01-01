@@ -5,6 +5,7 @@ import type { SearchableShortcut } from './shortcut-search.ts';
 export const shortcutsKeys = 'Cmd or Ctrl + /';
 export const settingsKeys = 'Cmd or Ctrl + ,';
 export const newNoteKeys = 'Cmd or Ctrl + Alt + N';
+export const sidePanelKeys = 'Cmd or Ctrl + Shift + \\';
 
 /** The rows of the shortcut list that the editor table does not hold. */
 export const frameShortcuts: readonly SearchableShortcut[] = [

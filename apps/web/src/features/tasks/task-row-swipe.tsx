@@ -1,12 +1,18 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarIcon, panelMotion } from '@tidynotebook/ui';
-import { swipeOffset, swipeOpens, swipeStarts } from './row-swipe.ts';
+import { CalendarIcon, panelMotion, shiftOf } from '@tidynotebook/ui';
+import {
+  swipeDistance,
+  swipeOffset,
+  swipeOpens,
+  swipeStarts,
+} from './row-swipe.ts';
 
 type Swipe = {
   readonly row: HTMLElement;
   readonly pointer: number;
-  readonly x: number;
+  /** Where the finger is when the row is at its place. */
+  x: number;
   readonly y: number;
   active: boolean;
   offset: number;
@@ -59,7 +65,7 @@ export function TaskRowSwipe({
 
     function move(event: PointerEvent) {
       if (!swipe || swipe.pointer !== event.pointerId) return;
-      const x = event.clientX - swipe.x;
+      let x = event.clientX - swipe.x;
       if (!swipe.active) {
         const starts = swipeStarts(x, event.clientY - swipe.y);
         if (starts === null) return;
@@ -68,6 +74,10 @@ export function TaskRowSwipe({
           return;
         }
         swipe.active = true;
+        const from = swipeDistance(Math.max(0, -shiftOf(swipe.row).m41));
+        for (const animation of swipe.row.getAnimations()) animation.cancel();
+        swipe.x += from;
+        x -= from;
       }
       swipe.offset = swipeOffset(x);
       paint(swipe);

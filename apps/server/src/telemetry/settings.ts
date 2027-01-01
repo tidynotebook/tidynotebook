@@ -12,6 +12,7 @@ import {
   readDsn,
   SentrySettingsError,
 } from '@tidynotebook/logging/sentry';
+import { readAppBuild, unknownVersion } from '@tidynotebook/core';
 
 export { SentrySettingsError };
 
@@ -21,6 +22,8 @@ export type SentrySettings = {
   readonly environment: string | null;
   readonly tracesSampleRate: number;
   readonly release: string | null;
+  /** The version text that the page shows, for the `app_version` tag. */
+  readonly appVersion: string;
 };
 
 /** The variables of the adapter, for the configuration reference. */
@@ -35,7 +38,6 @@ export const sentryVariables = [
 export type BrowserErrorSettings = {
   readonly dsn: string;
   readonly environment: string | null;
-  readonly release: string | null;
 };
 
 /** The share of request traces that the adapter keeps by default. */
@@ -88,6 +90,7 @@ export function readSentrySettings(
     environment: set(name) ? name : null,
     tracesSampleRate: sampleRate,
     release: buildRelease(environment),
+    appVersion: buildVersion(environment),
   };
 }
 
@@ -101,12 +104,24 @@ function readEnvironmentName(name: string | undefined): string | null {
     : null;
 }
 
-/** The commit of the build, which names the release of both adapters. */
+/** The commit of the build, which names the release of the server events. */
 function buildRelease(
   environment: Readonly<Record<string, string | undefined>>,
 ): string | null {
   const commit = environment['TIDYNOTEBOOK_BUILD_COMMIT'];
   return set(commit) && /^[a-f0-9]{40}$/.test(commit) ? commit : null;
+}
+
+/** The version text of the build, or `unknown` when it is not valid. */
+function buildVersion(
+  environment: Readonly<Record<string, string | undefined>>,
+): string {
+  return (
+    readAppBuild(
+      environment['TIDYNOTEBOOK_BUILD_VERSION'],
+      environment['TIDYNOTEBOOK_BUILD_COMMIT'],
+    )?.version ?? unknownVersion
+  );
 }
 
 /**
@@ -132,6 +147,5 @@ export function readBrowserErrorSettings(
   return {
     dsn: parsedDsn,
     environment: set(name) ? name : null,
-    release: buildRelease(environment),
   };
 }

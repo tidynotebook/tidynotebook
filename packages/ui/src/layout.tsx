@@ -4,6 +4,7 @@ import {
   buttonClassName,
 } from './control-classes.ts';
 import { pageGutter } from './public-layout.ts';
+import { CardRowsContext } from './card-rows-context.ts';
 import { Stack, Inline } from './primitives.tsx';
 import { useSettingsSurface } from './settings-surface.ts';
 import { SettingsRowActions } from './settings-layout.tsx';
@@ -91,7 +92,8 @@ export const PageBackProvider = PageBackContext.Provider;
  * The title block grows and can shrink to nothing, so a long description
  * never pushes the action onto a line of its own on a wide screen. Below
  * the small width the title takes a full line and the action wraps under
- * it, because a title squeezed next to a button is unreadable.
+ * it, because a title squeezed next to a button is unreadable. The action then
+ * starts where the title starts, also after a back control.
  *
  * The one back control of the page stands before the title on the title line.
  * The frame of the application provides it with `PageBackProvider`, because the
@@ -116,42 +118,37 @@ export function PageHeader({
 }): ReactNode {
   const back = useContext(PageBackContext);
   return (
-    <Inline
-      gap={actionLayout === 'inline' ? { fine: 4, coarse: 1 } : 4}
-      align={actionAlignment}
-      justify="between"
-      wrap
-      className="ui-page-header"
-    >
-      <div
-        className={
-          actionLayout === 'inline'
-            ? 'min-w-0 grow basis-0 flex flex-col gap-1'
-            : 'min-w-0 grow basis-full sm:basis-0 flex flex-col gap-1'
-        }
+    <Inline gap={2} align="start" className="min-w-0">
+      <span className="relative inline-flex h-7 w-7 coarse:w-touch-target shrink-0 items-center justify-center empty:hidden">
+        {back}
+      </span>
+      <Inline
+        gap={actionLayout === 'inline' ? { fine: 4, coarse: 1 } : 4}
+        align={actionAlignment}
+        justify="between"
+        wrap
+        className="min-w-0 flex-1"
       >
-        <Inline gap={2} align="start" className="min-w-0">
-          <span className="relative inline-flex h-7 w-7 coarse:w-touch-target shrink-0 items-center justify-center empty:hidden">
-            {back}
-          </span>
-          <Stack gap={1} className="min-w-0 flex-1">
-            <h1
-              className="m-0 min-w-0 text-title-page tracking-heading text-strong"
-              id={id}
-            >
-              {title}
-            </h1>
-            {description === undefined || description === '' ? null : (
-              <p className="text-secondary text-muted">{description}</p>
-            )}
-          </Stack>
-        </Inline>
-      </div>
-      {actions === undefined ? null : (
-        <div className={pageHeaderActionsClassName(actionLayout)}>
-          {actions}
-        </div>
-      )}
+        <Stack
+          gap={1}
+          className={`min-w-0 grow ${actionLayout === 'inline' ? 'basis-0' : 'basis-full sm:basis-0'}`}
+        >
+          <h1
+            className="m-0 min-w-0 text-title-page tracking-heading text-strong"
+            id={id}
+          >
+            {title}
+          </h1>
+          {description === undefined || description === '' ? null : (
+            <p className="text-secondary text-muted">{description}</p>
+          )}
+        </Stack>
+        {actions === undefined ? null : (
+          <div className={pageHeaderActionsClassName(actionLayout)}>
+            {actions}
+          </div>
+        )}
+      </Inline>
     </Inline>
   );
 }
@@ -188,7 +185,24 @@ export function Card<T extends ElementType = 'div'>({
         {title}
       </h2>
     ),
-    children,
+    <CardRowsContext value={responsive}>{children}</CardRowsContext>,
+  );
+}
+
+/** The mark of a switch. A value that is not known keeps the place only. */
+function SwitchTrack({
+  checked,
+}: {
+  readonly checked: boolean | null;
+}): ReactNode {
+  const classes = switchClassNames(checked === true);
+  return (
+    <span
+      className={`${classes.track} ${checked === null ? 'invisible' : ''}`}
+      aria-hidden="true"
+    >
+      <span className={classes.thumb} />
+    </span>
   );
 }
 
@@ -243,7 +257,7 @@ export function EmptyState({
 export type RowTrailing =
   | { readonly kind: 'chevron' }
   | { readonly kind: 'value' }
-  | { readonly kind: 'switch'; readonly checked: boolean }
+  | { readonly kind: 'switch'; readonly checked: boolean | null }
   | {
       readonly kind: 'action';
       readonly label: string;
@@ -322,12 +336,7 @@ export function ListRow({
     ) : trailing?.kind === 'value' && !setting ? (
       <span className="inline-block w-4 shrink-0" aria-hidden="true" />
     ) : trailing?.kind === 'switch' ? (
-      <span
-        className={switchClassNames(trailing.checked).track}
-        aria-hidden="true"
-      >
-        <span className={switchClassNames(trailing.checked).thumb} />
-      </span>
+      <SwitchTrack checked={trailing.checked} />
     ) : trailing?.kind === 'action' ? (
       <button
         type="button"
@@ -363,7 +372,7 @@ export function ListRow({
       >
         <span
           data-setting-label={setting ? '' : undefined}
-          className={`${selected || current ? 'text-label' : 'text-body'} ${rowLabelTone(labelTone, nativeProps.disabled)} ${rowDensity === 'tree' ? 'truncate' : ''}`}
+          className={`${selected || current ? 'text-label' : 'text-body'} ${rowLabelTone(labelTone, nativeProps)} ${rowDensity === 'tree' ? 'truncate' : ''}`}
         >
           {label}
         </span>

@@ -53,14 +53,24 @@ export function dialogRootClassName(
   if (phone && width !== 'screen') return 'h-viewport items-end';
   if (width === 'screen') return 'bg-scrim/80';
   if (width === 'settings')
-    return 'bg-scrim/40 items-stretch lg:items-center lg:p-6';
+    return 'bg-scrim/40 items-stretch lg:items-center lg:px-6 lg:py-dialog-edge';
   // The palette holds its top edge while the number of its rows changes.
   if (width === 'command') return 'bg-scrim/40 px-6 pt-16 pb-6 items-start';
-  return 'bg-scrim/40 px-6 py-6 items-center';
+  return 'bg-scrim/40 px-6 py-dialog-edge items-center';
 }
 
 /** The inset and the gap between the parts of a reading panel. */
-export const dialogPanelSpacing = 'gap-4 p-6';
+export const dialogPanelSpacing = 'gap-dialog-gap px-6 py-dialog-edge';
+
+/**
+ * The room for a focus ring at the edge of the body of a dialog.
+ *
+ * The body scrolls, so it clips what a control draws around itself. It reaches
+ * into the inset of the panel by this much, and the same padding keeps the
+ * content in its place. `[data-ring-room]` in `theme.css` stops each box around
+ * it from a clip of its own.
+ */
+export const dialogRingRoom = '-mx-3 -my-1 scroll-py-1 px-3 py-1';
 
 /** The panel of a dialog, as classes. */
 export function dialogPanelClassName(

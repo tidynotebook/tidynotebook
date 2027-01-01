@@ -20,6 +20,7 @@ import {
 } from '../features/trash/trash.tsx';
 import { ApplicationNotices } from './application-notices.tsx';
 import { BackLink } from './back-link.tsx';
+import { ClosedLinks } from './closed-links.tsx';
 import { closeLoadedDeviceSearch } from './device-search-loader.ts';
 import { FavouritesProvider } from './favourites.tsx';
 import { FilesProvider } from './files.tsx';
@@ -28,10 +29,10 @@ import { FrameHeader } from './frame-header.tsx';
 import { HeaderSlotProvider } from './header-slot.tsx';
 import { ReadOnlyMoves } from './read-only-move.tsx';
 import { SettingsModalHost } from './settings-modal.tsx';
+import { PaletteStepContext } from './palette-step-context.ts';
 import { SidePanel } from './side-panel-view.tsx';
 import { Sidebar } from './sidebar.tsx';
 import { skipToContent } from './skip-to-content.ts';
-import { useTagLook } from './tag-knowledge.ts';
 import { useShellFrame } from './use-shell-frame.ts';
 import { useViewportFit } from './viewport-fit.ts';
 import { WorkspaceToasts } from './workspace-toasts.tsx';
@@ -122,7 +123,6 @@ function ShellFrame({
   useViewportFit();
   const frame = useShellFrame(workspaceId);
   const sync = useWorkspaceSync(frame.store, frame.accountId, workspaceId);
-  useTagLook(frame.store, frame.accountId, workspaceId);
   // The notes of the device stay in the worker of the search only while the
   // frame lives for one account, so a sign out or a switch of account leaves
   // no text of a note behind.
@@ -175,16 +175,20 @@ function ShellFrame({
             */}
             <PageBackProvider value={<BackLink />}>
               <FrameSideTarget.Provider value={side.context}>
-                <Outlet />
+                <PaletteStepContext.Provider value={frame.openStep}>
+                  <Outlet />
+                </PaletteStepContext.Provider>
               </FrameSideTarget.Provider>
             </PageBackProvider>
           </ApplicationContent>
           <SidePanel frame={frame} />
           <DeleteNoticeBar />
           <ReadOnlyMoves workspaceId={workspaceId} />
+          <ClosedLinks key={workspaceId} workspaceId={workspaceId} />
           {palette.View && (
             <palette.View
               open={palette.open}
+              step={palette.step}
               onOpenChange={palette.setOpen}
               notes={frame.files.notes}
               store={frame.store}

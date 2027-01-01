@@ -119,7 +119,7 @@ export function TaskGroups({
   motionOf: (row: TaskRow) => Motion;
   /** Moves the overdue tasks, or `undefined` for a reader. */
   moveToToday: ((rows: readonly TaskRow[]) => void) | undefined;
-  editorOf: (row: TaskRow) => ReactNode;
+  editorOf: (row: TaskRow, group: string) => ReactNode;
   children: (row: TaskRow, group: string, phase: Motion) => ReactNode;
 }) {
   const isLong = isLongList(groups);
@@ -132,13 +132,15 @@ export function TaskGroups({
       data-task-long-list={isLong ? '' : undefined}
     >
       {groups.map(([group, rows]) => {
+        const isFirstEdited = !!rows[0] && editorOf(rows[0], group) !== null;
         const inGroup = openGroups ? (openGroups.get(group) ?? []) : rows;
         return (
           <GroupSection key={group} group={group} drag={drag}>
             {group && (
               <TaskRowMotion heading phase={headingMotion(rows.map(motionOf))}>
                 <SectionHeading
-                  divider
+                  level={2}
+                  divider={isFirstEdited ? 'space' : true}
                   label={
                     /^\d{4}-\d{2}-\d{2}$/.test(group)
                       ? dayLabel(group, true)
@@ -162,7 +164,7 @@ export function TaskGroups({
             <div role="list">
               {rows.map((row) => {
                 const key = row.task.workspaceId + taskRowKey(row);
-                const editor = editorOf(row);
+                const editor = editorOf(row, group);
                 if (editor)
                   return (
                     <div role="listitem" key={key} data-task-motion-space="row">

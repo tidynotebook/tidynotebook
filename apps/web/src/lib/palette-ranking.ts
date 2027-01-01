@@ -47,6 +47,9 @@ type Words = {
   readonly careful: boolean;
 };
 
+/** One letter with a sign, such as `c++`, which is no start of a word. */
+const signedLetter = /^[\p{L}\p{N}][^\p{L}\p{N}]+$/u;
+
 /** How well the words of an action answer one word, or `null`. */
 function wordScore(
   word: string,
@@ -102,10 +105,15 @@ export function rankActions(
   actions: readonly PaletteAction[],
 ): RankedActions {
   if (query.trim() === '') return { actions, sure: true };
-  const parts = queryParts(query)
+  const typedParts = queryParts(query);
+  const parts = typedParts
     .filter((part) => part.terms.length > 0)
     .map((part) => part.text);
-  if (parts.length === 0) return { actions: [], sure: true };
+  if (
+    parts.length === 0 ||
+    typedParts.some(({ text }) => signedLetter.test(text))
+  )
+    return { actions: [], sure: true };
   const known = actions.map((action) => ({
     action,
     words: {

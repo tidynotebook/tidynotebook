@@ -103,8 +103,8 @@ const buttonColours: Readonly<
   Record<'button' | 'group', Readonly<Record<ButtonColour, string>>>
 > = {
   button: {
-    primary: `bg-accent-fill text-on-accent hover:bg-accent-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted ${forcedFill}`,
-    danger: `bg-danger-fill text-on-danger hover:bg-danger-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted ${forcedFill}`,
+    primary: `bg-accent-fill text-on-accent hover:bg-accent-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted disabled:row-hover-text ${forcedFill}`,
+    danger: `bg-danger-fill text-on-danger hover:bg-danger-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted disabled:row-hover-text ${forcedFill}`,
     secondary:
       'border border-edge-line bg-card text-strong shadow-raised hover:bg-hover disabled:bg-card disabled:hover:bg-card disabled:text-muted',
     'secondary-danger':
@@ -116,8 +116,8 @@ const buttonColours: Readonly<
       'bg-transparent text-danger hover:bg-danger-surface disabled:bg-transparent disabled:hover:bg-transparent disabled:text-muted',
   },
   group: {
-    primary: `bg-accent-fill text-on-accent group-hover:bg-accent-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted ${forcedFill}`,
-    danger: `bg-danger-fill text-on-danger group-hover:bg-danger-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted ${forcedFill}`,
+    primary: `bg-accent-fill text-on-accent group-hover:bg-accent-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted group-disabled:row-hover-text ${forcedFill}`,
+    danger: `bg-danger-fill text-on-danger group-hover:bg-danger-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted group-disabled:row-hover-text ${forcedFill}`,
     secondary:
       'border border-edge-line bg-card text-strong shadow-raised group-hover:bg-hover group-disabled:bg-card group-disabled:group-hover:bg-card group-disabled:text-muted',
     'secondary-danger':
@@ -245,7 +245,7 @@ export function buttonClassName(
         ? `${textPadding} py-1 coarse:py-touch-row`
         : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target ${property ? propertyTarget : 'coarse:min-w-touch-target'}`;
   return [
-    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start text-left' : 'justify-center'} ${property ? 'min-w-0 max-w-full gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} ${field ? '' : 'whitespace-nowrap'} rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
+    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start text-left' : 'justify-center'} ${property ? 'min-w-0 max-w-full gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} ${field ? '' : 'whitespace-nowrap'} rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed data-busy:cursor-progress forced-colors:data-busy:text-system-gray`,
     variantClass,
     sizeClass,
     'forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:-outline-offset-1 forced-colors:aria-pressed:focus-visible:outline-2 forced-colors:aria-pressed:focus-visible:-outline-offset-2',
@@ -295,7 +295,7 @@ export function compactButtonVisualClassName(options: {
             : 'h-7 px-2';
   return [
     `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md ${transitionSurface}`,
-    'group-focus-visible:focus-outline',
+    'group-focus-visible:focus-outline forced-colors:group-data-busy:text-system-gray',
     buttonVariantClassName(variant, options.tone, 'group'),
     sizeClass,
   ].join(' ');
@@ -509,11 +509,18 @@ export function sidebarViewClassName(options: {
  * that names the task box edge, so the `stateful-edge` rule reads it here and
  * needs no exception.
  */
-export function taskBoxClassName(completed = false): string {
+export function taskBoxClassName(completed = false, picked = false): string {
   const state = completed
     ? 'border-accent-fill bg-accent-fill text-on-accent forced-colors:forced-color-adjust-none forced-colors:border-system-highlight forced-colors:bg-system-highlight forced-colors:text-system-highlight-text'
-    : 'border-edge bg-app';
+    : picked
+      ? 'border-accent-fill bg-app forced-colors:border-system-highlight'
+      : 'border-edge bg-app';
   return `size-4 appearance-none rounded-sm border align-(--alignment-note-task) ${state}`;
+}
+
+/** The dot in the box of a selected task. A completed task has a check. */
+export function taskPickedDotClassName(): string {
+  return 'size-2 rounded-full bg-accent-fill forced-colors:forced-color-adjust-none forced-colors:bg-system-highlight';
 }
 
 /**
@@ -552,6 +559,11 @@ export function taskRowActionsClassName(): string {
   return 'flex h-5 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
 }
 
+/** The slot of a toolbar button whose glyph ends on the content edge. */
+export function headerEndActionClassName(): string {
+  return 'flex -me-2 coarse:-me-touch-icon-button-edge';
+}
+
 /**
  * A mark in a task row that shows one of its fields in the side panel, as
  * classes. It reads as the metadata text beside it. A pseudo-element grows its
@@ -564,15 +576,26 @@ export function taskMarkClassName(): string {
 }
 
 /**
+ * The place of a field inside a row, around the name that holds it. It takes
+ * the full width, so a short name gives no short field.
+ */
+export const inlineFieldPlaceClassName = 'relative w-full min-w-0 flex-1';
+
+/**
  * The appearance of a field inside a row, as classes.
  *
  * A row of the tree turns its name into this field while a person renames
- * it. The field takes the height of the text inside the row, so the row keeps
- * its own height and the rows below it do not move. It has the fill of a field
- * and the resting edge, and the focus edge of every field.
+ * it. The field lies over the name, which stays in the row and holds its
+ * place, so the row keeps its height and the rows below it do not move. The
+ * field starts as far outside the name as its padding is wide, its edge is an
+ * outline that takes no room, and it takes the font of the row, so the letters
+ * keep their place. On a touch screen it fills the height of the row, or ends
+ * above the badge that stands below the name there.
  */
-export function inlineFieldClassName(): string {
-  return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong border-edge-line ${focusOutlineInset}`;
+export function inlineFieldClassName({
+  badge = false,
+}: { readonly badge?: boolean } = {}): string {
+  return `ui-field absolute -top-0.5 -left-1 box-content w-full px-1 py-0.5 coarse:-top-touch-row coarse:pt-touch-row ${badge ? 'coarse:pb-2' : 'coarse:pb-touch-row'} rounded-md border-0 bg-app text-strong outline-1 -outline-offset-1 outline-edge-line ${focusOutlineInset}`;
 }
 
 /**
@@ -719,8 +742,11 @@ export function fieldClassName(
     .join(' ');
 }
 
-/** The box, the fill and the focus ring that every field shares. */
-export const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
+/**
+ * The box, the fill and the focus ring that every field shares. The scroll
+ * margin keeps the error below a focused field above the buttons of a dialog.
+ */
+export const fieldSurface = `scroll-mb-12 rounded-md border bg-app px-3 text-strong outline-none focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
 
 /** The edge of a field at rest and in its error state. */
 export function fieldEdge(invalid: boolean): string {
@@ -756,52 +782,6 @@ export function badgeClassName(): string {
 export const railBadgeClassName =
   'pointer-events-none absolute -top-1 -right-2 min-w-key-cap rounded-full bg-accent-fill text-center text-avatar text-on-accent ring-2 ring-surface tabular-nums coarse:top-0 coarse:right-0';
 
-/**
- * The approved history controls are tools of the format row.
- *
- * The button uses the compact target. Undo and Redo show the same 16 px
- * glyph size, fill and colours as the other tools. A history
- * control is unavailable through `aria-disabled` and not `disabled`, so it
- * keeps the focus, and its muted colour is written here and not read from a
- * `group-disabled` state that never applies to it.
- */
-export function historyButtonClassName(): string {
-  return buttonClassName({
-    variant: 'ghost',
-    size: 'compact',
-    iconOnly: true,
-    compact: true,
-    className: 'shrink-0 aria-disabled:cursor-not-allowed',
-  });
-}
-
-/** The visible surface of a history control, as a small compact tool. */
-export function historyButtonVisualClassName(disabled: boolean): string {
-  return [
-    `inline-flex items-center justify-center rounded-md ${transitionSurface}`,
-    'group-focus-visible:focus-outline',
-    disabled
-      ? 'bg-transparent text-muted'
-      : 'bg-transparent text-strong group-hover:bg-hover',
-    'h-7 w-7',
-  ].join(' ');
-}
-
-/** A history shortcut uses words that also work in a screen reader. */
-export function historyButtonName(
-  action: 'undo' | 'redo',
-  apple: boolean,
-): {
-  readonly label: string;
-  readonly tooltip: string;
-} {
-  const label = action === 'undo' ? 'Undo' : 'Redo';
-  return {
-    label,
-    tooltip: `${label} (${apple ? 'Cmd' : 'Ctrl'}+${action === 'redo' ? 'Shift+' : ''}Z)`,
-  };
-}
-
 /** The parts of an offline choice. The full row is the control. */
 export function switchClassNames(checked: boolean): {
   readonly row: string;
@@ -814,16 +794,25 @@ export function switchClassNames(checked: boolean): {
       flush: true,
       className: 'w-full text-left py-3 px-0 coarse:px-4',
     }),
-    compact: `inline-flex h-compact-control w-11 items-center rounded-md bg-transparent p-0 coarse:h-touch-target disabled:cursor-not-allowed ${focusOutlineInset}`,
+    compact: `inline-flex h-compact-control w-11 items-center rounded-md bg-transparent p-0 coarse:h-touch-target aria-disabled:cursor-not-allowed ${focusOutlineInset}`,
     track: `inline-flex h-5 w-8 shrink-0 items-center rounded-full border border-edge p-0.5 ${transitionSurface} ${checked ? 'bg-accent-fill' : 'bg-hover'}`,
     thumb: `size-3 rounded-full forced-colors:border-2 forced-colors:border-current ${transitionState} ${checked ? 'translate-x-3.5 bg-on-accent' : 'bg-muted'}`,
   };
 }
 
-/** Name the missing field and keep initial abbreviations intact. */
-export function requiredFieldMessage(label: string): string {
-  return `Enter the ${label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase())}.`;
+/** The label inside a sentence. It keeps initial abbreviations intact. */
+export function labelInSentence(label: string): string {
+  return label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase());
 }
+
+/** Name the missing field. */
+export function requiredFieldMessage(label: string): string {
+  return `Enter the ${labelInSentence(label)}.`;
+}
+
+/** The label, the box and the text of one field. */
+export const fieldGroupClassName =
+  'ui-field-group flex flex-col gap-2 after-field-line:-mt-1';
 
 /** The label above a field, and the label beside a checkbox. */
 export const fieldLabelClassName = 'block text-label text-strong';

@@ -40,6 +40,7 @@ import { useParams } from 'react-router';
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteGlyph } from '../../lib/delete-label.ts';
 import { attentionTitle } from '../../lib/save-status-words.ts';
+import { useNextRowFocus } from './use-next-row-focus.ts';
 import { useParkedSaves } from './use-parked-saves.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
@@ -174,6 +175,7 @@ export function ParkedSaveRow({
             action="upgrade"
             label="Upgrade"
             variant="secondary"
+            align="start"
           />
         ) : null}
         {save.noteIsGone ? null : (
@@ -216,8 +218,9 @@ export function ParkedSaveRow({
               setCopied(ok);
             });
           }}
+          doneText={copied && 'Copied'}
         >
-          {copied ? 'Copied' : 'Copy text'}
+          Copy text
         </Button>
         {localDownload ? (
           <Button
@@ -248,7 +251,7 @@ type Failure = {
 };
 
 /** What the last action of the screen did, or why it did not work. */
-function useActionReport(reload: () => void) {
+function useActionReport(reload: () => void, remember: () => void) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<Failure | null>(null);
   const report = (done: string, problem: Failure | null = null): void => {
@@ -262,6 +265,7 @@ function useActionReport(reload: () => void) {
     action: string,
     recoveryId: string | null = null,
   ): void => {
+    remember();
     void run().then(
       (done) => {
         report(done);
@@ -296,7 +300,8 @@ export function AttentionRoute(): ReactNode {
     enabled: role === 'owner' && saves.some((save) => save.managedQuota),
   });
   const canUpgrade = view?.plan?.actions.includes('upgrade') === true;
-  const { failure, notice, report, act } = useActionReport(reload);
+  const remember = useNextRowFocus();
+  const { failure, notice, report, act } = useActionReport(reload, remember);
   const now = new Date(useNow());
 
   if (workspaceId === null || accountId === null || store === null)
@@ -314,6 +319,7 @@ export function AttentionRoute(): ReactNode {
   const place: ParkedPlace = { store, accountId, workspaceId };
 
   const onRetry = async (save: ParkedSave): Promise<void> => {
+    remember();
     const { problem, done } = await retryWords(place, save);
     const { recoveryId } = save;
     report(done, problem === null ? null : { message: problem, recoveryId });

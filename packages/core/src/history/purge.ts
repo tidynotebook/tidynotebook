@@ -10,6 +10,7 @@ import { maxFilesPerChangeset } from '../files/commit.ts';
 import { fail, type Result } from '../files/model.ts';
 import { stableRead } from '../files/permit.ts';
 import { readOnlyFor } from '../files/read-only.ts';
+import { followFolderLinks } from '../publications/follow-folder.ts';
 import type {
   PurgePreview,
   PurgedFilesResult,
@@ -80,8 +81,8 @@ export async function purgeFiles(
         return fail('invalid_graph', fileIds);
       }
 
+      const heads = await tx.headStates(fileIds);
       if (actsAsApp(actor)) {
-        const heads = await tx.headStates(fileIds);
         const refused = readOnlyFor(
           actor,
           await tx.readOnlyFolders(),
@@ -90,7 +91,15 @@ export async function purgeFiles(
         if (refused.length > 0) return fail('read_only_folder', refused);
       }
 
-      return tx.purgeFiles(actor, mutationId, fileIds, digest);
+      const purged = await tx.purgeFiles(actor, mutationId, fileIds, digest);
+      if (!purged.ok) return purged;
+      const gone = [...heads].map(([fileId, { path }]) => ({
+        fileId,
+        path,
+        deleted: true,
+      }));
+      await followFolderLinks(tx, '', heads, gone);
+      return purged;
     },
     { workload: 'changeset' },
   );

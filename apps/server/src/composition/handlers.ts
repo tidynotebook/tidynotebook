@@ -93,6 +93,9 @@ function serviceDependencies(
       recordRefusal: (cause) => {
         log.emit('published.refused', { cause });
       },
+      recordPictureFault: (fault) => {
+        log.emit('published.picture_fault', { fault });
+      },
     },
     ...(options.lifecycle === undefined
       ? {}

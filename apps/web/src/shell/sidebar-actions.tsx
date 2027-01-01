@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AnchoredMenu,
   IconButton,
@@ -15,9 +15,11 @@ import {
   folderExpansionLabels,
 } from '../lib/folder-expansion.ts';
 import { noteOrderLabel, noteOrders } from '../lib/note-order.ts';
+import { whenIdle } from '../lib/when-idle.ts';
 import { actionIcon } from './action-icons.tsx';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
+import { SidebarMessage } from './sidebar-message.tsx';
 
 /** The row of icon actions above the note tree. */
 export function SidebarActions({
@@ -30,6 +32,8 @@ export function SidebarActions({
   const overflowActions = useRef<HTMLDivElement | null>(null);
   const [sortAnchor, setSortAnchor] = useState<MenuAnchor | null>(null);
   const actionLayout = useToolbarOverflow(5);
+  // A finger does not rest on a button before it presses.
+  useEffect(() => whenIdle(() => void NewFolderDialog.preload()), []);
   const sortItems = noteOrders.map((order) => ({
     id: order,
     ...noteOrderLabel(order),
@@ -146,12 +150,7 @@ export function SidebarActions({
         )}
       </Toolbar>
       {newNote.error === null ? null : (
-        <p
-          className="ui-sidebar-message text-secondary text-danger"
-          role="alert"
-        >
-          {newNote.error}
-        </p>
+        <SidebarMessage tone="problem">{newNote.error}</SidebarMessage>
       )}
     </div>
   );

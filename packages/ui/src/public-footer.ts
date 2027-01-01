@@ -205,18 +205,23 @@ export function publicFooterTree({
                         href: footerAddress(link.href),
                         className: `block py-1 coarse:py-3 text-body text-muted no-underline hover:underline focus-visible:focus-outline ${compactOnPhone ? 'narrow-coarse:text-secondary' : ''}`,
                       },
-                      link.label.split(/(\([^()]+\))/).map((part) =>
-                        part.startsWith('(')
-                          ? node(
-                              'span',
-                              {
-                                className:
-                                  'inline-block max-w-full wrap-anywhere',
-                              },
-                              [part],
-                            )
-                          : part,
-                      ),
+                      link.label
+                        .split(/(\([^()]+\))$/)
+                        .filter(Boolean)
+                        .map((part) =>
+                          part.startsWith('(')
+                            ? node(
+                                'span',
+                                {
+                                  className:
+                                    'inline-block max-w-full wrap-anywhere',
+                                },
+                                [part],
+                              )
+                            : node('span', { className: 'whitespace-nowrap' }, [
+                                part,
+                              ]),
+                        ),
                     ),
                   ),
                 ),

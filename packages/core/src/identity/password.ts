@@ -25,7 +25,8 @@ export type PasswordProblem = 'too_short' | 'too_long';
 
 /** Why a new password is refused, or `null` when it is accepted. */
 export function passwordProblem(password: string): PasswordProblem | null {
-  if (password.length < passwordBounds.minLength) return 'too_short';
+  // Spaces at the ends are easy to lose when a person sends or types a password.
+  if (password.trim().length < passwordBounds.minLength) return 'too_short';
   if (password.length > passwordBounds.maxLength) return 'too_long';
   return null;
 }

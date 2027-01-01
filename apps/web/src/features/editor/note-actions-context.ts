@@ -41,6 +41,8 @@ export type NoteScreenActions = {
   readonly blockRows: () => readonly PaletteAction[];
   /** Folds the sections of the open note on this device, or opens them. */
   readonly fold: (action: FoldAction) => void;
+  /** The folds that change something now, read as `formatRows`. */
+  readonly foldActions: () => readonly FoldAction[];
   /**
    * Fills one template note and writes it over the selection of the open
    * editor.

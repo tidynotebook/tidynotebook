@@ -293,6 +293,9 @@ export function acceptedBody(
       previousHeadRevisionId: entry.previousHeadRevisionId,
       acceptedRevisionId: entry.acceptedRevisionId,
     })),
+    ...(outcome.appAccess === undefined
+      ? {}
+      : { appAccess: outcome.appAccess }),
   };
 }
 

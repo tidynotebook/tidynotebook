@@ -1,4 +1,4 @@
-import { forEachBounded } from './routing.ts';
+import { forEachBounded, holdsFile } from './routing.ts';
 
 /** The served name of the page of the application. */
 export const pagePath = '/index.html';
@@ -54,7 +54,12 @@ async function keepFile(
   try {
     if ((await cache.match(url)) !== undefined) return 'kept';
     const response = await load(url);
-    if (!response.ok) return 'missing';
+    if (!holdsFile(url, response)) {
+      // An answer that nobody reads can keep its connection, and then the
+      // files after it never load.
+      await response.body?.cancel();
+      return 'missing';
+    }
     await cache.put(url, response);
     return 'kept';
   } catch (error) {

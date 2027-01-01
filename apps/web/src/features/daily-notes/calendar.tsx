@@ -49,15 +49,7 @@ function dayKey(date: CalendarDate): string {
   return `${String(date.year)}-${String(date.month)}-${String(date.day)}`;
 }
 
-/** The month of daily notes, and the way to open the note of one day. */
-export function SidebarCalendar({
-  today,
-  openNoteDate,
-  daysWithNotes,
-  onOpen,
-  contentEdge = false,
-  todayLabel = "Open today's note",
-}: {
+type SidebarCalendarProps = {
   readonly today: CalendarDate;
   readonly todayLabel?: string;
   readonly contentEdge?: boolean;
@@ -66,7 +58,20 @@ export function SidebarCalendar({
   /** The days of one month that hold a daily note. */
   readonly daysWithNotes: (month: CalendarMonth) => ReadonlySet<number>;
   readonly onOpen: (date: CalendarDate) => void;
-}): ReactNode {
+  /** What the month title does, when it is more than a press on today. */
+  readonly onToday?: (date: CalendarDate) => void;
+};
+
+/** The month of daily notes, and the way to open the note of one day. */
+export function SidebarCalendar({
+  today,
+  openNoteDate,
+  daysWithNotes,
+  onOpen,
+  onToday = onOpen,
+  contentEdge = false,
+  todayLabel = "Open today's note",
+}: SidebarCalendarProps): ReactNode {
   const firstDay = firstDayOfLocale(navigator.language);
   const [selected, setSelected] = useState<CalendarDate>(openNoteDate ?? today);
   const month = monthOf(selected);
@@ -96,9 +101,9 @@ export function SidebarCalendar({
     buttons.current.get(dayKey(selected))?.focus();
   }, [selected]);
 
-  const openDay = (date: CalendarDate): void => {
+  const openDay = (date: CalendarDate, open = onOpen): void => {
     setSelected(date);
-    onOpen(date);
+    open(date);
   };
 
   return (
@@ -113,7 +118,7 @@ export function SidebarCalendar({
             size="compact"
             textEdge={contentEdge ? 'start' : undefined}
             label={todayLabel}
-            onClick={() => openDay(today)}
+            onClick={() => openDay(today, onToday)}
             className="max-w-full"
           >
             <span className="truncate" aria-live="polite">

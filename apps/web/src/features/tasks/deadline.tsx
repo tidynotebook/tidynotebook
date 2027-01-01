@@ -3,6 +3,7 @@ import {
   floatingTimeAt,
   isRepeatRule,
   isTaskDue,
+  type Task,
   type TaskDue,
 } from '@tidynotebook/core';
 import type { TaskRepeat } from '@tidynotebook/api-client';
@@ -14,12 +15,16 @@ import {
   Notice,
   Picker,
   Stack,
+  taskControlClassName,
+  taskControlWordsClassName,
+  taskDetailIconClassName,
   TextField,
   usePhonePicker,
 } from '@tidynotebook/ui';
 import { writableRepeat } from './input.ts';
-import { localDateOrder, useTaskParser } from './parser.ts';
-import { dayLabel, deadlineLabel } from './date-labels.ts';
+import { useTaskParser } from './parser.ts';
+import { dayLabel, deadlineLabel, openDeadline } from './date-labels.ts';
+import { useWordsClock } from './use-words-clock.ts';
 import { TaskCalendar } from './task-calendar.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
@@ -31,9 +36,11 @@ type Props = Deadline & {
   zone: string;
   displayZone: string;
   now: number;
-  needsTime?: boolean;
+  /** The reminders of the task, because most kinds need a time. */
+  reminders?: Task['reminders'] | undefined;
   disabled?: boolean;
   row?: boolean;
+  overdueGroup?: boolean | undefined;
   change: (value: Deadline) => void;
 };
 
@@ -41,9 +48,11 @@ export function TaskDeadline(props: Props) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const label = props.due
-    ? deadlineLabel(props.due, props.now, props.zone, props.displayZone, true)
-    : null;
+  const deadline = props.due && openDeadline(props.due, props);
+  const shown =
+    props.row && props.due
+      ? deadlineLabel(props.due, props.now, props.zone, props.displayZone, true)
+      : deadline?.words;
   const close = () => {
     setOpen(false);
     anchor.current?.focus();
@@ -51,11 +60,19 @@ export function TaskDeadline(props: Props) {
   return (
     <>
       <Button
-        className={!props.row && !props.due ? 'text-muted!' : undefined}
+        className={
+          props.row
+            ? undefined
+            : `${taskControlClassName} ${deadline?.tone ?? 'text-muted!'}`
+        }
         variant="ghost"
         size={props.row ? 'field' : 'property'}
-        label={'Deadline, ' + (label ?? 'None')}
-        icon={<CalendarIcon />}
+        label={'Deadline, ' + (shown ?? 'None')}
+        icon={
+          <CalendarIcon
+            className={props.row ? undefined : taskDetailIconClassName}
+          />
+        }
         ref={anchor}
         ariaControls={id}
         ariaExpanded={open}
@@ -63,10 +80,19 @@ export function TaskDeadline(props: Props) {
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
-        {label ?? (props.row ? 'None' : 'Deadline')}
+        {props.row ? (
+          (shown ?? 'None')
+        ) : (
+          <span className={taskControlWordsClassName}>
+            {shown ?? 'Deadline'}
+          </span>
+        )}
       </Button>
       {open && (
         <DeadlineForm
+          needsTime={
+            props.reminders?.some((r) => r.kind !== 'absolute') ?? false
+          }
           {...props}
           picker={{ id, anchor, close }}
           save={(value) => {
@@ -79,6 +105,16 @@ export function TaskDeadline(props: Props) {
   );
 }
 
+type FormProps = Props & {
+  needsTime: boolean;
+  save: (value: Deadline) => void;
+  picker: {
+    id: string;
+    anchor: RefObject<HTMLButtonElement | null>;
+    close: () => void;
+  };
+};
+
 function DeadlineForm({
   zone,
   due,
@@ -86,29 +122,18 @@ function DeadlineForm({
   needsTime,
   save,
   picker,
-}: Props & {
-  save: (value: Deadline) => void;
-  picker: {
-    id: string;
-    anchor: RefObject<HTMLButtonElement | null>;
-    close: () => void;
-  };
-}) {
+}: FormProps) {
   const { parser, failed } = useTaskParser(),
     id = useId();
   const phone = usePhonePicker();
-  const [now] = useState(Date.now);
+  const words = useWordsClock();
   const [line, setLine] = useState(''),
     [manualDate, setDate] = useState(due?.date ?? ''),
     [manualTime, setTime] = useState(due?.time ?? ''),
     [rule, setRule] = useState<TaskRepeat | null>(repeat);
-  const context = {
-    instant: now,
-    timeZone: zone,
-    dateOrder: localDateOrder(now),
-    members: [],
-  };
+  const context = { ...words.reading(zone), members: [] };
   const parsed = parser?.parseTaskInput(line, context);
+  words.follow(zone, parsed);
   const datePart = parsed?.parts.find((p) => p.kind === 'date'),
     timePart = parsed?.parts.find((p) => p.kind === 'time');
   const relative = parsed?.parts.find((p) => p.kind === 'relativeTime');
@@ -120,7 +145,7 @@ function DeadlineForm({
     relative?.value.date ??
     (datePart?.kind === 'date' ? datePart.value : undefined) ??
     repeated?.value.anchor ??
-    (manualDate || (time ? floatingTimeAt(now, zone).date : ''));
+    (manualDate || (time ? floatingTimeAt(words.now, zone).date : ''));
   const effectiveRule = repeated ? writableRepeat(repeated.value) : rule;
   const value: Deadline = {
     due: date ? { date, ...(time ? { time } : {}) } : null,
@@ -190,7 +215,7 @@ function DeadlineForm({
           hideLabel={phone}
           placeholder="Friday at 9am"
           value={line}
-          onChange={setLine}
+          onChange={words.typing(setLine)}
           error={
             parser && !validPhrase
               ? 'Enter a date, time, or repeat rule.'
@@ -203,7 +228,7 @@ function DeadlineForm({
         <Stack as="section" aria-label="Quick dates" gap={0}>
           {['Today', 'Tomorrow', 'Next week'].map((day) => {
             const candidate = parser
-              ?.parseTaskInput(day, context)
+              ?.parseTaskInput(day, { ...context, instant: words.now })
               .parts.find((part) => part.kind === 'date');
             const quickDate =
               candidate?.kind === 'date' ? candidate.value : null;
@@ -232,7 +257,7 @@ function DeadlineForm({
           })}
         </Stack>
         <TaskCalendar
-          now={now}
+          now={words.now}
           zone={zone}
           date={date}
           change={(next) => {

@@ -49,6 +49,7 @@ import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
+import { revealSelection, revealSpan, sameReveal } from './reveal.ts';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
 import { delimiterRow, lastDash } from './table-dashes.ts';
@@ -1550,7 +1551,8 @@ function tableEditFilter(
       };
   }
   const rewritten = start.changes(specs);
-  const set = rewritten.compose(blankLinesKept(start, tables, rewritten));
+  const breaks = blankLinesKept(start, tables, rewritten);
+  const set = rewritten.compose(breaks);
   return {
     changes: set,
     // A caret in a rewritten table stands where the model put it. The start
@@ -1561,14 +1563,12 @@ function tableEditFilter(
       caret === null
         ? mainChange === null
           ? start.selection.map(set, 1)
-          : EditorSelection.create([
-              EditorSelection.cursor(set.mapPos(mainChange.from, 1)),
-            ])
-        : EditorSelection.create([
-            EditorSelection.cursor(
-              set.mapPos(caret.tableFrom, -1) + caret.offset,
-            ),
-          ]),
+          : {
+              anchor: breaks.mapPos(
+                rewritten.mapPos(mainChange.from) + mainChange.insert.length,
+              ),
+            }
+        : { anchor: set.mapPos(caret.tableFrom, -1) + caret.offset },
     ...(userEvent === undefined ? {} : { userEvent }),
     scrollIntoView: transaction.scrollIntoView,
   };
@@ -2166,7 +2166,7 @@ const gridView = ViewPlugin.fromClass(
     };
     private readonly measure: TableMeasure;
     /** The selection whose open sources the columns make room for. */
-    private opened: SelectionRange;
+    private opened: ReturnType<typeof revealSelection>;
     private openedInTable = true;
     private readonly fonts: FontFaceSet | undefined;
     private alive = true;
@@ -2180,7 +2180,7 @@ const gridView = ViewPlugin.fromClass(
     constructor(view: EditorView) {
       this.view = view;
       this.measure = new TableMeasure(view);
-      this.opened = view.state.selection.main;
+      this.opened = revealSelection(view.state);
       this.fonts = pageFonts();
       this.parts = gridParts(
         view.state,
@@ -2289,23 +2289,17 @@ const gridView = ViewPlugin.fromClass(
      *
      * The columns take the whole range, as the live preview does, so a range
      * that grows by the keyboard never closes a column that it opened. A range
-     * that a person drags is not followed, so no column moves under the
-     * pointer.
+     * that a person drags is followed at its end (`./reveal.ts`), so no column
+     * moves under the pointer.
      */
     private followSelection(update: ViewUpdate): boolean {
-      const { state, transactions, view } = update;
-      const { main } = state.selection;
+      const { state, view } = update;
       const before = this.opened;
-      const dragged =
-        !main.empty &&
-        transactions.some((transaction) =>
-          transaction.isUserEvent('select.pointer'),
-        );
-      this.opened =
-        update.selectionSet && !dragged ? main : before.map(update.changes);
-      if (this.opened.eq(before)) return false;
-      const from = Math.max(this.opened.from, view.viewport.from);
-      const to = Math.min(this.opened.to, view.viewport.to);
+      this.opened = revealSelection(state);
+      if (sameReveal(this.opened, before)) return false;
+      const span = revealSpan(this.opened);
+      const from = Math.max(span.from, view.viewport.from);
+      const to = Math.min(span.to, view.viewport.to);
       const wasInTable = this.openedInTable;
       this.openedInTable = from <= to && tablesIn(state, from, to).length > 0;
       return wasInTable || this.openedInTable;

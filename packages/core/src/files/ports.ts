@@ -19,11 +19,13 @@ import type { Task, TaskCompletion } from '../tasks/model.ts';
 import type { Actor, Role } from '../identity/actor.ts';
 import type {
   AcceptedChangeset,
+  AppAccessChange,
   AcceptedInput,
   AcceptedRevision,
   DomainErrorCode,
   Result,
   SupersededHead,
+  RequestWork,
 } from './model.ts';
 import type { DailyNoteSettings } from '../daily-notes/model.ts';
 import type { TemplateSettings } from '../templates/model.ts';
@@ -38,6 +40,7 @@ import type {
 } from './tags.ts';
 import type { TagRenameRepository } from './tag-rename.ts';
 import type { ReadOnlyFolderRepository } from './read-only.ts';
+import type { FolderLinkRepository } from '../publications/follow-folder.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -60,6 +63,13 @@ export type AppliedDocument = {
   readonly text: string;
   /** The complete state of the document after the update. */
   readonly state: Uint8Array;
+};
+
+/** The work that the document operations of one request needed until now. */
+export type WorkTally = {
+  spent: number;
+  /** The file of the operation, for the log of the server. */
+  fileId?: string;
 };
 
 /** One range resolved against the original UTF-16 text of a document. */
@@ -85,8 +95,18 @@ export type DocumentService = {
    * The update applies to a trial document, so a refusal leaves the bytes of
    * the caller exactly as they were, and refused work is never kept as work
    * that a later update could activate.
+   *
+   * `slotsOf` names the ranges of the new text that must hold one character.
+   * In a slot that the save wrote into and whose characters come from more
+   * than one editor, the last character that the save wrote stays and the
+   * others are deleted. Any other slot stays as it is.
    */
-  apply(document: Uint8Array, update: Uint8Array): Result<AppliedDocument>;
+  apply(
+    document: Uint8Array,
+    update: Uint8Array,
+    tally?: WorkTally,
+    slotsOf?: (text: string) => readonly TextSlot[],
+  ): Result<AppliedDocument>;
   /**
    * Writes one text into a document and keeps its identities.
    *
@@ -94,24 +114,16 @@ export type DocumentService = {
    * History or Trash, an import into a note that exists, and the link
    * rewrites that follow a move.
    */
-  replaceText(document: Uint8Array, text: string): Result<AppliedDocument>;
+  replaceText(
+    document: Uint8Array,
+    text: string,
+    tally?: WorkTally,
+  ): Result<AppliedDocument>;
   /** Edits exact character identities in bounded, disjoint original ranges. */
   editRanges(
     document: Uint8Array,
     edits: readonly DocumentRangeEdit[],
-  ): Result<AppliedDocument>;
-  /**
-   * Leaves one character in each slot that two editors wrote into.
-   *
-   * `before` is the document before the save and `after` holds the save. In
-   * a slot that the save wrote into and whose characters come from more than
-   * one editor, the last character that the save wrote stays and the others
-   * are deleted. Any other slot stays as it is.
-   */
-  keepWrittenCharacter(
-    before: Uint8Array,
-    after: Uint8Array,
-    slots: readonly TextSlot[],
+    tally?: WorkTally,
   ): Result<AppliedDocument>;
   /** The complete observed state of a document. */
   observe(document: Uint8Array): Uint8Array;
@@ -120,12 +132,14 @@ export type DocumentService = {
   /** The work of a document that a reader with one state vector lacks. */
   delta(document: Uint8Array, stateVector: Uint8Array): Uint8Array;
   /** The text that a document derives. */
-  readText(document: Uint8Array): string;
+  readText(document: Uint8Array, tally?: WorkTally): Result<string>;
   /**
    * Whether an observed state covers every insertion and deletion of a
    * document of the same generation.
    */
   covers(observed: Uint8Array, document: Uint8Array): Result<boolean>;
+  /** Lets the server answer other requests between two operations. */
+  nextTurn?(): Promise<void>;
 };
 
 /** The refusal codes that a document service may answer. */
@@ -134,6 +148,7 @@ export const documentRefusals: readonly DomainErrorCode[] = [
   'document_dependency_missing',
   'document_unsupported',
   'document_too_large',
+  'document_too_complex',
 ];
 
 /** A stored outcome of an earlier accepted changeset, kept for safe retries. */
@@ -155,6 +170,7 @@ export type FileKind = 'note' | 'attachment';
  */
 export type HeadState = {
   readonly revisionId: string;
+  readonly kind: 'note' | 'attachment';
   readonly path: string;
   readonly deleted: boolean;
 };
@@ -297,10 +313,13 @@ export type SnapshotRevisionRecord = Pick<
 /** One stored revision as its commit accepted it, with that commit. */
 export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
   readonly cursor: string;
+  /** What the changeset of this revision changed for the connected apps. */
+  readonly appAccess: AppAccessChange | undefined;
 };
 
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = ReadOnlyFolderRepository & {
+  folderLinks(): FolderLinkRepository;
   tasks(): TaskRepository;
   archiveImports(): ArchiveImportRepository;
   /** The actor's current role in this workspace, or `null` for a stranger. */
@@ -476,6 +495,8 @@ export type WorkspaceTransaction = ReadOnlyFolderRepository & {
     input: AcceptedInput,
     digest: string,
     superseded?: readonly SupersededHead[],
+    /** The work of the request until now, which the link rewrites add to. */
+    work?: RequestWork,
   ): Promise<Result<AcceptedChangeset>>;
   /**
    * Removes the accepted side records of files that a changeset deleted.
@@ -916,6 +937,18 @@ export type OperationalErrorKind =
   'unavailable' | 'capacity' | 'timeout' | 'serialization' | 'unexpected';
 
 /**
+ * What failed, for a report that must name the fault. Two faults of one kind
+ * need two different actions.
+ */
+type OperationalFault =
+  | 'auth_storage_unavailable'
+  | 'checkout_timeout'
+  | 'connect_timeout'
+  | 'connection_lost'
+  | 'object_store_unavailable'
+  | 'query_timeout';
+
+/**
  * An infrastructure failure, such as an unreachable database or a lock
  * timeout.
  *
@@ -927,15 +960,17 @@ export type OperationalErrorKind =
  */
 export class OperationalError extends Error {
   readonly kind: OperationalErrorKind;
+  readonly fault: OperationalFault | null;
 
   constructor(
     kind: OperationalErrorKind,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { readonly fault?: OperationalFault | null },
   ) {
     super(message, options);
     this.name = 'OperationalError';
     this.kind = kind;
+    this.fault = options?.fault ?? null;
   }
 }
 

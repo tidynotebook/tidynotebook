@@ -4,7 +4,12 @@
  * It starts while the main thread holds the memory of its work, so it loads
  * the core of the SDK only: no trace, no integration and no error report.
  */
-import { logger, metrics, setCurrentClient } from '@sentry/core';
+import {
+  getCurrentScope,
+  logger,
+  metrics,
+  setCurrentClient,
+} from '@sentry/core';
 import { ServerRuntimeClient } from '@sentry/core/server';
 import { logEventCatalog, type LogRecord } from '@tidynotebook/logging';
 import { noDataCollection } from '@tidynotebook/logging/sentry';
@@ -39,6 +44,7 @@ export function startStallExport(
   });
   setCurrentClient(client);
   client.init();
+  getCurrentScope().setAttributes({ app_version: settings.appVersion });
   return async (record) => {
     const event = record['event'];
     if (event !== 'process.stalled' && event !== 'process.stall_ended') return;

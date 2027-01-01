@@ -95,6 +95,7 @@ await test('a revocation answers when another request makes the counter first, a
       request,
       path,
       toWebRequest(origin, request),
+      () => undefined,
     );
     return reply.status(answer.status).send(answer.body);
   });

@@ -4,6 +4,7 @@ import test from 'node:test';
 import type { Workspace } from '@tidynotebook/api-client';
 import {
   addressInWorkspace,
+  canRemoveWorkspace,
   chooseWorkspace,
   isMemberOf,
   parseCachedWorkspaces,
@@ -86,6 +87,8 @@ await test('a cached list round trips', () => {
 await test('a cached list keeps a valid mark and drops an invalid part', () => {
   const marked: Workspace = { ...work, icon: { text: 'WK', color: 'rose' } };
   assert.deepEqual(parseCachedWorkspaces(JSON.stringify([marked])), [marked]);
+  const free: Workspace = { ...work, icon: { text: null, color: '#7447a3' } };
+  assert.deepEqual(parseCachedWorkspaces(JSON.stringify([free])), [free]);
   const unknown: Workspace = {
     ...work,
     icon: { text: '\u{1FAE8}\u{200D}\u{1F7E9}', color: null },
@@ -116,9 +119,9 @@ await test('a cached value that is not a workspace list answers nothing', () => 
     assert.deepEqual(parseCachedWorkspaces(source), [], String(source));
 });
 
-await test('cached lists retain each shared workspace role and member count', () => {
+await test('cached lists retain each shared workspace role, owner and member count', () => {
   for (const role of ['admin', 'editor', 'viewer']) {
-    const shared = { ...work, role, memberCount: 3 };
+    const shared = { ...work, role, memberCount: 3, ownerName: 'Ann' };
     assert.deepEqual(parseCachedWorkspaces(JSON.stringify([shared])), [shared]);
   }
 });
@@ -178,4 +181,15 @@ await test('a repeated separator yields one separator after the workspace', () =
     addressInWorkspace('ws-work', at('//settings')),
     '/w/ws-work/settings',
   );
+});
+
+await test('an owner keeps a workspace to write in, and a member keeps any', () => {
+  const mine = { workspaceId: 'mine', role: 'owner' } as const;
+  const read = { workspaceId: 'read', role: 'viewer' } as const;
+  const write = { workspaceId: 'write', role: 'editor' } as const;
+  assert.equal(canRemoveWorkspace([mine], mine), false);
+  assert.equal(canRemoveWorkspace([mine, read], mine), false);
+  assert.equal(canRemoveWorkspace([mine, write], mine), true);
+  assert.equal(canRemoveWorkspace([read, write], write), true);
+  assert.equal(canRemoveWorkspace([write], write), false);
 });

@@ -5,12 +5,8 @@ import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
 import { currentTasks } from './current-tasks.ts';
 import { counted } from './lists.ts';
-import {
-  focusOrHeading,
-  pageHeading,
-  rowAfterRows,
-  rowFocusTarget,
-} from './row-focus.ts';
+import { rowAfterRows } from './row-after.ts';
+import { focusOrHeading, pageHeading, rowFocusTarget } from './row-focus.ts';
 import { occurrenceOf, type TaskCommands } from './task-commands.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
 
@@ -26,6 +22,8 @@ export type TaskChangePorts = {
   readonly leaves: (task: Task) => boolean;
   readonly addButton: () => HTMLElement | null;
   readonly show: (text: string, undo?: ChangeUndo) => void;
+  /** States a change that takes some time. Answers how to remove the message. */
+  readonly showRunning: (text: string) => () => void;
   readonly fail: (message?: string) => void;
 };
 

@@ -2,7 +2,9 @@ import type { HostedPlanAction } from '@tidynotebook/api-client';
 import {
   Button,
   Card,
+  CardPart,
   ExternalLinkIcon,
+  FormProblem,
   Inline,
   Notice,
   SectionHeading,
@@ -18,18 +20,28 @@ export function HostedPlanActionButton({
   action,
   label,
   variant = 'primary',
+  align = 'end',
 }: {
   readonly action: HostedPlanAction;
   readonly label: string;
   readonly variant?: 'primary' | 'secondary' | 'ghost';
+  /**
+   * The side on which the button stays when an error appears below it. In a
+   * card, the button goes below the text on a phone, to the start.
+   */
+  readonly align?: 'start' | 'end' | 'card';
 }): ReactNode {
   const portal = useOpenPortal();
   return (
-    <Stack gap={2} className="min-w-0 items-start">
+    <Stack
+      gap={2}
+      align={align === 'start' ? 'start' : 'end'}
+      className={`min-w-0 ${align === 'card' ? 'narrow-coarse:items-start' : ''}`}
+    >
       <Button
         variant={variant}
         icon={<ExternalLinkIcon />}
-        disabled={portal.busy}
+        busyText={portal.busyText}
         onClick={() => {
           void portal.open(planActionPath(action), true);
         }}
@@ -55,6 +67,21 @@ export function HostedPlanUpgrade(): ReactNode {
   );
 }
 
+/** The failure of a form, with the upgrade when the plan is the cause. */
+export function PlanProblem({
+  message,
+  upgrade,
+}: {
+  readonly message: string;
+  readonly upgrade: boolean;
+}): ReactNode {
+  return (
+    <FormProblem message={message}>
+      {upgrade ? <HostedPlanUpgrade /> : null}
+    </FormProblem>
+  );
+}
+
 export function HostedPlanSeatAction(): ReactNode {
   const { view } = useHostedPlan();
   if (view?.plan?.actions.includes('seats') !== true) return null;
@@ -75,29 +102,28 @@ export function CollaborationPlanPrompt(): ReactNode {
     <Stack as="section" aria-label="Invite people with Pro" gap={2}>
       <SectionHeading label="Invite people with Pro" divider />
       <Card responsive>
-        <Inline
-          wrap
-          align="start"
-          justify="between"
-          gap={3}
-          padX={{ fine: 0, coarse: 4 }}
-          padY={{ fine: 1, coarse: 3 }}
-        >
-          <Stack className="min-w-0 flex-1 basis-56" gap={1}>
-            <p className="text-body text-strong">
-              Invite people to this workspace and edit notes together.
-            </p>
-            {plan?.proMonthlyPriceCents === undefined ? null : (
-              <p className="text-secondary text-muted">
-                Pro costs {priceUsd(plan.proMonthlyPriceCents)} USD per seat per
-                month, plus tax.
+        <CardPart>
+          <Inline wrap align="start" justify="between" gap={3}>
+            <Stack className="min-w-0 flex-1 basis-56" gap={1}>
+              <p className="text-body text-strong">
+                Invite people to this workspace and edit notes together.
               </p>
+              {plan?.proMonthlyPriceCents === undefined ? null : (
+                <p className="text-secondary text-muted">
+                  Pro costs {priceUsd(plan.proMonthlyPriceCents)} USD per seat
+                  per month, plus tax.
+                </p>
+              )}
+            </Stack>
+            {action === null ? null : (
+              <HostedPlanActionButton
+                action={action}
+                label="See Pro plan"
+                align="card"
+              />
             )}
-          </Stack>
-          {action === null ? null : (
-            <HostedPlanActionButton action={action} label="See Pro plan" />
-          )}
-        </Inline>
+          </Inline>
+        </CardPart>
       </Card>
     </Stack>
   );

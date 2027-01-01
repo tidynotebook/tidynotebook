@@ -8,22 +8,25 @@
 import {
   lazy,
   Suspense,
+  useContext,
   useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import {
-  Button,
   CollapsibleSection,
   FrameSide,
+  FrameSideTarget,
   Inset,
   Panel,
-  Stack,
 } from '@tidynotebook/ui';
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
+import { useHeldSections } from './use-held-sections.ts';
+import { NoteTasksLoading } from '../tasks/note-tasks-loading.tsx';
 import {
   noteOutlineScrollClassName,
   noteSideRegionClassName,
@@ -36,31 +39,23 @@ const RelatedNotes = lazy(async () => ({
 /** The account that asked for related notes last in this session. */
 let relatedWantedBy: string | null = null;
 
-/** A button at the end of the links, and the related notes after a press. */
+/** The related notes, which load only after a press. */
 function RelatedPlace(props: ComponentProps<typeof RelatedNotes>): ReactNode {
   const [open, setOpen] = useState(relatedWantedBy === props.accountId);
   return (
-    <Stack gap={2}>
-      <span>
-        <Button
-          variant="ghost"
-          size="compact"
-          textEdge="start"
-          ariaExpanded={open}
-          onClick={() => {
-            relatedWantedBy = open ? null : props.accountId;
-            setOpen(!open);
-          }}
-        >
-          Related notes
-        </Button>
-      </span>
-      {open ? (
-        <Suspense fallback={null}>
-          <RelatedNotes {...props} />
-        </Suspense>
-      ) : null}
-    </Stack>
+    <CollapsibleSection
+      id="notes-related"
+      title="Related notes"
+      open={open}
+      onToggle={(next) => {
+        relatedWantedBy = next ? props.accountId : null;
+        setOpen(next);
+      }}
+    >
+      <Suspense fallback={null}>
+        <RelatedNotes {...props} />
+      </Suspense>
+    </CollapsibleSection>
   );
 }
 
@@ -74,16 +69,23 @@ export function NoteSide({
   workspaceId,
   fileId,
   text,
+  restoring,
 }: {
   readonly store: LocalStore;
   readonly accountId: string;
   readonly workspaceId: string;
   readonly fileId: string;
   readonly text: string;
+  /** Whether the server does not have the restore of the note yet. */
+  readonly restoring: boolean;
 }): ReactNode {
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [tasksOpen, setTasksOpen] = useState(true);
   const [backlinksOpen, setBacklinksOpen] = useState(true);
+  const { visible = false } = useContext(FrameSideTarget);
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  const { isLate, linksHeld, relatedHeld, showTasks, showLinks } =
+    useHeldSections();
   return (
     <FrameSide>
       <Panel
@@ -106,35 +108,48 @@ export function NoteSide({
             open={tasksOpen}
             onToggle={setTasksOpen}
           >
-            <Suspense fallback={null}>
+            <Suspense fallback={<NoteTasksLoading readOnly={readOnly} />}>
               <NoteTasks
                 store={store}
                 workspaceId={workspaceId}
                 fileId={fileId}
+                isLate={isLate}
+                onRead={showTasks}
               />
             </Suspense>
           </CollapsibleSection>
         </Inset>
-        <Inset as="div" className="max-h-1/3 shrink-0 overflow-y-auto">
+        <Inset
+          as="div"
+          className={`max-h-1/3 shrink-0 overflow-y-auto ${tasksOpen && linksHeld ? 'invisible' : ''}`}
+        >
           <CollapsibleSection
             id="notes-backlinks"
             title="Links to this note"
             open={backlinksOpen}
             onToggle={setBacklinksOpen}
           >
-            <Backlinks
-              store={store}
-              accountId={accountId}
-              workspaceId={workspaceId}
-              fileId={fileId}
-            />
+            {/* The device can read every note for this, so a panel that
+                nobody sees does not ask. */}
+            {visible ? (
+              <Backlinks
+                store={store}
+                accountId={accountId}
+                workspaceId={workspaceId}
+                fileId={fileId}
+                restoring={restoring}
+                onRead={showLinks}
+              />
+            ) : null}
+          </CollapsibleSection>
+          <div className={backlinksOpen && relatedHeld ? 'invisible' : ''}>
             <RelatedPlace
               store={store}
               accountId={accountId}
               workspaceId={workspaceId}
               fileId={fileId}
             />
-          </CollapsibleSection>
+          </div>
         </Inset>
       </Panel>
     </FrameSide>

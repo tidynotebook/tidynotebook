@@ -96,6 +96,8 @@ export async function openStores({
     reclaimExpiredArchiveReads: true,
     reportTaskArchiveRecovery: (pending) =>
       log.emit('archive.backend_recovery', { pending }),
+    reportDeletionFailure: (failure) =>
+      log.emit('attachment.deletion_failed', failure),
   });
   opened.push(() => attachments.close());
   return {

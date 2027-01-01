@@ -32,6 +32,9 @@ export function workspaceBody(
     ...(summary.ownerAccountId === undefined
       ? {}
       : { ownerAccountId: summary.ownerAccountId }),
+    ...(summary.ownerName === undefined
+      ? {}
+      : { ownerName: summary.ownerName }),
     ...(summary.icon === undefined ? {} : { icon: summary.icon }),
   };
 }

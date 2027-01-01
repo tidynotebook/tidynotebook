@@ -14,11 +14,17 @@
 import type { NoteDocument, QueueEntry } from '@tidynotebook/sync';
 import { flushUnchangedDraft } from '../../lib/draft-flush.ts';
 import type { HeadingStepInput } from '../../lib/note-auto-name.ts';
+import { noteCloses } from './closing-notes.ts';
 import { createDocumentWorkQueue } from './document-work.ts';
 import { openedGeneration, remoteChangeWritesDraft } from './head-replaced.ts';
 import { createNoteDocument, type SessionDocument } from './note-document.ts';
 import { createHeadingName } from './heading-name.ts';
-import { createNoteNameState, type NamedNote } from './note-name-state.ts';
+import { trackLeftWork } from './left-work.ts';
+import {
+  createNoteNameState,
+  type NamedNote,
+  type NoteNameState,
+} from './note-name-state.ts';
 import {
   createNoteSaveFacts,
   type NoteSaveFacts,
@@ -103,6 +109,19 @@ function hasUnwrittenWords(
   return facts.unwritten() || (work.lost() && sequence.current > held);
 }
 
+/** Saves, and answers whether a version holds the words up to this call. */
+async function saveVersionNow(
+  { sequence }: OpenNote,
+  { openedSequence, openedUnversioned }: NoteSource,
+  work: NoteWork,
+  save: () => Promise<void>,
+): Promise<boolean> {
+  const asked = sequence.current;
+  await save();
+  const opened = openedUnversioned ? -1 : openedSequence;
+  return (work.versionedSequence() ?? opened) >= asked;
+}
+
 /** Writes the draft now, or throws when the device did not take it. */
 async function keepDraftNow(
   work: NoteWork,
@@ -114,6 +133,114 @@ async function keepDraftNow(
     throw new Error(
       'The open draft could not be stored. Keep this tab open and try again.',
     );
+}
+
+/**
+ * Writes the draft of a page that can close, and then a version. When the page
+ * stays, a draft alone does not go to the server.
+ */
+async function keepWorkNow(
+  work: NoteWork,
+  versions: NoteVersions,
+): Promise<void> {
+  await keepDraftNow(work, versions);
+  await versions.checkpoint();
+  await versions.ended();
+}
+
+/** As above, but the page waits only for the draft of an unchanged note. */
+async function handOffNow(
+  work: NoteWork,
+  versions: NoteVersions,
+  identity: () => string | null,
+): Promise<void> {
+  await flushUnchangedDraft(identity, () => keepDraftNow(work, versions));
+  void versions.checkpoint();
+}
+
+/** Writes the last words and lets the next open of the note wait for them. */
+function handOverNow(
+  source: NoteSource,
+  work: NoteWork,
+  versions: NoteVersions,
+): void {
+  noteCloses(source.store, source, {
+    ended: versions.saveForAccess(),
+    giveUp: work.giveUp,
+  });
+}
+
+/** Writes the work, and copies a name that no write took yet. */
+function leavePageNow(
+  { store, accountId, workspaceId, fileId }: NoteSource,
+  name: NoteNameState,
+  work: NoteWork,
+  flush: () => void,
+  ends: boolean,
+): void {
+  if (!work.frozen())
+    name.keep((kept) =>
+      store.keepNoteName({ accountId, workspaceId, fileId, ...kept }),
+    );
+  work.leavePage(ends);
+  flush();
+}
+
+/**
+ * A page in the page cache stops in the middle of a write that takes more than
+ * one step, and that write would block the other pages. `comeBack` writes it.
+ */
+const noFlush = (): void => {};
+
+/** Keeps the typed name, and answers whether the note has it. */
+function commitNameNow(
+  { notesInUse, fileId }: NoteSessionInput,
+  name: NoteNameState,
+  changed: () => void,
+): boolean {
+  const outcome = name.commit(notesInUse(), fileId);
+  if (outcome === 'renamed') changed();
+  return outcome !== 'refused';
+}
+
+/**
+ * The end of the page is a move out of the name field, which gets no blur
+ * then. A refused name goes, so a page that comes back shows the real one.
+ */
+function leaveNameField(
+  input: NoteSessionInput,
+  name: NoteNameState,
+  work: NoteWork,
+  changed: () => void,
+): void {
+  if (!name.typing() || input.readOnly || work.frozen()) return;
+  if (!commitNameNow(input, name, changed)) name.revert();
+}
+
+/**
+ * Writes what the end of a page dropped, when the page comes back. The copy of
+ * a name can move the note past the version of this editor, and then its next
+ * name is lost. A version that waited for a quiet time has lost its timer, so
+ * the words would stay on this device until the next key.
+ */
+function writeDroppedWork(
+  { sequence }: OpenNote,
+  { openedSequence }: NoteSource,
+  work: NoteWork,
+  facts: NoteSaveFacts,
+  save: () => Promise<void>,
+): void {
+  const held = work.versionedSequence() ?? openedSequence;
+  if (facts.unwritten() || sequence.current > held) void save();
+}
+
+/** Drops the work that waits for a quiet time. */
+function stopWaitingWork(
+  documentWork: { readonly cancel: () => void },
+  left: { readonly stop: () => void },
+): void {
+  documentWork.cancel();
+  left.stop();
 }
 
 export function createNoteSession<Token>({
@@ -160,18 +287,19 @@ export function createNoteSession<Token>({
     readOnly: () => latest().readOnly,
     notesInUse: () => latest().notesInUse(),
     headingPath: (owed) => {
-      const { notesInUse, fileId, dailyLayout, openedSequence } = latest();
+      const source = latest();
+      const held = work.versionedSequence();
       return heading.next({
         path: name.path.current,
         text: readText(),
-        notes: notesInUse(),
-        fileId,
-        dailyLayout,
+        notes: source.notesInUse(),
+        fileId: source.fileId,
+        dailyLayout: source.dailyLayout,
         typing: name.typing(),
         edited:
           owed ||
-          note.sequence.current !==
-            (work.versionedSequence() ?? openedSequence),
+          (held === null && source.openedUnversioned) ||
+          note.sequence.current !== (held ?? source.openedSequence),
       });
     },
     queued: (entry) => latest().onQueued(entry),
@@ -195,6 +323,7 @@ export function createNoteSession<Token>({
       latest().scanAttachments(readText());
     },
     reopen: () => latest().onReplaced(),
+    handOver: () => handOverNow(latest(), work, versions),
   });
 
   const trash = createNoteTrash({
@@ -225,14 +354,15 @@ export function createNoteSession<Token>({
     versions.touch();
   };
 
+  const left = trackLeftWork({ note, latest, work, timers, changed, versions });
+
   /** Writes everything that waits, for a screen that can stop at any time. */
   const flush = (): void => {
     void work.flush();
     versions.flushDraft();
     versions.flush();
   };
-
-  const keepDraft = () => keepDraftNow(work, versions);
+  const save = () => saveNow(flush, versions, facts);
 
   return {
     name,
@@ -256,6 +386,7 @@ export function createNoteSession<Token>({
     received: (read: () => string): void => {
       readText = read;
       documentWork.schedule(read);
+      left.heard();
       if (remoteChangeWritesDraft(note.sequence.current))
         versions.saveReceived();
     },
@@ -264,34 +395,36 @@ export function createNoteSession<Token>({
      * field shows. A new name saves as a change of the text does: a rename
      * that wrote a draft alone would stop at this device.
      */
-    commitName: (): boolean => {
-      const outcome = name.commit(latest().notesInUse(), latest().fileId);
-      if (outcome === 'renamed') changed();
-      return outcome !== 'refused';
-    },
-    save: () => saveNow(flush, versions, facts),
+    commitName: () => commitNameNow(latest(), name, changed),
+    fileId: () => latest().fileId,
+    save,
+    saveVersion: () => saveVersionNow(note, latest(), work, save),
     unwritten: () => hasUnwrittenWords(note, latest(), work, facts),
-    /** Writes everything that waits, for a page that is hidden or `ends`. */
-    leavePage: (ends: boolean): void => {
-      work.leavePage(ends);
-      flush();
+    /**
+     * Writes everything that waits, for a page that is hidden or `ends`. The
+     * person can still stay on a page that asks before it ends.
+     */
+    leavePage: (ends: boolean): void =>
+      leavePageNow(latest(), name, work, flush, ends),
+    endPage: (isCached: boolean): void => {
+      leaveNameField(latest(), name, work, changed);
+      leavePageNow(latest(), name, work, isCached ? noFlush : flush, true);
     },
-    stopPanels: documentWork.cancel,
+    comeBack: () => writeDroppedWork(note, latest(), work, facts, save),
+    stopWaiting: () => stopWaitingWork(documentWork, left),
     /**
      * Opens the note for writes. The answer leaves the note: it writes the
      * work, the draft and a version while the document is still open, because
      * each one reads it.
      */
     open: () => document.open(versions.resume, flush, versions.ended),
-    keepDraft,
+    keepWork: () => keepWorkNow(work, versions),
     /** Keeps the draft, and refuses when the note changes while it waits. */
-    keepDraftForHandoff: (): Promise<void> =>
-      flushUnchangedDraft(
-        () =>
-          document.released()
-            ? null
-            : `${latest().workingCopyId}:${String(note.sequence.current)}`,
-        keepDraft,
+    keepDraftForHandoff: () =>
+      handOffNow(work, versions, () =>
+        document.released()
+          ? null
+          : `${latest().workingCopyId}:${String(note.sequence.current)}`,
       ),
   };
 }

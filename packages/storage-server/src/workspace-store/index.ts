@@ -55,6 +55,7 @@ import {
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { favoritesRepository } from './favorites-repository.ts';
+import { folderLinksRepository } from './folder-links-repository.ts';
 import { readOnlyFoldersRepository } from './read-only-folders-repository.ts';
 import { createNoteRefresh } from '../note-refresh.ts';
 import { createTagFill } from '../tag-fill.ts';
@@ -71,6 +72,7 @@ import { trashRepository } from './trash-repository.ts';
 import { searchRepository } from './search-repository.ts';
 import { purgeObservedTasks } from './task-trash.ts';
 import { taskReads } from './task-reads.ts';
+import { takeBackTasks } from './task-returns.ts';
 import { writeTask } from './task-writes.ts';
 import { syncRepository } from './sync-repository.ts';
 import { archiveImportRepository } from './archive-imports.ts';
@@ -309,12 +311,15 @@ function createTransaction(
       emptyTrash: (mutationId, digest, entries) =>
         purgeObservedTasks(context, mutationId, digest, entries),
       write: (request) => writeTask(context, request),
+      takeBack: (deviceId, returned) =>
+        takeBackTasks(context, deviceId, returned),
     }),
     ...membershipRepository(context),
     ...dailyNoteSettingsRepository(context),
     ...templateSettingsRepository(context),
     ...favoritesRepository(context),
     ...readOnlyFoldersRepository(context),
+    folderLinks: () => folderLinksRepository(context),
     ...tagsRepository(context),
     tagRenames: () => tagRenamesRepository(context),
     ...notesRepository(context),

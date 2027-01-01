@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
 import { importedTaskId } from '@tidynotebook/core';
+import { showAccount } from '../../app/shown-account.ts';
 import {
   newTaskId,
   readExportedTasks,
@@ -16,6 +17,10 @@ const from = id(900);
 const to = id(901);
 const [me, other] = [id(800), id(801)];
 const occurrenceId = id(700);
+
+const showConfirmed = (accountId: string) =>
+  showAccount({ accountId, confirmed: true, recheck: () => undefined });
+showConfirmed(me);
 
 const task = (last: number, fields: object = {}) => ({
   id: id(last),
@@ -120,7 +125,7 @@ await test('the preview counts the to-dos that stay out', () => {
   );
   assert.equal(
     tasksLeftLine(found, 1),
-    'To-dos that stay out: 1 to-do in the workspace already or in its Trash, 1 finished, 1 from Trash and 4 that the app cannot read.',
+    'Tasks that stay out: 1 task in the workspace already or in its Trash, 1 finished, 1 from Trash and 4 that the app cannot read.',
   );
   assert.equal(tasksLeftLine(read(task(1)), 0), '');
   for (const text of ['', '[]', '{"tasks":{}}'])
@@ -227,7 +232,7 @@ await test('the to-dos go in groups, and a second try sends the same', async (t)
   assert.ok(!bodies.join('').includes(from));
   assert.equal(
     tasksSentence(sender.report(), sender.total),
-    'Added 21 to-dos. 2 to-dos were in the workspace already. 1 to-do has no person now, because the person is not in this workspace. The server did not take 2 to-dos.',
+    'Added 21 tasks. 2 tasks were in the workspace already. 1 task has no person now, because the person is not in this workspace. The server did not take 2 tasks.',
   );
 });
 
@@ -264,6 +269,36 @@ await test('a stop ends after the group that runs now', async (t) => {
   assert.equal(groups, 1);
   assert.equal(
     tasksSentence(sender.report(), sender.total),
-    'Added 20 to-dos. 30 to-dos did not come in.',
+    'Added 20 tasks. 30 tasks did not come in.',
   );
+});
+
+await test('an import stops before its next request when the account leaves the page', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  t.after(() => showConfirmed(me));
+  let groups = 0;
+  t.mock.method(globalThis, 'fetch', (request: Request) => {
+    if (request.method === 'GET')
+      return Promise.resolve(
+        Response.json({
+          members: [{ accountId: me }],
+          nextAfterAccountId: null,
+        }),
+      );
+    groups += 1;
+    showConfirmed(other);
+    return Promise.reject(new TypeError('offline'));
+  });
+  const sender = taskSender({
+    tasks: read(...Array.from({ length: 50 }, (_, at) => task(at))).open,
+    held: new Set(),
+    workspaceId: to,
+    accountId: me,
+    deviceId: 'device',
+    pause: () => Promise.resolve(),
+  });
+  await assert.rejects(
+    sender.send(() => undefined, new AbortController().signal),
+  );
+  assert.equal(groups, 1);
 });

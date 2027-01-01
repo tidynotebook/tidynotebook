@@ -19,6 +19,7 @@ import {
 import { compileCounts } from './validators.ts';
 import {
   describeIssues,
+  findOperation,
   isInvitationOrMembershipPath,
   requestValidator,
   responseMediaTypes,
@@ -234,6 +235,7 @@ await test('the page of a published link answers one document', () => {
       id,
     );
   }
+  assert.deepEqual(findOperation('openPublishedPage')?.noContent, [303]);
 });
 
 await test('the refusal takes no member that tells the causes apart', () => {
@@ -279,6 +281,7 @@ await test('the token of a link appears in one answer only', () => {
     expiresAt: null,
     passwordProtected: true,
     takenDown: false,
+    folderLeftAt: null,
   };
   assert.equal(created({ link, token: 'aaaaaaaaaaaaaaaaaaaaaa' }), true);
   // The answer states the token once, so a second copy is refused.

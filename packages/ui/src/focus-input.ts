@@ -76,6 +76,15 @@ export function trackFocusInput(document: Document): void {
   });
 }
 
+/** Whether the ring shows on the focus of the page. */
+export const focusRingShows = (): boolean =>
+  document.documentElement.dataset['focusRing'] === 'visible';
+
+/** Shows the ring on focus that the application moved, or did not move. */
+export function showFocusRing(): void {
+  document.documentElement.dataset['focusRing'] = 'visible';
+}
+
 /** Whether the element has the focus and shows the focus ring. */
 export function hasVisibleFocus(element: HTMLElement): boolean {
   if (!element.matches(':focus')) return false;

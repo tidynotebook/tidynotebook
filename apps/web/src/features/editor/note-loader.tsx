@@ -1,12 +1,4 @@
-import {
-  PreviewBlock,
-  Inline,
-  LoadingState,
-  Button,
-  Notice,
-  PageHeader,
-  PageRegion,
-} from '@tidynotebook/ui';
+import { Notice, PageHeader, PageRegion } from '@tidynotebook/ui';
 /**
  * The read that puts one note on the screen, and the states that are not one.
  *
@@ -63,13 +55,15 @@ import {
   resolveLinkAction,
 } from '../../lib/note-link.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
-import { displayNoteName } from '../../lib/note-name.ts';
+import { AllNotesAction } from '../../shell/all-notes-action.tsx';
+import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import {
   openExternalLink,
   protocolSaveFailureNotice,
 } from '../../lib/open-external-link.ts';
 import { useFlushNoteDraftForHandoff } from './note-save-hooks.ts';
 import {
+  editorStatus,
   isSameNote,
   noteHoldMs,
   noteLoadStatusFor,
@@ -79,20 +73,24 @@ import {
   type NoteLoadStatus,
 } from '../../lib/note-load-state.ts';
 import {
+  acceptanceOf,
   createDeviceOpens,
-  keepsEditor,
+  isRestoreOf,
   readDeviceNote,
   watchDeviceNote,
 } from './device-note.ts';
 import { NoteEditor } from './note-editor.tsx';
+import { showDeviceNote } from './show-device-note.ts';
 import {
-  AllNotesAction,
   DeletedNotePage,
   PurgedNotePage,
+  SavedTextPage,
+  UnavailableNotePage,
 } from './note-state-pages.tsx';
 import { StaleDraftRecovery } from './stale-draft-recovery.tsx';
 import { recordTiming } from './timing.ts';
 import { useCreateNote } from '../notes/new-note.tsx';
+import { NoteLoading } from '../notes/note-loading.tsx';
 
 // Each mounted loader owns its Suspense preview across route transitions.
 const createNoteOpens = () =>
@@ -188,11 +186,35 @@ async function keepServerNote(
   }
 }
 
-/** The status that shows an editor, or `null` for every other screen. */
-function editorStatus(status: NoteLoadStatus) {
-  return status.kind === 'ready' && status.recovery === undefined
-    ? status
-    : null;
+/** The store that an editor of this status uses, or `null` for the text. */
+const editorStore = (
+  { isPreview }: Extract<NoteLoadStatus, { kind: 'ready' }>,
+  store: LocalStore | null,
+): LocalStore | null => (isPreview === true ? null : store);
+
+/** The note of this device that a link in the note at `from` names. */
+async function linkedNote(
+  store: LocalStore,
+  { accountId, workspaceId }: NoteLoadIdentity,
+  link:
+    | { readonly kind: 'wiki'; readonly target: string }
+    | { readonly kind: 'note-path'; readonly path: string },
+  from: string,
+): Promise<LocalFileSummary | undefined> {
+  const files = await store.listLocalFiles(accountId, workspaceId);
+  const notes = files.filter((file) => file.kind === 'note' && !file.deleted);
+  const path =
+    link.kind === 'wiki'
+      ? wikiLinkResolver(notes.map((note) => note.path))(link.target, from)
+      : link.path;
+  return notes.find((note) => note.path === path);
+}
+
+/** An address that holds no identifier of a note answers 400. */
+function refusedRead(code: number, error: unknown): NoteLoadStatus {
+  if (code === 410) return { kind: 'purged' };
+  if (code === 400) return { kind: 'unknown' };
+  return { kind: 'unavailable', message: problemMessage(error) };
 }
 
 /**
@@ -204,6 +226,7 @@ function editorStatus(status: NoteLoadStatus) {
  */
 export function NoteEditorLoader({
   store,
+  isStoreFailed,
   accountId,
   workspaceId,
   fileId,
@@ -212,6 +235,8 @@ export function NoteEditorLoader({
   onPublish,
 }: {
   readonly store: LocalStore | null;
+  /** Whether this device cannot open its store, so no editor can follow. */
+  readonly isStoreFailed: boolean;
   readonly accountId: string;
   readonly workspaceId: string;
   readonly fileId: string;
@@ -247,9 +272,9 @@ export function NoteEditorLoader({
   const status = noteLoadStatusFor(loadState, identity, opened);
   useDocumentTitle(
     status.kind === 'ready'
-      ? displayNoteName(currentPath ?? status.path)
+      ? displayNoteName(baseNameOf(currentPath ?? status.path))
       : status.kind === 'deleted'
-        ? `${displayNoteName(status.path)} is in Trash`
+        ? `${displayNoteName(baseNameOf(status.path))} is in Trash`
         : status.kind === 'unknown'
           ? 'Note not found'
           : status.kind === 'purged'
@@ -357,31 +382,21 @@ export function NoteEditorLoader({
       if (!quiet && statusKind.current !== 'ready')
         setStatus({ kind: 'loading' });
       if (store !== null) {
-        let lease = deviceOpens.acquire(store, opening);
-        releaseRead = lease.release;
-        let device = await lease.opened.read;
-        while (!stale() && deviceOpens.peek(store, opening) !== lease.opened) {
-          release();
-          lease = deviceOpens.acquire(store, opening);
-          releaseRead = lease.release;
-          device = await lease.opened.read;
-        }
-        if (stale()) return;
-        const revealed = revealedEditor();
-        if (typeof device !== 'string') {
-          const again =
+        const isShown = await showDeviceNote(store, opening, {
+          opens: deviceOpens,
+          hasLeft: stale,
+          hold: (next) => {
+            releaseRead = next;
+          },
+          shown: () => revealedEditor(),
+          isSameLoad:
             finished.current?.store === store &&
             finished.current.reloadToken === reloadToken &&
-            isSameNote(finished.current, opening);
-          if (!again || !keepsEditor(revealed, device)) setStatus(device);
-          return;
-        }
-        if (device === 'failed') {
-          if (revealed !== null) {
-            setLoadState({ identity: opening, status: revealed });
-            return;
-          }
-        }
+            isSameNote(finished.current, opening),
+          show: setStatus,
+          keep: (kept) => setLoadState({ identity: opening, status: kept }),
+        });
+        if (isShown || stale()) return;
       }
       // The editor starts from the document of the server, so it reads the
       // text and the document together.
@@ -432,12 +447,7 @@ export function NoteEditorLoader({
           } while (cursor !== undefined);
           serverDeletedIdentity.current = null;
           setStatus({ kind: 'unknown' });
-        } else if (code === 410) setStatus({ kind: 'purged' });
-        else
-          setStatus({
-            kind: 'unavailable',
-            message: problemMessage(result.error),
-          });
+        } else setStatus(refusedRead(code, result.error));
         return;
       }
       // The screen reached this note before the ordered feed reached the
@@ -473,6 +483,7 @@ export function NoteEditorLoader({
         headRevisionId: result.data.headRevisionId,
         acceptedRevisionId: result.data.headRevisionId,
         sequence: kept?.sequence ?? 0,
+        isPreview: store === null,
         ...(recovery === null ? {} : { recovery }),
         ...openedDocument(paired, head ?? null),
       });
@@ -511,8 +522,13 @@ export function NoteEditorLoader({
   // its document, its undo history, and its selection.
   useEffect(() => {
     if (store === null) return;
+    const opening = { accountId, workspaceId, fileId };
     const stopReset = store.subscribe((change) => {
       deviceOpens.invalidatePreview(store, change);
+      // The deletion ended the live link of the open editor, and the restore
+      // can arrive before this screen shows the deletion.
+      if (statusKind.current === 'ready' && isRestoreOf(change, opening))
+        reopen();
       const left = change.kind === 'reset' && change.accessReset !== 'removed';
       const here = change.workspaceId === workspaceId;
       if (!left || !here || change.accountId !== accountId) return;
@@ -522,7 +538,7 @@ export function NoteEditorLoader({
     });
     const stopWatching = watchDeviceNote(
       store,
-      { accountId, workspaceId, fileId },
+      opening,
       (cached, fromChange) => {
         if (cached === null) {
           // A restored head can be live while its cached Markdown is absent.
@@ -531,11 +547,7 @@ export function NoteEditorLoader({
             statusKind.current === 'deleted' &&
             (fromChange ||
               serverDeletedIdentity.current === null ||
-              !isSameNote(serverDeletedIdentity.current, {
-                accountId,
-                workspaceId,
-                fileId,
-              }))
+              !isSameNote(serverDeletedIdentity.current, opening))
           )
             readAgain();
           return;
@@ -547,7 +559,7 @@ export function NoteEditorLoader({
         if (!cached.deleted && statusKind.current === 'deleted') readAgain();
       },
       () => {
-        purgedIdentity.current = { accountId, workspaceId, fileId };
+        purgedIdentity.current = opening;
         cancelLoad.current();
         setStatus({ kind: 'purged' });
       },
@@ -564,25 +576,19 @@ export function NoteEditorLoader({
     fileId,
     setStatus,
     readAgain,
+    reopen,
     status.kind,
   ]);
 
-  if (status.kind === 'loading')
-    return (
-      <PageRegion>
-        <LoadingState shape="note" label="Loading note" />
-      </PageRegion>
-    );
+  if (status.kind === 'loading') return <NoteLoading label="Loading note" />;
   if (status.kind === 'unknown')
     return (
       <PageRegion>
         <PageHeader
           title="Note not found"
           description="Check the link, or find the note in All notes."
+          actions={<AllNotesAction workspaceId={workspaceId} />}
         />
-        <Inline as="div">
-          <AllNotesAction workspaceId={workspaceId} />
-        </Inline>
       </PageRegion>
     );
   if (status.kind === 'purged')
@@ -608,30 +614,84 @@ export function NoteEditorLoader({
     );
   if (status.kind === 'unavailable')
     return (
-      <PageRegion>
-        <PageHeader title="Can't open this note" description={status.message} />
-        <Inline gap={2} wrap as="div">
-          <Button onClick={readAgain}>Try again</Button>
-          <AllNotesAction workspaceId={workspaceId} />
-        </Inline>
-      </PageRegion>
+      <UnavailableNotePage
+        workspaceId={workspaceId}
+        message={status.message}
+        onRetry={readAgain}
+      />
     );
-  if (store === null)
+  const activeStore = editorStore(status, store);
+  const openLink = (target: LinkTarget): void => {
+    const action =
+      target.kind === 'wiki'
+        ? target
+        : resolveLinkAction(target.target, status.path);
+    if (action.kind === 'note-id') {
+      setLinkNotice('');
+      void navigate(`/w/${workspaceId}/notes/${action.fileId}`);
+      return;
+    }
+    if (action.kind === 'external') {
+      setLinkNotice('');
+      void openExternalLink(action.url, flushDraft).then((opened) => {
+        if (opened === 'save-failed') setLinkNotice(protocolSaveFailureNotice);
+      });
+      return;
+    }
+    if (action.kind === 'wiki' || action.kind === 'note-path') {
+      if (activeStore === null) return;
+      void (async (): Promise<void> => {
+        let found: LocalFileSummary | undefined;
+        try {
+          found = await linkedNote(activeStore, identity, action, status.path);
+        } catch {
+          // The link stays where it is and the note stays open. When
+          // local storage stopped, the write of the note fails too, and
+          // the note states that cause once (`lib/local-write.ts`).
+          return;
+        }
+        if (found === undefined) {
+          if (
+            action.kind === 'wiki' &&
+            role !== undefined &&
+            role !== 'viewer'
+          ) {
+            const missingPath = wikiNotePath(action.target, status.path);
+            if (missingPath !== null) {
+              setLinkNotice('');
+              openOrCreate(missingPath);
+              return;
+            }
+          }
+          setLinkNotice(missingNoteNotice);
+          return;
+        }
+        setLinkNotice('');
+        void navigate(`/w/${workspaceId}/notes/${found.fileId}`);
+      })();
+      return;
+    }
+    if (classifyUrl(target.target, status.path).kind === 'blocked')
+      setLinkNotice(blockedLinkNotice);
+  };
+  if (activeStore === null)
     return (
-      <PageRegion>
-        <PageHeader title={displayNoteName(status.path)} />
-        <p className="text-secondary text-danger" role="alert">
-          Editing is unavailable on this device. You can read the saved text.
-        </p>
-        <PreviewBlock className="max-h-96">{status.text}</PreviewBlock>
-      </PageRegion>
+      <SavedTextPage
+        key={fileId}
+        note={identity}
+        path={status.path}
+        text={status.text}
+        isStoreOpen={store !== null}
+        isStoreFailed={isStoreFailed}
+        onOpenLink={openLink}
+      />
     );
 
   if (status.recovery !== undefined)
     return (
       <StaleDraftRecovery
         key={`${accountId}:${workspaceId}:${fileId}:${status.recovery.workingCopyId}:${status.recovery.acceptedRevisionId}:${status.sequence}`}
-        store={store}
+        store={activeStore}
         accountId={accountId}
         workspaceId={workspaceId}
         workingCopyId={status.recovery.workingCopyId}
@@ -643,7 +703,6 @@ export function NoteEditorLoader({
       />
     );
 
-  const activeStore = store;
   return (
     <NoteEditor
       // The revision decides the instance, and not the count of the reads.
@@ -651,7 +710,7 @@ export function NoteEditorLoader({
       // therefore mounts nothing, so an ask that arrives before the read
       // returns cannot start a round of mounts.
       key={`${fileId}:${status.headRevisionId ?? 'new'}:${String(generation)}`}
-      store={store}
+      store={activeStore}
       linkNotice={
         linkNotice === '' ? null : (
           <Notice
@@ -665,7 +724,7 @@ export function NoteEditorLoader({
       workspaceId={workspaceId}
       fileId={fileId}
       baseRevisionId={status.headRevisionId}
-      initiallyAccepted={status.acceptedRevisionId !== null}
+      initialAcceptance={acceptanceOf(status)}
       initialText={status.text}
       readOnly={role === 'viewer'}
       initialDocument={status.document ?? null}
@@ -679,70 +738,7 @@ export function NoteEditorLoader({
       onMoveToFolder={onMoveToFolder}
       onPublish={role === 'owner' || role === 'admin' ? onPublish : undefined}
       onHeadReplaced={reopen}
-      onOpenLink={(target: LinkTarget): void => {
-        const action =
-          target.kind === 'wiki'
-            ? target
-            : resolveLinkAction(target.target, status.path);
-        if (action.kind === 'note-id') {
-          setLinkNotice('');
-          void navigate(`/w/${workspaceId}/notes/${action.fileId}`);
-          return;
-        }
-        if (action.kind === 'external') {
-          setLinkNotice('');
-          void openExternalLink(action.url, flushDraft).then((opened) => {
-            if (opened === 'save-failed')
-              setLinkNotice(protocolSaveFailureNotice);
-          });
-          return;
-        }
-        if (action.kind === 'wiki' || action.kind === 'note-path') {
-          void (async (): Promise<void> => {
-            let files: readonly LocalFileSummary[];
-            try {
-              files = await activeStore.listLocalFiles(accountId, workspaceId);
-            } catch {
-              // The link stays where it is and the note stays open. When
-              // local storage stopped, the write of the note fails too, and
-              // the note states that cause once (`lib/local-write.ts`).
-              return;
-            }
-            const notes = files.filter(
-              (file) => file.kind === 'note' && !file.deleted,
-            );
-            const path =
-              action.kind === 'wiki'
-                ? wikiLinkResolver(notes.map((note) => note.path))(
-                    action.target,
-                    status.path,
-                  )
-                : action.path;
-            const found = notes.find((note) => note.path === path);
-            if (found === undefined) {
-              if (
-                action.kind === 'wiki' &&
-                role !== undefined &&
-                role !== 'viewer'
-              ) {
-                const missingPath = wikiNotePath(action.target, status.path);
-                if (missingPath !== null) {
-                  setLinkNotice('');
-                  openOrCreate(missingPath);
-                  return;
-                }
-              }
-              setLinkNotice(missingNoteNotice);
-              return;
-            }
-            setLinkNotice('');
-            void navigate(`/w/${workspaceId}/notes/${found.fileId}`);
-          })();
-          return;
-        }
-        if (classifyUrl(target.target, status.path).kind === 'blocked')
-          setLinkNotice(blockedLinkNotice);
-      }}
+      onOpenLink={openLink}
     />
   );
 }

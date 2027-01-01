@@ -90,13 +90,16 @@ export {
   edgeControlClassName,
   fieldClassName,
   inlineFieldClassName,
+  inlineFieldPlaceClassName,
   inlineTaskEditBleed,
   inlineTaskEditTarget,
   railBadgeClassName,
   sidebarViewClassName,
   taskBoxClassName,
+  taskPickedDotClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
+  headerEndActionClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
   taskPropertyRowClassName,
@@ -109,17 +112,22 @@ export {
   rowClassName,
 } from './control-classes.ts';
 export {
-  taskRowEditClassNames,
-  taskStepClassNames,
+  taskControlClassName,
+  taskControlWordsClassName,
+  taskControlSurface,
+  taskBellIconClassName,
+  taskDetailIconClassName,
+  taskFactsClassName,
+  taskFormClassNames,
   taskTitleMatchClasses,
 } from './task-row-classes.ts';
+export { taskStepClassNames } from './task-step-classes.ts';
 export { controlStripClassName, tabClassName } from './strip-classes.ts';
 export {
   bareFieldClassName,
   inlineTextAreaClassName,
-  selectClassName,
-  textAreaClassName,
 } from './field-classes.ts';
+export { selectClassName, textAreaClassName } from './form-field-classes.ts';
 export {
   calendarDayClassName,
   weekDayClassName,
@@ -153,6 +161,7 @@ export {
   DisclosureRow,
   TextField,
 } from './controls.tsx';
+export { PasswordField } from './password-field.tsx';
 export {
   ReadOnlyField,
   SelectField,
@@ -174,7 +183,12 @@ export {
 export { pageGutter } from './public-layout.ts';
 export { Page } from './page.tsx';
 export { installTooltips } from './tooltip.ts';
-export { hasVisibleFocus, trackFocusInput } from './focus-input.ts';
+export {
+  focusRingShows,
+  showFocusRing,
+  hasVisibleFocus,
+  trackFocusInput,
+} from './focus-input.ts';
 export { observeInlineMathScroll } from './inline-math-scroll.ts';
 export type { PageSection } from './layout-classes.ts';
 export {
@@ -187,7 +201,6 @@ export {
 } from './layout-classes.ts';
 export {
   transitionAction,
-  transitionFieldLine,
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,
@@ -207,6 +220,7 @@ export {
 export { commandLayoutClasses } from './command-layout-classes.ts';
 export { useCommandSheet } from './use-command-sheet.ts';
 export type { DialogWidth } from './dialog.tsx';
+export { DialogBodyHead } from './dialog-body-head.tsx';
 export {
   dialogFooterClassName,
   dialogPanelClassName,
@@ -234,24 +248,42 @@ export {
   visibleArea,
 } from './visible-area.ts';
 export { AnchoredMenu, Menu } from './menu.tsx';
-export { ChoiceRow, MenuInformation } from './menu-row.tsx';
+export { ChoiceRow, MenuInformation } from './menu-choice.tsx';
 export type { NoticeTone } from './notice.tsx';
 export { Notice } from './notice.tsx';
+export { NoteToolRow } from './note-tool-row.tsx';
 export { Toast, ToastStack } from './toast.tsx';
 export type { IconProps } from './icons.tsx';
 export {
-  AlertCircleIcon,
   AlignCenterIcon,
   AlignLeftIcon,
   AlignRightIcon,
-  AppMarkIcon,
-  ArrowDownIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
+  BoldIcon,
+  CodeIcon,
+  FilterIcon,
+  Heading1Icon,
+  Heading2Icon,
+  Heading3Icon,
+  HighlightIcon,
+  ItalicIcon,
+  OrderedListIcon,
+  PrintIcon,
+  QuoteIcon,
+  ShareIcon,
+  StrikethroughIcon,
+  TableIcon,
+  TemplateIcon,
+  UploadIcon,
+} from './text-icons.tsx';
+export {
+  AlertCircleIcon,
+  AppMarkIcon,
+  ArrowDownIcon,
   ArrowUpIcon,
   BellIcon,
   RepeatIcon,
-  BoldIcon,
   BulletListIcon,
   CalendarDayIcon,
   CalendarIcon,
@@ -262,65 +294,53 @@ export {
   ChevronsUpDownIcon,
   DisclosureIcon,
   CloseIcon,
-  CodeIcon,
   CollapseAllIcon,
   ComputerIcon,
   ClipboardIcon,
   CopyIcon,
   DownloadIcon,
-  PrintIcon,
-  ShareIcon,
   ExpandAllIcon,
   MailIcon,
   FileTextIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
-  FilterIcon,
   HashIcon,
   HistoryIcon,
   InfoIcon,
-  ItalicIcon,
+  KeyIcon,
   KeyboardIcon,
   LinkIcon,
   MenuIcon,
   MoonIcon,
   MoreIcon,
   MoveIcon,
-  OrderedListIcon,
   PanelLeftIcon,
   PencilIcon,
   PlusIcon,
-  QuoteIcon,
   SearchIcon,
   SettingsIcon,
   SignOutIcon,
   SortIcon,
   StarIcon,
-  StrikethroughIcon,
-  HighlightIcon,
   SunIcon,
-  TableIcon,
   TaskListIcon,
-  TemplateIcon,
   TrashIcon,
-  UploadIcon,
   UsersIcon,
   PersonIcon,
   WorkspaceIcon,
 } from './icons.tsx';
 export {
   ChevronDownIcon,
+  CloudOffIcon,
   ExternalLinkIcon,
   FlagIcon,
   MinusIcon,
   PaletteIcon,
-  KeyIcon,
   ZoomInIcon,
   ZoomOutIcon,
+  EyeIcon,
+  EyeOffIcon,
 } from './page-icons.tsx';
 
 export { publicLayout } from './public-layout.ts';
@@ -342,25 +362,33 @@ export {
   historyButtonClassName,
   historyButtonName,
   historyButtonVisualClassName,
-} from './control-classes.ts';
+} from './history-classes.ts';
 export { UndoIcon, RedoIcon } from './page-icons.tsx';
 export { SectionAddAction } from './fields.tsx';
 export { Segment, SegmentedControl, Switch } from './choice-controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 
+export { holdTyping, type HeldTyping } from './held-typing.ts';
+export { useCloseOnBack } from './close-on-back.ts';
+export { lockPageScroll } from './page-scroll-lock.ts';
+export { isZoomed } from './visible-area.ts';
 export { isTouchInput, typeInFocusedField } from './input-focus.ts';
 
 export { textRoleClasses } from './typography.ts';
 
 export { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 export {
+  followSideSheetViewport,
+  revealFocusedField,
+} from './phone-sheet-viewport.ts';
+export {
   openOptionsSheet,
   type OptionsSheetEvents,
 } from './open-options-sheet.ts';
 
 export { chevronDownParts, moreParts, replaceParts } from './glyph-parts.ts';
-export { ReplaceIcon } from './icons.tsx';
+export { ReplaceIcon } from './text-icons.tsx';
 export {
   TableRowAddIcon,
   TableRowRemoveIcon,
@@ -369,30 +397,32 @@ export {
   TableColumnRemoveIcon,
 } from './table-icons.tsx';
 
-export { panelMotion } from './motion.ts';
+export { panelMotion, shiftOf } from './motion.ts';
 
-export { WrapText, MetaFacts } from './inline-text.tsx';
+export { WrapText } from './inline-text.tsx';
+export { MetaFacts } from './meta-facts.tsx';
 
 export { Region, type ScrollEdges } from './scroll-region.tsx';
 export { fixedRegionClasses } from './scroll-classes.ts';
 export { observeScrollEdges } from './observe-scroll-edges.ts';
 
 export { SettingsSurface, SettingsRowActions } from './settings-layout.tsx';
+export { CardPart, CardPartDivider } from './card-part.tsx';
+export { SettingsDescription } from './settings-description.tsx';
 export {
   settingsContentClassName,
   useSettingsSurface,
 } from './settings-surface.ts';
 export {
   Stack,
-  ActionGroup,
-  CheckboxStack,
   Inline,
   Inset,
-  Grid,
   Divider,
   Panel,
   Toolbar,
 } from './primitives.tsx';
+export { ActionGroup, CanvasImage, Grid } from './page-primitives.tsx';
+export { StatusLine } from './status-line.tsx';
 export {
   spaceClasses,
   insetClasses,
@@ -401,8 +431,8 @@ export {
   type DensityValue,
 } from './space-classes.ts';
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
-export { PriorityMark } from './priority-mark.tsx';
-export { FieldValue, IconSlot, Rail, StatusLine } from './primitives.tsx';
+export { PriorityLabel, PriorityMark } from './priority-mark.tsx';
+export { FieldValue, IconSlot, Rail } from './primitives.tsx';
 export { usePhonePicker } from './use-phone-picker.ts';
 export { listRowClasses, type RowDensity } from './list-row-classes.ts';
 export { type RowTrailing } from './layout.tsx';
@@ -424,7 +454,9 @@ export {
   PresenceAvatar,
   PresenceDots,
 } from './identity.tsx';
-export { markToneClassName, type MarkTone } from './identity-classes.ts';
+export type { MarkTone } from './identity-classes.ts';
+export { ColourPicker } from './colour-picker.tsx';
+export { useMarkColour } from './use-mark-colour.ts';
 export { PresenceAvatarStack } from './presence-avatar-stack.tsx';
 export { PreviewBlock } from './preview-block.tsx';
 export { PreviewSurface } from './preview-surface.tsx';
@@ -436,7 +468,7 @@ export * from './format-toolbar-classes.ts';
 export { ApplicationContent, FrameNotices } from './application-content.tsx';
 export { NavigationHeading } from './navigation-heading.tsx';
 export { FieldPopover as Popover } from './field-popover.tsx';
-export { Viewport, CanvasImage } from './primitives.tsx';
+export { Viewport } from './primitives.tsx';
 export { FieldButton } from './fields.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
 export { tileClassName } from './choice-tile-classes.ts';
@@ -445,10 +477,14 @@ export { Stepper } from './stepper.tsx';
 export { FieldGroup } from './fields.tsx';
 export { fieldLabelClassName } from './control-classes.ts';
 export { Form } from './form.tsx';
+export { FieldNote } from './field-note.tsx';
+export { FormProblem } from './form-problem.tsx';
 export { useValidationFocus } from './validation-focus.ts';
-export { SettingEditRow } from './setting-edit-row.tsx';
+export { SettingTextRow } from './setting-text-row.tsx';
 
 export { deferredDialog } from './deferred-dialog.tsx';
+export { withDialogHelper } from './use-dialog-place.ts';
+export { DialogSequence } from './dialog-sequence.tsx';
 export { DialogLoading } from './dialog-loading.tsx';
 export { SettingsLoading } from './settings-loading.tsx';
 
@@ -456,7 +492,7 @@ export {
   observeElementScrollEdges,
   observeHorizontalScrollEdges,
 } from './native-scroll-edges.ts';
-export { horizontalScrollFadeClassName } from './scroll-classes.ts';
+export { horizontalScrollFadeClassName } from './scroll-fade-classes.ts';
 export { horizontalScrollEdges } from './scroll-edges.ts';
 
 export { ScrollCueRegion } from './scroll-cue-region.tsx';

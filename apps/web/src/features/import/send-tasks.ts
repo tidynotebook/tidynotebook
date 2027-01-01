@@ -6,7 +6,8 @@ import {
   type CreateTaskInput,
 } from '@tidynotebook/api-client';
 import { generateUUID } from '@tidynotebook/core';
-import { newTaskId, toDos, type ExportedTasks } from './exported-tasks.ts';
+import { sendsFor } from '../../app/shown-account.ts';
+import { newTaskId, taskCount, type ExportedTasks } from './exported-tasks.ts';
 
 /** The most changes that one request takes. */
 const batchSize = 20;
@@ -34,10 +35,19 @@ export type TaskSender = {
   readonly report: () => Report;
 };
 
-async function membersOf(workspaceId: string): Promise<ReadonlySet<string>> {
+/** Stops before a request when the account of the import left this page. */
+function mustSendFor(accountId: string | null): void {
+  if (!sendsFor(accountId)) throw new Error('The account left this page.');
+}
+
+async function membersOf(
+  workspaceId: string,
+  forAccount: string | null,
+): Promise<ReadonlySet<string>> {
   const members = new Set<string>();
   let after: string | null = null;
   do {
+    mustSendFor(forAccount);
     const { data }: Awaited<ReturnType<typeof listWorkspaceMembers>> =
       await listWorkspaceMembers({
         path: { workspaceId },
@@ -54,7 +64,7 @@ async function membersOf(workspaceId: string): Promise<ReadonlySet<string>> {
 async function isThere(workspaceId: string, taskId: string): Promise<boolean> {
   const { data, response } = await getTask({ path: { workspaceId, taskId } });
   if (data === undefined && response?.status !== 404)
-    throw new Error('The to-do did not load.');
+    throw new Error('The task did not load.');
   return data !== undefined;
 }
 
@@ -82,7 +92,7 @@ export function taskSender({
   /** The requests keep their identities, so a second try adds nothing twice. */
   async function prepared(): Promise<readonly CreateTaskInput[]> {
     if (inputs !== undefined) return inputs;
-    const members = await membersOf(workspaceId);
+    const members = await membersOf(workspaceId, accountId);
     inputs = tasks.map((task) => {
       const { workspaceId: _, ...fields } = task;
       const id = newTaskId(task, workspaceId);
@@ -111,6 +121,7 @@ export function taskSender({
       body,
     }));
     for (let attempt = 0; ; attempt += 1) {
+      mustSendFor(accountId);
       const { data } = await mutateTasks({
         path: { workspaceId },
         body: { items },
@@ -119,7 +130,7 @@ export function taskSender({
         return data.results;
       const wait = waits[attempt];
       if (wait === undefined || signal.aborted)
-        throw new Error('The to-dos did not arrive.');
+        throw new Error('The tasks did not arrive.');
       await pause(wait);
     }
   }
@@ -133,6 +144,7 @@ export function taskSender({
         onProgress(done);
         const batch = all.slice(done, done + batchSize);
         const results = await sendBatch(batch, signal);
+        mustSendFor(accountId);
         const outcomes = await Promise.all(
           batch.map(async ({ id }, index) => {
             const answer = results[index];
@@ -162,15 +174,15 @@ export function tasksSentence(
 ): string {
   const missing = total - added - existing - refused;
   const parts = [
-    added === 0 ? 'No to-do is new.' : `Added ${toDos(added)}.`,
+    added === 0 ? 'No task is new.' : `Added ${taskCount(added)}.`,
     existing === 0
       ? ''
-      : `${toDos(existing)} ${existing === 1 ? 'was' : 'were'} in the workspace already.`,
+      : `${taskCount(existing)} ${existing === 1 ? 'was' : 'were'} in the workspace already.`,
     unassigned === 0
       ? ''
-      : `${toDos(unassigned)} ${unassigned === 1 ? 'has' : 'have'} no person now, because the person is not in this workspace.`,
-    refused === 0 ? '' : `The server did not take ${toDos(refused)}.`,
-    missing === 0 ? '' : `${toDos(missing)} did not come in.`,
+      : `${taskCount(unassigned)} ${unassigned === 1 ? 'has' : 'have'} no person now, because the person is not in this workspace.`,
+    refused === 0 ? '' : `The server did not take ${taskCount(refused)}.`,
+    missing === 0 ? '' : `${taskCount(missing)} did not come in.`,
   ];
   return parts.filter((part) => part !== '').join(' ');
 }

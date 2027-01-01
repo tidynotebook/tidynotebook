@@ -4,6 +4,7 @@ import { Button, Toast } from '@tidynotebook/ui';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
+import { focusPlace } from '../../lib/focus-place.ts';
 import { restoreNote } from './restore-note.ts';
 import { type DeleteNotice } from './delete-notice-context.ts';
 
@@ -64,16 +65,7 @@ export function DeleteToast({
           document.querySelectorAll<HTMLElement>('[aria-modal="true"]'),
         ).findLast((dialog) => !dialog.closest('[inert]')) ??
         document.querySelector('main');
-      if (!target) return;
-      if (!target.hasAttribute('tabindex')) {
-        target.tabIndex = -1;
-        target.addEventListener(
-          'blur',
-          () => target.removeAttribute('tabindex'),
-          { once: true },
-        );
-      }
-      target.focus({ preventScroll: true });
+      if (target) focusPlace(target);
     });
   };
 
@@ -156,11 +148,11 @@ export function DeleteToast({
       <Button
         variant="secondary"
         size="compact"
-        aria-disabled={busy}
-        label={busy ? undefined : restoreLabel}
+        label={restoreLabel}
         onClick={restore}
+        busyText={busy && 'Restoring'}
       >
-        {busy ? 'Restoring' : 'Restore'}
+        Restore
       </Button>
     </Toast>
   );

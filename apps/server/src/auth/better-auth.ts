@@ -106,6 +106,7 @@ import {
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
 import { secretDigest } from './publication-secrets.ts';
+import { removeOtherResetLinks, resetPasswordLink } from './reset-links.ts';
 import {
   answerDatabaseFailures,
   authStorageFailure,
@@ -366,12 +367,13 @@ const sessionSignOut = {
       '/sign-out',
       { method: 'POST', requireHeaders: true },
       async (ctx) => {
-        const token = await ctx.getSignedCookie(
-          ctx.context.authCookies.sessionToken.name,
-          ctx.context.secret,
-        );
+        const { name } = ctx.context.authCookies.sessionToken;
+        const token = await ctx.getSignedCookie(name, ctx.context.secret);
         if (token) await ctx.context.internalAdapter.deleteSession(token);
         deleteSessionCookie(ctx);
+        // This clears the HTTP cache of this site only. The files of the
+        // application are in the cache of the service worker and stay.
+        ctx.setHeader('Clear-Site-Data', '"cache"');
         return ctx.json({ success: true });
       },
     ),
@@ -379,17 +381,6 @@ const sessionSignOut = {
 } satisfies BetterAuthPlugin;
 
 export const resetLifetimeHours = 1;
-
-/**
- * The path of the page that takes a new password. The router of the web
- * application serves the same path.
- */
-export const resetPasswordPath = '/reset-password';
-
-/** The link of one password reset, with the token in the fragment. */
-export function resetPasswordLink(origin: string, token: string): string {
-  return `${origin}${resetPasswordPath}#${token}`;
-}
 
 /** The code of the refusal of a breached password, as the library answers. */
 export const breachedPasswordCode = 'PASSWORD_BREACHED';
@@ -536,6 +527,7 @@ export function identityDatabaseHooks(
           Promise.resolve(withoutProviderTokens(account)),
       },
     },
+    verification: { delete: { before: removeOtherResetLinks } },
     session: {
       create: {
         before: async (
@@ -951,7 +943,7 @@ export function buildAuth(
       // the protocol adapter sees them.
       after: createAuthMiddleware((ctx) => {
         if (authStorageFailure(ctx.context.returned) !== undefined)
-          recordDatabaseFailure();
+          recordDatabaseFailure(ctx.context.returned);
         return Promise.resolve();
       }),
     },

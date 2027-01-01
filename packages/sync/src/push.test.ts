@@ -3,6 +3,7 @@ import test from 'node:test';
 import { FakeStore } from '../test-data/fake-store.ts';
 import type { QueueEntry } from './local-port.ts';
 import { pushChanges } from './push.ts';
+import type { SnapshotNetwork } from './snapshot.ts';
 import type { Problem, QueueNetwork } from './queue.ts';
 import type { TaskQueueEntry } from './task-queue.ts';
 
@@ -88,7 +89,12 @@ async function push(
       },
     },
   });
-  const network: QueueNetwork = {
+  const unexpected = () => Promise.reject(new Error('Unexpected read'));
+  const network: QueueNetwork & SnapshotNetwork = {
+    start: unexpected,
+    page: unexpected,
+    revision: unexpected,
+    changes: unexpected,
     prepareCommit: ({ mutationId }) => Promise.resolve(mutationId),
     mutationReceipt: () =>
       Promise.resolve({

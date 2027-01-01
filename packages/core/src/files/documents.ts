@@ -28,21 +28,26 @@ import {
   ok,
   type AcceptedChangeset,
   type ChangesetInput,
+  type DocumentSave,
   type DocumentWrite,
   type Result,
   type RevisionInput,
   type StoredRevisionInput,
   type SupersededHead,
+  type RequestWork,
 } from './model.ts';
-import type {
-  AppliedDocument,
-  DocumentService,
-  HeadState,
-  StoredDocument,
-  WorkspaceTransaction,
+import {
+  type AppliedDocument,
+  type DocumentService,
+  type HeadState,
+  type StoredDocument,
+  type WorkspaceTransaction,
+  type WorkTally,
 } from './ports.ts';
+import { startWork } from './request-work.ts';
 import type { Actor } from '../identity/actor.ts';
 import { guardReadOnlyFolders } from './read-only.ts';
+import { followFolderLinks } from '../publications/follow-folder.ts';
 import { doubledTaskBoxes } from './task-boxes.ts';
 
 /** What the acceptance of one changeset produced for its documents. */
@@ -66,24 +71,33 @@ function holds(
   return stored.get(fileId)?.bytes === bytes;
 }
 
-/**
- * Keeps one state in each task box that two editors wrote into.
- *
- * Two devices that toggle one box before either sees the other each write a
- * state, and the document keeps both, so the box is no task box any more.
- * The two can meet here or on a device before it saves, so every save of
- * text work asks. The save that the workspace accepts last sets the box. The
- * document service changes a box only when its states come from more than one
- * editor, so a text that one person wrote stays as they wrote it.
- */
-function settleTaskBoxes(
+/** The document of a note after the work of one save. */
+function documentAfter(
   service: DocumentService,
   before: Uint8Array,
-  applied: AppliedDocument,
+  work: DocumentSave['work'],
+  { deleted }: RevisionInput,
+  tally: WorkTally,
 ): Result<AppliedDocument> {
-  const slots = doubledTaskBoxes(applied.text);
-  if (slots.length === 0) return ok(applied);
-  return service.keepWrittenCharacter(before, applied.bytes, slots);
+  if (work.kind === 'text')
+    return service.replaceText(before, work.text, tally);
+  // Two devices that toggle one box before either sees the other each write a
+  // state, and the document keeps both, so the box is no task box any more.
+  // The two can meet here or on a device before it saves, so every save of
+  // text work asks. The save that the workspace accepts last sets the box, and
+  // a text that one person wrote stays as they wrote it.
+  if (work.kind === 'update')
+    return service.apply(before, work.update, tally, doubledTaskBoxes);
+  // A save with no text work, which is how a deletion states what the device
+  // had seen, leaves the document exactly as it is. A deletion stores no text,
+  // so it does not read the document.
+  const text = deleted ? ok('') : service.readText(before, tally);
+  if (!text.ok) return text;
+  return ok({
+    bytes: before,
+    text: text.value,
+    state: service.observe(before),
+  });
 }
 
 /** The document that a note holds now, or a started one for a new note. */
@@ -154,23 +168,26 @@ type TrashState = { readonly revisionId: string; readonly inTrash: boolean };
 /**
  * Whether one revision leaves its note in Trash.
  *
- * The text work of a device brings a note back, because the edit is the later
- * write. A save with no work leaves it there, and so does work that the
- * document already held: a duplicate never brings a note back. A restore
- * brings it back only when the deletion that it names is still the newest
- * version, so a late or repeated restore never undoes a later deletion. A
- * restore from History and an import state what they want, and the workspace
- * writes their text into the document rather than deciding from it.
+ * Only a person brings a note back, never the save of a device that did not
+ * know of the deletion. New words for a note in Trash are refused, so the
+ * device keeps them until somebody restores the note. A save with no work and
+ * a duplicate leave the note in Trash. A restore brings it back only when the
+ * deletion that it names is still the newest version, so a late or repeated
+ * restore never undoes a later deletion. A restore from History and an import
+ * state what they want, and the workspace writes their text into the document
+ * rather than deciding from it.
  */
 function staysInTrash(
-  { id, deleted }: RevisionInput,
+  { id, fileId, deleted }: RevisionInput,
   before: TrashState | undefined,
   isWorkspaceText: boolean,
   newWork: boolean,
   restores: TrashRestores,
-): boolean {
-  if (deleted || isWorkspaceText || before?.inTrash !== true) return deleted;
-  return !newWork && restores.get(id) !== before.revisionId;
+): Result<boolean> {
+  if (deleted || isWorkspaceText || before?.inTrash !== true)
+    return ok(deleted);
+  if (restores.get(id) === before.revisionId) return ok(false);
+  return newWork ? fail('in_trash', [fileId]) : ok(true);
 }
 
 /**
@@ -185,6 +202,7 @@ export async function acceptDocumentWork(
   heads: ReadonlyMap<string, HeadState>,
   revisions: readonly RevisionInput[],
   restores: TrashRestores = new Map(),
+  tally: RequestWork = startWork(service),
 ): Promise<Result<AcceptedDocuments>> {
   const trash = new Map<string, TrashState>(
     [...heads].map(([fileId, { revisionId, deleted }]) => [
@@ -204,6 +222,8 @@ export async function acceptDocumentWork(
       accepted.push({ ...revision, content: revision.content });
       continue;
     }
+    const open = await tally.open(revision.fileId);
+    if (!open.ok) return open;
     const save = revision.content.document;
     const before =
       working.get(revision.fileId) ??
@@ -231,33 +251,19 @@ export async function acceptDocumentWork(
     // that keeps a full workspace manageable reserves capacity for operations
     // that add nothing. The document therefore stays exactly as it is.
     const work = revision.deleted ? { kind: 'none' as const } : save.work;
-    const applied =
-      work.kind === 'update'
-        ? service.apply(before.bytes, work.update)
-        : work.kind === 'text'
-          ? service.replaceText(before.bytes, work.text)
-          : // A save with no text work, which is how a deletion states what
-            // the device had seen, leaves the document exactly as it is.
-            ok({
-              bytes: before.bytes,
-              text: service.readText(before.bytes),
-              state: service.observe(before.bytes),
-            });
-    if (!applied.ok) return applied;
-    const result =
-      work.kind === 'update'
-        ? settleTaskBoxes(service, before.bytes, applied.value)
-        : applied;
+    const result = documentAfter(service, before.bytes, work, revision, tally);
     if (!result.ok) return result;
     const beforeObserved = service.observe(before.bytes);
     const newWork = !sameBytes(result.value.state, beforeObserved);
-    const deleted = staysInTrash(
+    const trashed = staysInTrash(
       revision,
       trash.get(revision.fileId),
       work.kind === 'text',
       newWork,
       restores,
     );
+    if (!trashed.ok) return trashed;
+    const deleted = trashed.value;
     trash.set(revision.fileId, {
       revisionId: revision.id,
       inTrash: deleted,
@@ -341,11 +347,14 @@ export async function acceptWithDocuments(
   const heads = await tx.headStates(fileIds);
   const folders = await guardReadOnlyFolders(tx, actor, heads, input.revisions);
   if (!folders.ok) return folders;
+  const requestWork = startWork(service);
   const work = await acceptDocumentWork(
     service,
     await tx.documents(noteIds),
     heads,
     input.revisions,
+    new Map(),
+    requestWork,
   );
   if (!work.ok) return work;
   const outcome = await tx.accept(
@@ -354,10 +363,14 @@ export async function acceptWithDocuments(
       ...input,
       revisions: work.value.revisions,
       documents: work.value.documents,
+      appAccess: folders.value.appAccess,
     },
     digest,
     superseded,
+    requestWork,
   );
-  if (outcome.ok) await folders.value.follow();
+  if (!outcome.ok) return outcome;
+  await folders.value.follow();
+  await followFolderLinks(tx, input.deviceId, heads, work.value.revisions);
   return outcome;
 }

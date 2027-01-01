@@ -30,9 +30,9 @@ await test('the field refuses the length that the domain refuses', () => {
   assert.equal(noteNameProblem(longest), null);
   assert.equal(normalizePath(storageNotePath(longest)).ok, true);
   const longer = `${longest}g`;
-  assert.match(
-    String(noteNameProblem(longer)),
-    new RegExp(String(maxPathBytes)),
+  assert.equal(
+    noteNameProblem(longer),
+    'This note name is too long. Make it shorter.',
   );
   assert.equal(normalizePath(storageNotePath(longer)).ok, false);
 });

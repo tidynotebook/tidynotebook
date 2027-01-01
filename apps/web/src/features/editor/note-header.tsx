@@ -24,6 +24,7 @@ import {
 } from '../../lib/note-name-field.ts';
 import { noteNameInputPolicy } from '../../lib/note-name-input.ts';
 import { noteNameKey } from '../../lib/note-name-commit.ts';
+import { savesOnLeave } from '../../pwa/input-hold.ts';
 import { HeaderLeaf } from '../../shell/header-slot.tsx';
 import { noteNameErrorId } from './note-name-error.ts';
 
@@ -85,6 +86,7 @@ export function NoteHeader({
           ref={nameInputRef ?? fallbackRef}
           id={`notes-path-${fileId}`}
           data-note-header-title=""
+          {...savesOnLeave}
           className={noteNameFieldClassName()}
           type="text"
           value={name}

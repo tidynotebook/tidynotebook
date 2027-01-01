@@ -1,13 +1,13 @@
 /** A field popup that stays over the content when the dialog scrolls. */
 import {
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   type ReactNode,
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useCloseOnBack } from './close-on-back.ts';
 import { menuSurfaceClassName } from './control-classes.ts';
 import {
   overlayMargin,
@@ -89,7 +89,7 @@ export function FieldPopover({
       if (topLayer) panel.hidePopover();
     };
   }, [anchor, align, roomy, width]);
-  const close = useEffectEvent(() => onClose());
+  const close = useCloseOnBack(true, onClose);
   useLayoutEffect(() => {
     const panel = surface.current;
     if (!panel || label === undefined) return;
@@ -114,7 +114,7 @@ export function FieldPopover({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        close();
+        close.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -145,7 +145,7 @@ export function FieldPopover({
       focusRecovery.disconnect();
       window.removeEventListener('keydown', keys, true);
     };
-  }, [label, roomy]);
+  }, [label, roomy, close]);
   useEffect(() => {
     const outside = (event: PointerEvent): void => {
       if (
@@ -154,12 +154,12 @@ export function FieldPopover({
         !anchor.current?.contains(event.target)
       ) {
         if (roomy) event.preventDefault();
-        close();
+        close.current();
       }
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
-  }, [anchor, roomy]);
+  }, [anchor, roomy, close]);
   const panel = (
     <div
       id={id}

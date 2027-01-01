@@ -32,7 +32,7 @@ function stepChanges(page: TaskListModel, task: Task): ChangeDescription {
     const open = isLast ? null : draft();
     const saved =
       open?.takes(change) === false
-        ? 'Save or cancel the open editor of this to-do first. Its steps are not the same.'
+        ? 'Save or cancel the open editor of this task first. Its steps are not the same.'
         : await page.changes.describe(task, change);
     if (typeof saved === 'string') {
       tell(
@@ -71,7 +71,6 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
         <SheetFailure message={page.failureOf(key)} />
       )}
       <TaskDetails
-        list={page.list.id}
         key={key}
         task={selected}
         zone={view.zoneOf(selected)}
@@ -83,12 +82,13 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
         selection={{
           context: page.completionContext,
           rows: page.rows,
-          knownCompletions: page.known.completions,
+          knownCompletions: open.completions ?? page.known.completions,
           detailOpener: page.selection.opener,
           addButton: page.addButton,
         }}
         checking={open.checking}
         overlay={side.overlay}
+        show={page.selection.show}
         close={page.selection.close}
         members={page.directory.get(selected.workspaceId) ?? []}
         readOnly={readOnly}

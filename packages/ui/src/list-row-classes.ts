@@ -29,9 +29,12 @@ export function listRowClasses(
 /** The colour of the label of a row. A row that is not available is muted. */
 export function rowLabelTone(
   tone: 'accent' | 'danger' | undefined,
-  disabled = false,
+  state: {
+    readonly disabled?: boolean | undefined;
+    readonly 'aria-disabled'?: boolean | 'true' | 'false' | undefined;
+  },
 ): string {
-  if (disabled) return 'text-muted';
+  if (state.disabled || state['aria-disabled'] === true) return 'text-muted';
   if (tone === 'danger') return 'text-danger';
   return tone === 'accent' ? 'text-accent' : 'text-strong';
 }

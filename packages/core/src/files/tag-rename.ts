@@ -795,6 +795,23 @@ function exampleOf(
   return { before: lineAt(source), after: lineAt(text) };
 }
 
+async function renameIn(
+  store: TagRenameStore,
+  bytes: Uint8Array,
+  from: string,
+  to: string,
+) {
+  const text = store.documents.readText(bytes);
+  if (!text.ok)
+    return {
+      source: '',
+      renamed: { text: '', edits: [], unread: [], problem: null },
+      problem: 'refused' as const,
+    };
+  const renamed = await store.renameTag(text.value, from, to);
+  return { source: text.value, renamed, problem: renameProblem(renamed) };
+}
+
 /**
  * Tries a rename on some notes after `after` and saves nothing. The caller
  * reads each page and adds the numbers.
@@ -844,9 +861,12 @@ export async function previewTagRename(
     read += part.length;
     for (const [fileId, { head, document }] of live.value) {
       const { path } = head;
-      const source = store.documents.readText(document.bytes);
-      const renamed = await store.renameTag(source, from.name, to.name);
-      const problem = renameProblem(renamed);
+      const { source, renamed, problem } = await renameIn(
+        store,
+        document.bytes,
+        from.name,
+        to.name,
+      );
       const changes = problem === null && renamed.edits.length > 0;
       if (changes) {
         notes += 1;

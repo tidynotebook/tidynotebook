@@ -6,11 +6,9 @@ import {
   PresenceAvatar,
   PresenceAvatarStack,
   ListRow,
+  NoteToolRow,
   Notice,
   Popover,
-  noteNoticeColumn,
-  noticeStack,
-  Inset,
   Stack,
 } from '@tidynotebook/ui';
 import { workspacePresenceColor } from '@tidynotebook/core';
@@ -113,45 +111,40 @@ export function NotePresence({
   );
 }
 
+/** The notice takes the place of the format toolbar for a reader. */
 export function ViewerNotice(): ReactNode {
   return (
-    <Inset
-      padY={{ fine: 0, coarse: 2 }}
-      className={`shrink-0 ${noteNoticeColumn}`}
-      data-viewer-notice=""
-    >
-      <div className={noticeStack}>
-        <Notice message="View only. You can read this note and its history." />
-      </div>
-    </Inset>
+    <NoteToolRow>
+      <Notice
+        compact
+        message={
+          <>
+            <span className="max-md:hidden">
+              View only. You can read this note and its history.
+            </span>
+            <span className="md:hidden">You can only read this note.</span>
+          </>
+        }
+      />
+    </NoteToolRow>
   );
 }
 
-/**
- * The notice takes the place of the format toolbar while a check runs. The
- * short words of a phone stay on one line, so both rows have one height and
- * the text below does not move.
- */
+/** The notice takes the place of the format toolbar while a check runs. */
 export function UpdatingNotice(): ReactNode {
   return (
-    <Inset
-      padY={{ fine: 0, coarse: 1 }}
-      className={`shrink-0 ${noteNoticeColumn}`}
-      data-updating-notice=""
-    >
-      <div className={noticeStack}>
-        <Notice
-          message={
-            <>
-              <span className="max-md:hidden">
-                Updating from the server. You can edit when this note is
-                current.
-              </span>
-              <span className="md:hidden">You can edit after the update.</span>
-            </>
-          }
-        />
-      </div>
-    </Inset>
+    <NoteToolRow>
+      <Notice
+        compact
+        message={
+          <>
+            <span className="max-md:hidden">
+              Updating from the server. You can edit when this note is current.
+            </span>
+            <span className="md:hidden">You can edit after the update.</span>
+          </>
+        }
+      />
+    </NoteToolRow>
   );
 }

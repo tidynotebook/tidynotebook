@@ -264,8 +264,8 @@ function foundAt(found: unknown): number | null {
 }
 
 /**
- * The work of `run`: the elements that each array splice moves, the elements
- * that each array search reads, and each code unit that is read. A step whose
+ * The work of `run`: the elements that each array splice moves or slice copies,
+ * the elements that each array search reads, and each code unit that is read. A step whose
  * work grows with the square of the note moves or reads a list for each item
  * of it, so this count grows with that square as well.
  */
@@ -279,6 +279,11 @@ async function workOf(run: () => unknown): Promise<number> {
         length -
         (start < 0 ? Math.max(0, length + start) : Math.min(start, length));
       return call();
+    }),
+    replaceMethod(Array.prototype, 'slice', (_self, _args, call) => {
+      const copy = call();
+      work += lengthOf(copy);
+      return copy;
     }),
     replaceMethod(Array.prototype, 'indexOf', (self, args, call) => {
       const found = call();

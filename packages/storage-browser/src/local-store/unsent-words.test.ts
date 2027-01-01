@@ -239,11 +239,8 @@ for (const [name, other] of [
       assert.equal(await unversioned(), true);
     });
 
-for (const [name, marked] of [
-  ['this device', true],
-  ['another device', false],
-] as const)
-  await test(`a restore after Discard finds ${marked ? 'a' : 'no'} mark when ${name} moved the note to Trash`, async (t) => {
+for (const name of ['this device', 'another device'])
+  await test(`a restore after Discard finds the words when ${name} moved the note to Trash`, async (t) => {
     const { store, served, refused, feed, unversioned } = await openNote(t);
     const mutationId = await refused('Text a');
     if (name === 'this device') {
@@ -258,24 +255,31 @@ for (const [name, marked] of [
     } else {
       await feed('trash', '', null);
       await store.discardQueueEntry('me', mutationId, 'drop');
-      assert.equal(await unversioned(), false);
       const { hasUncheckpointedDraft } = await store.readFileSaveSnapshot(
         ...note,
       );
       assert.equal(hasUncheckpointedDraft, false);
     }
     await feed('restored', 'Text', changed(served, 'Text').work);
-    assert.equal(await unversioned(), marked);
+    assert.equal(await unversioned(), true);
     assert.equal((await store.readCachedNote(...note))?.text, 'Text a');
+    // The person gave the save up, so no start of the app sends the words.
+    assert.deepEqual(await store.waitingWords(...place), [
+      { fileId: 'note', sendsAtStart: false },
+    ]);
   });
 
-await test('Discard keeps a draft whose words only the draft holds', async (t) => {
+await test('a draft whose words only the draft holds goes to Needs attention with the move to Trash', async (t) => {
   const { store, draft, refused, feed } = await openNote(t);
   const mutationId = await refused('Text a');
   await store.saveDraft({ ...draft('Text b'), workingCopyId: 'other' });
   await feed('trash', '', null);
   await store.discardQueueEntry('me', mutationId, 'drop');
-  assert.equal((await store.readCachedNote(...note))?.text, 'Text b');
+  const kept = await store.recover(...place);
+  assert.deepEqual(
+    kept.map(({ text, code }) => ({ text, code })),
+    [{ text: 'Text b', code: 'in_trash' }],
+  );
 });
 
 await test('Discard marks a note that the server never held', async (t) => {

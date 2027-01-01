@@ -16,22 +16,24 @@ export {
   analyticsPriorities,
   analyticsOwners,
   analyticsSources,
-  countBucket,
-  countBuckets,
-  sizeBucket,
-  sizeBuckets,
   type AnalyticsConsent,
   type AnalyticsFeature,
   type AnalyticsPriority,
   type AnalyticsOwner,
   type AnalyticsSource,
   type AnalyticsValue,
-  type CountBucket,
   type EventSpec,
   type PropertiesOf,
   type PropertySpec,
-  type SizeBucket,
 } from './model.ts';
+export {
+  countBucket,
+  countBuckets,
+  sizeBucket,
+  sizeBuckets,
+  type CountBucket,
+  type SizeBucket,
+} from './buckets.ts';
 export { linkRef, noSignUpRef, readSignUpRef } from './sign-up-ref.ts';
 export {
   checkAnalyticsEvent,

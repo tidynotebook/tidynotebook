@@ -1,6 +1,6 @@
 /** The appearance choice as the account menu and the palette show it. */
 import type { AppearanceChoice } from '@tidynotebook/ui';
-import type { ActionIconName } from './palette-items.ts';
+import type { FrameIconName } from './palette-items.ts';
 
 const order = ['system', 'light', 'dark'] as const;
 
@@ -12,7 +12,7 @@ export function nextThemeChoice(choice: AppearanceChoice): AppearanceChoice {
 export const themeChoices: Readonly<
   Record<
     AppearanceChoice,
-    { readonly name: string; readonly icon: ActionIconName }
+    { readonly name: string; readonly icon: FrameIconName }
   >
 > = {
   system: { name: 'System', icon: 'theme-system' },

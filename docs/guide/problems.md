@@ -202,6 +202,12 @@ The deletion would hide text that this device has not seen.
 
 Get the newest version of the note first. Then delete it.
 
+### `in_trash`
+
+The note is in Trash, so it takes no new text.
+
+Keep your text. Restore the note first, then save the text again.
+
 ### `snapshot_required`
 
 The snapshot expired or the cursor predates the retained window. Start a fresh
@@ -249,6 +255,10 @@ The document work passes a bound of the workspace.
 
 Make the note into smaller notes.
 
+### `document_too_complex`
+
+The note has too many changes to join in one save. Send the saves one at a time, or keep the text as a new note.
+
 ### `notices_unavailable`
 
 This deployment does not open the notice stream now.
@@ -271,9 +281,10 @@ Leave out the ID. The server then makes one.
 
 ### `last_workspace`
 
-Keep at least one workspace.
+Keep at least one workspace in which you can write.
 
-Make another workspace first. Then delete this one.
+Make another workspace first. Then delete or leave this one. A workspace in
+which you are a **Viewer** is not sufficient when you delete a workspace.
 
 ### `workspace_limit`
 
@@ -284,7 +295,7 @@ plans.
 
 The workspace member limit would be exceeded.
 
-Remove a member or an open invite, or ask the owner to change the plan.
+Remove a member or an open invitation, or ask the owner to change the plan.
 
 ### `collaboration_off`
 
@@ -485,13 +496,19 @@ Choose a password to finish the account.
 
 This invitation is not valid.
 
-Ask for a new invite.
+Ask for a new invitation.
+
+### `invitation_used`
+
+This invitation was used already.
+
+Sign in to open your account.
 
 ### `registration_closed`
 
 This installation takes new accounts by invitation.
 
-Ask the administrator for an invite.
+Ask the administrator for an invitation.
 
 ### `sign_ups_paused`
 

@@ -29,9 +29,8 @@ Two notes in the same folder cannot have the same name. A name cannot contain
 `/` or `\`.
 
 If you make a note with no connection, another device can use its name first. The
-app then adds a number to the name of your new note, for example **Plan 2**. A
-daily note keeps its date as its name, so the app asks you in **Needs attention**
-instead.
+app then adds a number to the name of your new note, for example **Plan 2**. For a
+daily note, [a message tells you](daily-notes.md#open-the-note-for-today).
 
 ## Put notes in a folder
 
@@ -75,8 +74,7 @@ the app offers the tags that you have. Click a tag in the text to see its notes,
 or press <kbd>Alt + Enter</kbd> with the cursor in it. Notes in
 different folders can have the same tag, and a note can have many tags.
 
-When a note has a tag, **Tags** shows in the sidebar below **All notes**.
-Select it to see each tag with the number of its notes, and select a tag to see
+**Tags** is in the sidebar below **All notes**. Select it to see each tag with the number of its notes, and select a tag to see
 the notes.
 
 - **Make a tag below another tag:** put `/` between the words, for example
@@ -146,11 +144,11 @@ keyboard, put the cursor in the link and press <kbd>Alt + Shift + Enter</kbd>;
 <kbd>Escape</kbd> closes the card. The card reads the note from your device, so it
 also works offline.
 
-## Make a to-do from a line
+## Make a task from a line
 
 Put the cursor on a line and press <kbd>Ctrl + Shift + Enter</kbd>. The panel on
-the right shows the to-dos of the note. See
-[Make a to-do from a note](tasks.md#make-a-to-do-from-a-note).
+the right shows the tasks of the note. See
+[Make a task from a note](tasks.md#make-a-task-from-a-note).
 
 ## Delete a note, or get it back
 
@@ -161,8 +159,12 @@ the right shows the to-dos of the note. See
   this device holds the text of the note. If
   another device deletes the same note while your restore waits, the note stays,
   and you can delete it again.
+- **Text that was not sent:** somebody can move a note to Trash while your
+  device has text that it did not send. The note stays in Trash, and your text
+  stays on your device. Open the note from **Trash** to read or copy the text.
+  When somebody restores the note, the app adds your text to it.
 - **Delete it permanently:** in **Trash**, open the menu of the note and select
-  **Delete for good**. This also deletes the older versions, and you cannot
+  **Delete permanently**. This also deletes the older versions, and you cannot
   undo it. If another device has text of this note that it did not send, that
   text stays on that device, in **Needs attention**, until someone saves or
   discards it there.

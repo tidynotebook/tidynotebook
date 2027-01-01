@@ -1,6 +1,6 @@
 import './print-note.css';
 import '../../lib/markdown.ts';
-import { renderMarkdown } from '@tidynotebook/markdown';
+import { convertWikiLinks, renderMarkdown } from '@tidynotebook/markdown';
 import type { LocalStore } from '@tidynotebook/sync';
 import { applyTheme, defaultThemeFor, themeProperties } from '@tidynotebook/ui';
 import {
@@ -9,6 +9,7 @@ import {
   paletteNames,
 } from '../../diagram/frame.ts';
 import { createAttachmentLoader } from '../../lib/attachment-content.ts';
+import { cleanPictureBlob } from '../../lib/clean-picture.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import {
   drawsDiagram,
@@ -109,7 +110,8 @@ export async function printNote(
 ): Promise<void> {
   input.signal.throwIfAborted();
   const owned = new Map<string, OwnedUrl>();
-  const loader = createAttachmentLoader(input.workspaceId);
+  // A PDF keeps the data of its pictures, and it often goes to other people.
+  const loader = createAttachmentLoader(input.workspaceId, cleanPictureBlob);
   const attachmentSignal = AbortSignal.any([
     input.signal,
     AbortSignal.timeout(imageWaitMs),
@@ -135,8 +137,10 @@ export async function printNote(
   input.signal.addEventListener('abort', cleanup, { once: true });
   try {
     const imageKeys = new Map<string, string>();
+    // Paper has no links, so a link in double brackets needs no note.
+    const { text } = convertWikiLinks(input.text, input.path, () => null, true);
     const [html] = await Promise.all([
-      renderMarkdown(input.text, {
+      renderMarkdown(text, {
         sourcePath: input.path,
         attachmentHref: (key) => {
           // Blob URLs belong to this document. Apply them after sanitization.
@@ -190,6 +194,13 @@ export async function printNote(
     })) {
       for (const heading of article.querySelectorAll(tag))
         heading.classList.add(role);
+    }
+    for (const heading of article.querySelectorAll(
+      'h1, h2, h3, h4, h5, h6, .notes-alert-title',
+    )) {
+      const words = document.createElement('strong');
+      words.append(...heading.childNodes);
+      heading.append(words);
     }
     document.body.append(article);
     await Promise.all([

@@ -30,6 +30,8 @@ export function SettingActionRow({
   actionLabel,
   onClick,
   disabled,
+  busy = false,
+  busyText,
   danger = false,
   icon,
 }: {
@@ -39,6 +41,10 @@ export function SettingActionRow({
   readonly actionLabel: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
+  /** Another action of the page runs. The row waits and keeps the focus. */
+  readonly busy?: boolean;
+  /** Names the work that runs. The row ignores a press but keeps the focus. */
+  readonly busyText?: string | false;
   readonly danger?: boolean;
   readonly icon?: ReactNode;
 }): ReactNode {
@@ -52,6 +58,8 @@ export function SettingActionRow({
           tone={danger ? 'danger' : undefined}
           icon={icon}
           disabled={disabled}
+          busy={busy}
+          busyText={busyText}
           onClick={onClick}
         >
           {actionLabel}
@@ -66,8 +74,13 @@ export function SettingActionRow({
       label={label}
       labelTone={danger ? 'danger' : 'accent'}
       help={help?.trim() ? <WrapText>{help}</WrapText> : undefined}
-      onClick={onClick}
-      disabled={disabled}
+      {...(busy || busyText
+        ? {
+            'aria-disabled': true,
+            'aria-label': busyText || `${label}, busy`,
+            onClick: () => {},
+          }
+        : { disabled, onClick })}
       className="ui-settings-action-link text-left"
     />
   );
@@ -77,15 +90,22 @@ export function SettingActionRow({
 export function SettingsSection({
   section,
   grouped = false,
+  rows = false,
   heading,
   action,
   danger = false,
   description,
   warning,
+  isHeld = false,
   children,
 }: {
   readonly section: PageSection;
+  /** Keeps its place but does not show, while a list above it can grow. */
+  readonly isHeld?: boolean;
+  /** The section has no card of its own. */
   readonly grouped?: boolean;
+  /** A grouped section holds rows, which have no space between them. */
+  readonly rows?: boolean;
   /** The group label in the modal, when it is not the section title. */
   readonly heading?: string | undefined;
   readonly action?: ReactNode;
@@ -93,14 +113,18 @@ export function SettingsSection({
   readonly danger?: boolean | undefined;
   readonly description?: string | undefined;
   readonly warning?: string | undefined;
-  readonly rows?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
   const topic = useContext(SettingsTopicContext);
   if (Children.toArray(children).length === 0) return null;
   const hidden = topic !== null && topic.hiddenTitles.includes(section.id);
   return (
-    <Stack as="section" gap={2} aria-label={section.title}>
+    <Stack
+      as="section"
+      gap={2}
+      aria-label={section.title}
+      className={isHeld ? 'invisible' : undefined}
+    >
       {hidden ? (
         action
       ) : topic !== null ? (
@@ -130,7 +154,7 @@ export function SettingsSection({
         <p className="text-secondary text-muted">{description}</p>
       ) : null}
       {grouped ? (
-        <Stack gap={{ fine: 6, coarse: 4 }} className="min-w-0">
+        <Stack gap={rows ? 0 : { fine: 6, coarse: 4 }} className="min-w-0">
           {warning === undefined ? null : (
             <p className="text-secondary text-muted">{warning}</p>
           )}
@@ -169,6 +193,25 @@ export function SettingMessage({
   );
 }
 
+/** The place of a list that loads: one row, as the message of an empty list. */
+export function SettingListLoading({
+  label,
+}: {
+  readonly label: string;
+}): ReactNode {
+  return (
+    <ListRow as="div" density="setting">
+      <div role="status" aria-busy="true" className="w-full text-secondary">
+        <span className="sr-only">{label}</span>
+        <span
+          aria-hidden="true"
+          className="block h-lh w-1/2 rounded-md bg-hover motion-safe:animate-pulse"
+        />
+      </div>
+    </ListRow>
+  );
+}
+
 /**
  * One compact row of the Settings modal (issue 517, item 8): the label and
  * help on the left and the control on the right. Phone help can use two lines.
@@ -199,7 +242,15 @@ export function SettingRow({
   );
 }
 
-/** A whole Settings row opens one draft view. */
+/** Tells a viewer why the settings of new notes show values only. */
+export function ViewerSettingsMessage(): ReactNode {
+  return <SettingMessage>Viewers cannot change these settings.</SettingMessage>;
+}
+
+/**
+ * A whole Settings row opens one draft view. With no `onClick`, the row shows
+ * the value to a person who cannot change it.
+ */
 export function SettingChoiceRow({
   label,
   help,
@@ -214,25 +265,31 @@ export function SettingChoiceRow({
   readonly help: string;
   readonly value: string;
   readonly valueIcon?: ReactNode;
-  readonly onClick: () => void;
+  readonly onClick: (() => void) | undefined;
   readonly disabled?: boolean;
   readonly buttonRef?: Ref<HTMLButtonElement>;
   readonly stackValueOnPhone?: boolean;
 }): ReactNode {
   return (
     <ListRow
-      as="button"
       density="setting"
-      buttonRef={buttonRef}
       label={label}
       help={help.trim() ? <WrapText>{help}</WrapText> : undefined}
       value={value}
       valueIcon={valueIcon}
-      trailing={{ kind: 'chevron' }}
-      disabled={disabled}
-      onClick={onClick}
       stackControlOnPhone={stackValueOnPhone ?? false}
-      className="ui-settings-choice text-left"
+      {...(onClick === undefined
+        ? { as: 'div' }
+        : {
+            as: 'button',
+            buttonRef,
+            trailing: { kind: 'chevron' },
+            // It keeps the focus of the person while a choice is saved.
+            'aria-disabled': disabled,
+            onClick: disabled ? () => {} : onClick,
+            className:
+              'ui-settings-choice text-left aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent',
+          })}
     />
   );
 }

@@ -12,7 +12,11 @@
  * and read-only server content, which is better than editing on top of records
  * whose shape is unknown.
  */
-import { LocalStorageError, type QueueState } from '@tidynotebook/sync';
+import {
+  LocalStorageError,
+  type DraftWork,
+  type QueueState,
+} from '@tidynotebook/sync';
 import {
   isNoteRefusal,
   type ChangesetInput,
@@ -88,6 +92,17 @@ export function validateDraft(value: unknown): DraftRow {
     lastCheckpointId: optionalText(row, 'lastCheckpointId', 'draft'),
     savedAt: text(row, 'savedAt', 'draft'),
     documentVector: addedBytes(row, 'documentVector', 'draft'),
+    seenVector: addedBytes(row, 'seenVector', 'draft'),
+    work: validateDraftWork(row['work']),
+  };
+}
+
+function validateDraftWork(value: unknown): DraftWork | null {
+  if (value === undefined || value === null) return null;
+  const work = object(value, 'draft');
+  return {
+    epoch: count(work, 'epoch', 'draft'),
+    bytes: byteString(work, 'bytes', 'draft'),
   };
 }
 
@@ -259,6 +274,10 @@ export function validateAcceptedFile(value: unknown): FileRow {
     deleted: flag(row, 'deleted', 'file'),
     updatedAt: text(row, 'updatedAt', 'file'),
     acceptedAt: addedText(row, 'acceptedAt', 'file'),
+    ...(row['isLeftOut'] === true && { isLeftOut: true }),
+    ...(typeof row['trashPath'] === 'string' && {
+      trashPath: row['trashPath'],
+    }),
   };
 }
 
@@ -358,6 +377,7 @@ export function validateCursor(value: unknown): CursorRow {
     ...(row['currentAt'] === undefined
       ? {}
       : { currentAt: text(row, 'currentAt', 'cursor') }),
+    ...(row['mark'] === undefined ? {} : { mark: text(row, 'mark', 'cursor') }),
   };
 }
 

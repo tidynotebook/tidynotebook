@@ -17,6 +17,7 @@ const frame: PaletteFrame = {
   taskList: undefined,
   readOnly: false,
   administrator: false,
+  mayPublish: true,
   folder: '',
   phone: false,
   sidePanel: false,
@@ -68,6 +69,7 @@ const note: NoteScreenActions = {
   formatRows: () => [],
   blockRows: () => [],
   fold: () => {},
+  foldActions: () => ['all'],
   insertTemplate: null,
 };
 
@@ -109,9 +111,7 @@ await test('a note gives only the actions that it offers', () => {
   assert.deepEqual(
     idsOf({ note }).filter((id) => !none.includes(id)),
     [
-      'fold-section',
       'fold-all',
-      'fold-open',
       'toggle-focus-mode',
       'history',
       'favourite-note',
@@ -146,9 +146,8 @@ await test('an action runs the command that the frame has at that moment', () =>
   const actions = paletteActions({ ...frame, folder: 'plans', commands });
   commands.current = { ...commands.current, newNote: call('newest') };
   calls.length = 0;
-  for (const { id, run } of actions)
-    if (id === 'add-task' || id === 'new-note') run?.();
-  assert.deepEqual(calls, ['go /w/w/tasks/today?add=1', 'newest plans']);
+  for (const { id, run } of actions) if (id === 'new-note') run?.();
+  assert.deepEqual(calls, ['newest plans']);
 });
 
 await test('Enter runs no guessed action and no move to Trash by itself', () => {
@@ -168,4 +167,25 @@ await test('Enter runs no guessed action and no move to Trash by itself', () => 
   assert.equal(markOf(remove, null), -1);
   assert.equal(markOf(remove, remove[0].id), 0);
   assert.equal(markOf(listed('new note'), null), 0);
+});
+
+await test('the row of Published links is for a person who can publish', () => {
+  const has = (mayPublish: boolean) =>
+    paletteActions({ ...frame, mayPublish }).some(
+      ({ id }) => id === 'published-links',
+    );
+  assert.deepEqual([has(true), has(false)], [true, false]);
+});
+
+await test('a person finds the export with its words of before', () => {
+  const actions = paletteActions({
+    ...frame,
+    note: { ...note, exportMarkdown: () => {} },
+  });
+  for (const [query, id] of [
+    ['Export this note as Markdown', 'palette-action-export-note'],
+    ['Export this note as HTML', 'palette-action-export-note-html'],
+    ['export note', 'palette-action-export-note'],
+  ] as const)
+    assert.equal(actionRowsOf(rankActions(query, actions))[0]?.id, id, query);
 });

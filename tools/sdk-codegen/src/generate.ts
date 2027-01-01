@@ -35,6 +35,8 @@ import {
   redoclyConfigFile,
   repositoryRoot,
 } from './paths.ts';
+import { writeDividedCalls } from './start-calls.ts';
+import { removeEventStreams } from './event-streams.ts';
 
 /**
  * Runs Redocly and writes one bundled contract document.
@@ -244,6 +246,8 @@ async function generateFrom(
     logs: { level: 'silent' },
     plugins: ['@hey-api/client-fetch', '@hey-api/sdk', '@hey-api/typescript'],
   });
+  await writeDividedCalls(directories.client);
+  await removeEventStreams(directories.client);
   // Hey API cleans its output directory, so the socket entry is written after
   // it. It imports the payload types that Hey API just wrote.
   await writeFile(

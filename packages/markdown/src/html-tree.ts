@@ -45,6 +45,7 @@ const markNames: Readonly<Record<string, string>> = {
   strike: 'del',
   del: 'del',
   mark: 'mark',
+  u: 'u',
 };
 
 export const markOf = (element: Element): string | undefined =>
@@ -52,7 +53,7 @@ export const markOf = (element: Element): string | undefined =>
     ? markNames[element.tagName]
     : undefined;
 
-export const plainWords = /^(?:span|font|u)$/;
+export const plainWords = /^(?:span|font)$/;
 
 const blocks =
   /^(?:html|body|address|article|aside|blockquote|caption|center|dd|details|dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)$/;

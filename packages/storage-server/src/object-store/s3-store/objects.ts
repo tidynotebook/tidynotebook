@@ -11,7 +11,7 @@ import {
 } from '@aws-sdk/client-s3';
 import type { ObjectStore, StoredObject } from '../port.ts';
 import { checkedKey, checkedPrefix, type S3Bucket } from './bucket.ts';
-import { isMissing } from './errors.ts';
+import { IncompleteListError, isMissing, KeptObjectsError } from './errors.ts';
 import { guardedBody } from './guarded-body.ts';
 
 /** The most keys that one call of DeleteObjects takes. */
@@ -35,9 +35,14 @@ export async function* objectsUnder(
     );
     for (const item of page.Contents ?? [])
       if (item.Key !== undefined)
-        yield { key: item.Key, modifiedAt: item.LastModified ?? new Date(0) };
-    if (page.IsTruncated !== true || page.NextContinuationToken === undefined)
-      return;
+        yield {
+          key: item.Key,
+          size: item.Size ?? 0,
+          modifiedAt: item.LastModified ?? new Date(0),
+        };
+    if (page.IsTruncated !== true) return;
+    if (page.NextContinuationToken === undefined)
+      throw new IncompleteListError();
     token = page.NextContinuationToken;
   }
 }
@@ -53,8 +58,8 @@ async function removeKeys(
       Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
     }),
   );
-  if ((answer.Errors ?? []).length > 0)
-    throw new Error('Tidy Notebook: the object store kept objects to remove.');
+  const kept = answer.Errors ?? [];
+  if (kept.length > 0) throw new KeptObjectsError(kept.map(({ Code }) => Code));
 }
 
 async function sizeOf(
@@ -168,14 +173,20 @@ export function s3Objects(
 
     async removePrefix(prefix) {
       let batch: string[] = [];
-      for await (const item of objectsUnder(s3, checkedPrefix(prefix))) {
-        batch.push(item.key);
-        if (batch.length === deleteBatch) {
-          await removeKeys(s3, batch);
-          batch = [];
+      // A list that fails still loses the keys that it gave, so the next run
+      // of the same deletion starts with a shorter list.
+      try {
+        for await (const item of objectsUnder(s3, checkedPrefix(prefix))) {
+          batch.push(item.key);
+          if (batch.length === deleteBatch) {
+            const full = batch;
+            batch = [];
+            await removeKeys(s3, full);
+          }
         }
+      } finally {
+        await removeKeys(s3, batch);
       }
-      await removeKeys(s3, batch);
     },
 
     list(prefix, signal) {

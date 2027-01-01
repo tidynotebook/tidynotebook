@@ -3,6 +3,8 @@ import { accountWide } from '@tidynotebook/sync';
 import { partitionRange } from '../../database.ts';
 import { validateAcceptedFile, validateDraft } from '../../migrations.ts';
 import { notesWithUnversionedWork } from '../documents.ts';
+import type { CopyWaits } from '../exit-copies.ts';
+import { lostTaskRows } from '../lost-task-rows.ts';
 import { draftHoldsWork, type LocalStoreContext } from '../shared.ts';
 import {
   clearAccountWideSettings,
@@ -59,7 +61,8 @@ async function partitionsOfOthers(
  *
  * A queued save in any state, kept text of the recovery area, and work of
  * release 0.4 that waits for placement each count, and so does a draft whose
- * text no version holds (`draftHoldsWork`) and a document with such work.
+ * text no version holds (`draftHoldsWork`), a document with such work, and a
+ * to-do that the server lost.
  */
 async function partitionHoldsWork(
   ctx: LocalStoreContext,
@@ -104,7 +107,9 @@ async function partitionHoldsWork(
     accountId,
     workspaceId,
   );
-  return notes.length > 0;
+  if (notes.length > 0) return true;
+  const lost = await lostTaskRows(tables, serverOrigin, accountId, workspaceId);
+  return lost.length > 0;
 }
 
 /** The accounts that keep work here, and the partitions that were erased. */
@@ -118,12 +123,14 @@ export type IdleAccountsCleared = {
 
 /**
  * Erases each partition of an absent account that holds no work. The caller
- * opens the transaction.
+ * opens the transaction. `copyWaits` names the partitions whose last words the
+ * database does not hold yet.
  */
 export async function clearIdlePartitions(
   ctx: LocalStoreContext,
   signedInAccountId: string | null,
   stillSignedIn: () => boolean = () => true,
+  copyWaits: CopyWaits = () => false,
 ): Promise<IdleAccountsCleared> {
   const kept: string[] = [];
   const cleared: { accountId: string; workspaceId: string }[] = [];
@@ -135,7 +142,10 @@ export async function clearIdlePartitions(
     let keeps = false;
     for (const workspaceId of workspaces) {
       if (workspaceId === accountWide) continue;
-      if (await partitionHoldsWork(ctx, accountId, workspaceId)) {
+      if (
+        copyWaits(accountId, workspaceId) ||
+        (await partitionHoldsWork(ctx, accountId, workspaceId))
+      ) {
         keeps = true;
         continue;
       }

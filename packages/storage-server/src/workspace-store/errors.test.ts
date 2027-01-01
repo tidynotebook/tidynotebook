@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:net';
 import test from 'node:test';
+import { openPool } from '../pool.ts';
 import {
   DatabaseFailure,
   domainFailure,
@@ -69,4 +71,33 @@ await test('only an identifier becomes a SQL literal', () => {
   assert.equal(uuidLiteral(id, 'the account'), `'${id}'`);
   for (const value of ['', "' or true --", `${id}'`, `${id}\n`, `'${id}'`])
     assert.throws(() => uuidLiteral(value, 'the account'), value);
+});
+
+await test('a full pool and a server that does not answer are two faults', async (t) => {
+  const server = createServer(() => undefined);
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  t.after(() => server.close());
+  const address = server.address();
+  assert.ok(address !== null && typeof address === 'object');
+  const pool = openPool({
+    host: '127.0.0.1',
+    port: address.port,
+    max: 1,
+    connectionTimeoutMillis: 50,
+  });
+  const failures = await Promise.allSettled([pool.connect(), pool.connect()]);
+  assert.deepEqual(
+    failures.map((answer) => {
+      assert.ok(answer.status === 'rejected');
+      const { kind, fault } = operational(answer.reason);
+      return { kind, fault };
+    }),
+    [
+      { kind: 'unavailable', fault: 'connect_timeout' },
+      { kind: 'unavailable', fault: 'checkout_timeout' },
+    ],
+  );
+  assert.equal(operational({ code: '42601' }).fault, null);
 });

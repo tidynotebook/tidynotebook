@@ -69,6 +69,7 @@ const looks: readonly (readonly [RegExp, string])[] = [
   [/(?:^|;)\s*font-weight:\s*(?:bold|[6-9]00)/, 'strong'],
   [/(?:^|;)\s*font-style:\s*italic/, 'em'],
   [/(?:^|;)\s*text-decoration[^:;]*:[^;]*line-through/, 'del'],
+  [/(?:^|;)\s*text-decoration[^:;]*:[^;]*underline/, 'u'],
   [/-en-highlight:|-evernote-highlight:\s*true/, 'mark'],
 ];
 
@@ -176,6 +177,10 @@ function moveMarks(page: Root): void {
   });
 }
 
+/** A link has a line of its own, so its words need no other one. */
+const isOnlyLinks = (nodes: readonly ElementContent[]): boolean =>
+  nodes.every((node) => isBlank(node) || isElement(node, /^a$/));
+
 /** What stands in the place of an element whose content is tidy. */
 function placeOf(
   element: Element,
@@ -184,7 +189,9 @@ function placeOf(
   const { tagName, children } = element;
   const mark = markOf(element);
   if (mark !== undefined || tagName === 'a')
-    return isBlank(element) || within.has(mark ?? '')
+    return isBlank(element) ||
+      within.has(mark ?? '') ||
+      (mark === 'u' && isOnlyLinks(children))
       ? children
       : trimmed(element);
   if (plainWords.test(tagName)) return children;
@@ -234,7 +241,7 @@ function settle(parent: HtmlParent, within: ReadonlySet<string>): void {
       continue;
     }
     if (child.tagName === 'li' && hasBoxFirst(child)) openItem(child);
-    const mark = markOf(child);
+    const mark = child.tagName === 'a' ? 'u' : markOf(child);
     settle(child, mark === undefined ? within : new Set(within).add(mark));
     for (const node of placeOf(child, within)) add(nodes, node);
   }

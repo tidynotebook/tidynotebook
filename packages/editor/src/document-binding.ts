@@ -28,12 +28,20 @@ import {
   type Extension,
   type Transaction,
 } from '@codemirror/state';
-import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import {
+  EditorView,
+  keymap,
+  type KeyBinding,
+  type ViewUpdate,
+} from '@codemirror/view';
+import {
+  applyDocumentUpdate,
   documentStateVector,
   encodeDocumentDelta,
   mergeDocumentUpdates,
+  offsetOfPlace,
   openDocumentSession,
+  placeAt,
   readDocumentText,
   replaceDocumentText,
   startDocument,
@@ -120,6 +128,20 @@ export function isRemoteTransaction(transaction: Transaction): boolean {
   );
 }
 
+/**
+ * Whether a text that nobody can change now refuses one transaction. The
+ * commands of the editor and of its packages do not all ask, so the view asks
+ * here for each one. The document of the note has its own changes already, so
+ * the view always takes them.
+ */
+export function isRefusedEdit(transaction: Transaction): boolean {
+  return (
+    transaction.docChanged &&
+    transaction.startState.readOnly &&
+    transaction.annotation(ySyncAnnotation) === undefined
+  );
+}
+
 /** Whether one view update carries work that came from the document. */
 export function isRemoteChange(update: ViewUpdate): boolean {
   return update.transactions.some(isRemoteTransaction);
@@ -130,6 +152,11 @@ export type DocumentBinding = RemoteWorkGate & {
   /** The extensions that join the view to the document. */
   readonly extension: Extension;
 };
+
+const whileEditable = (binding: KeyBinding): KeyBinding => ({
+  ...binding,
+  run: (view) => view.state.readOnly || (binding.run?.(view) ?? false),
+});
 
 /** Joins one session to one view and states how remote work reaches it. */
 export function bindDocument(session: DocumentSession): DocumentBinding {
@@ -167,7 +194,8 @@ export function bindDocument(session: DocumentSession): DocumentBinding {
       // Yjs holds the local undo of a bound editor, so the keys of the
       // shortcuts list run the undo manager rather than the CodeMirror
       // history that a plain editor keeps.
-      keymap.of(yUndoManagerKeymap),
+      // They change the document before the view, so they ask here.
+      keymap.of(yUndoManagerKeymap.map(whileEditable)),
       // The step of the undo manager writes the view while it runs, so the
       // transaction it writes is marked as input of the person here.
       EditorState.transactionExtender.of((transaction) =>
@@ -282,6 +310,10 @@ export type BoundNote = {
    * every change of this view again before a save freezes the store.
    */
   clientId(): number;
+  /** The place at an offset, which stays right while the text changes. */
+  placeAt(offset: number): Uint8Array;
+  /** The offset of a place now, or `null` when the note never had it. */
+  offsetOf(place: Uint8Array): number | null;
   liveDelta(vector: Uint8Array): Uint8Array;
   applyLive(update: Uint8Array): void;
   onLiveLocal(listener: (update: Uint8Array) => void): () => void;
@@ -341,12 +373,18 @@ export type BoundNote = {
  * not hold that text yet, because an earlier release kept a text draft or
  * the note is new, gets the difference as `startWork`, so nothing a person
  * wrote is lost and the store holds the one document this open started.
+ *
+ * `work` is the part of that text that the device keeps as document work. It
+ * joins first and keeps its characters, so the difference has none of it.
  */
 export function openBoundNote(
   stored: Uint8Array | null,
   text: string,
+  work?: Uint8Array,
 ): BoundNote {
-  const bytes = stored ?? startDocument('');
+  const before = stored ?? startDocument('');
+  const joined = work ? applyDocumentUpdate(before, work) : null;
+  const bytes = joined?.ok ? joined.value.document : before;
   const written =
     readDocumentText(bytes) === text ? null : replaceDocumentText(bytes, text);
   const opened =
@@ -361,14 +399,16 @@ export function openBoundNote(
   let released: Uint8Array | null = null;
   const note: BoundNote = {
     startWork:
-      opened === bytes
+      opened === before
         ? null
-        : encodeDocumentDelta(opened, documentStateVector(bytes)),
+        : encodeDocumentDelta(opened, documentStateVector(before)),
     extension: binding.extension,
     text: () => session.text(),
     work: () => released ?? session.encode(),
     stateVector: () => session.stateVector(),
     clientId,
+    placeAt: (offset) => placeAt(session, offset),
+    offsetOf: (place) => offsetOfPlace(session, place),
     liveDelta: (vector) => session.encodeSince(vector),
     applyLive: (update) => {
       binding.applyRemote(update);
@@ -397,11 +437,13 @@ export function openBoundNote(
       applyAwarenessUpdate(awareness, update, remoteAwareness);
     },
     clearRemoteAwareness: () => {
-      removeAwarenessStates(
-        awareness,
-        [...awareness.getStates().keys()].filter((id) => id !== clientId()),
-        remoteAwareness,
+      const others = [...awareness.getStates().keys()].filter(
+        (id) => id !== clientId(),
       );
+      removeAwarenessStates(awareness, others, remoteAwareness);
+      // The server sends the same state again after the next join, and the
+      // awareness refuses a state whose clock it knows.
+      for (const id of others) awareness.meta.delete(id);
     },
 
     join(document: Uint8Array): void {

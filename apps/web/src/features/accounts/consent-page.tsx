@@ -69,7 +69,7 @@ function LeaveChoices({
           className="grow basis-0"
           variant="secondary"
           icon={<DownloadIcon />}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             void exportNotes();
           }}
@@ -81,7 +81,7 @@ function LeaveChoices({
           variant="secondary"
           tone="danger"
           icon={actionIcon(deleteGlyph)}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setRemoving(true);
           }}
@@ -201,7 +201,7 @@ export default function ConsentPage({
       footer={
         <ConsentFooter
           email={account.email}
-          disabled={busy}
+          busy={busy}
           onSignOut={() => {
             void session.signOut();
           }}
@@ -233,18 +233,22 @@ export default function ConsentPage({
           {error === '' ? null : <Notice tone="problem" message={error} />}
           <Button
             className="w-full"
-            disabled={busy || accepted || documents === null}
+            busy={busy}
+            disabled={accepted || documents === null}
+            busyText={
+              accepted
+                ? connects
+                  ? 'Opening the access request'
+                  : 'Opening your notes'
+                : busy
+                  ? 'Saving your answer'
+                  : undefined
+            }
             onClick={() => {
               void accept();
             }}
           >
-            {accepted
-              ? connects
-                ? 'Opening the access request'
-                : 'Opening your notes'
-              : busy
-                ? 'Saving your answer'
-                : 'Accept and continue'}
+            Accept and continue
           </Button>
           <Inset as="p" className="text-secondary text-muted">
             If you do not accept them, you can export your notes and delete your

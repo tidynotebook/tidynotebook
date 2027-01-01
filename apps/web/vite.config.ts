@@ -25,10 +25,12 @@ import { precacheWorker } from './src/pwa/precache.ts';
 import { appShortcuts, shareFields, sharePath } from './src/pwa/app-entries.ts';
 import { textFileTypes } from './src/pwa/text-files.ts';
 import { debugIds } from './src/debug-ids.ts';
+import { environmentBuild, withBuild } from './src/app-build.ts';
 import {
   allowedMediaTypes,
   productName,
   productShortName,
+  type AppBuild,
 } from '@tidynotebook/core';
 import { defaultThemeFor } from '@tidynotebook/ui';
 import { devicePaletteCss, themeRegistryData } from './src/lib/first-paint.ts';
@@ -109,15 +111,79 @@ const pagesWithoutShell = [
   'src/shell/not-found.tsx',
 ];
 
-/** The module graph that a chunk group reads. */
-type ModuleGraph = {
-  getModuleInfo: (
-    id: string,
-  ) => { readonly importedIds: readonly string[] } | null;
-};
+/**
+ * Matches the package modules that each workspace page loads with the frame,
+ * and that no page without the shell loads.
+ */
+const framePart =
+  /\/packages\/(?:core\/dist\/(?:daily-notes\/path|dates\/(?:calendar|clock|format)|files\/read|tasks\/time|templates\/model|workspaces\/collaboration)|ui\/dist\/(?:deferred-dialog|dialog-loading|held-typing))\.js$/;
+
+/** The module of the page of tasks, which the router loads after the shell. */
+const tasksPage = 'src/features/tasks/tasks-page.tsx';
+
+/** The parts of the page of notes that a start loads after the shell. */
+const notesPages = ['src/features/notes/notes-home.tsx', 'src/shell/tree.tsx'];
 
 /**
- * Names the chunk of the application modules that the shell always loads.
+ * Matches the package modules that the page of tasks shares with a later part.
+ * The graph cannot find them, because it stops at the index of a package. A
+ * new one that is not here gets a small file of its own, and then the file
+ * limit of `tools/performance/bundle-budget.mjs` fails and names this constant.
+ */
+const taskRowsPart =
+  /\/packages\/(?:core\/dist\/(?:identity\/actor|tasks\/(?:lifecycle|model|occurrence|sort|steps))|ui\/dist\/(?:priority-mark|task-row-classes))\.js$/;
+
+/** The package module that each page loads, also a page without the shell. */
+const frameSharedPart = /\/packages\/core\/dist\/files\/path\.js$/;
+
+/** The module graph that a chunk group reads. */
+type ModuleGraph = {
+  getModuleInfo: (id: string) => {
+    readonly importedIds: readonly string[];
+    readonly dynamicallyImportedIds: readonly string[];
+  } | null;
+};
+
+/** The pages and every application module that they import statically. */
+function reachedModules(
+  pages: readonly string[],
+  graph: ModuleGraph,
+): Set<string> {
+  const modules = new Set(pages);
+  for (const id of modules)
+    for (const imported of graph.getModuleInfo(id)?.importedIds ?? [])
+      if (applicationModule.test(imported) && startModule.test(imported))
+        modules.add(imported);
+  return modules;
+}
+
+/** Every application module that can load while `page` does not. */
+function modulesWithout(
+  page: string,
+  entry: string,
+  graph: ModuleGraph,
+): Set<string> {
+  const modules = new Set([entry]);
+  for (const id of modules) {
+    const info = graph.getModuleInfo(id);
+    for (const imported of [
+      ...(info?.importedIds ?? []),
+      ...(info?.dynamicallyImportedIds ?? []),
+    ])
+      if (applicationModule.test(imported) && imported !== page)
+        modules.add(imported);
+  }
+  return modules;
+}
+
+/**
+ * Names the chunk of the application modules that a start always loads.
+ *
+ * `frame` holds what the shell imports, and what the page of notes and the
+ * page of tasks both import. `task-rows` holds what the page of tasks shares
+ * with a part that can open without it, such as the tasks of a note, and
+ * `tasks-page` holds the rest of that page. The graph tells all this, so a new
+ * module goes to its chunk with no change here.
  *
  * The automatic split writes many of them as small files of their own, because
  * a lazy page imports each one as well. A workspace page loads all of them
@@ -125,29 +191,38 @@ type ModuleGraph = {
  * better than many small ones. The shell keeps its own chunk, because
  * `tools/performance/first-route.ts` finds it by name.
  */
-function frameChunk(
+function startChunk(
   directory: string,
 ): (id: string, graph: ModuleGraph) => string | null {
-  let frame: ReadonlySet<string> | undefined;
-  let shared: ReadonlySet<string> = new Set();
-  const reached = (
-    pages: readonly string[],
-    graph: ModuleGraph,
-  ): Set<string> => {
-    const modules = new Set(pages.map((page) => resolve(directory, page)));
-    for (const id of modules)
-      for (const imported of graph.getModuleInfo(id)?.importedIds ?? [])
-        if (applicationModule.test(imported) && startModule.test(imported))
-          modules.add(imported);
-    return modules;
+  const paths = (pages: readonly string[]): readonly string[] =>
+    pages.map((page) => resolve(directory, page));
+  const shell = resolve(directory, shellModule);
+  let names: ReadonlyMap<string, string> | undefined;
+  const chunkNames = (graph: ModuleGraph): ReadonlyMap<string, string> => {
+    const shared = reachedModules(paths(pagesWithoutShell), graph);
+    const frame = reachedModules([shell], graph);
+    const notes = reachedModules(paths(notesPages), graph);
+    const found = new Map<string, string>();
+    const tasks = resolve(directory, tasksPage);
+    const elsewhere = modulesWithout(
+      tasks,
+      resolve(directory, `.${entryModule}`),
+      graph,
+    );
+    for (const id of reachedModules([tasks], graph))
+      found.set(id, elsewhere.has(id) ? 'task-rows' : 'tasks-page');
+    for (const id of notes) if (found.has(id)) found.set(id, 'frame');
+    for (const id of frame)
+      found.set(id, shared.has(id) ? 'frame-shared' : 'frame');
+    found.delete(shell);
+    return found;
   };
   return (id, graph) => {
-    if (frame === undefined) {
-      frame = reached([shellModule], graph);
-      shared = reached(pagesWithoutShell, graph);
-    }
-    if (!frame.has(id) || id === resolve(directory, shellModule)) return null;
-    return shared.has(id) ? 'frame-shared' : 'frame';
+    names ??= chunkNames(graph);
+    if (framePart.test(id)) return 'frame';
+    if (frameSharedPart.test(id)) return 'frame-shared';
+    if (taskRowsPart.test(id)) return 'task-rows';
+    return names.get(id) ?? null;
   };
 }
 
@@ -334,7 +409,7 @@ function entryPreload(): Plugin {
  * The development server holds no build, so it answers the source address of
  * each icon and the manifest that names those addresses.
  */
-function themeAssets(directory: string): Plugin {
+function themeAssets(directory: string, appBuild: AppBuild): Plugin {
   /** The address of each icon of this build, filled before the shell. */
   let addresses: IconAddresses = iconSourceAddresses();
 
@@ -371,7 +446,7 @@ function themeAssets(directory: string): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html: string): string {
-        return html
+        return withBuild(html, appBuild)
           .replaceAll(productNamePlaceholder, productName)
           .replace(themePlaceholder, () => themeRegistryData())
           .replace(
@@ -578,6 +653,8 @@ function publishedPageScript(directory: string): Plugin {
   };
 }
 
+const appBuild = environmentBuild(process.env);
+
 export default defineConfig(({ command }) => ({
   build: {
     outDir: 'dist/web',
@@ -602,16 +679,6 @@ export default defineConfig(({ command }) => ({
         codeSplitting: {
           groups: [
             {
-              name: 'task-commands',
-              test: /\/packages\/core\/dist\/tasks\/(?:lifecycle|occurrence|model)\.js$/,
-              includeDependenciesRecursively: false,
-            },
-            {
-              name: 'date-math',
-              test: /\/packages\/core\/dist\/dates\/calendar\.js$/,
-              includeDependenciesRecursively: false,
-            },
-            {
               name: 'notice-coordinator',
               test: /\/packages\/sync\/dist\/notice-coordinator\.js$/,
               includeDependenciesRecursively: false,
@@ -621,13 +688,19 @@ export default defineConfig(({ command }) => ({
             // browser download and decompress their shared code once.
             {
               name: 'ui-frame',
-              test: /\/packages\/ui\/dist\/(?:controls|control-classes|layout|layout-classes|primitives|frame-classes|frame-side|icons|motion|loading|notice|menu|dialog|application-content|typography|overlay-position)\.js$/,
+              test: /\/packages\/ui\/dist\/(?:controls|control-classes|layout|layout-classes|primitives|field-classes|frame-classes|frame-side|icons|motion|loading|notice|menu|dialog|application-content|typography|overlay-position)\.js$/,
             },
             // The start needs none of these parts, and a note needs most of
             // them. One file saves a note six small requests.
             {
               name: 'ui-page',
-              test: /\/packages\/ui\/dist\/(?:choice-controls|fields|field-classes|note-classes|page-icons|strip-classes)\.js$/,
+              test: /\/packages\/ui\/dist\/(?:choice-controls|fields|form-field-classes|menu-choice|meta-facts|note-classes|page-icons|page-primitives|strip-classes)\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            // An open note and the palette draw the glyphs that no start needs.
+            {
+              name: 'later-icons',
+              test: /\/(?:packages\/ui\/dist\/(?:text-icons|table-icons)\.js|src\/shell\/every-action-icon\.tsx)$/,
               includeDependenciesRecursively: false,
             },
             // Every start loads the static imports of the entry, so one file
@@ -649,7 +722,7 @@ export default defineConfig(({ command }) => ({
               includeDependenciesRecursively: false,
             },
             {
-              name: frameChunk(import.meta.dirname),
+              name: startChunk(import.meta.dirname),
               includeDependenciesRecursively: false,
             },
           ],
@@ -683,7 +756,7 @@ export default defineConfig(({ command }) => ({
     // First, so the Tailwind compiler reads the palette with the stylesheet.
     devicePalette(),
     tailwindcss(),
-    themeAssets(import.meta.dirname),
+    themeAssets(import.meta.dirname, appBuild),
     ...(command === 'serve' ? [react()] : []),
     ...(command === 'build' ? [entryPreload()] : []),
     ...(command === 'build' ? [diagramFrame(import.meta.dirname)] : []),
@@ -692,6 +765,6 @@ export default defineConfig(({ command }) => ({
     // Last, because its hook reads every emitted file of the build, including
     // the application manifest and the diagram frame that the two plugins
     // above emit.
-    ...(command === 'build' ? [precacheWorker()] : []),
+    ...(command === 'build' ? [precacheWorker(appBuild)] : []),
   ],
 }));

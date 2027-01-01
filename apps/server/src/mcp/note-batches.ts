@@ -1,4 +1,4 @@
-import { normalizePath, requestDigest } from '@tidynotebook/core';
+import { requestDigest } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
 import {
@@ -11,6 +11,7 @@ import {
   text,
   ToolFailure,
 } from './read-support.ts';
+import { notePath } from './note-path.ts';
 import type { ContractCall, McpTool, ToolContext } from './registry.ts';
 import {
   accepted,
@@ -72,10 +73,13 @@ function batchReply(results: BatchResult[]) {
   };
 }
 
+const itemPath = (index: number) => `items[${String(index)}].path`;
+
 function movedPath(
   item: Record<string, unknown>,
   source: string,
   folder: unknown,
+  index: number,
 ) {
   const filename = source.slice(source.lastIndexOf('/') + 1);
   const destination =
@@ -90,14 +94,10 @@ function movedPath(
     throw new ToolFailure(
       'Give a folder for the batch or a path for each note.',
     );
-  const path = normalizePath(destination);
-  if (!path.ok)
-    throw new ToolFailure(
-      typeof item.path === 'string'
-        ? 'Use a valid destination path ending in .md.'
-        : 'Give folder without a slash at the start or the end, such as Projects/2026.',
-    );
-  return path.value;
+  return notePath(
+    destination,
+    typeof item.path === 'string' ? itemPath(index) : 'folder',
+  );
 }
 
 type BatchNote = {
@@ -106,6 +106,24 @@ type BatchNote = {
   revisionId: string;
   index: number;
 };
+
+function newNoteRevision(
+  { input, fileId, revisionId, index }: BatchNote,
+  clientTime: string,
+) {
+  return {
+    revisionId,
+    fileId,
+    parents: [],
+    path: notePath(text(input, 'path'), itemPath(index)),
+    deleted: false,
+    clientTime,
+    content: {
+      kind: 'markdown',
+      document: newNoteDocument(text(input, 'text')),
+    },
+  };
+}
 
 async function restoreNotes(
   notes: readonly BatchNote[],
@@ -293,7 +311,7 @@ export function withNoteBatch(tool: McpTool): McpTool {
               if (
                 revision.fileId === fileId &&
                 revision.deleted === false &&
-                path === movedPath(item, path, input.folder)
+                path === movedPath(item, path, input.folder, index)
               ) {
                 results.push({
                   index,
@@ -320,27 +338,19 @@ export function withNoteBatch(tool: McpTool): McpTool {
         const revisions = [];
         const results = [];
         const expectedHeads: Record<string, string | null> = {};
-        for (const { input: item, fileId, revisionId, index } of notes) {
+        for (const note of notes) {
+          const { input: item, fileId, revisionId, index } = note;
           if (create) {
             expectedHeads[fileId] = null;
-            revisions.push({
-              revisionId,
-              fileId,
-              parents: [],
-              path: text(item, 'path').normalize('NFC'),
-              deleted: false,
-              clientTime,
-              content: {
-                kind: 'markdown',
-                document: newNoteDocument(text(item, 'text')),
-              },
-            });
+            revisions.push(newNoteRevision(note, clientTime));
             continue;
           }
           const head = await currentNote({ workspaceId, ...item }, call);
           const version = text(item, 'version');
           const oldPath = text(head.file, 'path');
-          const path = move ? movedPath(item, oldPath, input.folder) : oldPath;
+          const path = move
+            ? movedPath(item, oldPath, input.folder, index)
+            : oldPath;
           if (move && path === oldPath) {
             results.push({
               index,

@@ -55,13 +55,19 @@ export function useFrameSize(onNote: boolean) {
   const frame = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ frame: 0, measure: 0 });
+  const [settled, setSettled] = useState(false);
   useLayoutEffect(() => {
     const root = frame.current;
     const probe = measure.current;
     if (!root || !probe) return;
     const update = () =>
       setBounds({ frame: root.clientWidth, measure: probe.offsetWidth });
-    const observer = new ResizeObserver(update);
+    // The observer calls for the first time after the layout of the measured
+    // frame, so a panel that starts in its place does not slide there.
+    const observer = new ResizeObserver(() => {
+      update();
+      setSettled(true);
+    });
     observer.observe(root);
     observer.observe(probe);
     update();
@@ -84,5 +90,14 @@ export function useFrameSize(onNote: boolean) {
     right.saved.width,
     left.saved.collapsed,
   );
-  return { frame, measure, left, right, bounds, panelsHidden, ...placement };
+  return {
+    frame,
+    measure,
+    left,
+    right,
+    bounds,
+    settled,
+    panelsHidden,
+    ...placement,
+  };
 }

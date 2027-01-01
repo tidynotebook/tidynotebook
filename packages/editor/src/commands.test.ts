@@ -4,6 +4,7 @@ import { EditorState } from '@codemirror/state';
 import {
   editingTransaction,
   insertTextSpec,
+  placedTextSpec,
   isTaskToggle,
   linkSpanAt,
   taskToggleAt,
@@ -175,6 +176,20 @@ await test('an inserted text leaves the caret after it', () => {
     state = state.update(editingTransaction(insertTextSpec(state, text))).state;
   assert.equal(state.doc.toString(), 'Top\n\n![a](a.png)![b](b.png)');
   assert.equal(state.selection.main.head, state.doc.length);
+});
+
+await test('a text for an earlier place moves only a caret that waits there', () => {
+  const placed = { from: 4, to: 4, text: 'image\n', end: 6 };
+  const caretAfter = (anchor: number, head = anchor): readonly number[] => {
+    const doc = 'one two';
+    const state = EditorState.create({ doc, selection: { anchor, head } });
+    const { selection } = state.update(placedTextSpec(state, placed)).state;
+    return [selection.main.anchor, selection.main.head];
+  };
+  assert.deepEqual(caretAfter(4), [10, 10]);
+  assert.deepEqual(caretAfter(1), [1, 1]);
+  assert.deepEqual(caretAfter(7), [13, 13]);
+  assert.deepEqual(caretAfter(4, 7), [10, 13]);
 });
 
 await test('an inserted text replaces the selection', () => {

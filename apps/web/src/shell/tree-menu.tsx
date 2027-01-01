@@ -5,6 +5,7 @@ import {
   NewFolderDialog,
   ReadOnlyFolderDialog,
 } from '../features/folders/folders.tsx';
+import { ExportFolderDialog } from '../features/export/export-folder-dialog-entry.tsx';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import {
   favouriteOf,
@@ -22,6 +23,7 @@ function preload(action: TreeAction): void {
   if (action === 'new-folder') void NewFolderDialog.preload();
   if (action === 'publish') void PublishDialog.preload();
   if (action === 'app-access') void ReadOnlyFolderDialog.preload();
+  if (action === 'export-folder') void ExportFolderDialog.preload();
   if (action === 'history')
     void import('../features/history/history.tsx').catch(() => {});
 }

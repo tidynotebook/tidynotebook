@@ -42,12 +42,15 @@ import {
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
+import { withDraftWork, withoutWork } from './draft-work.ts';
+import { proveWaitingVersion } from './new-names.ts';
 import { queueRowsOf } from './parked.ts';
 import {
   bodyOfDigest,
   draftHoldsWork,
   draftsOfFile,
   forgetFileRows,
+  hasWork,
   unknownPath,
   writeRecovery,
   type LocalStoreContext,
@@ -58,7 +61,7 @@ type Tables = LocalStoreContext['tables'];
 const inNote = '[serverOrigin+accountId+workspaceId+fileId]';
 
 /** Separates the texts of one record. */
-const textBreak = '\n\n---\n\n';
+export const textBreak = '\n\n---\n\n';
 
 /** The tables that a change of a file reads and writes. */
 const changedFileTables = (tables: Tables) => [
@@ -126,7 +129,7 @@ const fileOf = (tables: Tables, key: DocumentKey): Promise<FileRow | null> =>
     );
 
 /** The texts of the queued saves of one note, and whether `row` holds each. */
-async function queuedTexts(
+export async function queuedTexts(
   ctx: LocalStoreContext,
   { accountId, workspaceId, fileId }: DocumentKey,
   row: DocumentRow | null,
@@ -176,7 +179,7 @@ async function queuedTexts(
 }
 
 /** The texts of the recovery area that belong to one note. */
-async function keptCopies(
+export async function keptCopies(
   tables: Tables,
   { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
 ): Promise<RecoveryRecord[]> {
@@ -197,8 +200,42 @@ type DraftWords = {
   readonly areInDocument: boolean;
 };
 
+/** The text of each version of one note that this device holds. */
+async function versionTexts(
+  ctx: LocalStoreContext,
+  { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
+): Promise<ReadonlySet<string | null>> {
+  const versions: unknown[] = await ctx.tables.checkpoints
+    .where(inNote)
+    .equals([serverOrigin, accountId, workspaceId, fileId])
+    .toArray();
+  const texts = new Set<string | null>();
+  for (const row of versions)
+    texts.add(
+      await bodyOfDigest(
+        ctx,
+        accountId,
+        workspaceId,
+        validateCheckpoint(row).digest,
+      ),
+    );
+  return texts;
+}
+
+/** Whether only a draft of a deletion has its words. */
+export const isLostText = async (
+  ctx: LocalStoreContext,
+  draft: DraftRow,
+  row: DocumentRow | null,
+): Promise<boolean> =>
+  draft.text.trim() !== '' &&
+  (row === null || !readDocumentText(row.bytes).includes(draft.text)) &&
+  ![...(await versionTexts(ctx, draft))].some((held) =>
+    held?.includes(draft.text),
+  );
+
 /** Where the words of `drafts` are that the server can lack. */
-async function draftWords(
+export async function draftWords(
   ctx: LocalStoreContext,
   drafts: readonly DraftRow[],
   row: DocumentRow | null,
@@ -209,6 +246,7 @@ async function draftWords(
   const outside: string[] = [];
   let areInDocument = false;
   for (const draft of drafts) {
+    await proveWaitingVersion(ctx, file, draft.lastCheckpointId);
     if (!(await draftHoldsWork(ctx, draft, file))) continue;
     const vector = draft.documentVector ?? null;
     if (
@@ -217,7 +255,8 @@ async function draftWords(
       vector === null ||
       !stateVectorCovers(held, vector)
     ) {
-      if (!draft.deleted) outside.push(draft.text);
+      if (!draft.deleted || (await isLostText(ctx, draft, row)))
+        outside.push(draft.text);
     } else if (!stateVectorCovers(accepted, vector)) areInDocument = true;
   }
   return { outside, areInDocument };
@@ -262,17 +301,30 @@ async function unsentWords(
   const row = await readDocumentRow(tables, key);
   const saves = await queuedTexts(ctx, key, row);
   const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
-  const { outside, areInDocument } = await draftWords(ctx, drafts, row, file);
+  // A full browser refuses the write of a document, and it must still take the
+  // deletion. The words that only the work of a draft has go out as text.
+  const joined = row && withDraftWork(row, drafts);
+  const refused = joined === row ? null : joined;
+  const others = drafts.flatMap((draft) => {
+    if (!hasWork(draft)) return draft;
+    const next = withoutWork(draft, joined);
+    return refused && next.documentVector ? [] : next;
+  });
+  const words = await draftWords(ctx, others, row, file);
+  const outside = [
+    ...(refused ? [readDocumentText(refused.bytes)] : []),
+    ...words.outside,
+  ];
   const countsDocument =
     row !== null &&
     (saves.length > 0 ||
-      areInDocument ||
+      words.areInDocument ||
       canHoldUnversionedWork(row, await pendingDocumentUpdates(tables, key))) &&
     !stateVectorCovers(coverageAfter(row, []), documentStateVector(row.bytes));
   const copies = await keptCopies(tables, key);
   const queued = new Set(saves.map(({ mutationId }) => mutationId));
   const found = [
-    countsDocument ? readDocumentText(row.bytes) : null,
+    countsDocument && !refused ? readDocumentText(row.bytes) : null,
     ...saves.map((save) => save.text),
     ...outside,
     ...copies.map(({ mutationId, text }) =>
@@ -295,7 +347,7 @@ async function unsentWords(
   return {
     texts,
     draftTexts: outside.filter((text) => texts.includes(text)),
-    areDraftsInDocument: areInDocument,
+    areDraftsInDocument: words.areInDocument,
     digest,
     path: file?.path ?? drafts[0]?.path ?? copies[0]?.path ?? unknownPath,
   };
@@ -398,6 +450,64 @@ async function forgetDeletedFile(
   return true;
 }
 
+/** Whether each version of the note on this device holds only `text`. */
+const eachVersionHolds = async (
+  ctx: LocalStoreContext,
+  key: DocumentKey,
+  text: string,
+): Promise<boolean> =>
+  [...(await versionTexts(ctx, key))].every((held) => held === text);
+
+/** Removes one note that the server never held and in which no person wrote. */
+export async function dropUnsentNote(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  { fileId, path, madeText }: Parameters<LocalStore['dropUnsentNote']>[2],
+): Promise<boolean> {
+  const { serverOrigin, db, tables, publish } = ctx;
+  const key = { serverOrigin, accountId, workspaceId, fileId };
+  const isDropped = await guard('removing an empty note', () =>
+    db.transaction(
+      'rw',
+      [...deletedFileTables(tables), tables.taskQueue],
+      async () => {
+        const file = await fileOf(tables, key);
+        if (file?.path !== path || file.acceptedHeadRevisionId !== null)
+          return false;
+        const saves = await queueRowsOf(ctx, accountId, workspaceId);
+        const isShared = saves.some(
+          ({ input: { revisions } }) =>
+            revisions.some((revision) => revision.fileId === fileId) &&
+            revisions.some((revision) => revision.fileId !== fileId),
+        );
+        if (isShared) return false;
+        const tasks = await tables.taskQueue
+          .where('[serverOrigin+accountId+workspaceId]')
+          .equals([serverOrigin, accountId, workspaceId])
+          .toArray();
+        if (
+          tasks.some(({ command }) => JSON.stringify(command).includes(fileId))
+        )
+          return false;
+        const { texts } = await unsentWords(ctx, key);
+        if (
+          texts.some((text) => text !== madeText) ||
+          !(await eachVersionHolds(ctx, key, madeText ?? ''))
+        )
+          return false;
+        await removeFile(ctx, key);
+        await removeUnusedTexts(tables, key);
+        return true;
+      },
+    ),
+  );
+  if (isDropped)
+    for (const kind of ['purge', 'queue'] as const)
+      publish({ accountId, workspaceId, fileId, kind });
+  return isDropped;
+}
+
 /** The notes of one workspace that one read or answer names as deleted. */
 export function createDeletedFiles(
   ctx: LocalStoreContext,
@@ -445,6 +555,24 @@ export function createDeletedFiles(
           ctx.publish({ accountId, workspaceId, fileId, kind: 'conflict' });
     },
   };
+}
+
+/** Forgets the files that the server deleted for good. */
+export async function forgetPurgedFiles(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileIds: readonly string[],
+): Promise<void> {
+  if (fileIds.length === 0) return;
+  const deleted = createDeletedFiles(ctx, accountId, workspaceId);
+  await guard('forgetting purged files', () =>
+    ctx.db.transaction('rw', deletedFileTables(ctx.tables), async () => {
+      for (const fileId of fileIds) await deleted.forget(fileId);
+      await deleted.finish();
+    }),
+  );
+  deleted.announce();
 }
 
 /**

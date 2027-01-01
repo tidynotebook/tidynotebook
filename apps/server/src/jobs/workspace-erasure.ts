@@ -17,12 +17,12 @@ export const workspaceErasureIntervalMs = 60 * 1000;
 
 /**
  * A run whose batch failed. The batch failure is already in
- * `workspace.erasure.failed`, so the error names no workspace and no cause.
+ * `workspace.erasure.failed`, so the message names no workspace.
  */
 export class WorkspaceErasureFailedError extends Error {
   override readonly name = 'WorkspaceErasureFailedError';
-  constructor() {
-    super('An erase batch failed.');
+  constructor(cause: unknown) {
+    super('An erase batch failed.', { cause });
   }
 }
 
@@ -31,6 +31,7 @@ export function createWorkspaceErasure(
   logger: Logger,
 ): () => Promise<void> {
   return async () => {
+    let cause: unknown;
     const outcome = await runWorkspaceErasure(store, {
       // An empty queue reports age zero, so the age alert sees the job run.
       queue: (queued, oldestAgeSeconds) => {
@@ -42,11 +43,12 @@ export function createWorkspaceErasure(
           boundSeconds,
         });
       },
-      failed: (errorClass, attempts) => {
+      failed: (errorClass, attempts, failure) => {
+        cause = failure;
         logger.emit('workspace.erasure.failed', { errorClass, attempts });
       },
     });
     // The maintenance run then reports a failure and no completion.
-    if (outcome === 'failed') throw new WorkspaceErasureFailedError();
+    if (outcome === 'failed') throw new WorkspaceErasureFailedError(cause);
   };
 }

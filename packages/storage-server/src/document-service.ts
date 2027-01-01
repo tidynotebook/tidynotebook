@@ -7,18 +7,25 @@
  * the migration command both build the service here, so one deployment has
  * one implementation.
  */
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   applyDocumentUpdate,
+  countWork,
+  documentBounds,
   documentStateVector,
   encodeDocumentDelta,
   editDocumentRanges,
-  keepWrittenCharacter,
   observeDocument,
   observedCoverage,
   readDocumentText,
   replaceDocumentText,
   startDocument,
+  writeWithin,
   type DocumentRefusal,
+  type DocumentResult,
+  type WorkCount,
+  type WorkLimits,
+  type WrittenDocument,
 } from '@tidynotebook/note-document';
 import {
   fail,
@@ -27,8 +34,8 @@ import {
   type DocumentService,
   type DomainErrorCode,
   type Result,
-  type TextSlot,
 } from '@tidynotebook/core';
+import { tellLargeLoad } from './large-document-loads.ts';
 
 /** The domain code of one refusal of the document package. */
 function domainCode(refusal: DocumentRefusal): DomainErrorCode {
@@ -39,64 +46,83 @@ function domainCode(refusal: DocumentRefusal): DomainErrorCode {
   // so it answers with the content code that every other bad body answers.
   if (refusal === 'not-well-formed' || refusal === 'invalid-range')
     return 'invalid_content';
+  if (refusal === 'too-much-work') return 'document_too_complex';
   return 'document_too_large';
+}
+
+/** The limits of work, in the unit of `countWork`. */
+export const documentWorkLimits: WorkLimits = {
+  total: 28_500_000,
+  update: 9_000_000,
+  large: 8_000_000,
+  stored: 14_000_000,
+  small: 250_000,
+  smallItems: 1_000,
+  items: 500_000,
+};
+
+/** What each operation and each item of a document adds to a tally. */
+const operationWork = 2_000;
+const itemWork = 20;
+
+type Tally = { spent: number; readonly fileId?: string };
+
+/** Adds the work of one step, and tells the log of a large document. */
+function record(tally: Tally | undefined, work: WorkCount): void {
+  if (tally === undefined) return;
+  tally.spent += work.own + work.loads + work.items * itemWork;
+  const { fileId } = tally;
+  if (fileId && work.largestLoad > documentWorkLimits.large)
+    tellLargeLoad({ fileId, work: work.largestLoad }, Date.now());
+}
+
+/** Runs one write of a stored document, for the answer of the port. */
+function written(
+  tally: Tally | undefined,
+  write: () => DocumentResult<WrittenDocument>,
+): Result<AppliedDocument> {
+  if (tally !== undefined) tally.spent += operationWork;
+  const result = writeWithin(
+    {
+      ...documentWorkLimits,
+      onWork: (work) => {
+        record(tally, work);
+      },
+    },
+    write,
+  );
+  if (!result.ok) return fail(domainCode(result.refusal));
+  const { document, text } = result.value;
+  const state = observeDocument(document);
+  if (state.byteLength > documentBounds.maxObservedBytes)
+    return fail('document_too_large');
+  return ok({ bytes: document, text, state });
 }
 
 /** Builds the document service of this deployment. */
 export function createDocumentService(): DocumentService {
   return {
     start: (text: string) => startDocument(text),
-    apply: (
-      document: Uint8Array,
-      update: Uint8Array,
-    ): Result<AppliedDocument> => {
-      const applied = applyDocumentUpdate(document, update);
-      if (!applied.ok) return fail(domainCode(applied.refusal));
-      return ok({
-        bytes: applied.value.document,
-        text: applied.value.text,
-        state: observeDocument(applied.value.document),
-      });
-    },
-    replaceText: (
-      document: Uint8Array,
-      text: string,
-    ): Result<AppliedDocument> => {
-      const written = replaceDocumentText(document, text);
-      if (!written.ok) return fail(domainCode(written.refusal));
-      return ok({
-        bytes: written.value.document,
-        text: written.value.text,
-        state: observeDocument(written.value.document),
-      });
-    },
-    editRanges: (document, edits): Result<AppliedDocument> => {
-      const written = editDocumentRanges(document, edits);
-      if (!written.ok) return fail(domainCode(written.refusal));
-      return ok({
-        bytes: written.value.document,
-        text: written.value.text,
-        state: observeDocument(written.value.document),
-      });
-    },
-    keepWrittenCharacter: (
-      before: Uint8Array,
-      after: Uint8Array,
-      slots: readonly TextSlot[],
-    ): Result<AppliedDocument> => {
-      const kept = keepWrittenCharacter(before, after, slots);
-      if (!kept.ok) return fail(domainCode(kept.refusal));
-      return ok({
-        bytes: kept.value.document,
-        text: kept.value.text,
-        state: observeDocument(kept.value.document),
-      });
-    },
+    apply: (document, update, tally, slotsOf) =>
+      written(tally, () =>
+        applyDocumentUpdate(document, update, documentBounds, slotsOf),
+      ),
+    replaceText: (document, text, tally) =>
+      written(tally, () => replaceDocumentText(document, text)),
+    editRanges: (document, edits, tally) =>
+      written(tally, () => editDocumentRanges(document, edits)),
     observe: (document: Uint8Array) => observeDocument(document),
     stateVector: (document: Uint8Array) => documentStateVector(document),
     delta: (document: Uint8Array, stateVector: Uint8Array) =>
       encodeDocumentDelta(document, stateVector),
-    readText: (document: Uint8Array) => readDocumentText(document),
+    readText: (document, tally) => {
+      const read = countWork({ own: 0, load: documentWorkLimits.stored }, () =>
+        readDocumentText(document),
+      );
+      record(tally, read);
+      return read.done ? ok(read.value) : fail('document_too_complex');
+    },
+    nextTurn: () => nextTurn(),
     covers: (observed: Uint8Array, document: Uint8Array): Result<boolean> => {
       // The epoch of both sides is the same by construction here: the caller
       // refuses a save of another generation before it asks.

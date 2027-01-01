@@ -20,6 +20,8 @@ import {
   withImages,
 } from './save-shared.ts';
 import type { SharedDraft } from './shared-draft.ts';
+import { useSharedImages } from './use-shared-images.ts';
+import { useKeptEdit } from './use-kept-edit.ts';
 
 function taskWords(
   name: string,
@@ -45,6 +47,8 @@ export function useSaveShared(
   heard: {
     /** The item is in no storage now. */
     readonly gone: () => void;
+    /** The person does not want the item. */
+    readonly discarded: () => void;
     /** A save stopped after this many notes of the item. */
     readonly stopped: (saved: number, problem: string) => void;
   },
@@ -59,32 +63,13 @@ export function useSaveShared(
   const [text, setText] = useState(draft.first.text);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  useKeptEdit(draft, name, text);
   const discarded = useRef(false);
-  const uploaded = useRef(new Map<File, UploadedImage>());
   const accountId = session.account?.accountId ?? null;
-  const { item, images, others } = draft;
+  const { item, others } = draft;
+  const { images, refused, sending, send } = useSharedImages(draft.images);
   const noteName = storableName(name);
   const waitsForNetwork = images.length > 0 && !online;
-
-  /** The pictures in the workspace. A second try sends only what is missing. */
-  async function sendImages(
-    open: NonNullable<typeof store>,
-  ): Promise<readonly UploadedImage[] | null> {
-    for (const file of images) {
-      if (uploaded.current.has(file)) continue;
-      const answer = await uploadImage(open, workspaceId, file).catch(() => ({
-        problem:
-          'The images did not reach the server. Check the connection and try again.',
-      }));
-      if ('problem' in answer) {
-        setProblem(answer.problem);
-        return null;
-      }
-      uploaded.current.set(file, answer);
-    }
-    if (images.length > 0) requestSync();
-    return images.flatMap((file) => uploaded.current.get(file) ?? []);
-  }
 
   async function save(
     write: (
@@ -108,9 +93,14 @@ export function useSaveShared(
         window.caches,
         item.id,
         async () => {
-          const sent = await sendImages(store);
-          if (sent !== null && !discarded.current)
-            await write(store, accountId, sent);
+          const at = { accountId, workspaceId };
+          const { lost, ready } = await send((file) =>
+            uploadImage(store, at, file),
+          );
+          if (images.length > 0) requestSync();
+          if (lost !== null) setProblem(lost);
+          else if (ready !== null && !discarded.current)
+            await write(store, accountId, ready);
         },
       );
       if (answer === 'busy')
@@ -184,7 +174,13 @@ export function useSaveShared(
     text,
     setText,
     noteName,
+    /** The images that can still go into the note. */
+    images,
+    /** The images that the server or this device refused, with the reason. */
+    refused,
     busy,
+    /** The line about the images on their way, or an empty one. */
+    sending,
     waitsForNetwork,
     problem: problem || daily.openProblem || '',
     saveNote: () => void saveNote(),
@@ -194,7 +190,7 @@ export function useSaveShared(
     discard: () => {
       discarded.current = true;
       daily.cancel();
-      void finishSharedItem(item.id).then(heard.gone);
+      void finishSharedItem(item.id).then(heard.discarded);
     },
   };
 }

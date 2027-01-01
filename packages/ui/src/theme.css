@@ -15,6 +15,13 @@
     }
   }
 }
+/* A field of a column where one field can show an error, and the field after it.
+   A fieldset in which no field can show one keeps its own space. */
+@custom-variant field-line (:is(:is(.ui-field-group, [data-field-set]):has([data-can-fail]), :is(.ui-field-group, [data-field-set]):has(~ :is(.ui-field-group, [data-field-set]) [data-can-fail]), :is(.ui-field-group, [data-field-set]):has([data-can-fail]) ~ :is(.ui-field-group, [data-field-set])) &:not(fieldset:not(:has([data-can-fail])) *));
+@custom-variant after-field-line (:is(:is(.ui-field-group, [data-field-set]):has([data-can-fail]), :is(.ui-field-group, [data-field-set]):has(~ :is(.ui-field-group, [data-field-set]) [data-can-fail]), :is(.ui-field-group, [data-field-set]):has([data-can-fail]) ~ :is(.ui-field-group, [data-field-set])) + &);
+/* A busy button that keeps the focus through aria-disabled has the colours of
+   a disabled one. */
+@custom-variant disabled (&:is(:disabled, [data-busy]));
 @custom-variant focus-visible (&:focus:where([data-focus-ring='visible'] *, :root:not([data-focus-ring]) :focus-visible));
 /* The UI spacing helper composes these typed classes. */
 @source inline("narrow-coarse:{gap-x,gap-y,p,px,py,gap}-{0,0.5,1,2,3,4,6,8,12}");
@@ -247,6 +254,11 @@
  * block that has no line of its own, such as an image or a diagram.
  */
 @theme static {
+  /*
+   * No phone is narrower than 280 px, so only a phone with a large text size
+   * is below this width. A row of choices has no space for its words there.
+   */
+  --breakpoint-stacked: 17.5rem;
   --breakpoint-compact: 22.5rem;
   --font-sans:
     'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
@@ -295,6 +307,8 @@
     var(--spacing-touch-target) + 3 * var(--spacing)
   );
   --spacing-menu-row: var(--spacing);
+  /* How far the surface of a detail in the task form goes past its words. */
+  --spacing-control-surface: calc(1.5 * var(--spacing));
   /* Centers the 1 px sheet rule in the 12 px footer inset, an optical position. */
   --spacing-footer-rule: calc(1.5 * var(--spacing));
   /*
@@ -321,6 +335,8 @@
   );
   --spacing-icon-inline: var(--text-group--line-height);
   --spacing-icon-property: calc(var(--spacing-icon-inline) - var(--spacing));
+  /* The room for the icon of a search field, which grows with the text. */
+  --spacing-search-room: calc(4 * var(--spacing) + 1rem);
   --spacing-select-edge: calc(var(--spacing-icon-inline) + 5 * var(--spacing));
   --spacing-icon-row-action: var(--spacing-icon-inline);
   --spacing-icon-toolbar: var(--spacing-icon-inline);
@@ -336,6 +352,20 @@
   --spacing-touch-icon-button-edge: calc(
     (var(--spacing-touch-target) - var(--spacing-icon-inline)) / 2
   );
+  /*
+   * The room at the end of a task row: a gap and the actions, and for the task
+   * of another person also a gap and the picture. The form of a task keeps
+   * this room, so its details wrap where they wrap in the row.
+   */
+  --spacing-row-end: calc(
+    3 * var(--spacing) + var(--spacing-compact-control) -
+      var(--spacing-icon-button-edge)
+  );
+  --spacing-person-row-end: calc(var(--spacing-row-end) + 8 * var(--spacing));
+  /* The height of the account button that the script of Google draws. */
+  --spacing-google-button: 44px;
+  /* The height of the check that the script of Cloudflare draws. */
+  --spacing-bot-check: 65px;
   /*
    * The height of the frame: the visible part of the screen, which
    * `shell/viewport-fit.ts` writes while the iOS keyboard is open, and the
@@ -422,9 +452,26 @@
   --container-settings: 58.75rem;
   --height-settings: 38.75rem;
   --height-checkout-frame: 36.25rem;
+  /* The mark is beside a word, so it grows with the text. */
+  --height-priority-mark: 1rem;
+  --width-priority-mark: 0.5625rem;
+  /* The mark, 4 px and the name, for each priority. */
+  --width-priority-label: 1.875rem;
   /* A short sheet scrolls as a whole, so each part keeps a useful height. */
   --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;
+  /* In a low window, a dialog gives its space to the content. */
+  --spacing-dialog-edge: min(1.5rem, 5dvh);
+  --spacing-dialog-gap: min(1rem, 4dvh);
+  --spacing-dialog-row: min(0.75rem, 3dvh);
+  /* About one line of large text at 400 px, and all lines at a usual height. */
+  --spacing-dialog-text: max(10dvh, 30dvh - 72px);
+  --spacing-dialog-problem: 15dvh;
+  /* The new name of a tag with its usual preview, which comes later. */
+  --spacing-tag-preview: 24rem;
+  --spacing-tag-preview-touch: 25.5rem;
+  /* A long description in large text scrolls, so the form keeps its room. */
+  --spacing-sheet-description: 20dvh;
   /* A size, not a distance: the tallest an inline diagram grows under touch. */
   --spacing-diagram-inline: min(800px, 60dvh);
   --spacing-note-block: calc(var(--spacing) * 2);
@@ -437,6 +484,8 @@
   --text-note-script: 0.75em;
   --text-note-script--line-height: 0;
   --text-note-small: 0.8em;
+  /* The source of a marker in the margin, where a heading of level 3 has 20 px. */
+  --text-note-hanging: calc(0.625 * var(--text-note));
   --text-note-reference: calc(0.8125 * var(--text-note));
   --text-note-definition: calc(0.875 * var(--text-note));
   --text-note-h1: 1.75em;
@@ -482,9 +531,37 @@
   --text-avatar--font-weight: 600;
 }
 
+@variant coarse {
+  :root {
+    --spacing-row-end: calc(
+      3 * var(--spacing) + var(--spacing-touch-target) -
+        var(--spacing-touch-icon-button-edge)
+    );
+  }
+}
+
 @variant wide-coarse {
   :root {
     --spacing-touch-target: 2.5rem;
+  }
+}
+
+/*
+ * A phone whose browser has a large text size. Each length of the layout is in
+ * `rem`, so the buttons and the spaces grew with the text and left the screen.
+ * Here they keep the size that they have at the normal text size, and only the
+ * words grow. At the normal text size, each value is the one of the theme.
+ */
+@variant max-compact {
+  :root {
+    --spacing: 4px;
+    /* The header has one row of buttons, which keep their height. */
+    --spacing-header: 44px;
+    /* A finger does not grow with the text, and 44 px is its target. */
+    --spacing-touch-target: 44px;
+    /* The letters of a picture stay inside it. The name is beside it. */
+    --text-avatar: 11px;
+    --text-avatar--line-height: 16px;
   }
 }
 
@@ -537,11 +614,6 @@
     --notes-row-text-accent,
     var(--notes-accent-text, #6fa8f5)
   );
-  /* The own accent of the theme, which the accent of a person never moves. */
-  --color-info: var(
-    --notes-info-text,
-    var(--notes-row-text-accent, var(--notes-accent-text, #6fa8f5))
-  );
   --color-accent-fill: var(--notes-accent-fill, #ececea);
   --color-accent-fill-hover: var(--notes-accent-fill-hover, #eeeeed);
   --color-on-accent: var(--notes-accent-on-fill, #141414);
@@ -590,23 +662,15 @@
 }
 
 @theme static {
-  --color-priority-two: #aa541b;
+  --color-priority-two: var(--notes-text-priority, #9c4a14);
   --color-system-highlight: Highlight;
   --color-system-highlight-text: HighlightText;
-}
-
-@theme static {
-  --opacity-note-mark: 0.6;
-}
-
-/* A person who selects High contrast must read the notation too. */
-[data-theme-id^='contrast-'] {
-  --opacity-note-mark: 1;
+  --color-system-gray: GrayText;
 }
 
 /* These tokens follow the active appearance, including imported dark themes. */
 [data-theme='dark'] {
-  --color-priority-two: #e8a06a;
+  --color-priority-two: var(--notes-text-priority, #e8a06a);
   --task-match-contrast-base: #fff;
   --depth-overlay:
     0 2px 4px color-mix(in srgb, var(--notes-scrim, #000000) 40%, transparent),
@@ -664,6 +728,7 @@
   --grid-template-columns-editor-search: minmax(0, 14rem) max-content;
   --grid-template-columns-checkout: minmax(0, 1fr) 28rem;
   --grid-template-columns-list-row-details: auto minmax(0, 1fr) auto;
+  --grid-template-columns-list-row-value: auto minmax(min-content, 1fr) auto;
   --grid-template-columns-sidebar-narrow: 17rem minmax(0, 1fr);
   --grid-template-columns-sidebar-medium: 19rem minmax(0, 1fr);
   --grid-template-columns-sidebar-wide: 21rem minmax(0, 1fr);
@@ -730,11 +795,39 @@
     outline: none;
   }
 
+  /* Edge draws an eye of its own, which would stand beside ours. */
+  ::-ms-reveal {
+    display: none;
+  }
+
+  /* Chromium and Safari draw a blue cross in a search field. This is ours. */
+  ::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-inline-end: calc(-1 * var(--spacing));
+    cursor: pointer;
+    background: var(--color-muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / 1rem no-repeat;
+    forced-color-adjust: none;
+  }
+
   :focus {
     @variant focus-visible {
       @apply focus-outline;
     }
   }
+}
+
+/*
+ * The body of a dialog scrolls, and it reaches into the inset of the panel. A
+ * form or a stack around it still shrinks with the panel, but a clip there
+ * would cut the scroll bar and the focus rings.
+ */
+[data-dialog-inset] :has([data-ring-room]):not(.ui-scroll-region) {
+  min-height: 0;
+  overflow: visible;
 }
 
 /*
@@ -795,6 +888,8 @@
   --live-extra-lightness: 0.38;
   --live-extra-chroma: 0.1;
   --color-live-ink: #ffffff;
+  /* The letter on a tint of a live colour, in each theme. */
+  --color-live-tint-ink: #000000;
   --color-live-1: #185d9a;
   --color-live-2: #90601b;
   --color-live-3: #7d2946;
@@ -819,16 +914,47 @@
   --color-mark-indigo: var(--color-live-5);
   --color-mark-ink: var(--color-live-ink);
 }
+
+/*
+ * A mark with a free colour is the same on each theme. Only the edge of a fill
+ * that is near the surface depends on the theme.
+ */
+@theme inline {
+  --color-mark-own: var(--mark-colour);
+  --color-picker-own: var(--picker-colour);
+  --color-picker-hue: var(--picker-hue);
+}
+@theme static {
+  --color-mark-own-light: #ffffff;
+  --color-mark-own-dark: #000000;
+  --color-mark-pale-edge: var(--notes-border);
+  --color-mark-deep-edge: transparent;
+  --color-picker-light: #ffffff;
+  --color-picker-dark: #000000;
+  --background-image-hue-spectrum: linear-gradient(
+    to right,
+    #ff0000,
+    #ffff00,
+    #00ff00,
+    #00ffff,
+    #0000ff,
+    #ff00ff,
+    #ff0000
+  );
+}
 [data-theme='dark'] {
   --color-live-0: #c7a4f8;
   --live-extra-lightness: 0.82;
   --live-extra-chroma: 0.11;
   --color-live-ink: #141414;
+  --color-live-tint-ink: #ffffff;
   --color-live-1: #7abbfa;
   --color-live-2: #e2a358;
   --color-live-3: #e695ae;
   --color-live-4: #82d7b5;
   --color-live-5: #aab1f0;
+  --color-mark-pale-edge: transparent;
+  --color-mark-deep-edge: var(--notes-border);
 }
 
 @theme inline {
@@ -837,6 +963,14 @@
   --spacing-frame-side: min(var(--frame-side-width), 100vw);
   /* The default measure: a wider line never moves the side region. */
   --spacing-frame-measure: 40rem;
+  /* The longest words of the sync status. */
+  --spacing-frame-status: min(10rem, 20vw);
+  /*
+   * How far the offline sign goes past the button that opens the drawer of a
+   * phone, so it is in the middle between the lines and the name. The lines
+   * grow with the text of the person, and the button does not.
+   */
+  --spacing-offline-sign: calc(0.1875rem + 2px);
   --grid-template-columns-frame-side: minmax(0, 1fr) var(--frame-side-width);
   --grid-template-columns-frame-both: var(--frame-sidebar-width) minmax(0, 1fr)
     var(--frame-side-width);

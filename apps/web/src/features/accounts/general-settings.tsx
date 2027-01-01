@@ -127,33 +127,31 @@ export function GeneralSettings() {
           onClose={() => setEdit(null)}
         >
           <DialogBody>
-            <fieldset disabled={busy}>
-              {edit === 'zone' ? (
-                <SelectField
-                  id="task-time-zone"
-                  label="Time zone"
-                  value={zone}
-                  options={zones.map((value) => ({
-                    value,
-                    label: zoneLabel(value),
-                  }))}
-                  onChange={(timeZone) => void write({ tasks: { timeZone } })}
-                />
-              ) : (
-                <SelectField
-                  id="start-view"
-                  label="Open first"
-                  value={unset ? '' : start.value}
-                  options={choices}
-                  onChange={(value) => {
-                    const view = startViews.find(
-                      (item) => item.value === value,
-                    );
-                    if (view) void write({ startView: view.value });
-                  }}
-                />
-              )}
-            </fieldset>
+            {edit === 'zone' ? (
+              <SelectField
+                id="task-time-zone"
+                label="Time zone"
+                value={zone}
+                options={zones.map((value) => ({
+                  value,
+                  label: zoneLabel(value),
+                }))}
+                busy={busy}
+                onChange={(timeZone) => void write({ tasks: { timeZone } })}
+              />
+            ) : (
+              <SelectField
+                id="start-view"
+                label="Open first"
+                value={unset ? '' : start.value}
+                options={choices}
+                busy={busy}
+                onChange={(value) => {
+                  const view = startViews.find((item) => item.value === value);
+                  if (view) void write({ startView: view.value });
+                }}
+              />
+            )}
             {problem && <Notice tone="problem" message={problem} />}
           </DialogBody>
         </SettingsDialog>

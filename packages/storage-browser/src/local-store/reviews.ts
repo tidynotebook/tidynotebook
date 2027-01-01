@@ -50,9 +50,11 @@ const reviewsOfFile = async (
  * `checkpoint` is the newest checkpoint of the acknowledged mutation for the
  * note, which is the text that the device sent. The answers of one commit
  * share its cursor, so a later mutation of the same commit moves the base of
- * that one event to its own checkpoint, and a batch makes one Review. A
- * merge of another commit is a new event. The caller opens the transaction
- * over the Review table and publishes the change.
+ * that one event to its own checkpoint, and a batch makes one Review. A save
+ * from before the event that goes up in a later commit does the same: the
+ * person had not seen the other work, so the comparison takes their last own
+ * text. A save after the event that merges is a new event. The caller opens
+ * the transaction over the Review table and publishes the change.
  */
 export const recordMergeReview = async (
   ctx: LocalStoreContext,
@@ -62,19 +64,23 @@ export const recordMergeReview = async (
   cursor: string,
 ): Promise<void> => {
   const { serverOrigin, tables, newId, nowIso } = ctx;
-  const sameCommit = (
+  const sameWork = (
     await reviewsOfFile(ctx, accountId, workspaceId, checkpoint.fileId)
-  ).find((row) => row.cause === 'merge' && row.cursor === cursor);
+  ).find(
+    (row) =>
+      row.cause === 'merge' &&
+      (row.cursor === cursor || checkpoint.clientTime < row.createdAt),
+  );
   await tables.reviews.put({
     serverOrigin,
     accountId,
     workspaceId,
-    reviewId: sameCommit?.reviewId ?? newId(),
+    reviewId: sameWork?.reviewId ?? newId(),
     fileId: checkpoint.fileId,
     cause: 'merge',
     sourceId: checkpoint.revisionId,
     cursor,
-    createdAt: sameCommit?.createdAt ?? nowIso(),
+    createdAt: sameWork?.createdAt ?? nowIso(),
   });
 };
 

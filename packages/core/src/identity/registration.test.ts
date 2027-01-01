@@ -31,6 +31,7 @@ function request(
 function storeAnswering(
   account: string | null,
   address: string | null = null,
+  used = false,
 ): RegistrationStore & { readonly calls: RegistrationRequest[] } {
   const calls: RegistrationRequest[] = [];
   return {
@@ -40,6 +41,7 @@ function storeAnswering(
       return Promise.resolve(account);
     },
     invitationAddress: () => Promise.resolve(address),
+    invitationUsed: () => Promise.resolve(used),
     registrationPolicy: () => Promise.resolve('open'),
   };
 }
@@ -121,6 +123,20 @@ await test('a valid invitation answers its address', async () => {
     ok: false,
     error: { code: 'invitation_invalid', fileIds: [] },
   });
+});
+
+await test('an invitation that made an account says so only for its own token', async () => {
+  assert.deepEqual(
+    await readInvitation(storeAnswering(null, null, true), digest),
+    {
+      ok: false,
+      error: { code: 'invitation_used', fileIds: [] },
+    },
+  );
+  assert.deepEqual(
+    await readInvitation(storeAnswering(null, null, true), 'nope'),
+    { ok: false, error: { code: 'invitation_invalid', fileIds: [] } },
+  );
 });
 
 await test('open registration names each part it lacks', () => {

@@ -16,6 +16,7 @@ import {
   shownPosition,
   toggleFoldOnLine,
 } from './heading-fold.ts';
+import { beforeStart, startEdge } from './text-direction.ts';
 
 /** The names of the button. */
 export const foldControlLabels = {
@@ -100,7 +101,7 @@ class FoldControl {
       read: (view): ButtonPlace | null => {
         if (this.hovered === null || this.media?.matches !== true) return null;
         const section = sectionOnLine(view.state, this.hovered);
-        const text = section && view.coordsAtPos(this.hovered, 1);
+        const text = section && startEdge(view, this.hovered);
         if (section === null || text === null) return null;
         const scroller = view.scrollDOM.getBoundingClientRect();
         const middle = (text.top + text.bottom) / 2;
@@ -111,8 +112,7 @@ class FoldControl {
             scroller.top +
             view.scrollDOM.scrollTop,
           left:
-            text.left -
-            this.button.offsetWidth -
+            beforeStart(text, this.button.offsetWidth) -
             scroller.left +
             view.scrollDOM.scrollLeft,
           isClosed: foldsOf(view.state).some(

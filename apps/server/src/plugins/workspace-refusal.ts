@@ -1,6 +1,6 @@
 /** The refusals of a request that makes, shares or removes a workspace. */
 export const workspaceTitles = {
-  last_workspace: 'Keep at least one workspace.',
+  last_workspace: 'Keep at least one workspace in which you can write.',
   workspace_deleted: 'The workspace was deleted.',
   workspace_id_taken: 'This workspace ID cannot be used.',
   member_limit: 'The workspace member limit would be exceeded.',

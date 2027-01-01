@@ -1,7 +1,15 @@
 import * as ui from '../src/index.ts';
 import { Held, nothing, type Story } from './story.tsx';
 
-const { ActionGroup, Button, Checkbox, Inline, Stack, TextField } = ui;
+const {
+  ActionGroup,
+  Button,
+  Checkbox,
+  Inline,
+  PasswordField,
+  Stack,
+  TextField,
+} = ui;
 
 export const controls: readonly Story[] = [
   {
@@ -128,6 +136,7 @@ export const controls: readonly Story[] = [
     name: 'Text fields',
     shows: [
       'TextField',
+      'PasswordField',
       'Field',
       'TextAreaField',
       'ReadOnlyField',
@@ -158,6 +167,19 @@ export const controls: readonly Story[] = [
               id="gallery-text-error"
               label="Note name"
               error="Another note is already named Plan."
+              value={value}
+              onChange={set}
+            />
+          )}
+        </Held>
+      ),
+      Password: () => (
+        <Held initial="correct horse battery">
+          {(value, set) => (
+            <PasswordField
+              id="gallery-password"
+              label="Password"
+              hint="Use at least 15 characters."
               value={value}
               onChange={set}
             />
@@ -217,7 +239,6 @@ export const controls: readonly Story[] = [
     name: 'Choices',
     shows: [
       'Checkbox',
-      'CheckboxStack',
       'Switch',
       'SwitchRow',
       'SegmentedControl',
@@ -227,7 +248,7 @@ export const controls: readonly Story[] = [
     ],
     states: {
       Checkbox: () => (
-        <ui.CheckboxStack>
+        <Stack gap={3}>
           <Held initial={true}>
             {(value, set) => (
               <Checkbox
@@ -252,7 +273,7 @@ export const controls: readonly Story[] = [
             checked
             onChange={nothing}
           />
-        </ui.CheckboxStack>
+        </Stack>
       ),
       Switch: () => (
         <Stack gap={2}>
@@ -320,7 +341,7 @@ export const controls: readonly Story[] = [
   },
   {
     name: 'Forms',
-    shows: ['Form', 'SettingEditRow'],
+    shows: ['Form', 'SettingTextRow'],
     states: {
       'Required field': () => (
         <Held initial="">
@@ -340,28 +361,35 @@ export const controls: readonly Story[] = [
           )}
         </Held>
       ),
-      'Edit in a row': () => (
-        <Stack gap={4}>
-          {[false, true].map((busy) => (
-            <Held key={String(busy)} initial="Plans">
-              {(value, set) => (
-                <ui.SettingEditRow
-                  label="Save the name"
-                  busy={busy}
-                  onSubmit={(event) => event.preventDefault()}
-                  onCancel={nothing}
-                >
-                  <TextField
-                    id={`gallery-edit-${String(busy)}`}
-                    label="Name"
-                    hideLabel
-                    value={value}
-                    onChange={set}
-                  />
-                </ui.SettingEditRow>
-              )}
-            </Held>
-          ))}
+      'A text of Settings': () => (
+        <Stack gap={0} pad={0}>
+          <Held initial="Plans">
+            {(value, set) => (
+              <ui.SettingTextRow
+                id="gallery-setting-text"
+                label="Name"
+                value={value}
+                problemOf={(text) => (text === '' ? 'Enter a name.' : '')}
+                onLost={() => {}}
+                onSave={(text) => {
+                  set(text);
+                  return Promise.resolve('');
+                }}
+              />
+            )}
+          </Held>
+          <ui.SettingTextRow
+            id="gallery-setting-failure"
+            label="Name format"
+            help="Use YYYY, MM and DD for the date."
+            value="YYYY-MM-DD"
+            hintOf={(text) => `Today: ${text}`}
+            problemOf={() => ''}
+            onLost={() => {}}
+            onSave={() =>
+              Promise.resolve('The server could not be reached. Try again.')
+            }
+          />
         </Stack>
       ),
     },

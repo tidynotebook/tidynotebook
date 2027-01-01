@@ -71,6 +71,7 @@ export async function readDeviceNote(
       text: cached.text,
       headRevisionId: cached.baseRevisionId,
       acceptedRevisionId: held.acceptedHeadRevisionId,
+      awaitsRestore: held.awaitsRestore,
       workingCopyId: cached.workingCopyId,
       sequence: cached.sequence,
       ...(recovery === null ? {} : { recovery }),
@@ -81,6 +82,26 @@ export async function readDeviceNote(
     return 'failed';
   }
 }
+
+/**
+ * What the server has of a note when its editor opens. `restoring` means that
+ * the note came back from Trash on this device, and the server refuses to open
+ * its live room until it gets the restore.
+ */
+export type NoteAcceptanceState = 'accepted' | 'restoring' | 'unsent';
+
+export const acceptanceOf = ({
+  acceptedRevisionId,
+  awaitsRestore,
+}: Pick<
+  Extract<NoteLoadStatus, { kind: 'ready' }>,
+  'acceptedRevisionId' | 'awaitsRestore'
+>): NoteAcceptanceState =>
+  acceptedRevisionId === null
+    ? 'unsent'
+    : awaitsRestore === true
+      ? 'restoring'
+      : 'accepted';
 
 /**
  * Whether the editor on the screen stays for a new read of its note.
@@ -113,21 +134,32 @@ function touchesNote(change: LocalChange, identity: NoteLoadIdentity): boolean {
   );
 }
 
+/** Whether another device brought this note back from Trash. */
+export const isRestoreOf = (
+  change: LocalChange,
+  identity: NoteLoadIdentity,
+): boolean =>
+  change.restored === true &&
+  change.fileId !== null &&
+  touchesNote(change, identity);
+
 /** The open read of one note. */
 export type DeviceOpenRead = {
   readonly read: Promise<DeviceRead>;
   readonly held: Promise<DeviceOpen>;
 };
 
+/** The hold of one loader on an open read. */
+export type DeviceLease = {
+  readonly opened: DeviceOpenRead;
+  /** Whether the device lost or replaced its notes since the read started. */
+  readonly isReset: () => boolean;
+  readonly release: () => void;
+};
+
 export type DeviceOpens<Store extends WatchedStore> = {
   open(store: Store, identity: NoteLoadIdentity): DeviceOpenRead;
-  acquire(
-    store: Store,
-    identity: NoteLoadIdentity,
-  ): {
-    readonly opened: DeviceOpenRead;
-    readonly release: () => void;
-  };
+  acquire(store: Store, identity: NoteLoadIdentity): DeviceLease;
   peek(store: Store, identity: NoteLoadIdentity): DeviceOpenRead | null;
   clearPreview(store: Store, identity: NoteLoadIdentity): void;
   invalidatePreview(store: Store, change: LocalChange): void;
@@ -151,6 +183,7 @@ export function createDeviceOpens<Store extends WatchedStore>(
     readonly opened: DeviceOpenRead;
     holders: number;
     settled: boolean;
+    isReset: boolean;
     stop: (() => void) | null;
   };
   const reads = new WeakMap<Store, Map<string, Entry>>();
@@ -169,6 +202,12 @@ export function createDeviceOpens<Store extends WatchedStore>(
     return reads.get(store)?.get(key);
   }
 
+  function drop(store: Store, key: string, entry: Entry): void {
+    const entries = reads.get(store);
+    if (entries?.get(key) === entry) entries.delete(key);
+    if (preview?.entry === entry) preview = null;
+  }
+
   function detach(store: Store, key: string, entry: Entry): void {
     entry.stop?.();
     entry.stop = null;
@@ -184,8 +223,10 @@ export function createDeviceOpens<Store extends WatchedStore>(
     entries.set(key, entry);
     entry.stop = store.subscribe((change) => {
       if (!touchesNote(change, identity)) return;
-      detach(store, key, entry);
-      if (preview?.entry === entry) preview = null;
+      if (change.kind === 'reset') entry.isReset = true;
+      drop(store, key, entry);
+      // A loader that holds this read must still hear of a reset.
+      if (entry.holders === 0) detach(store, key, entry);
     });
   }
 
@@ -201,6 +242,7 @@ export function createDeviceOpens<Store extends WatchedStore>(
       opened: { read, held: Promise.race([answered, spent]) },
       holders: 0,
       settled: false,
+      isReset: false,
       stop: null,
     };
     watch(store, identity, next);
@@ -226,6 +268,7 @@ export function createDeviceOpens<Store extends WatchedStore>(
       let held = true;
       return {
         opened: entry.opened,
+        isReset: () => entry.isReset,
         release() {
           if (!held) return;
           held = false;
@@ -251,10 +294,51 @@ export function createDeviceOpens<Store extends WatchedStore>(
     },
     forget(store) {
       if (preview?.store === store) preview = null;
-      for (const [key, entry] of reads.get(store) ?? [])
+      for (const [key, entry] of reads.get(store) ?? []) {
+        entry.isReset = true;
         detach(store, key, entry);
+      }
     },
   };
+}
+
+/**
+ * How many reads one open starts while the store changes. A store that changes
+ * faster than one read would otherwise never open a note.
+ */
+export const maximumOpenReads = 3;
+
+/**
+ * Reads one note until the answer is current, or until the reads are spent.
+ *
+ * An open editor joins later work and hears of a purge, so it can start from
+ * an answer that a change replaced. A reset takes or replaces the notes of the
+ * device, so no answer from before it counts. `null` means that the loader
+ * left.
+ */
+export async function readForOpen<Store extends WatchedStore>(
+  opens: DeviceOpens<Store>,
+  store: Store,
+  identity: NoteLoadIdentity,
+  loader: {
+    readonly hasLeft: () => boolean;
+    /** Takes the release of the read that the loader now holds. */
+    readonly hold: (release: () => void) => void;
+  },
+): Promise<{
+  readonly device: DeviceRead;
+  readonly isCurrent: boolean;
+} | null> {
+  for (let reads = 1; ; reads += 1) {
+    const lease = opens.acquire(store, identity);
+    loader.hold(lease.release);
+    const device = await lease.opened.read;
+    if (loader.hasLeft()) return null;
+    const isCurrent = opens.peek(store, identity) === lease.opened;
+    if (isCurrent || (reads >= maximumOpenReads && !lease.isReset()))
+      return { device, isCurrent };
+    lease.release();
+  }
 }
 
 /**

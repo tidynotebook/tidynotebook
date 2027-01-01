@@ -4,13 +4,14 @@
  * Nothing of a download is accepted state before the activation, which is one
  * transaction over the whole workspace.
  */
-import type { LocalStore } from '@tidynotebook/sync';
+import type { LocalChange, LocalStore } from '@tidynotebook/sync';
 import { LocalStorageError } from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,
   type FileRow,
   type SnapshotItemRow,
+  type SnapshotRow,
 } from '../database.ts';
 import { validateLegacySave } from '../legacy-records.ts';
 import {
@@ -23,6 +24,14 @@ import {
 import { endChoicesOfLiveNotes, forgetUnlisted } from './deleted-words.ts';
 import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
+import { movedRow } from './restored-name.ts';
+import {
+  dropLostReceipts,
+  restoredServerChecks,
+  keepLostWork,
+  lostFilesOf,
+  type RestoredServerChecks,
+} from './restored-server.ts';
 import {
   bodyOfDigest,
   storedCursor,
@@ -32,11 +41,97 @@ import {
 import { storeSnapshotRevisions } from './snapshot-content.ts';
 import { refuseOlderPlan, stillHeldFiles } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
+import { lostTaskKeeper } from './lost-tasks.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
-import { confirmTaskAnswers } from './tasks.ts';
+import { confirmTaskAnswers } from './task-answers.ts';
+import { followSnapshot } from './trash-words.ts';
 
 /** Content bodies to check in one read during activation. */
 const snapshotContentCheckBatchSize = 32;
+
+const hasLocalHead = (file: FileRow): boolean =>
+  file.localHeadRevisionId !== null &&
+  file.localHeadRevisionId !== file.acceptedHeadRevisionId;
+
+/** The files with a draft, from the index alone. */
+async function draftedFiles(
+  tables: LocalStoreContext['tables'],
+  { lower, upper }: ReturnType<typeof partitionRange>,
+): Promise<ReadonlySet<string>> {
+  const keys = await tables.drafts
+    .where('[serverOrigin+accountId+workspaceId+fileId]')
+    .between(lower, upper, true, true)
+    .uniqueKeys();
+  const fileIds = new Set<string>();
+  for (const key of keys)
+    if (Array.isArray(key) && typeof key[3] === 'string') fileIds.add(key[3]);
+  return fileIds;
+}
+
+/** Refuses an activation while the device lacks one of the bodies. */
+async function requireBodies(
+  { serverOrigin, tables }: LocalStoreContext,
+  { accountId, workspaceId }: SnapshotRow,
+  digests: readonly string[],
+): Promise<void> {
+  for (
+    let offset = 0;
+    offset < digests.length;
+    offset += snapshotContentCheckBatchSize
+  ) {
+    const batch = digests.slice(offset, offset + snapshotContentCheckBatchSize);
+    const bodies = await tables.contents.bulkGet(
+      batch.map((digest) => [serverOrigin, accountId, workspaceId, digest]),
+    );
+    if (
+      bodies.some(
+        (body) => body === undefined || validateContent(body).text === null,
+      )
+    )
+      throw new LocalStorageError(
+        'aborted',
+        'the staged snapshot is incomplete',
+      );
+  }
+}
+
+/** The files with a save that waits for the server. */
+async function queuedFilesOf(
+  { serverOrigin, tables }: LocalStoreContext,
+  { accountId, workspaceId }: SnapshotRow,
+): Promise<ReadonlySet<string>> {
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const queuedFiles = new Set<string>();
+  for (const row of await tables.queue
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between(range.lower, range.upper, true, true)
+    .toArray())
+    for (const revision of validateQueueRow(row).input.revisions)
+      queuedFiles.add(revision.fileId);
+  // A moved save of release 0.4 is queued work too. Placement
+  // decides its fate once this snapshot has run.
+  for (const row of await tables.legacySaves
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between(range.lower, range.upper, true, true)
+    .toArray())
+    for (const revision of validateLegacySave(row).revisions)
+      queuedFiles.add(revision.fileId);
+  return queuedFiles;
+}
+
+/** The change that opens the notes again, because the server went back. */
+function restoredChange({
+  accountId,
+  workspaceId,
+}: Pick<LocalChange, 'accountId' | 'workspaceId'>): LocalChange {
+  return {
+    accountId,
+    workspaceId,
+    fileId: null,
+    kind: 'reset',
+    isRestored: true,
+  };
+}
 
 export function createSnapshotDownload(
   ctx: LocalStoreContext,
@@ -46,7 +141,8 @@ export function createSnapshotDownload(
   | 'storeSnapshotRevision'
   | 'storeSnapshotRevisions'
   | 'activateSnapshot'
-> {
+> &
+  RestoredServerChecks {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
   const {
     acceptedHeadState,
@@ -62,7 +158,9 @@ export function createSnapshotDownload(
     storeSnapshotRevisions: (accountId, workspaceId, revisions) =>
       storeSnapshotRevisions(ctx, accountId, workspaceId, revisions),
 
-    async activateSnapshot(token, taskAnswers = []) {
+    ...restoredServerChecks(ctx),
+
+    async activateSnapshot(token, taskAnswers = [], facts = {}) {
       const activated = await guard('activating a snapshot', () =>
         db.transaction(
           'rw',
@@ -148,54 +246,28 @@ export function createSnapshotDownload(
               if (!item.deleted && item.kind === 'note')
                 requiredDigests.add(item.digest);
             }
-            const digests = [...requiredDigests];
-            for (
-              let offset = 0;
-              offset < digests.length;
-              offset += snapshotContentCheckBatchSize
-            ) {
-              const batch = digests.slice(
-                offset,
-                offset + snapshotContentCheckBatchSize,
-              );
-              const bodies = await tables.contents.bulkGet(
-                batch.map((digest) => [
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
-                  digest,
-                ]),
-              );
-              if (
-                bodies.some(
-                  (body) =>
-                    body === undefined || validateContent(body).text === null,
-                )
-              )
-                throw new LocalStorageError(
-                  'aborted',
-                  'the staged snapshot is incomplete',
-                );
-            }
+            await requireBodies(ctx, plan, [...requiredDigests]);
             const byFile = new Map<string, SnapshotItemRow>();
             for (const item of byRevision.values())
               byFile.set(item.fileId, item);
             const partition = { serverOrigin, accountId, workspaceId };
             await endChoicesOfLiveNotes(tables, partition, byFile.values());
-            await writeSnapshotDocuments(tables, partition, byFile.values());
-            const draftKeys = await tables.drafts
-              .where('[serverOrigin+accountId+workspaceId+fileId]')
-              .between(range.lower, range.upper, true, true)
-              .uniqueKeys();
-            const filesWithDrafts = new Set<string>();
-            for (const key of draftKeys) {
-              if (Array.isArray(key) && typeof key[3] === 'string')
-                filesWithDrafts.add(key[3]);
-            }
+            const lostFiles = lostFilesOf(knownFiles.values(), facts);
+            const back = await keepLostWork(
+              ctx,
+              knownFiles,
+              byFile,
+              lostFiles,
+              await writeSnapshotDocuments(
+                tables,
+                partition,
+                byFile.values(),
+                lostFiles,
+              ),
+            );
+            if (facts.isRestored) await dropLostReceipts(ctx, plan);
+            const filesWithDrafts = await draftedFiles(tables, range);
             const acceptedRows: FileRow[] = [];
-            const hasLocalHead = (file: FileRow): boolean =>
-              file.localHeadRevisionId !== null &&
-              file.localHeadRevisionId !== file.acceptedHeadRevisionId;
             for (const item of byFile.values()) {
               const file = knownFiles.get(item.fileId) ?? null;
               const hasDrafts = filesWithDrafts.has(item.fileId);
@@ -257,15 +329,16 @@ export function createSnapshotDownload(
                 // The accepted head follows the snapshot, but the path, the
                 // deletion state, and the local head keep whatever local
                 // work set. A remote head never replaces a dirty copy.
-                acceptedRows.push({
-                  ...file,
-                  acceptedHeadRevisionId: item.revisionId,
-                  acceptedHeadDigest: item.digest,
-                  // The server holds this path while the local work waits,
-                  // so a free name avoids it.
-                  acceptedPath: item.deleted ? null : item.path,
-                  updatedAt: nowIso(),
-                });
+                acceptedRows.push(
+                  movedRow(file, {
+                    acceptedHeadRevisionId: item.revisionId,
+                    acceptedHeadDigest: item.digest,
+                    // The server holds this path while the local work waits,
+                    // so a free name avoids it.
+                    acceptedPath: item.deleted ? null : item.path,
+                    updatedAt: nowIso(),
+                  }),
+                );
               }
             }
             // A held file can get work of this device after the staging, and
@@ -301,27 +374,19 @@ export function createSnapshotDownload(
             }
             if (acceptedRows.length > 0)
               await tables.acceptedFiles.bulkPut(acceptedRows);
+            const restored = await followSnapshot(
+              ctx,
+              partition,
+              byFile.values(),
+              knownFiles,
+            );
             // A full snapshot is the whole server state at its cursor. Any
             // file this device still holds that the snapshot leaves out was
             // removed on the server, so it is forgotten. A file with queued
             // local work is kept: it is either an unsent new note that the
             // server has not seen yet, or a change on its way up.
-            const queuedFiles = new Set<string>();
-            for (const row of await tables.queue
-              .where('[serverOrigin+accountId+workspaceId+sequence]')
-              .between(range.lower, range.upper, true, true)
-              .toArray())
-              for (const revision of validateQueueRow(row).input.revisions)
-                queuedFiles.add(revision.fileId);
-            // A moved save of release 0.4 is queued work too. Placement
-            // decides its fate once this snapshot has run.
-            for (const row of await tables.legacySaves
-              .where('[serverOrigin+accountId+workspaceId+sequence]')
-              .between(range.lower, range.upper, true, true)
-              .toArray())
-              for (const revision of validateLegacySave(row).revisions)
-                queuedFiles.add(revision.fileId);
-            const keptFiles = new Set(heldFiles.values());
+            const queuedFiles = await queuedFilesOf(ctx, plan);
+            const keptFiles = new Set([...heldFiles.values(), ...back.kept]);
             const forgotten: string[] = [];
             const previousCursor = await tables.cursors.get([
               serverOrigin,
@@ -340,31 +405,29 @@ export function createSnapshotDownload(
                 .toArray())
                 retained.add(copy.fileId);
             }
-            for (const file of knownFiles.values()) {
-              if (
-                byFile.has(file.fileId) ||
-                keptFiles.has(file.fileId) ||
-                queuedFiles.has(file.fileId)
-              )
+            for (const [fileId, file] of knownFiles) {
+              if (byFile.has(fileId) || keptFiles.has(fileId)) continue;
+              if (queuedFiles.has(fileId)) {
+                await tables.acceptedFiles.put({ ...file, isLeftOut: true });
                 continue;
-              if (upgrade && retained.has(file.fileId)) {
+              }
+              if (upgrade && retained.has(fileId)) {
                 await tables.acceptedFiles.delete([
                   serverOrigin,
                   accountId,
                   workspaceId,
-                  file.fileId,
+                  fileId,
                 ]);
-              } else
-                await forgetUnlisted(ctx, accountId, workspaceId, file.fileId);
-              forgotten.push(file.fileId);
+              } else await forgetUnlisted(ctx, accountId, workspaceId, fileId);
+              forgotten.push(fileId);
             }
             let taskAnswersRemoved = 0;
             if (plan.syncVersion === 2) {
               await replaceTaskMirror(
                 tables,
                 partition,
-                token,
-                plan.taskCount ?? 0,
+                plan,
+                lostTaskKeeper(tables, partition, facts, taskAnswers),
               );
               taskAnswersRemoved = await confirmTaskAnswers(
                 tables,
@@ -378,6 +441,7 @@ export function createSnapshotDownload(
               accountId,
               workspaceId,
               cursor: plan.cursor,
+              ...(facts.mark !== undefined && { mark: facts.mark }),
               updatedAt: nowIso(),
               ...(await keptCurrentAt(accountId, workspaceId)),
             });
@@ -387,43 +451,41 @@ export function createSnapshotDownload(
               accountId,
               workspaceId,
               fileIds: [...byFile.keys(), ...forgotten],
+              restored,
               tasks: plan.syncVersion === 2,
               taskAnswersRemoved,
+              sentBack: back.count,
             };
           },
         ),
       );
-      if (activated === null) return;
+      if (activated === null) return 0;
+      const { accountId, workspaceId } = activated;
       if (activated.tasks)
-        publish({
-          accountId: activated.accountId,
-          workspaceId: activated.workspaceId,
-          fileId: null,
-          kind: 'task',
-        });
+        publish({ accountId, workspaceId, fileId: null, kind: 'task' });
       if (activated.taskAnswersRemoved > 0)
-        publish({
-          accountId: activated.accountId,
-          workspaceId: activated.workspaceId,
-          fileId: null,
-          kind: 'queue',
-        });
+        publish({ accountId, workspaceId, fileId: null, kind: 'queue' });
       // One transaction wrote every file of the workspace, so it announces
       // one change of the workspace and not one for each file. A listener
       // reads again once, where a thousand changes made it read a thousand
       // times.
       publish({
-        accountId: activated.accountId,
-        workspaceId: activated.workspaceId,
+        accountId,
+        workspaceId,
         fileId: workspaceChangeFile(activated.fileIds),
         kind: 'file',
       });
-      publish({
-        accountId: activated.accountId,
-        workspaceId: activated.workspaceId,
-        fileId: null,
-        kind: 'cursor',
-      });
+      for (const fileId of activated.restored)
+        publish({
+          accountId,
+          workspaceId,
+          fileId,
+          kind: 'file',
+          restored: true,
+        });
+      publish({ accountId, workspaceId, fileId: null, kind: 'cursor' });
+      if (facts.isRestored) publish(restoredChange(activated));
+      return activated.sentBack;
     },
   };
 }

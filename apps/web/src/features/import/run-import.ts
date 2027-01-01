@@ -10,12 +10,18 @@ import {
 import {
   cancelImport,
   importAll,
+  type ImportPlace,
   ImportCancellationPendingError,
   ResumableImportError,
   resumeImport,
   transferFailureMessage,
 } from '../export/export.ts';
-import { planImport, type ImportChoices, type LeftFile } from './plan.ts';
+import {
+  planImport,
+  withReasons,
+  type ImportChoices,
+  type LeftFile,
+} from './plan.ts';
 import { prepareImport, tooLarge } from './prepare.ts';
 import { tasksSentence, type TaskSender } from './send-tasks.ts';
 import type { ImportPreview, ImportState } from './use-import.ts';
@@ -85,7 +91,7 @@ export type ImportRunContext = {
   readonly choices: ImportChoices;
   /** Adds the to-dos of an export, when the person wants them. */
   readonly sender?: TaskSender | undefined;
-  readonly workspaceId: string;
+  readonly place: ImportPlace;
   readonly signal: AbortSignal;
   /** The names in use now. */
   readonly readNames: () => Promise<readonly string[]>;
@@ -100,7 +106,7 @@ export async function runImport({
   preview,
   choices,
   sender,
-  workspaceId,
+  place,
   signal,
   readNames,
   isOpen,
@@ -109,6 +115,7 @@ export async function runImport({
   prepare = prepareImport,
 }: ImportRunContext): Promise<void> {
   let left: readonly LeftFile[] = [];
+  let shown = preview;
   let sentAll = false;
   const running = (
     phase: 'prepare' | 'send' | 'store' | 'tasks' | 'stop',
@@ -118,9 +125,7 @@ export async function runImport({
 
   /** A preview belongs to one workspace, and a person can change to another. */
   const back = (held: readonly string[], problem: string) =>
-    show(
-      isOpen() ? { ...preview, held, problem } : { step: 'choose', problem },
-    );
+    show(isOpen() ? { ...shown, held, problem } : { step: 'choose', problem });
 
   /** The preview again, with the names that the workspace has now. */
   async function backWithNames(problem: string): Promise<void> {
@@ -151,7 +156,7 @@ export async function runImport({
       requestSync();
       show({
         step: 'failed',
-        problem: `${result === noFiles ? '' : 'Your notes are in the workspace. '}Some to-dos are not there yet. Check the connection, then try again.`,
+        problem: `${result === noFiles ? '' : 'Your notes are in the workspace. '}Some tasks are not there yet. Check the connection, then try again.`,
         retry: 'tasks',
         run: () => void addTasks(result),
         cancel: end,
@@ -185,12 +190,12 @@ export async function runImport({
           run: () => {
             running('store');
             void finish(
-              error.retry ?? (() => resumeImport(workspaceId, error.importId)),
+              error.retry ?? (() => resumeImport(place, error.importId)),
             );
           },
           cancel: () => {
             running('stop');
-            void finish(() => cancelImport(workspaceId, error.importId));
+            void finish(() => cancelImport(place, error.importId));
           },
         });
       } else if (signal.aborted) back(preview.held, '');
@@ -212,10 +217,15 @@ export async function runImport({
     signal.throwIfAborted();
     if (prepared.notes + prepared.pictures === 0) {
       if (sender !== undefined) return noFiles;
+      const { source } = preview;
+      shown = {
+        ...preview,
+        source: { ...source, files: withReasons(source.files, left) },
+      };
       throw new Error('None of these files can come in.');
     }
     const { archive } = prepared;
-    return importAll(workspaceId, archive, {
+    return importAll(place, archive, {
       signal,
       onProgress: (sent) => {
         sentAll = sent === archive.size;

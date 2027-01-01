@@ -1,5 +1,6 @@
 import { partitionRange } from '../../database.ts';
 import { validateAcceptedFile, validateCheckpoint } from '../../migrations.ts';
+import { lostTaskRows } from '../lost-task-rows.ts';
 import { matchesPartition, type LocalStoreContext } from '../shared.ts';
 
 /**
@@ -46,6 +47,14 @@ export async function clearWorkspaceWrites(
   ];
   for (const partition of partitions)
     await partition.between(range.lower, range.upper, true, true).delete();
+  // The next snapshot brings each to-do that the server has.
+  for (const { task } of await lostTaskRows(
+    tables,
+    serverOrigin,
+    accountId,
+    workspaceId,
+  ))
+    await tables.tasks.delete([serverOrigin, accountId, workspaceId, task.id]);
   for (const row of await tables.checkpoints.toArray()) {
     const checkpoint = validateCheckpoint(row);
     if (

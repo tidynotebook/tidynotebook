@@ -40,6 +40,13 @@ await test('an action that starts with the query comes first', () => {
   ]);
 });
 
+await test('one letter with a sign is the name of a thing, and no action answers it', () => {
+  for (const query of ['c++', 'c#', '"c++"', 'c++ note'])
+    assert.deepEqual(found(query), [true]);
+  assert.deepEqual(found('new-note'), [true, 'New note']);
+  assert.ok(found('c').length > 1);
+});
+
 await test('initials and a typing error are a guess', () => {
   assert.deepEqual(found('nf'), [false, 'New folder']);
   assert.deepEqual(found('togle theem'), [false, 'Toggle theme']);

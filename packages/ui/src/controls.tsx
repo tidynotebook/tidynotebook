@@ -3,6 +3,7 @@ import {
   type ReactNode,
   type Ref,
   type ComponentProps,
+  type ComponentType,
   type MouseEventHandler,
 } from 'react';
 import { FormSubmittedContext } from './form-context.ts';
@@ -10,7 +11,7 @@ import { Stack, Inline, Inset, FieldValue } from './primitives.tsx';
 import { ListRow } from './layout.tsx';
 import { Pill } from './section-heading.tsx';
 import { useSettingsRowActions } from './settings-surface.ts';
-import { WrapText } from './inline-text.tsx';
+import { FieldNote } from './field-note.tsx';
 /**
  * Accessible application controls.
  *
@@ -32,45 +33,12 @@ import {
   type IconSize,
   type ButtonTone,
   type ButtonVariant,
+  fieldGroupClassName,
   fieldLabelClassName,
 } from './control-classes.ts';
 import { DisclosureIcon, SearchIcon } from './icons.tsx';
 
-/**
- * A labeled push button.
- *
- * A button with no children is an icon only button, so it takes the square
- * shape of its size here rather than at every call site. It needs a `label`,
- * which names it for assistive software.
- */
-export function Button({
-  type,
-  variant = 'primary',
-  size = 'default',
-  tone,
-  disabled,
-  onClick,
-  children,
-  label,
-  icon,
-  className: extraClassName,
-  tooltip,
-  buttonRef,
-  ariaControls,
-  ariaExpanded,
-  ariaHasPopup,
-  ariaPressed,
-  tabIndex,
-  full = false,
-  compact = false,
-  optical = false,
-  hideTextOnPhone = false,
-  truncateLabel = false,
-  textEdge,
-  iconSize,
-  ref: nativeRef,
-  ...nativeProps
-}: Omit<
+type ButtonProps = Omit<
   ComponentProps<'button'>,
   | 'onClick'
   | 'children'
@@ -89,6 +57,25 @@ export function Button({
   readonly onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
   readonly children?: ReactNode | undefined;
   readonly label?: string | undefined;
+  /**
+   * The page works, so the button is off for a moment. It looks disabled and
+   * does nothing, but it keeps the focus, and assistive software reads that it
+   * is busy. Use `busyText` in its place on the one button that did the press.
+   * A button whose children are not plain words needs a `label` for this.
+   */
+  readonly busy?: boolean | undefined;
+  /**
+   * What the button does now, such as Saving. The words on the button and its
+   * width do not change, because a button that grows moves its neighbours. The
+   * button does nothing then, and assistive software reads this name. It keeps
+   * the focus, so a person who used the keyboard goes on from the same button.
+   */
+  readonly busyText?: string | false | undefined;
+  /**
+   * What the button did, such as Copied. It stands in the place of the words
+   * and does not change the width, so it is about as long as they are.
+   */
+  readonly doneText?: string | false | undefined;
   readonly icon?: ReactNode | undefined;
   readonly className?: string | undefined;
   readonly tooltip?: string | undefined;
@@ -109,7 +96,121 @@ export function Button({
   readonly hideTextOnPhone?: boolean;
   readonly truncateLabel?: boolean;
   readonly textEdge?: 'start' | 'end' | undefined;
-}): ReactNode {
+};
+
+/** A disabled button would drop the focus, so this one only ignores a press. */
+const busyProps = {
+  'aria-disabled': true,
+  'data-busy': '',
+  onClick: (event: { preventDefault: () => void }) => {
+    // This also stops the submit that the Enter key starts in a field.
+    event.preventDefault();
+  },
+};
+
+/** What a press does, and the name that says why it does nothing. */
+const workProps = ({
+  busy,
+  busyText,
+  label,
+  disabled,
+  onClick,
+  children,
+}: ButtonProps) => {
+  if (!busy && !busyText) return { disabled, onClick, 'aria-label': label };
+  const name = label ?? (typeof children === 'string' ? children : '');
+  return {
+    ...busyProps,
+    'aria-label': busyText || (name && `${name}, busy`) || undefined,
+  };
+};
+
+function ButtonContent({
+  size,
+  icon,
+  iconSize,
+  doneText,
+  hideTextOnPhone,
+  truncateLabel,
+  children,
+}: ButtonProps): ReactNode {
+  if (size === 'field') return <FieldValue icon={icon}>{children}</FieldValue>;
+  const labelClassName =
+    [
+      hideTextOnPhone && 'max-md:hidden',
+      doneText && 'relative',
+      (truncateLabel || size === 'property') && 'truncate',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  return (
+    <>
+      {icon !== undefined ? (
+        <span
+          className={buttonIconClassName(size, iconSize)}
+          aria-hidden="true"
+        >
+          {icon}
+        </span>
+      ) : null}
+      {children !== undefined && children !== null ? (
+        <span className={labelClassName}>
+          {doneText ? (
+            <>
+              <span className="invisible">{children}</span>
+              <span
+                className={`absolute inset-0 flex ${icon === undefined ? 'justify-center' : ''}`}
+              >
+                {doneText}
+              </span>
+            </>
+          ) : (
+            children
+          )}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A labeled push button.
+ *
+ * A button with no children is an icon only button, so it takes the square
+ * shape of its size here rather than at every call site. It needs a `label`,
+ * which names it for assistive software.
+ */
+export function Button({
+  type,
+  variant = 'primary',
+  size = 'default',
+  tone,
+  disabled,
+  onClick,
+  children,
+  label,
+  busy,
+  busyText,
+  doneText,
+  icon,
+  className: extraClassName,
+  tooltip,
+  buttonRef,
+  ariaControls,
+  ariaExpanded,
+  ariaHasPopup,
+  ariaPressed,
+  tabIndex,
+  full = false,
+  compact = false,
+  optical = false,
+  hideTextOnPhone = false,
+  truncateLabel = false,
+  textEdge,
+  iconSize,
+  ref: nativeRef,
+  ...nativeProps
+}: ButtonProps): ReactNode {
   const settingsRow = useSettingsRowActions();
   const hasChildren = children !== undefined && children !== null;
   const classes = buttonClassName({
@@ -124,31 +225,18 @@ export function Button({
     className: extraClassName,
   });
 
-  const labelClassName =
-    [
-      hideTextOnPhone && 'max-md:hidden',
-      (truncateLabel || size === 'property') && 'truncate',
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined;
-  const content =
-    size === 'field' ? (
-      <FieldValue icon={icon}>{children}</FieldValue>
-    ) : (
-      <>
-        {icon !== undefined ? (
-          <span
-            className={buttonIconClassName(size, iconSize)}
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-        ) : null}
-        {hasChildren ? (
-          <span className={labelClassName}>{children}</span>
-        ) : null}
-      </>
-    );
+  const content = (
+    <ButtonContent
+      size={size}
+      icon={icon}
+      iconSize={iconSize}
+      doneText={doneText}
+      hideTextOnPhone={hideTextOnPhone}
+      truncateLabel={truncateLabel}
+    >
+      {children}
+    </ButtonContent>
+  );
 
   const button = (
     <button
@@ -160,10 +248,8 @@ export function Button({
           : undefined
       }
       type={type ?? 'button'}
-      className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
-      disabled={disabled ?? false}
-      onClick={onClick}
-      aria-label={label}
+      className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent!' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
+      {...workProps({ busy, busyText, label, disabled, onClick, children })}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}
@@ -219,6 +305,9 @@ export function Badge({
   return <Pill>{children}</Pill>;
 }
 
+/** What a field gives to an input of its own. */
+export type InputProps = ComponentProps<'input'> & { readonly label: string };
+
 /**
  * A labeled text input with an optional rule and an optional field error.
  *
@@ -231,6 +320,9 @@ export function Badge({
  * answers with its own bubble in its own words, which would compete with
  * the hint and the error of the screen. The screen checks the length and
  * reports it here.
+ *
+ * `PasswordField` gives the `Input` of a password. No start screen has one,
+ * so its code loads with the pages that do.
  */
 export function TextField({
   listSearch = false,
@@ -242,6 +334,7 @@ export function TextField({
   value,
   onChange,
   error: suppliedError,
+  longestError,
   hint,
   inputType,
   autoComplete,
@@ -249,6 +342,7 @@ export function TextField({
   required,
   autoFocus,
   hideLabel = false,
+  Input,
 }: {
   readonly describedBy?: string | undefined;
   readonly inputRef?: React.Ref<HTMLInputElement> | undefined;
@@ -258,11 +352,15 @@ export function TextField({
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
+  /** An empty text says that the field can show an error, so it holds a line. */
   readonly error?: string | undefined;
+  /** Holds the lines of this error in place of one of the usual length. */
+  readonly longestError?: string | undefined;
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
   readonly inputType?:
-    'text' | 'exact' | 'email' | 'password' | 'number' | 'search' | undefined;
+    'text' | 'exact' | 'email' | 'number' | 'search' | undefined;
+  readonly Input?: ComponentType<InputProps> | undefined;
   readonly autoComplete?: string | undefined;
   readonly placeholder?: string | undefined;
   readonly required?: boolean | undefined;
@@ -274,7 +372,7 @@ export function TextField({
   const error =
     suppliedError ||
     (submitted && required && value.trim() === ''
-      ? requiredFieldMessage(typeof label === 'string' ? label : 'value')
+      ? requiredFieldMessage(label)
       : '');
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -287,32 +385,30 @@ export function TextField({
   ]
     .filter(Boolean)
     .join(' ');
-  const input = (
-    <input
-      ref={inputRef}
-      onKeyDown={onKeyDown}
-      id={id}
-      className={fieldClassName({
-        invalid: hasError,
-        className: inputType === 'search' ? 'ps-8' : undefined,
-      })}
-      value={value}
-      autoComplete={autoComplete}
-      {...inputSettings(inputType)}
-      placeholder={placeholder}
-      required={required ?? false}
-      aria-required={required ?? false}
-      data-list-search={listSearch ? '' : undefined}
-      autoFocus={(autoFocus ?? false) && (!listSearch || !isTouchInput())}
-      aria-invalid={hasError}
-      aria-describedby={described === '' ? undefined : described}
-      onChange={(event): void => {
-        onChange(event.target.value);
-      }}
-    />
-  );
+  const input: ComponentProps<'input'> = {
+    ref: inputRef,
+    onKeyDown,
+    id,
+    className: fieldClassName({
+      invalid: hasError,
+      className: inputType === 'search' ? 'ps-search-room' : undefined,
+    }),
+    value,
+    autoComplete,
+    ...inputSettings(inputType),
+    placeholder,
+    required: required ?? false,
+    'aria-required': required ?? false,
+    autoFocus: (autoFocus ?? false) && (!listSearch || !isTouchInput()),
+    'aria-invalid': hasError,
+    'aria-describedby': described === '' ? undefined : described,
+    onChange: (event): void => {
+      onChange(event.target.value);
+    },
+  };
+  const listSearchMark = listSearch ? '' : undefined;
   return (
-    <div className="ui-field-group flex flex-col gap-2">
+    <div className={fieldGroupClassName}>
       <label
         className={hideLabel ? 'sr-only' : fieldLabelClassName}
         htmlFor={id}
@@ -328,26 +424,20 @@ export function TextField({
             >
               <SearchIcon />
             </span>
-            {input}
+            <input {...input} data-list-search={listSearchMark} />
           </div>
+        ) : Input ? (
+          <Input {...input} label={label} />
         ) : (
-          input
+          <input {...input} data-list-search={listSearchMark} />
         )}
-        {hasHint ? (
-          <p className="m-0 text-secondary text-muted" id={hintId}>
-            <WrapText>{hint}</WrapText>
-          </p>
-        ) : null}
-        {hasError ? (
-          <p
-            className="m-0 text-secondary text-danger"
-            id={errorId}
-            role={hasError ? 'alert' : undefined}
-            aria-hidden={hasError ? undefined : true}
-          >
-            {hasError ? error : null}
-          </p>
-        ) : null}
+        <FieldNote
+          id={id}
+          hint={hint}
+          error={error}
+          canFail={suppliedError !== undefined || required === true}
+          longestError={longestError}
+        />
       </div>
     </div>
   );

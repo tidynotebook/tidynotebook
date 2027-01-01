@@ -4,7 +4,7 @@ import {
   Button,
   DialogBody,
   DialogFooter,
-  TextField,
+  PasswordField,
   useValidationFocus,
 } from '@tidynotebook/ui';
 
@@ -19,9 +19,10 @@ import { useState, type ReactNode } from 'react';
 import { removeOwnAccount } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 
-import { problemMessage } from '../../app/problem-message.ts';
+import { deletedAccount } from '../../app/kept-account.ts';
+import { formFailure } from '../../app/problem-message.ts';
 import { problemCode } from '../../lib/problem-text.ts';
-import { clearAccount } from '../../pwa/sign-out.ts';
+import { signOutRemovingWork } from '../../pwa/sign-out.ts';
 
 /**
  * The dialog that removes the account of the person.
@@ -54,19 +55,18 @@ export function RemoveOwnAccountDialog({
       setBusy(false);
       setError(
         problemCode(result.error) === 'forbidden'
-          ? 'That password is not the password of this account.'
-          : problemMessage(result.error),
+          ? 'This is not the password of this account.'
+          : formFailure(result.error),
       );
       focusInvalid(form);
       return;
     }
-    // The refresh reads no account any more, and the loader then forgets
-    // the account that this device cached.
+    deletedAccount.isLast = true;
     try {
-      await clearAccount(store, accountId);
+      await signOutRemovingWork(store, accountId);
     } catch {
-      // The account is gone on the server. What stays here is out of view
-      // of every other account, and the next sign-in deletes it.
+      // The account is gone on the server, and the sign-in page says that a part
+      // stays here.
     }
     onRemoved();
   };
@@ -93,11 +93,10 @@ export function RemoveOwnAccountDialog({
             Your account and every note in your workspaces go for good. You are
             signed out on every device.
           </Inset>
-          <TextField
+          <PasswordField
             id="remove-own-password"
             label="Password"
             value={password}
-            inputType="password"
             autoComplete="current-password"
             required
             autoFocus
@@ -115,9 +114,10 @@ export function RemoveOwnAccountDialog({
           <Button
             type="submit"
             variant="danger"
-            disabled={busy || password === ''}
+            disabled={password === ''}
+            busyText={busy && 'Deleting your account'}
           >
-            {busy ? 'Deleting your account' : 'Delete account'}
+            Delete account
           </Button>
         </DialogFooter>
       </Form>

@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Toast } from '@tidynotebook/ui';
+import { useSendWords } from '../../app/use-send-words.ts';
 import { canShare } from '../../platform.ts';
 import type { NoteScreenActions } from '../editor/note-actions-context.ts';
 import { usePrintNote } from '../editor/use-print-note.ts';
@@ -29,11 +30,12 @@ export function useNoteCopies(
   readonly actions: Pick<
     NoteScreenActions,
     'share' | 'exportHtml' | 'printNote'
-  >;
+  > & { readonly exportMarkdown: () => void };
   readonly dialog: ReactNode;
 } {
   const [open, setOpen] = useState(false);
-  const [isExporting, setExporting] = useState(false);
+  const [preparing, setPreparing] = useState<'HTML' | 'Markdown' | null>(null);
+  const sendWords = useSendWords(source.workspaceId);
   const current = useRef(source);
   current.current = source;
   const pending = useRef<AbortController | null>(null);
@@ -41,7 +43,7 @@ export function useNoteCopies(
     () => () => {
       pending.current?.abort();
       pending.current = null;
-      setExporting(false);
+      setPreparing(null);
     },
     [source.fileId],
   );
@@ -53,40 +55,69 @@ export function useNoteCopies(
     }),
     [path, readText],
   );
-  const exportHtml = useCallback((): void => {
-    if (pending.current !== null) return;
-    const request = new AbortController();
-    pending.current = request;
-    setExporting(true);
-    void Promise.all([
-      import('./note-copies.ts'),
-      import('../export/export.ts'),
-      afterPaint(),
-    ])
-      .then(async ([{ noteHtmlFile }, { save }]) => {
-        const { file, left } = await noteHtmlFile(readNote(), request.signal);
+  /** Makes one file at a time. `make` answers what the person must know. */
+  const prepare = useCallback(
+    (
+      kind: 'HTML' | 'Markdown',
+      make: (signal: AbortSignal) => Promise<string>,
+    ): void => {
+      if (pending.current !== null) return;
+      const request = new AbortController();
+      pending.current = request;
+      setPreparing(kind);
+      notify('');
+      void make(request.signal)
+        .catch(() => `Could not make the ${kind} file. Try again.`)
+        .then((message) => {
+          if (message !== '' && !request.signal.aborted) notify(message);
+        })
+        .finally(() => {
+          if (pending.current !== request) return;
+          pending.current = null;
+          setPreparing(null);
+        });
+    },
+    [notify],
+  );
+  const exportHtml = useCallback(
+    (): void =>
+      prepare('HTML', async (signal) => {
+        const [{ noteHtmlFile }, { save }] = await Promise.all([
+          import('./note-copies.ts'),
+          import('../export/export.ts'),
+          afterPaint(),
+        ]);
+        const { file, left } = await noteHtmlFile(readNote(), signal);
         save(file, file.name);
-        if (left !== '') notify(left);
-      })
-      .catch(() => {
-        if (!request.signal.aborted)
-          notify('Could not make the HTML file. Try again.');
-      })
-      .finally(() => {
-        if (pending.current !== request) return;
-        pending.current = null;
-        setExporting(false);
-      });
-  }, [notify, readNote]);
+        return left;
+      }),
+    [prepare, readNote],
+  );
+  const { workspaceId, fileId } = source;
+  const exportMarkdown = useCallback(
+    (): void =>
+      prepare('Markdown', async () => {
+        const { downloadNote, transferFailureMessage } =
+          await import('../export/export.ts');
+        const unsent = await sendWords([fileId]);
+        if (unsent !== null) return unsent.message;
+        return downloadNote(workspaceId, fileId).then(
+          () => '',
+          transferFailureMessage,
+        );
+      }),
+    [prepare, sendWords, workspaceId, fileId],
+  );
   const canOpen = useMemo(() => canShare({ text: 'note' }), []);
   const printNote = usePrintNote(source, readText, path, notify);
   const actions = useMemo(
     () => ({
       share: canOpen ? () => setOpen(true) : null,
       exportHtml,
+      exportMarkdown,
       printNote,
     }),
-    [canOpen, exportHtml, printNote],
+    [canOpen, exportHtml, exportMarkdown, printNote],
   );
   return {
     actions,
@@ -99,7 +130,9 @@ export function useNoteCopies(
             readNote={readNote}
           />
         ) : null}
-        {isExporting ? <Toast message="Preparing the HTML file…" /> : null}
+        {preparing === null ? null : (
+          <Toast message={`Preparing the ${preparing} file…`} />
+        )}
       </>
     ),
   };

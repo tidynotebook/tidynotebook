@@ -1,4 +1,5 @@
 import {
+  FieldNote,
   ListRow,
   IconSlot,
   Stack,
@@ -14,6 +15,7 @@ import {
   isTouchInput,
   FolderPlusIcon,
   SearchIcon,
+  showFocusRing,
   TextField,
   useValidationFocus,
 } from '@tidynotebook/ui';
@@ -55,6 +57,11 @@ import {
   treeItemsClassName,
   treeRowClassName,
 } from '../../lib/tree-row.ts';
+
+function takeKey(event: KeyboardEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
 
 /** The filter field appears when the workspace has more folders than this. */
 const filterFrom = 8;
@@ -151,10 +158,11 @@ export default function FolderTreeView({
     rowRefs.current.get(current)?.focus();
   }, [current]);
 
-  const focusRow = (path: string): void => {
+  const focusRow = (path: string, byKey = false): void => {
     moveFocus.current = true;
     setFocusPath(path);
     rowRefs.current.get(path)?.focus();
+    if (byKey) showFocusRing();
   };
   const toggle = (path: string, open: boolean): void => {
     setExpanded((now) => {
@@ -213,7 +221,7 @@ export default function FolderTreeView({
       return;
     }
     if (all.some((one) => one.toLowerCase() === folder.toLowerCase())) {
-      reject(`A folder named ${folder} already exists.`);
+      reject('This folder exists already.');
       return;
     }
     setNamed((now) => [...now, folder]);
@@ -237,9 +245,8 @@ export default function FolderTreeView({
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const action = folderTreeKeyAction(event.key, rows, current);
     if (action.kind === 'none') return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (action.kind === 'focus') focusRow(action.path);
+    takeKey(event);
+    if (action.kind === 'focus') focusRow(action.path, true);
     else if (action.kind === 'expand') toggle(action.path, true);
     else if (action.kind === 'collapse') toggle(action.path, false);
     else choose(action.path);
@@ -312,17 +319,9 @@ export default function FolderTreeView({
             onClick={createFolder}
           />
         </ListRow>
-        {problem === null ? null : (
-          <Inset
-            id={`${id}-new-folder-error`}
-            padX={12}
-            as="p"
-            className="ui-field-error text-secondary text-danger"
-            role="alert"
-          >
-            {problem}
-          </Inset>
-        )}
+        <Inset padX={12} as="div">
+          <FieldNote id={`${id}-new-folder`} canFail error={problem ?? ''} />
+        </Inset>
       </div>
     );
 

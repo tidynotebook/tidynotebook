@@ -295,6 +295,8 @@ export const dailyNoteProblems = {
   quota:
     'This device is full, so the note was not made. Free space and try again.',
   write: 'The note could not be made on this device.',
+  readOnly:
+    'This day has no note. You can only read this workspace, so you cannot make one.',
   templateRefused: 'That note cannot be the template. Choose another note.',
 } as const;
 

@@ -9,6 +9,7 @@
  * the document, so undo history, IME composition, selection, and clipboard
  * content survive them.
  */
+import { readerKeys } from './reader-keys.ts';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { withinParseLimits } from '@tidynotebook/markdown';
 import { noteScrollClassName } from '@tidynotebook/ui/static';
@@ -34,7 +35,7 @@ import {
   type LinkTarget,
 } from './commands.ts';
 import { imageRemovalTarget } from './image-removal.ts';
-import { isRemoteChange } from './document-binding.ts';
+import { isRefusedEdit, isRemoteChange } from './document-binding.ts';
 
 /**
  * What a bound editor needs of the open note: its extensions and nothing
@@ -51,6 +52,9 @@ import {
 } from './fold-memory.ts';
 import { openingPlace, placeMemory } from './place-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
+import { gutterClassName } from './hanging-source-theme.ts';
+import { linkShowsMarks } from './live-preview/marks.ts';
+import { revealSelection } from './reveal.ts';
 import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
@@ -61,6 +65,7 @@ import {
   type FormatContext,
 } from './format-context.ts';
 import { tableGridView } from './table-grid.ts';
+import { textDirection } from './text-direction.ts';
 import { textMetrics } from './text-metrics.ts';
 import {
   codeLanguageOpener,
@@ -83,6 +88,11 @@ export type CreateEditorOptions = {
   readonly onSave?: (() => void) | undefined;
   /** Read-only rendering, for a preview that must not be edited. */
   readonly readOnly?: boolean | undefined;
+  /**
+   * The page has its gutter on both sides of the editor, and the scroller can
+   * hold it. A preview in a box has no such gutter.
+   */
+  readonly holdsGutter?: boolean | undefined;
   /**
    * Asks the browser to check the spelling of the prose. Off when absent, so
    * History and a diff show no marks. Later changes use `setEditorSpellCheck`
@@ -184,13 +194,15 @@ const richCompartment = new Compartment();
 /** The access compartment, so a loaded role can unlock the same editor. */
 const readOnlyCompartment = new Compartment();
 
+/** The line an empty note shows until the person types. */
+export const emptyNoteHint =
+  'Start writing. Type / to add a block, or [[ to link a note.';
+
 function noteAccessExtensions(readOnly: boolean): Extension {
   return [
+    readOnly ? Prec.highest(readerKeys) : placeholder(emptyNoteHint),
     EditorState.readOnly.of(readOnly),
     EditorView.editable.of(!readOnly),
-    EditorView.contentAttributes.of(
-      readOnly ? { 'aria-readonly': 'true' } : {},
-    ),
   ];
 }
 
@@ -221,6 +233,7 @@ export function livePreviewExtensions(
     gatedMarkdown(noteMarkdownExtensions(), within),
     // The remote caret reads the replacement ranges from this update.
     Prec.high(livePreview()),
+    textDirection(),
     richCompartment.of(richWidgets(resolvers)),
     tableGridView(),
     highlightActiveLine(),
@@ -229,9 +242,6 @@ export function livePreviewExtensions(
     EditorView.lineWrapping,
   ];
 }
-
-/** The line an empty note shows until the person types. */
-export const emptyNoteHint = 'Start writing. Markdown works here.';
 
 /**
  * Creates the live Markdown editor inside `parent`.
@@ -285,13 +295,17 @@ export function createEditor(
   const opened = EditorState.create({
     doc: initialText,
     extensions: [
+      // The keys of a reader come before the keys that edit.
+      readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       imageRemovalTarget,
       // A bound editor takes its undo from Yjs, so the two histories never
       // both answer the same key.
       ...(bound === undefined ? [history()] : [bound.extension]),
       livePreviewExtensions(options.rich ?? {}, withinParseLimits(initialText)),
-      placeholder(emptyNoteHint),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
+      options.holdsGutter === true
+        ? EditorView.editorAttributes.of({ class: gutterClassName })
+        : [],
       textMetrics(),
       ...(options.onLinkPreview === undefined
         ? []
@@ -348,8 +362,8 @@ export function createEditor(
         // A link opens on a plain click, which is what the pointer over it
         // states, and one tap opens it on a touch screen for the same reason.
         //
-        // A link the selection already touches shows its source, so the
-        // person is editing that link and the click places the caret instead.
+        // A link that already shows its source is one that the
+        // person edits, and the click places the caret instead.
         // The caret reaches a link with an arrow key or with a click beside
         // it, so every link stays editable with no modifier to learn.
         //
@@ -365,8 +379,7 @@ export function createEditor(
           if (isHidden(view.state, position)) return false;
           const link = linkSpanAt(view.state, position);
           if (link === null) return false;
-          const selection = view.state.selection.main;
-          if (selection.from <= link.to && selection.to >= link.from)
+          if (linkShowsMarks(view.state, link, revealSelection(view.state)))
             return false;
           navigation.onOpenLink?.(link.target);
           event.preventDefault();
@@ -376,7 +389,6 @@ export function createEditor(
       // The content element carries the accessible name. The wrapper around
       // it must not declare a second text box (UI-26, MD-19).
       EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
-      readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       spellCheckCompartment.of(spellCheck(options.spellCheck ?? false)),
       focusModeCompartment.of(focusMode(options.focusMode ?? false)),
     ],
@@ -389,7 +401,14 @@ export function createEditor(
     options.place?.read() ?? [],
   );
   const state = selection === null ? folded : folded.update(selection).state;
-  const view = new EditorView({ state, parent, ...scroll });
+  const view = new EditorView({
+    state,
+    parent,
+    ...scroll,
+    dispatchTransactions: (transactions, target) => {
+      if (!transactions.some(isRefusedEdit)) target.update(transactions);
+    },
+  });
   view.dom.setAttribute('data-notesapp-theme', options.theme ?? 'dark');
   sentContext = formatContextOf(state);
   options.onFormatContext?.(sentContext);

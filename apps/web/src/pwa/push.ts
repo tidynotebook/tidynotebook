@@ -43,14 +43,30 @@ export function deviceChannelId(account: string) {
   return current?.account === account && !current.removing ? current.id : null;
 }
 
+async function unsubscribe() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  const subscription = await reg?.pushManager?.getSubscription();
+  if (subscription) await subscription.unsubscribe();
+}
+
+/**
+ * Forgets the channel and leaves its row on the server. This browser gave up
+ * the subscription, so the next push to the row turns it off.
+ */
+export function dropPushChannel() {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // A page with no storage holds no channel.
+  }
+}
+
 async function removeBinding() {
   const current = binding();
   if (!current) return;
   // Keep the removal across an offline sign-out until the server answers.
   localStorage.setItem(key, current.account + '/' + current.id + '/remove');
-  const reg = await navigator.serviceWorker?.getRegistration();
-  const subscription = await reg?.pushManager?.getSubscription();
-  if (subscription) await subscription.unsubscribe();
+  await unsubscribe();
   const result = await deleteNotificationChannel({
     path: { channelId: current.id },
     signal: AbortSignal.timeout(8000),
@@ -91,11 +107,18 @@ export function syncPushChannel(account: string, subscribe: boolean) {
   });
 }
 
+/** Ends the channel. Only a session of its account can remove its row. */
+async function leaveChannel(isOwn: boolean) {
+  if (isOwn) return removeBinding();
+  await unsubscribe();
+  dropPushChannel();
+}
+
 async function updatePushChannel(account: string, subscribe: boolean) {
   let current = binding();
   if (!subscribe && !current) return;
   if (current && (current.removing || current.account !== account)) {
-    await removeBinding();
+    await leaveChannel(current.account === account);
     current = null;
     if (!subscribe) return;
   }

@@ -6,12 +6,8 @@
  * takes a new name, so a report never mixes two meanings. Increase
  * `analyticsCatalogVersion` when an entry changes.
  */
-import {
-  countBuckets,
-  sizeBuckets,
-  type EventSpec,
-  type PropertiesOf,
-} from './model.ts';
+import { countBuckets, sizeBuckets } from './buckets.ts';
+import type { EventSpec, PropertiesOf } from './model.ts';
 
 export const analyticsCatalogVersion = 3;
 

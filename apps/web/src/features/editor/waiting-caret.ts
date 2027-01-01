@@ -34,14 +34,15 @@ export function textHasFocus(
  * Hears the presses until the answer runs. `opened` states that the input
  * opened, `focusIsFree` that no control holds the focus, and `isControl` that a
  * press belongs to a control in the text, which keeps the caret in its place.
- * `hadFocus` states that the text had the focus before its input stopped.
+ * `hadFocus` states that the text had the focus before its input stopped. The
+ * answer of the end is whether the person still waits to type.
  */
 export function waitForInput(
   view: WaitingView,
   focusIsFree: () => boolean,
   isControl: (pressed: EventTarget | null) => boolean,
   hadFocus: boolean,
-): (opened: boolean) => void {
+): (opened: boolean) => boolean {
   let wantsFocus = hadFocus;
   const press = (event: PointerEvent): void => {
     if (event.defaultPrevented || isControl(event.target)) return;
@@ -56,5 +57,27 @@ export function waitForInput(
   return (opened) => {
     view.contentDOM.removeEventListener('click', press);
     if (opened && wantsFocus && focusIsFree()) view.focus();
+    return wantsFocus;
   };
+}
+
+/** The caret of an editor that ended while the person waited to type. */
+type LeftCaret = { readonly fileId: string; readonly at: number };
+
+let leftCaret: LeftCaret | null = null;
+
+/** Keeps the caret for a new editor of the note that opens in its place now. */
+export function leaveCaret(caret: LeftCaret): void {
+  leftCaret = caret;
+  setTimeout(() => {
+    if (leftCaret === caret) leftCaret = null;
+  });
+}
+
+/**
+ * The caret that the editor before this one left, or `null`. An answer keeps
+ * it, because React can mount the new editor two times in one step.
+ */
+export function readLeftCaret(fileId: string): number | null {
+  return leftCaret?.fileId === fileId ? leftCaret.at : null;
 }

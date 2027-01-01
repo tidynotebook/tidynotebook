@@ -9,12 +9,13 @@ import {
   installationFooterColumns,
   Card,
 } from '@tidynotebook/ui';
-import type { ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import type { LegalDocuments } from '@tidynotebook/api-client';
 
 import { productName } from '@tidynotebook/core';
 import { footerSignInAddress } from '../../lib/oauth-consent.ts';
+import { holdFrameTop } from '../../lib/hold-frame-top.ts';
 import { useLegalDocuments } from './use-legal-documents.ts';
 /**
  * The frame of a screen before a session: the wordmark over one raised panel
@@ -29,6 +30,7 @@ export function AuthFrame({
   children,
   footer,
   showSignInLink = true,
+  followsForm = false,
 }: {
   readonly title: string;
   readonly description?: ReactNode;
@@ -36,21 +38,35 @@ export function AuthFrame({
   readonly footer?: ReactNode;
   readonly documents?: LegalDocuments | null;
   readonly showSignInLink?: boolean;
+  /**
+   * The screen takes the place of a form in the same page. Its heading takes
+   * the focus that the form had, so a screen reader reads the result.
+   */
+  readonly followsForm?: boolean;
 }): ReactNode {
   const documents = useLegalDocuments(suppliedDocuments);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (followsForm) heading.current?.focus();
+  }, [followsForm]);
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (frame.current) return holdFrameTop(frame.current);
+  }, []);
   const signIn = footerSignInAddress(useLocation().search);
   const columns = installationFooterColumns(
-    documents === null
-      ? []
-      : [
+    documents
+      ? [
           { label: 'Terms', href: documents.terms.url },
           { label: 'Privacy', href: documents.privacy.url },
-        ],
+        ]
+      : [],
     { signIn: showSignInLink ? signIn : null },
   );
   return (
     <Viewport
       as="div"
+      ref={frame}
       gap={6}
       padX={{ fine: 6, coarse: 4 }}
       padY={{ fine: 6, coarse: 12 }}
@@ -73,7 +89,9 @@ export function AuthFrame({
           <Stack gap={1}>
             <Inset
               as="h1"
-              className="text-title-page tracking-heading text-strong"
+              ref={heading}
+              tabIndex={followsForm ? -1 : undefined}
+              className="text-title-page tracking-heading text-strong outline-none"
             >
               {title}
             </Inset>
@@ -91,7 +109,10 @@ export function AuthFrame({
           {footer}
         </Inset>
       )}
-      <div className="w-full max-w-5xl narrow-coarse:max-w-sm">
+      {/* The links are centred, so a late link would move the others. */}
+      <div
+        className={`w-full max-w-5xl narrow-coarse:max-w-sm ${documents === undefined ? 'invisible' : ''}`}
+      >
         <PublicFooter home="/" columns={columns} compactOnPhone />
       </div>
     </Viewport>

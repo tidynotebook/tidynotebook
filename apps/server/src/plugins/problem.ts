@@ -24,6 +24,7 @@ import {
   WorkspaceUnavailableError,
 } from '@tidynotebook/storage-server';
 import { readProperty } from '../values.ts';
+import { UnavailableNowError } from './busy.ts';
 import {
   problemTitles,
   workspaceInvitationsOffTitle,
@@ -36,8 +37,10 @@ import {
 } from './database-refusal.ts';
 import { ForbiddenError } from './forbidden.ts';
 import { importNoteRefusals } from './import-note-refusals.ts';
+import { invitationStatus, invitationTitles } from './invitation-problems.ts';
 import { noteStatus, noteTitles } from './note-problems.ts';
 import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
+import { documentStatus, documentTitles } from './document-refusal.ts';
 import { workspaceStatus, workspaceTitles } from './workspace-refusal.ts';
 
 export {
@@ -242,15 +245,6 @@ export class ArchiveJobRefusedError extends Error {
   }
 }
 
-export class ArchiveJobLeaseLostError extends Error {
-  constructor() {
-    super(
-      'The server could not keep the space reserved for the import. Try again.',
-    );
-    this.name = 'ArchiveJobLeaseLostError';
-  }
-}
-
 /** A file that the storage volume has no room for now. */
 export class StorageFullError extends Error {
   constructor(detail: string) {
@@ -382,10 +376,7 @@ const domainStatus: Readonly<
   invalid_graph: { status: 422, code: 'invalid_graph' },
   invalid_content: { status: 422, code: 'invalid_content' },
   too_many_files: { status: 422, code: 'too_many_files' },
-  // The refusals of one document. Each of them leaves the accepted state as
-  // it was, so the device keeps its work and acts on the answer.
-  epoch_mismatch: { status: 409, code: 'epoch_mismatch' },
-  unseen_work: { status: 409, code: 'unseen_work' },
+  ...documentStatus,
   document_malformed: { status: 422, code: 'document_malformed' },
   document_dependency_missing: {
     status: 422,
@@ -393,6 +384,7 @@ const domainStatus: Readonly<
   },
   document_unsupported: { status: 422, code: 'document_unsupported' },
   document_too_large: { status: 413, code: 'document_too_large' },
+  document_too_complex: { status: 422, code: 'document_too_complex' },
   published_link_unavailable: {
     status: 404,
     code: 'published_link_unavailable',
@@ -401,8 +393,7 @@ const domainStatus: Readonly<
   managed_quota: { status: 413, code: 'managed_quota_exceeded' },
   last_administrator: { status: 409, code: 'last_administrator' },
   collaboration_off: { status: 403, code: 'collaboration_off' },
-  // An expired, used, revoked or unknown invitation returns the same code.
-  invitation_invalid: { status: 403, code: 'invitation_invalid' },
+  ...invitationStatus,
   account_exists: { status: 409, code: 'account_exists' },
   open_registration_unavailable: {
     status: 422,
@@ -410,7 +401,6 @@ const domainStatus: Readonly<
   },
   // The library answers the same refusal with 400, so the two read alike.
   password_breached: { status: 400, code: 'password_breached' },
-  registration_closed: { status: 403, code: 'registration_closed' },
   // The one refusal of a verification link. An expired, a replaced and an
   // unknown token all answer it, so the answer states nothing more.
   verification_invalid: { status: 403, code: 'verification_invalid' },
@@ -468,24 +458,20 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'An app can only read the folder of this file. Nothing was changed. A person can change this for the folder in the application.',
   read_only_folder_limit:
     'The workspace has 100 or more folders that apps can only read. Remove the marks that you do not need, until fewer than 100 are left. Then mark this folder again.',
-  mutation_reused:
-    'That mutation identity was already used for another operation.',
+  mutation_reused: problemTitles.mutation_reused,
   purged:
     'The file was permanently deleted, so this identifier can never be written again.',
   snapshot_required:
     'The snapshot expired or the cursor predates the retained window. Start a fresh snapshot and keep local work.',
   history_replaced: 'The server no longer has the history of this cursor.',
-  epoch_mismatch:
-    'The note holds another generation of its document. Read the current document, then save again.',
-  unseen_work:
-    'The deletion would hide text that this device has not seen. Read the text first.',
+  ...documentTitles,
   document_malformed: 'The document work of the save is not readable.',
   document_dependency_missing:
     'The document work names an insertion or a deletion that the document does not hold.',
-  document_unsupported:
-    'The document work writes something other than the text of the note.',
+  document_unsupported: problemTitles.document_unsupported,
   document_too_large:
     'The document work, or the document it would produce, passes a bound of the workspace.',
+  document_too_complex: problemTitles.document_too_complex,
   unsupported_version:
     'The requested sync protocol version is not served. No data was changed.',
   invalid_path: 'A submitted path does not follow the workspace path rules.',
@@ -504,14 +490,12 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   last_administrator:
     'The change would leave the installation with no enabled administrator.',
   collaboration_off: workspaceInvitationsOffTitle,
-  invitation_invalid: 'This invitation is not valid. Ask for a new one.',
+  ...invitationTitles,
   account_exists: 'An account already signs in with this address.',
   open_registration_unavailable:
     'The installation lacks a part that open registration needs.',
   password_breached:
     'This password is in a list of leaked passwords. Choose another one.',
-  registration_closed:
-    'This installation takes new accounts by invitation. Ask an administrator for one.',
   verification_invalid:
     'This link is not valid any more. Sign up again to get a new link.',
   verification_password_required:
@@ -849,7 +833,7 @@ export function classifyError(error: unknown): {
       detail: problemTitles.not_found,
       issues: [],
     };
-  if (error instanceof ArchiveJobLeaseLostError)
+  if (error instanceof UnavailableNowError)
     return {
       status: 503,
       code: 'storage_unavailable',

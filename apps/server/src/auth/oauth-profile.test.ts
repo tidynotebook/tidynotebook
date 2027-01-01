@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { oauthProvider } from '@better-auth/oauth-provider';
+import Fastify from 'fastify';
 import pg from 'pg';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import {
@@ -10,10 +11,12 @@ import {
 } from './better-auth.ts';
 import { adaptOAuthProvider } from './oauth-provider-adapter.ts';
 import { repeatRefresh, tokenLimitKey } from './protocol/oauth-tokens.ts';
+import { loadServerConfig } from '../config.ts';
 import { readProperty } from '../values.ts';
 import {
   oauthAuthorizationRequest,
   oauthRequestCredential,
+  oauthRequestRefusal,
   oauthRevocationAuthenticationRequest,
   oauthRevocationAuthenticationSucceeded,
   publicOAuthRegistrationRequest,
@@ -231,6 +234,46 @@ await test('a client that names its scopes registers with lasting access', async
     client_name: 'Client',
     scope: 'notes:read offline_access',
   });
+});
+
+await test('the name of an app follows the rule of key names', async () => {
+  const config = loadServerConfig({
+    TIDYNOTEBOOK_ORIGIN: 'https://notes.example',
+    TIDYNOTEBOOK_MCP_ORIGIN: 'https://notes.example',
+    TIDYNOTEBOOK_DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1:1/test',
+    TIDYNOTEBOOK_STORAGE_ROOT: '/var/lib/notesapp',
+    TIDYNOTEBOOK_AUTH_SECRET: 'test-secret-value-for-unit-checks',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  });
+  const server = Fastify();
+  server.addContentTypeParser(
+    'application/json',
+    { parseAs: 'buffer' },
+    (_request, body, done) => done(null, body),
+  );
+  server.post('/api/auth/oauth2/register', (request) => ({
+    refused: oauthRequestRefusal(config, request)?.body ?? null,
+  }));
+  const refusalOf = async (client_name: string) =>
+    readProperty(
+      (
+        await server.inject({
+          method: 'POST',
+          url: '/api/auth/oauth2/register',
+          payload: { client_name },
+        })
+      ).json(),
+      'refused',
+    );
+  assert.equal(await refusalOf('Café Notes 😀'), null);
+  for (const name of ['Note\u200bApp', 'Note\nApp'])
+    assert.deepEqual(await refusalOf(name), {
+      error: 'invalid_client_metadata',
+    });
+  await server.close();
 });
 
 await test('the registration of Gemini CLI keeps each field that it sends', async () => {

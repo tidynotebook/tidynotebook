@@ -44,6 +44,7 @@ class Editor {
   checkpointFails = false;
   checkpointGate: Promise<void> | null = null;
   storeHasDocument = true;
+  startRuns = false;
   readonly appended: string[][] = [];
   readonly kept: string[] = [];
   readonly drafts: Draft[] = [];
@@ -77,6 +78,7 @@ class Editor {
       sequence: this.keys.length,
     }),
     started: () => Promise.resolve(),
+    startRuns: () => this.startRuns,
     append: async (work) => {
       const keys = new TextDecoder().decode(work).split('');
       this.appended.push(keys);
@@ -223,12 +225,14 @@ await test('a draft states its vector only when the store holds its keys', async
   assert.ok(written);
   assert.deepEqual(editor.stored, ['a']);
   assert.deepEqual(written.documentVector, new Uint8Array([1]));
+  assert.equal(written.seenVector, undefined);
   editor.appendFails = true;
   editor.type('b');
   const lost = await editor.work.writeDraft(false);
   assert.ok(lost);
   assert.equal(lost.text, 'ab');
   assert.equal(lost.documentVector, undefined);
+  assert.deepEqual(lost.seenVector, new Uint8Array([2]));
 });
 
 await test('a flush appends at once, with no frame', async () => {
@@ -517,6 +521,34 @@ await test('a page that ends keeps its last keys and each append in flight', asy
   editor.work.leavePage(true);
   assert.deepEqual(editor.kept, ['a', 'b']);
   assert.deepEqual(editor.frames, []);
+});
+
+await test('a page that ends after a loss writes the whole document', async () => {
+  const editor = new Editor();
+  editor.appendFails = true;
+  editor.type('a');
+  editor.runFrames();
+  await settle();
+  assert.equal(editor.work.lost(), true);
+  editor.type('b');
+  editor.work.leavePage(false);
+  assert.deepEqual(editor.kept, ['ab']);
+  await settle();
+  assert.equal(editor.work.lost(), false);
+  assert.deepEqual(editor.stored, ['a', 'b']);
+});
+
+await test('a page that ends before the store took the start writes the whole document', async () => {
+  const editor = new Editor();
+  editor.type('a');
+  editor.runFrames();
+  await settle();
+  editor.startRuns = true;
+  editor.type('b');
+  editor.work.leavePage(true);
+  assert.deepEqual(editor.kept, ['ab']);
+  await settle();
+  assert.equal(editor.work.lost(), false);
 });
 
 await test('a page that ends asks the store first when it can lack the document', async () => {

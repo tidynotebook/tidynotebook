@@ -46,6 +46,11 @@ export function Form({
           className={`${bounded && !section ? 'w-full fine:max-w-lg fine:self-start' : ''} ${section && fill !== true ? 'fine:flex-none' : ''} ${className}`}
           as="form"
           noValidate
+          onReset={(event) => {
+            // The fields are controlled, so only the errors go away.
+            event.preventDefault();
+            setSubmitted(false);
+          }}
           onSubmit={(event) => {
             const form = event.currentTarget;
             setSubmitted(true);
@@ -57,7 +62,7 @@ export function Form({
             onSubmit?.(event);
             if (regions && event.defaultPrevented) focusInvalid(form);
           }}
-          gap={regions && dialogInset ? 6 : gap}
+          gap={regions && dialogInset ? 'edge' : gap}
           fill={fill ?? regions}
         >
           {children}

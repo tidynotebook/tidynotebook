@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listConnectedAppChanges } from '@tidynotebook/api-client';
 import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
+import { addAppAccess } from '../../lib/app-access-kept.ts';
 import {
   appRuns,
   dayIsRead,
@@ -10,6 +12,7 @@ import {
   type AppChangeList,
   type AppRun,
 } from '../../lib/app-changes.ts';
+import { connectedAppName } from '../../lib/connected-apps.ts';
 import { problemStatus } from '../../lib/problem-text.ts';
 import { readPages } from './read-pages.ts';
 import { undoRun } from './undo-run.ts';
@@ -49,6 +52,7 @@ export function useAppChanges(grantId: string) {
   const [openId, setOpenId] = useState<string | null>(null);
   /** The list that the open row tried to complete, so a failure stops there. */
   const [tried, setTried] = useState<AppChangeList | null>(null);
+  const accountId = useSession().account?.accountId;
   const requestSync = useRequestSync();
   const deviceId = useLocalStore().store?.deviceId ?? 'web-device';
 
@@ -77,7 +81,7 @@ export function useAppChanges(grantId: string) {
               else setFailure((text) => joinText(text, problemMessage(error)));
               return null;
             }
-            setName(data.clientName?.trim() || 'Unnamed app');
+            setName(connectedAppName(data));
             return data;
           },
           setList,
@@ -138,7 +142,12 @@ export function useAppChanges(grantId: string) {
       const { undone, problems, stale } = await undoRuns(
         full,
         ids,
-        (run) => undoRun(run, deviceId),
+        async (run) => {
+          const outcome = await undoRun(run, deviceId);
+          if (accountId !== undefined && outcome.ok && outcome.news)
+            addAppAccess(accountId, run.newest.workspaceId, outcome.news);
+          return outcome;
+        },
         setList,
       );
       if (undone.length > 0) requestSync();

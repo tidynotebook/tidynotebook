@@ -23,6 +23,7 @@ import { AttemptCounters, attemptStoreFor } from './plugins/attempt-store.ts';
 import { answerFailures } from './plugins/error-handler.ts';
 import { createInstance } from './plugins/instance.ts';
 import { reportImageChecks } from './plugins/image-check.ts';
+import { recordLargeDocuments } from './plugins/large-documents.ts';
 import { runNoteParser } from './plugins/note-parser.ts';
 import { recordPoolFaults } from './plugins/pool-records.ts';
 import {
@@ -35,6 +36,7 @@ import {
   separatePublishedOrigin,
 } from './plugins/request-gates.ts';
 import { baseSecurityHeaders } from './plugins/security-headers.ts';
+import { keepNoAnswers } from './plugins/stored-answers.ts';
 import {
   answerOtherAddresses,
   readWebApplication,
@@ -74,8 +76,10 @@ export async function createAppWithHandlers(
   attachRequestLogging(app, options.metrics);
   recordPoolFaults(app, logger);
   runNoteParser(app, logger);
+  recordLargeDocuments(app, logger);
   reportImageChecks(app, logger);
   writeCommonHeaders(app, config);
+  keepNoAnswers(app);
 
   // The edge gate runs before the Host check, so a request that skipped the
   // edge learns nothing about the served hosts.

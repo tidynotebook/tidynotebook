@@ -17,8 +17,9 @@ import { useFreshness, useHeldInput } from '../../app/sync.ts';
 import { noteHold } from '../../lib/input-hold.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
+import type { NoteAcceptanceState } from './device-note.ts';
 import { useEditorHistory } from './editor-history.ts';
-import { useHeldText } from './held-text.ts';
+import { useOpeningFocus } from './opening-focus.ts';
 import { useRemovalUndo } from './removal-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
@@ -27,10 +28,14 @@ import { useReportLiveConnection } from './note-save-hooks.ts';
 import { useNoteMemory } from './note-memory.ts';
 import { blocksInput } from './open-note.ts';
 import { useNoteTags } from './use-note-tags.ts';
-import { useEditorView, useFocusNewNote } from './use-editor-view.ts';
+import { useEditorView } from './use-editor-view.ts';
 import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
 import { useNoteCommands, type NoteCommands } from './use-note-commands.ts';
-import { useNoteSaving, useNoteSession } from './use-note-session.ts';
+import {
+  useNoteSaving,
+  useNoteSession,
+  useRestoring,
+} from './use-note-session.ts';
 import { useRichResolvers } from './use-rich-resolvers.ts';
 import { useSlashMenu } from './use-slash-menu.ts';
 
@@ -41,7 +46,7 @@ export type NoteEditorProps = {
   readonly workspaceId: string;
   readonly fileId: string;
   readonly baseRevisionId: string | null;
-  readonly initiallyAccepted?: boolean | undefined;
+  readonly initialAcceptance?: NoteAcceptanceState | undefined;
   readonly initialText: string;
   readonly readOnly?: boolean | undefined;
   readonly linkNotice?: ReactNode;
@@ -63,7 +68,7 @@ export type NoteEditorProps = {
   readonly initialSequence?: number | undefined;
   /** When this device made the note, for a note that it just made. */
   readonly madeAt?: number | null | undefined;
-  /** A new note: the caret goes into its text. */
+  /** A new note or a note from the search: the caret goes into its text. */
   readonly focusText?: boolean | undefined;
   /** Selects a new name on first focus; by default it follows focusText. */
   readonly selectNameOnFirstFocus?: boolean | undefined;
@@ -105,7 +110,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   );
 
   const scan = useRef((_text: string): void => {});
-  const { session, screen, accepted, rootRef } = useNoteSession(
+  const { session, screen, accepted, onServer, rootRef } = useNoteSession(
     {
       ...source,
       workingCopyId,
@@ -125,14 +130,14 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
       path: props.initialPath,
       document,
       baseRevisionId: props.baseRevisionId,
-      accepted: props.initiallyAccepted ?? false,
+      acceptance: props.initialAcceptance ?? 'unsent',
     },
   );
   const { work } = session;
   const frozen = useSyncExternalStore(work.onFreeze, work.frozen);
   const hold = useHeldInput();
   const [isHeld] = useState(() =>
-    noteHold(hold, accepted.get, props.madeAt ?? null),
+    noteHold(hold, onServer, props.madeAt ?? null),
   );
   const held = useSyncExternalStore(hold.subscribe, isHeld);
   const updating = held || frozen;
@@ -147,16 +152,14 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     session.facts.storageError.subscribe,
     session.facts.storageError.get,
   );
-  // The one problem line of the editor: an attachment, a paste, or an action
-  // that the store refused. It states one cause at a time.
+  // A paste or an action that the store refused, one cause at a time.
   const [notice, setNotice] = useState('');
   const pathRef = session.name.path;
 
-  const upload = useImageUpload({ store, workspaceId, viewRef, pathRef });
+  const editing = { source, viewRef, pathRef, screen, readOnly, inputBlocked };
+  const upload = useImageUpload(editing);
   const attachments = useAttachmentUrls(
-    store,
-    accountId,
-    workspaceId,
+    source,
     pathRef,
     initialText,
     upload.recentAttachments,
@@ -171,6 +174,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     viewRef,
     session,
     screen,
+    fileId,
     workingCopyId,
     inputBlocked,
     rich: useRichResolvers({
@@ -185,8 +189,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     changed: removalUndo.clear,
     watchHistory: history.watch,
   });
-  useFocusNewNote(viewRef, focusText);
-  useHeldText(viewRef, fileId, inputBlocked);
+  useOpeningFocus(viewRef, { fileId, readOnly, inputBlocked, focusText });
   useNoteLinkSource(workingCopyId, viewRef, pathRef);
   useNoteSaving(session, workingCopyId, readOnly);
 
@@ -221,6 +224,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     initialText,
     rootRef,
     readOnly,
+    restoring: useRestoring(props.initialAcceptance, accepted),
     inputBlocked,
     updating,
     showsUpdating,

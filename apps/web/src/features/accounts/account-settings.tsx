@@ -3,15 +3,13 @@ import { WorkspaceMark } from '../../shell/workspace-mark.tsx';
 import { SpellCheckSettings } from './spell-check-settings.tsx';
 import { HostedPlanSettings } from './hosted-plan-settings.tsx';
 import {
-  Form,
-  SettingEditRow,
   NavigationHeading,
   SectionHeading,
   IconButton,
   Pill,
   Stack,
   Card,
-  Divider,
+  CardPartDivider,
   Inset,
   ContentHeader,
   FixedDialogLayout,
@@ -22,6 +20,7 @@ import {
   Button,
   SettingsSurface,
   settingsContentClassName,
+  SettingsDescription,
   Region,
   ScrollCueRegion,
   CalendarIcon,
@@ -32,11 +31,8 @@ import {
   TaskListIcon,
   SettingsIcon,
   Dialog,
-  DialogBody,
   DialogClose,
-  DialogFooter,
   DialogHeaderActionsContext,
-  DownloadIcon,
   ExternalLinkIcon,
   FileTextIcon,
   KeyIcon,
@@ -45,14 +41,12 @@ import {
   PaletteIcon,
   PersonIcon,
   ListRow,
-  LoadingState,
   Meter,
   MetaFacts,
   Notice,
   rowClassName,
   SignOutIcon,
   TemplateIcon,
-  TextField,
   UploadIcon,
   UsersIcon,
   type PageSection,
@@ -62,9 +56,13 @@ import {
   SettingsActionContext,
   type SettingsActionRegistration,
 } from './settings-action-context.ts';
-import { SettingsDialog } from './settings-dialog.tsx';
+import { LoadProblem } from './load-problem.tsx';
+import { useSessions } from './use-sessions.ts';
 import { ImportSettings } from './settings-import.tsx';
+import { administrationSections } from './administration-sections.tsx';
 import { appAccessSections } from './app-access-sections.tsx';
+import { SettingsVersion } from './settings-version.tsx';
+import { ThisDevice } from './this-device.tsx';
 import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
 /**
  * The Settings modal (issue 517, items 5, 7, 8 and 10).
@@ -88,8 +86,6 @@ import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
  * frame reads none of it.
  */
 import {
-  lazy,
-  Suspense,
   useEffect,
   useLayoutEffect,
   useId,
@@ -99,34 +95,27 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  listSessions,
-  revokeOtherSessions,
-  revokeSession,
-  updateProfile,
-  type AccountSession,
-} from '@tidynotebook/api-client';
+import { revokeOtherSessions, revokeSession } from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
-import { profileNameProblem } from '../../lib/accounts.ts';
 import { storageLine } from '../../lib/byte-words.ts';
 import { monthNotices, transferUsage } from '../../lib/monthly-limits.ts';
 import { EndOtherSessionsDialog } from './end-other-sessions-dialog.tsx';
 import { LegalLinks } from './legal-links.tsx';
+import { useDeviceFocus } from './use-device-focus.ts';
 import { useLegalDocuments } from './use-legal-documents.ts';
 import {
   deviceName,
   otherSessionsEndedText,
   sessionFacts,
 } from '../../lib/sessions.ts';
-import { downloadAll, transferFailureMessage } from '../export/export.ts';
+import { useWorkspaceExport } from '../export/use-workspace-export.ts';
 import { DailyNoteSettingsFields } from '../daily-notes/daily-note-settings.tsx';
 import { TemplateSettingsFields } from '../templates/template-settings.tsx';
 import {
-  hiddenSectionTitles,
   settingsPageGroups,
   settingsPageOf,
   visibleSettingsPages,
@@ -134,13 +123,12 @@ import {
 } from '../../lib/settings-routes.ts';
 import { useSettingsListFocus } from './settings-list-focus.ts';
 import {
-  SettingRow,
   SettingActionRow,
-  SettingChoiceRow,
+  SettingListLoading,
   SettingsSection,
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
-import { SettingsTopicContext } from './settings-topic-context.ts';
+import { SettingsTopic } from './settings-topic.tsx';
 import {
   NotificationSettings,
   NotificationPrivacy,
@@ -155,15 +143,11 @@ import {
   type SettingsSectionKey,
 } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
-import { OfflineSettingsSection } from './offline-settings.tsx';
 import { settingsTitle } from '../../lib/settings-address.ts';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 import { useOpenPortal } from './open-portal.ts';
+import { ProfileSettings } from './profile-settings.tsx';
 import { portalHome } from '../../lib/portal.ts';
-
-const AdministrationSettings = lazy(async () => ({
-  default: (await import('./administration.tsx')).AdministrationSettings,
-}));
 
 /** One section of Settings, by its name in the list of the page. */
 function settingsSection(key: SettingsSectionKey): PageSection {
@@ -176,7 +160,6 @@ const pageIcons: Readonly<Record<SettingsPagePath, ReactNode>> = {
   appearance: <PaletteIcon />,
   tasks: <TaskListIcon />,
   notifications: <BellIcon />,
-  offline: <DownloadIcon />,
   members: <UsersIcon />,
   'daily-notes': <CalendarIcon />,
   templates: <TemplateIcon />,
@@ -191,12 +174,6 @@ const pageIcons: Readonly<Record<SettingsPagePath, ReactNode>> = {
   reports: <FlagIcon />,
 };
 
-/** How far the list of sessions got. */
-type SessionsState =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'ready'; readonly sessions: readonly AccountSession[] };
-
 /**
  * The devices that are signed in to this account.
  *
@@ -210,28 +187,12 @@ function SessionsSettings(): ReactNode {
   const now = useNow();
   const phone = usePhoneSettings();
   const [endingOthers, setEndingOthers] = useState(false);
-  const [state, setState] = useState<SessionsState>({ kind: 'loading' });
+  const { state, load, refresh, readAgain } = useSessions();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{
     readonly tone: 'info' | 'problem';
     readonly message: string;
   } | null>(null);
-  const [generation, setGeneration] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    void listSessions().then((result) => {
-      if (cancelled) return;
-      if (result.error !== undefined || result.data === undefined) {
-        setState({ kind: 'failed', message: problemMessage(result.error) });
-        return;
-      }
-      setState({ kind: 'ready', sessions: result.data.sessions });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
 
   /** Runs one change, states its result, and reads the list again. */
   function change(
@@ -249,7 +210,7 @@ function SessionsSettings(): ReactNode {
       })
       .finally(() => {
         setBusy(false);
-        setGeneration((value) => value + 1);
+        refresh();
       });
   }
 
@@ -261,6 +222,7 @@ function SessionsSettings(): ReactNode {
     state.kind === 'ready'
       ? state.sessions.filter((session) => !session.current)
       : [];
+  const { list, leaveRow } = useDeviceFocus(others.map((one) => one.sessionId));
 
   return (
     <SettingsSection
@@ -271,23 +233,15 @@ function SessionsSettings(): ReactNode {
       {notice === null ? null : (
         <Notice tone={notice.tone} message={notice.message} />
       )}
-      {state.kind === 'failed' ? (
-        <Notice tone="problem" message={state.message} />
-      ) : state.kind === 'loading' ? (
-        <LoadingState shape="list" rows={2} label="Loading signed in devices" />
+      <LoadProblem {...load} onRetry={readAgain} />
+      {state.kind === 'failed' ? null : state.kind === 'loading' ? (
+        <Card responsive>
+          <SettingListLoading label="Loading signed in devices" />
+        </Card>
       ) : (
         <Stack gap={{ fine: 6, coarse: 4 }}>
           {current === undefined ? null : (
-            <Stack gap={2}>
-              <SectionHeading label={<>This device</>} divider />
-              <Card as="ul" responsive aria-label="This device">
-                <ListRow
-                  leading={<ComputerIcon />}
-                  label={deviceName(current.userAgent)}
-                  help="To sign out of this device, use the account menu."
-                />
-              </Card>
-            </Stack>
+            <ThisDevice userAgent={current.userAgent} />
           )}
           <Stack gap={2}>
             <SectionHeading
@@ -301,7 +255,7 @@ function SessionsSettings(): ReactNode {
                       variant="secondary"
                       className="max-lg:w-full"
                       icon={<SignOutIcon />}
-                      disabled={busy}
+                      busy={busy}
                       onClick={() => setEndingOthers(true)}
                     >
                       Sign out every other device
@@ -310,7 +264,7 @@ function SessionsSettings(): ReactNode {
                 </>
               }
             />
-            <Card as="ul" responsive>
+            <Card as="ul" ref={list} responsive>
               {others.length === 0 ? (
                 <ListRow>
                   <p className="m-0 text-secondary text-muted">
@@ -332,17 +286,15 @@ function SessionsSettings(): ReactNode {
                       <Button
                         variant="secondary"
                         size="compact"
-                        disabled={busy}
+                        busy={busy}
                         label={`Sign out ${name}`}
                         onClick={() => {
-                          change(async () => ({
-                            error: (
-                              await revokeSession({
-                                path: { sessionId: session.sessionId },
-                              })
-                            ).error,
-                            done: `${name} is signed out.`,
-                          }));
+                          leaveRow(session.sessionId);
+                          change(async () => {
+                            const path = { sessionId: session.sessionId };
+                            const { error } = await revokeSession({ path });
+                            return { error, done: `${name} is signed out.` };
+                          });
                         }}
                       >
                         Sign out
@@ -379,212 +331,6 @@ function SessionsSettings(): ReactNode {
           />
         </Stack>
       )}
-    </SettingsSection>
-  );
-}
-
-/**
- * The name a person can change and the sign-in address they can read, as
- * two rows. Edit opens the name field in place.
- */
-function ProfileSettings({
-  name,
-  email,
-}: {
-  readonly name: string | null | undefined;
-  readonly email: string | null | undefined;
-}): ReactNode {
-  const session = useSession();
-  const phone = usePhoneSettings();
-  const [editing, setEditing] = useState(false);
-  const nameButton = useRef<HTMLButtonElement | null>(null);
-  const [draft, setDraft] = useState(name ?? '');
-  const [attempted, setAttempted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    setDraft(name ?? '');
-  }, [name]);
-
-  /** Save the profile name, then update the current account and avatar together. */
-  async function save(): Promise<void> {
-    setAttempted(true);
-    setSaved(false);
-    setProblem('');
-    if (profileNameProblem(draft) !== null) return;
-    const nextName = draft.trim();
-    if (nextName === name) {
-      setEditing(false);
-      return;
-    }
-    setBusy(true);
-    const result = await updateProfile({ body: { name: nextName } });
-    setBusy(false);
-    if (result.error !== undefined || result.data === undefined) {
-      setProblem(problemMessage(result.error));
-      return;
-    }
-    session.adoptProfileName(nextName);
-    setSaved(true);
-    setEditing(false);
-    window.requestAnimationFrame(() => nameButton.current?.focus());
-  }
-
-  const cancelName = (): void => {
-    setEditing(false);
-    setAttempted(false);
-    setProblem('');
-    setDraft(name ?? '');
-    window.requestAnimationFrame(() => nameButton.current?.focus());
-  };
-  const profileForm = (
-    <Form
-      regions
-
-      className="ui-settings-profile-form flex-1 overflow-hidden"
-      onSubmit={(event): void => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <DialogBody>
-        <TextField
-          id="profile-name"
-          label="Name"
-          value={draft}
-          autoComplete="name"
-          hint="Use no more than 256 characters."
-          error={attempted ? (profileNameProblem(draft) ?? '') : ''}
-          onChange={(value) => {
-            setDraft(value);
-            setSaved(false);
-            setProblem('');
-          }}
-        />
-        {problem === '' ? null : <Notice tone="problem" message={problem} />}
-      </DialogBody>
-      <DialogFooter>
-        <Button
-          className={phone ? 'w-full' : undefined}
-          type="submit"
-          variant={phone ? 'primary' : 'secondary'}
-          disabled={
-            busy ||
-            profileNameProblem(draft) !== null ||
-            draft.trim() === (name ?? '').trim()
-          }
-        >
-          {busy ? 'Saving' : phone ? 'Save' : 'Save name'}
-        </Button>
-        {phone ? null : (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setEditing(false);
-              setAttempted(false);
-              setProblem('');
-              setDraft(name ?? '');
-            }}
-          >
-            Cancel
-          </Button>
-        )}
-      </DialogFooter>
-    </Form>
-  );
-
-  return (
-    <SettingsSection
-      section={settingsSection('profile')}
-      description="Your name appears with your account. Use your email address to sign in."
-    >
-      {editing ? (
-        phone ? (
-          <SettingsDialog
-            open
-            title="Edit name"
-            titleId="profile-edit-title"
-            returnFocus={() => nameButton.current?.focus()}
-            onClose={() => {
-              setEditing(false);
-              setDraft(name ?? '');
-            }}
-          >
-            {profileForm}
-          </SettingsDialog>
-        ) : (
-          <SettingEditRow
-            label="Edit name"
-            onCancel={cancelName}
-            busy={busy}
-            disabled={
-              profileNameProblem(draft) !== null ||
-              draft.trim() === (name ?? '').trim()
-            }
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            <TextField
-              id="profile-name"
-              label="Name"
-              value={draft}
-              autoComplete="name"
-              autoFocus
-              hint="Use no more than 256 characters."
-              error={attempted ? (profileNameProblem(draft) ?? '') : ''}
-              onChange={(value) => {
-                setDraft(value);
-                setSaved(false);
-                setProblem('');
-              }}
-            />
-            {problem === '' ? null : (
-              <Notice tone="problem" message={problem} />
-            )}
-          </SettingEditRow>
-        )
-      ) : phone ? (
-        <SettingChoiceRow
-          buttonRef={nameButton}
-          label="Name"
-          help=""
-          value={name ?? ''}
-          stackValueOnPhone
-          onClick={() => {
-            setEditing(true);
-            setSaved(false);
-          }}
-        />
-      ) : (
-        <SettingRow label="Name" value={name ?? ''}>
-          <Button
-            variant="secondary"
-            size="compact"
-            label="Edit name"
-            buttonRef={nameButton}
-            onClick={() => {
-              setEditing(true);
-              setSaved(false);
-            }}
-          >
-            Edit
-          </Button>
-        </SettingRow>
-      )}
-      {saved ? (
-        <Notice tone="info" message="Your new name appears in your account." />
-      ) : null}
-      <SettingRow
-        label="Email"
-        help="Use this address to sign in."
-        value={email ?? 'No address linked'}
-        stackValueOnPhone
-      />
     </SettingsSection>
   );
 }
@@ -649,8 +395,11 @@ export function SettingsModal({
   readonly initial: string;
   /** The open section, or an empty string for the section list. */
   readonly value: string;
-  /** Opens one section, or the section list for an empty string. */
-  readonly onChoose: (page: string) => void;
+  /**
+   * Opens one section, or the section list for an empty string. `fromList`
+   * when the list was the whole screen, so Back goes to it.
+   */
+  readonly onChoose: (page: string, fromList?: boolean) => void;
   readonly onClose: () => void;
   readonly returnFocus: (() => void) | undefined;
   readonly onImport: (() => void) | undefined;
@@ -663,15 +412,13 @@ export function SettingsModal({
   );
   const session = useSession();
   const store = useLocalStore();
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
-  const [exportPart, setExportPart] = useState<{
-    workspaceId: string;
-    current: string;
-    next: string | null;
-  } | null>(null);
-  const workspaceExport =
-    exportPart?.workspaceId === workspaceId ? exportPart : null;
+  const {
+    busyText: exportWork,
+    help: exportHelp,
+    problems: exportProblems,
+    part: workspaceExport,
+    start: startExport,
+  } = useWorkspaceExport(workspaceId);
   const nextExportPart = workspaceExport?.next ?? null;
   const [removing, setRemoving] = useState(false);
   const [actionHeaderTarget, setActionHeaderTarget] =
@@ -818,19 +565,6 @@ export function SettingsModal({
     )
       title.focus({ preventScroll: true });
   }, [focusScope, wideLayout, listLevel]);
-  async function startExport(part?: string): Promise<void> {
-    setExportError('');
-    setExporting(true);
-    try {
-      const next = await downloadAll(workspaceId, part);
-      if (part !== undefined)
-        setExportPart({ workspaceId, current: part, next });
-    } catch (failure: unknown) {
-      setExportError(transferFailureMessage(failure));
-    } finally {
-      setExporting(false);
-    }
-  }
   const closeSettings = (): void => {
     lastFocus.current = null;
     onClose();
@@ -886,13 +620,6 @@ export function SettingsModal({
         <TemplateSettingsFields />
       </SettingsSection>
     ),
-    offline: (
-      <OfflineSettingsSection
-        store={store.store}
-        accountId={accountId}
-        workspaceId={workspaceId}
-      />
-    ),
     export: (
       <SettingsSection
         section={settingsSection('export')}
@@ -905,12 +632,8 @@ export function SettingsModal({
           actionLabel={
             workspaceExport === null ? 'Export' : 'Download this part again'
           }
-          help={
-            workspaceExport === null
-              ? 'Includes your notes, images, tasks, reminders and completion history.'
-              : 'If the download fails, download this part again.'
-          }
-          disabled={exporting}
+          help={exportHelp}
+          busyText={exportWork}
           onClick={() => {
             const useParts = session.account?.controls.planLimits !== undefined;
             void startExport(
@@ -923,27 +646,27 @@ export function SettingsModal({
             label="Next part"
             actionLabel="Download next part"
             help="Download the next part after the current file saves."
-            disabled={exporting}
+            busyText={exportWork}
             onClick={() => void startExport(nextExportPart)}
           />
         ) : workspaceExport !== null && workspaceExport.current !== 'start' ? (
           <SettingActionRow
             label="New export"
             actionLabel="Start a new export"
-            disabled={exporting}
+            busyText={exportWork}
             onClick={() => void startExport('start')}
           />
         ) : null}
-        {exportError === '' ? null : (
-          <Notice tone="problem" message={exportError} />
-        )}
+        {exportProblems.map((message) => (
+          <Notice key={message} tone="problem" message={message} />
+        ))}
       </SettingsSection>
     ),
     import: <ImportSettings onImport={onImport} />,
     profile: (
       <>
-        <ProfileSettings name={account.name} email={account.email} />
-        {documents === null ? null : (
+        <ProfileSettings section={settingsSection('profile')} />
+        {documents && (
           <Inset padX={{ fine: 0, coarse: 4 }}>
             <LegalLinks documents={documents} />
           </Inset>
@@ -1009,7 +732,7 @@ export function SettingsModal({
             actionLabel="Open billing"
             help="Opens the billing portal."
             icon={<ExternalLinkIcon />}
-            disabled={portal.busy}
+            busyText={portal.busyText}
             onClick={() => {
               void portal.open(portalHome, true);
             }}
@@ -1021,29 +744,9 @@ export function SettingsModal({
       ),
     ...appAccessSections,
     sessions: <SessionsSettings />,
-    'admin-accounts': (
-      <Suspense fallback={<LoadingState label="Loading accounts" />}>
-        <AdministrationSettings page="accounts" />
-      </Suspense>
-    ),
-    'admin-mail': (
-      <Suspense fallback={<LoadingState label="Loading mail settings" />}>
-        <AdministrationSettings page="mail" />
-      </Suspense>
-    ),
-    'admin-legal': (
-      <Suspense fallback={<LoadingState label="Loading legal documents" />}>
-        <AdministrationSettings page="legal" />
-      </Suspense>
-    ),
-    'admin-reports': (
-      <Suspense fallback={<LoadingState label="Loading reports" />}>
-        <AdministrationSettings page="reports" />
-      </Suspense>
-    ),
+    ...administrationSections,
   };
 
-  const hiddenTitles = hiddenSectionTitles(activePage);
   const sectionForm = activePage?.path === 'mail';
   const scope =
     activePage?.group === 'Workspace'
@@ -1115,7 +818,7 @@ export function SettingsModal({
                     data-settings-page="account"
                     aria-label={`Profile, ${profileName ? `${profileName}, ` : ''}${account.email ?? ''}`}
                     aria-current={isCurrentPage('account') ? 'page' : undefined}
-                    onClick={() => onChoose('account')}
+                    onClick={() => onChoose('account', !wideLayout)}
                     gap={3}
                     pad={2}
                     className={`${rowClassName({ layout: false, current: activePage?.path === 'account' })} ui-account-card w-full text-left rounded-md`}
@@ -1125,9 +828,9 @@ export function SettingsModal({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-title-header text-strong">
-                        {profileName ?? account.email ?? ''}
+                        {profileName ?? 'Profile'}
                       </span>
-                      {!profileName || !account.email ? null : (
+                      {!account.email ? null : (
                         <span className="block truncate text-secondary text-muted">
                           {account.email}
                         </span>
@@ -1200,7 +903,7 @@ export function SettingsModal({
                                     }).replace('ui-tree-row', '')}
                                     aria-current={current ? 'page' : undefined}
                                     onClick={() => {
-                                      onChoose(page.path);
+                                      onChoose(page.path, !wideLayout);
                                     }}
                                   >
                                     <span
@@ -1209,7 +912,7 @@ export function SettingsModal({
                                     >
                                       {pageIcons[page.path]}
                                     </span>
-                                    <span className="min-w-0 flex-1 truncate">
+                                    <span className="min-w-0 flex-1">
                                       {page.title}
                                     </span>
                                     <span
@@ -1227,6 +930,7 @@ export function SettingsModal({
                     ))}
                 </Stack>
               </Region>
+              <SettingsVersion />
             </div>
             <Stack
               as="section"
@@ -1248,7 +952,7 @@ export function SettingsModal({
                 data-sheet-drag=""
                 data-scroll-edge="above"
                 padX={{ fine: 6, coarse: 1 }}
-                padY={{ fine: 6, coarse: 4 }}
+                padY={{ fine: 'edge', coarse: 4 }}
                 className="touch-pan-x touch-pinch-zoom"
               >
                 <HeaderSlot
@@ -1286,9 +990,7 @@ export function SettingsModal({
                       </h2>
                     </HeaderTitle>
                   </Inline>
-                  {subtitle === undefined ? null : (
-                    <p className="text-secondary text-muted">{subtitle}</p>
-                  )}
+                  <SettingsDescription text={subtitle} />
                 </Stack>
                 <Inline gap={8} justify="end" className="shrink-0 self-start">
                   <div
@@ -1337,9 +1039,7 @@ export function SettingsModal({
                           hidden={activeAction !== null}
                           inert={activeAction !== null}
                         >
-                          <SettingsTopicContext.Provider
-                            value={{ hiddenTitles, helpSection: null }}
-                          >
+                          <SettingsTopic page={activePage}>
                             {activePage?.path === 'export-import' ? (
                               <Stack gap={2}>
                                 <SectionHeading
@@ -1349,11 +1049,7 @@ export function SettingsModal({
                                 <Card responsive>
                                   {activePage.sections.map((key, index) => (
                                     <Stack key={key}>
-                                      {index === 0 ? null : (
-                                        <Inset padX={{ fine: 0, coarse: 4 }}>
-                                          <Divider />
-                                        </Inset>
-                                      )}
+                                      {index > 0 && <CardPartDivider />}
                                       {sectionBodies[key]}
                                     </Stack>
                                   ))}
@@ -1361,12 +1057,16 @@ export function SettingsModal({
                               </Stack>
                             ) : (
                               activePage?.sections.map((key) => (
-                                <Stack key={key} gap={2}>
+                                <Stack
+                                  key={key}
+                                  gap={2}
+                                  className="empty:hidden"
+                                >
                                   {sectionBodies[key]}
                                 </Stack>
                               ))
                             )}
-                          </SettingsTopicContext.Provider>
+                          </SettingsTopic>
                         </Stack>
                       </ScrollCueRegion>
                       {activePage?.path === 'members' &&

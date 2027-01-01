@@ -126,8 +126,8 @@ In a full storage, an undo can use as many bytes as its rename used. When the
 notes are much larger now, the answer has the code `tag_rename_storage`. Free
 some storage, and send the step again.
 
-If you get **401**, the key is wrong or too old. If you get **403**, your role in
-the workspace does not permit this.
+If you get **401**, the key is wrong or too old, or API keys cannot do this. If
+you get **403**, your role in the workspace does not permit this.
 
 ## Add a line to a note
 
@@ -181,7 +181,7 @@ note has 1 MB of text, you get the error **422** with the code
 ## Add and change notes
 
 A program sends a note as plain Markdown. This Python program adds a note,
-changes it, makes a to-do, and moves the note to Trash. It needs no packages.
+changes it, makes a task, and moves the note to Trash. It needs no packages.
 Save it as `notes.py`, and run it with `python3 notes.py`:
 
 ```python
@@ -248,7 +248,7 @@ while True:
         if refused.code != "stale_head":
             raise
 
-# Make a to-do.
+# Make a task.
 call(
     "POST",
     f"{workspace}/tasks",
@@ -352,16 +352,16 @@ that you can send. These rules apply to all of them:
   If you do not get an answer, send the same request with the same ID. The server
   does the work only one time.
 - **Changes by other people:** when you change something, you send the version
-  that you read, in `expectedHead` for a note and `seenRevision` for a to-do. If
+  that you read, in `expectedHead` for a note and `seenRevision` for a task. If
   somebody changed a note after that, you get the error `stale_head`. Read it
-  again and repeat your change. For a to-do, the result depends on the request:
+  again and repeat your change. For a task, the result depends on the request:
   - An edit saves the fields that nobody else changed. It names the other fields
     in `conflicts`.
   - A move to Trash or a restore with `requireCurrentRevision` gives the result
     `stale_revision` and changes nothing.
   - A completion uses `occurrenceId`, and it accepts an old `seenRevision`. If
     that occurrence is not open now, the result is `unchanged`.
-  - A completion that moves a to-do to its next date opens its steps again. This
+  - A completion that moves a task to its next date opens its steps again. This
     counts as a change of `description`. So use the `revision` of the answer for
     your next edit.
 - **New changes:** `listWorkspaceChanges` gives you what changed since your last

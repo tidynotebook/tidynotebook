@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { moveToTrashLabel } from './note-menu.ts';
-import { actionIconNames } from './palette-items.ts';
+import { frameIconNames } from './palette-items.ts';
 import {
   selectionLabel,
   treeActionAllowed,
@@ -18,7 +18,12 @@ const noteTarget = {
 const folderTarget = { kind: 'folder', path: 'Work/Reports' } as const;
 
 await test('a folder waits for the complete list before its notes move', () => {
-  for (const action of ['rename', 'move', 'move-to-trash'] as const) {
+  for (const action of [
+    'rename',
+    'move',
+    'move-to-trash',
+    'export-folder',
+  ] as const) {
     assert.ok(waitsForList(action, [noteTarget, folderTarget], false));
     assert.equal(waitsForList(action, [noteTarget], false), false);
     assert.equal(waitsForList(action, [folderTarget], true), false);
@@ -63,6 +68,7 @@ await test('the menu of a folder row names the folder and its actions', () => {
       'move',
       'publish',
       'app-access',
+      'export-folder',
     ],
   );
   assert.deepEqual(
@@ -91,7 +97,7 @@ await test('every row names a glyph and one term in sentence case', () => {
     treeMenu([noteTarget, folderTarget], false),
   ])
     for (const row of [...menu.rows, ...menu.pinned]) {
-      assert.ok(actionIconNames.includes(row.icon), row.id);
+      assert.ok(frameIconNames.includes(row.icon), row.id);
       assert.match(row.label, /^[A-Z][a-z]/u);
       assert.ok(!row.label.startsWith('Delete'), row.label);
     }
@@ -149,6 +155,10 @@ await test('the role decides which rows of the menu a person gets', () => {
     'history',
     'favourite',
   ]);
+  assert.equal(
+    treeActionAllowed('export-folder', { readOnly: true, canPublish: false }),
+    true,
+  );
   const editor = allowed({ readOnly: false, canPublish: false });
   assert.equal(editor.includes('publish'), false);
   assert.equal(editor.includes('move-to-trash'), true);

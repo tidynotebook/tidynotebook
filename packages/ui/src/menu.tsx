@@ -7,6 +7,7 @@ import {
 } from './control-classes.ts';
 import { Stack, Inset, Divider, FieldValue } from './primitives.tsx';
 import { listRowClasses } from './list-row-classes.ts';
+import { useCloseOnBack } from './close-on-back.ts';
 import { usePhonePicker } from './use-phone-picker.ts';
 import { Region } from './scroll-region.tsx';
 import { fixedRegionClasses } from './scroll-classes.ts';
@@ -179,12 +180,12 @@ function MenuList({
   // keyboard order when the scrolling list grows.
   const rows = [...items, ...pinned];
 
+  useCloseOnBack(true, () => (submenu ? back() : onClose(true)));
   useEffect(() => {
     const onPointerDown = (event: MouseEvent): void => {
       const target = event.target;
       if (!(target instanceof Node)) return;
-      if (isInside?.(target) === true) return;
-      if (listRef.current?.contains(target) === true) return;
+      if (isInside?.(target) || listRef.current?.contains(target)) return;
       onClose(false);
     };
     // Capture Escape before the containing drawer handles it, even during

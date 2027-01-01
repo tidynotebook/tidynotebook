@@ -1,4 +1,5 @@
 import {
+  FormProblem,
   Form,
   Card,
   Inline,
@@ -12,9 +13,13 @@ import {
   Notice,
   SelectField,
   TextAreaField,
+  PasswordField,
   TextField,
+  useValidationFocus,
 } from '@tidynotebook/ui';
 
+import { MailServerActions, type MailWork } from './mail-server-actions.tsx';
+import { ListResult } from './result-notice.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingChoiceRow, SettingActionRow } from './settings-section.tsx';
 /** Administration settings use rows and draft forms in the Settings frame.
@@ -33,17 +38,21 @@ import {
   type MailSettings,
 } from '@tidynotebook/api-client';
 
-import { problemMessage } from '../../app/problem-message.ts';
+import { changeProblem } from './administration-problem.ts';
+import { allWordsSaved } from '../../pwa/input-hold.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   blankFields,
   blanksOf,
   defaultMailPort,
+  legalAddressError,
   legalDocumentRows,
   legalRemovedText,
   mailFailureReasonOf,
   mailFailureText,
   mailFormChanged,
+  mailErrorsAfter,
+  mailFormErrors,
   mailPortOf,
   mailSecurityOf,
   mailSecurityOptions,
@@ -52,42 +61,32 @@ import {
   unfinishedText,
   type LegalDocumentRowName,
   type MailForm,
+  type MailFormErrors,
 } from '../../lib/installation-settings.ts';
 import { productName } from '@tidynotebook/core';
 
 /** The outcome of the last action of a section, which it states in place. */
-type Outcome =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'done'; readonly message: string }
-  | { readonly kind: 'failed'; readonly message: string };
+type Outcome = {
+  readonly tone: 'success' | 'problem';
+  readonly message: string;
+};
 
-const noOutcome: Outcome = { kind: 'none' };
-
-/** The notice of one outcome, or nothing. */
-function OutcomeNotice({ outcome }: { readonly outcome: Outcome }): ReactNode {
-  if (outcome.kind === 'none') return null;
-  return (
-    <Notice
-      tone={outcome.kind === 'done' ? 'success' : 'problem'}
-      message={outcome.message}
-    />
-  );
-}
+const noOutcome: Outcome = { tone: 'success', message: '' };
 
 /** The sentence of a test message, from its answer. */
 async function testOutcome(): Promise<Outcome> {
   const result = await sendTestMessage();
   if (result.data !== undefined)
     return {
-      kind: 'done',
+      tone: 'success',
       message: `A test message went to ${result.data.to}. Check that it arrived in the inbox and not in spam.`,
     };
   return {
-    kind: 'failed',
+    tone: 'problem',
     message:
       problemCode(result.error) === 'mail_failed'
         ? mailFailureText(mailFailureReasonOf(result.error))
-        : problemMessage(result.error),
+        : changeProblem(result.error),
   };
 }
 
@@ -110,11 +109,16 @@ function EnvironmentMail(): ReactNode {
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <OutcomeNotice outcome={outcome} />
+      <ListResult
+        {...(outcome.tone === 'problem'
+          ? { failure: outcome.message }
+          : { notice: outcome.message })}
+        onDismiss={() => setOutcome(noOutcome)}
+      />
       <SettingActionRow
         label="Send a test message"
         actionLabel="Send a test message"
-        disabled={busy}
+        busyText={busy && 'Sending a test message'}
         onClick={() => {
           setBusy(true);
           setOutcome(noOutcome);
@@ -141,6 +145,35 @@ function formOf(mail: MailSettings): MailForm {
   };
 }
 
+function MailFooter({
+  canSave,
+  saving,
+  result,
+  onCancel,
+}: {
+  readonly canSave: boolean;
+  readonly saving: boolean;
+  readonly result: Outcome;
+  readonly onCancel: () => void;
+}): ReactNode {
+  return (
+    <DialogFooter problem={<FormProblem {...result} />}>
+      <Button variant="ghost" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button type="submit" disabled={!canSave} busyText={saving && 'Saving'}>
+        Save
+      </Button>
+    </DialogFooter>
+  );
+}
+
+const passwordLost: Outcome = {
+  tone: 'problem',
+  message:
+    'The server can no longer read the saved password. Enter it again and save.',
+};
+
 /** Fill the fixed Mail section so only its body scrolls above the actions. */
 function MailSettingsForm({
   mail,
@@ -151,18 +184,10 @@ function MailSettingsForm({
 }): ReactNode {
   const saved = formOf(mail);
   const [form, setForm] = useState<MailForm>(saved);
-  const [fieldErrors, setFieldErrors] = useState<
-    Readonly<{
-      host?: string;
-      sender?: string;
-      port?: string;
-      password?: string;
-    }>
-  >({});
+  const [fieldErrors, setFieldErrors] = useState<MailFormErrors>({});
+  const focusInvalid = useValidationFocus();
   const [outcome, setOutcome] = useState<Outcome>(noOutcome);
-  const [working, setWorking] = useState<'save' | 'test' | 'remove' | null>(
-    null,
-  );
+  const [working, setWorking] = useState<MailWork | null>(null);
   const [confirming, setConfirming] = useState(false);
   const busy = working !== null;
   // A stored server that changes is what the fields show next. A read of the
@@ -182,13 +207,11 @@ function MailSettingsForm({
 
   const update = (change: Partial<MailForm>): void => {
     setForm((current) => ({ ...current, ...change }));
+    setFieldErrors((current) => mailErrorsAfter(current, form, change));
     setOutcome(noOutcome);
   };
 
-  const run = (
-    kind: 'save' | 'test' | 'remove',
-    action: () => Promise<Outcome>,
-  ): void => {
+  const run = (kind: MailWork, action: () => Promise<Outcome>): void => {
     if (busy) return;
     setWorking(kind);
     setOutcome(noOutcome);
@@ -198,23 +221,15 @@ function MailSettingsForm({
     });
   };
 
-  const save = (): void => {
+  const save = (scope: HTMLFormElement): void => {
     const port = mailPortOf(form.port);
     const name = form.username.trim();
-    // A new user name needs its password. A saved one is kept when the field
-    // stays empty.
-    const needsPassword = name !== '' && form.password === '' && !keepsPassword;
-    const hostMissing = form.host.trim() === '';
-    const senderMissing = form.sender.trim() === '';
-    setFieldErrors({
-      ...(hostMissing ? { host: 'Enter the mail server name.' } : {}),
-      ...(senderMissing ? { sender: 'Enter the sender address.' } : {}),
-      ...(port === null ? { port: 'Enter a port from 1 to 65535.' } : {}),
-      ...(needsPassword
-        ? { password: 'Enter the password of the user name.' }
-        : {}),
-    });
-    if (port === null || needsPassword || hostMissing || senderMissing) return;
+    const errors = mailFormErrors(form, keepsPassword);
+    setFieldErrors(errors);
+    if (port === null || Object.keys(errors).length > 0) {
+      focusInvalid(scope);
+      return;
+    }
     run('save', async () => {
       const result = await updateMailSettings({
         body: {
@@ -229,10 +244,12 @@ function MailSettingsForm({
         },
       });
       if (result.error !== undefined)
-        return { kind: 'failed', message: problemMessage(result.error) };
+        return { tone: 'problem', message: changeProblem(result.error) };
+      // The server has the password now, and an empty field keeps it there.
+      setForm((current) => ({ ...current, password: '' }));
       onSaved();
       return {
-        kind: 'done',
+        tone: 'success',
         message: 'The mail server is saved. Send a test message to check it.',
       };
     });
@@ -243,10 +260,10 @@ function MailSettingsForm({
     run('remove', async () => {
       const result = await removeMailSettings();
       if (result.error !== undefined)
-        return { kind: 'failed', message: problemMessage(result.error) };
+        return { tone: 'problem', message: changeProblem(result.error) };
       onSaved();
       return {
-        kind: 'done',
+        tone: 'success',
         message:
           'The mail server is removed. An invitation shows its link once again.',
       };
@@ -260,24 +277,20 @@ function MailSettingsForm({
       fill
       noValidate
       className="ui-dialog-form"
+      {...(changed ? {} : allWordsSaved)}
       onSubmit={(event): void => {
         event.preventDefault();
-        save();
+        save(event.currentTarget);
       }}
     >
       <DialogBody>
-        {lostPassword ? (
-          <Notice
-            tone="problem"
-            message="The server can no longer read the saved password. Enter it again and save."
-          />
-        ) : null}
         <Stack as="section" aria-labelledby="mail-connection" gap={3}>
           <SectionHeading id="mail-connection" label="Connection" />
-          <Inline gap={3} align="start" className="w-full" data-field-pair="">
+          <Inline gap={3} align="start" className="w-full" data-field-set="">
             <div className="min-w-0 flex-1">
               <TextField
                 id="mail-host"
+                longestError="Enter only the server name."
                 label="Server"
                 error={fieldErrors.host}
                 value={form.host}
@@ -292,6 +305,7 @@ function MailSettingsForm({
             <div className="w-28 shrink-0" data-short-field="">
               <TextField
                 id="mail-port"
+                longestError="Use 1 to 65535."
                 label="Port"
                 value={form.port}
                 required
@@ -325,34 +339,27 @@ function MailSettingsForm({
               <TextField
                 id="mail-username"
                 label="User name"
-                describedBy="mail-signin-hint"
+                describedBy="mail-password-hint"
                 value={form.username}
                 autoComplete="off"
-                onChange={(username) => {
-                  update({ username });
-                }}
+                onChange={(username) => update({ username })}
               />
-              <TextField
+              <PasswordField
                 id="mail-password"
                 label="Password"
-                describedBy="mail-signin-hint"
+                hint={
+                  keepsPassword
+                    ? 'Leave the password empty to keep the saved one. Leave both fields empty if the server does not need an account.'
+                    : 'Leave both fields empty if the server does not need an account.'
+                }
                 value={form.password}
-                inputType="password"
                 autoComplete="new-password"
-                error={fieldErrors.password}
+                error={fieldErrors.password ?? ''}
                 onChange={(password) => {
                   update({ password });
                 }}
               />
             </Stack>
-            <p
-              id="mail-signin-hint"
-              className="ui-field-help text-secondary text-muted"
-            >
-              {keepsPassword
-                ? 'Leave the password empty to keep the saved one. Leave both fields empty if the server does not need an account.'
-                : 'Leave both fields empty if the server does not need an account.'}
-            </p>
           </Stack>
         </Stack>
         <Stack as="section" aria-labelledby="mail-sending" gap={3}>
@@ -372,47 +379,30 @@ function MailSettingsForm({
           />
         </Stack>
         {stored ? (
-          <Card responsive>
-            <SettingActionRow
-              label="Send a test message"
-              actionLabel="Send a test message"
-              disabled={busy || changed}
-              onClick={() => run('test', testOutcome)}
-            />
-            <SettingActionRow
-              label="Remove mail server…"
-              actionLabel="Remove mail server"
-              danger
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-            />
-          </Card>
+          <MailServerActions
+            working={working}
+            changed={changed}
+            onTest={() => run('test', testOutcome)}
+            onRemove={() => setConfirming(true)}
+          />
         ) : null}
-        <OutcomeNotice outcome={outcome} />
       </DialogBody>
-      <DialogFooter>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setForm(formOf(mail));
-            setFieldErrors({});
-            setOutcome(noOutcome);
-          }}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" disabled={busy || !changed}>
-          {working === 'save' ? 'Saving' : 'Save'}
-        </Button>
-      </DialogFooter>
+      <MailFooter
+        result={outcome.message === '' && lostPassword ? passwordLost : outcome}
+        canSave={!busy && changed}
+        saving={working === 'save'}
+        onCancel={() => {
+          setForm(formOf(mail));
+          setFieldErrors({});
+          setOutcome(noOutcome);
+        }}
+      />
       {confirming ? (
         <ConfirmRemoval
           title="Remove the mail server?"
-          message="The server sends no mail, and the saved password goes for good. An invitation shows its link once again."
+          message="The server sends no email, and the saved password goes for good. An invitation shows its link once again."
           action="Remove mail server"
-          onCancel={() => {
-            setConfirming(false);
-          }}
+          onCancel={() => setConfirming(false)}
           onConfirm={remove}
         />
       ) : null}
@@ -420,17 +410,19 @@ function MailSettingsForm({
   );
 }
 
-/** The small dialog that confirms a removal that cannot be undone. */
+/** The small dialog before saved or typed words go for good. */
 function ConfirmRemoval({
   title,
   message,
   action,
+  cancel = 'Cancel',
   onCancel,
   onConfirm,
 }: {
   readonly title: string;
   readonly message: string;
   readonly action: string;
+  readonly cancel?: string;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactNode {
@@ -445,9 +437,12 @@ function ConfirmRemoval({
       <DialogBody>
         <p className="m-0 text-body text-strong">{message}</p>
       </DialogBody>
-      <DialogFooter>
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
+      <DialogFooter fullSecondary>
+        <Button
+          variant={cancel === 'Cancel' ? 'ghost' : 'secondary'}
+          onClick={onCancel}
+        >
+          {cancel}
         </Button>
         <Button variant="danger" onClick={onConfirm}>
           {action}
@@ -466,7 +461,20 @@ export function LegalDocumentsBody({
   readonly onSaved: () => void;
 }): ReactNode {
   const [editing, setEditing] = useState<LegalDocumentRowName | null>(null);
+  const [typed, setTyped] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const locked = legal.source === 'environment';
+  const title =
+    legalDocumentRows.find((row) => row.name === editing)?.title ?? 'Document';
+  const end = (): void => {
+    setEditing(null);
+    setTyped(false);
+    setLeaving(false);
+  };
+  const close = (): void => {
+    if (typed) setLeaving(true);
+    else end();
+  };
   return (
     <Card responsive>
       {legalDocumentRows.map((row) => (
@@ -482,24 +490,32 @@ export function LegalDocumentsBody({
       {editing === null ? null : (
         <SettingsDialog
           open
-          title={
-            legalDocumentRows.find((row) => row.name === editing)?.title ??
-            'Document'
-          }
+          title={title}
           titleId="legal-document-title"
           level
-          onClose={() => setEditing(null)}
+          onClose={close}
         >
           <LegalDocumentEditor
             name={editing}
-            onClose={() => setEditing(null)}
+            onTyped={() => setTyped(true)}
+            onClose={close}
             onSaved={() => {
-              setEditing(null);
+              end();
               onSaved();
             }}
           />
         </SettingsDialog>
       )}
+      {leaving ? (
+        <ConfirmRemoval
+          title="Close without saving?"
+          message={`Your changes in ${title} are not saved.`}
+          action="Close without saving"
+          cancel="Keep editing"
+          onCancel={() => setLeaving(false)}
+          onConfirm={end}
+        />
+      ) : null}
     </Card>
   );
 }
@@ -519,13 +535,77 @@ function todayVersion(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** One field for each blank that the text of a document still has. */
+function BlankFields({
+  fields,
+  values,
+  onChange,
+}: {
+  readonly fields: ReturnType<typeof blankFields>;
+  readonly values: Readonly<Record<string, string>>;
+  readonly onChange: (blank: string, value: string) => void;
+}): ReactNode {
+  if (fields.length === 0) return null;
+  return (
+    <Stack gap={1} pad={0} as="fieldset" className="min-w-0 border-0">
+      <legend className="ui-settings-form-legend text-label text-strong">
+        Facts of your service
+      </legend>
+      <Stack gap={3}>
+        <p className="m-0 text-secondary text-muted">
+          Each fact fills its place in the text below.
+        </p>
+        <Stack gap={3}>
+          {fields.map((field, index) => (
+            <div key={field.blank}>
+              <TextField
+                id={`legal-blank-${String(index)}`}
+                label={field.label}
+                value={values[field.blank] ?? ''}
+                autoComplete="off"
+                onChange={(value) => onChange(field.blank, value)}
+              />
+            </div>
+          ))}
+        </Stack>
+      </Stack>
+    </Stack>
+  );
+}
+
+/** The editor before it has the document, or when it did not load. */
+function LegalDocumentState({
+  message,
+  onBack,
+}: {
+  readonly message: string;
+  readonly onBack: () => void;
+}): ReactNode {
+  return (
+    <DialogBody>
+      {message === '' ? (
+        <LoadingState shape="list" rows={3} label="Loading document" />
+      ) : (
+        <Notice tone="problem" message={message} actionsBelow>
+          <Button variant="secondary" onClick={onBack}>
+            Back
+          </Button>
+        </Notice>
+      )}
+    </DialogBody>
+  );
+}
+
 /** The editor of one legal document, in place of the list of the section. */
 function LegalDocumentEditor({
   name,
+  onTyped,
   onClose,
   onSaved,
 }: {
   readonly name: LegalDocumentRowName;
+  /** The form has words that no save has. */
+  readonly onTyped: () => void;
   readonly onClose: () => void;
   readonly onSaved: (title: string) => void;
 }): ReactNode {
@@ -535,6 +615,8 @@ function LegalDocumentEditor({
   const [loadFailure, setLoadFailure] = useState('');
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [failure, setFailure] = useState('');
+  const [addressError, setAddressError] = useState<string>();
+  const focusInvalid = useValidationFocus();
   const [existing, setExisting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -545,7 +627,7 @@ function LegalDocumentEditor({
       (result) => {
         if (cancelled) return;
         if (result.data === undefined) {
-          setLoadFailure(problemMessage(result.error));
+          setLoadFailure(changeProblem(result.error));
           return;
         }
         const stored = result.data.document;
@@ -567,15 +649,7 @@ function LegalDocumentEditor({
   }, [name]);
 
   if (form === null)
-    return loadFailure === '' ? (
-      <LoadingState shape="list" rows={3} label="Loading document" />
-    ) : (
-      <Notice tone="problem" message={loadFailure}>
-        <Button variant="secondary" size="compact" onClick={onClose}>
-          Back
-        </Button>
-      </Notice>
-    );
+    return <LegalDocumentState message={loadFailure} onBack={onClose} />;
 
   const version = form.version.trim();
   const fields = blankFields(form.text);
@@ -584,10 +658,19 @@ function LegalDocumentEditor({
   const update = (change: Partial<LegalForm>): void => {
     setForm({ ...form, ...change });
     setFailure('');
+    if (change.url !== undefined) setAddressError(undefined);
+    onTyped();
   };
 
-  const save = (): void => {
+  const save = (scope: HTMLFormElement): void => {
     if (busy) return;
+    const problem =
+      form.kind === 'address' ? legalAddressError(form.url) : undefined;
+    setAddressError(problem);
+    if (problem !== undefined) {
+      focusInvalid(scope);
+      return;
+    }
     if (form.kind === 'text') {
       const left = blankFields(text);
       if (left.length > 0) {
@@ -609,7 +692,7 @@ function LegalDocumentEditor({
         setFailure(
           problemCode(result.error) === 'legal_document_unfinished'
             ? unfinishedText(blanksOf(result.error))
-            : problemMessage(result.error),
+            : changeProblem(result.error),
         );
         return;
       }
@@ -624,7 +707,7 @@ function LegalDocumentEditor({
       aria-label={title}
       onSubmit={(event): void => {
         event.preventDefault();
-        save();
+        save(event.currentTarget);
       }}
     >
       <DialogBody>
@@ -648,43 +731,22 @@ function LegalDocumentEditor({
             placeholder="https://example.com/terms"
             autoComplete="off"
             required
+            error={addressError}
             onChange={(url) => {
               update({ url });
             }}
           />
         ) : (
-          <>
-            {fields.length === 0 ? null : (
-              <Stack gap={1} pad={0} as="fieldset" className="min-w-0 border-0">
-                <legend className="ui-settings-form-legend text-label text-strong">
-                  Facts of your service
-                </legend>
-                <Stack gap={3}>
-                  <p className="m-0 text-secondary text-muted">
-                    Each fact fills its place in the text below.
-                  </p>
-                  <Stack gap={3}>
-                    {fields.map((field, index) => (
-                      <div key={field.blank}>
-                        <TextField
-                          id={`legal-blank-${String(index)}`}
-                          label={field.label}
-                          value={values[field.blank] ?? ''}
-                          autoComplete="off"
-                          onChange={(value) => {
-                            setValues((current) => ({
-                              ...current,
-                              [field.blank]: value,
-                            }));
-                            setFailure('');
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </Stack>
-                </Stack>
-              </Stack>
-            )}
+          <Stack gap={12} data-field-set="">
+            <BlankFields
+              fields={fields}
+              values={values}
+              onChange={(blank, value) => {
+                setValues((current) => ({ ...current, [blank]: value }));
+                setFailure('');
+                onTyped();
+              }}
+            />
             <TextAreaField
               id="legal-text"
               label="Text in Markdown"
@@ -698,7 +760,7 @@ function LegalDocumentEditor({
                 setValues({});
               }}
             />
-          </>
+          </Stack>
         )}
         <TextField
           id="legal-version"
@@ -724,26 +786,25 @@ function LegalDocumentEditor({
               label={`Remove ${title.toLowerCase()}…`}
               actionLabel={`Remove ${title.toLowerCase()}`}
               danger
-              disabled={busy}
+              busyText={busy && `Remove ${title.toLowerCase()}`}
               onClick={() => setConfirming(true)}
             />
           ) : null}
         </Card>
-        {failure === '' ? null : <Notice tone="problem" message={failure} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter problem={<FormProblem message={failure} />}>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
         <Button
           type="submit"
           disabled={
-            busy ||
             version === '' ||
             (form.kind === 'text' ? text.trim() === '' : form.url.trim() === '')
           }
+          busyText={busy && 'Saving'}
         >
-          {busy ? 'Saving' : 'Done'}
+          Done
         </Button>
       </DialogFooter>
       {confirming ? (
@@ -759,7 +820,7 @@ function LegalDocumentEditor({
               (result) => {
                 setBusy(false);
                 if (result.error !== undefined) {
-                  setFailure(problemMessage(result.error));
+                  setFailure(changeProblem(result.error));
                   return;
                 }
                 onSaved(legalRemovedText(title.toLowerCase()));

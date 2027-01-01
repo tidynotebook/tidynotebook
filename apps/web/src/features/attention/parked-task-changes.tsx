@@ -9,7 +9,9 @@ import {
   pageListClassName,
   Stack,
 } from '@tidynotebook/ui';
+import { copyText } from '../../platform.ts';
 import { currentTasks } from '../tasks/current-tasks.ts';
+import { useTaskDirectory } from '../tasks/task-directory.ts';
 import { applyTaskAgain } from './apply-task-again.ts';
 import { taskChangeWords, waitingChanges } from './task-change-words.ts';
 
@@ -34,6 +36,7 @@ export function ParkedTaskChanges({
   readonly tasks: readonly TaskQueueEntry[];
   readonly act: (run: () => Promise<string>, action: string) => void;
 }): ReactNode {
+  const members = useTaskDirectory().get(workspaceId) ?? [];
   const [around, setAround] = useState<Around | null>(null);
   useEffect(() => {
     let isOpen = true;
@@ -71,13 +74,14 @@ export function ParkedTaskChanges({
             entry,
             'taskId' in command ? around?.names.get(command.taskId) : undefined,
             waitingChanges(entry, around?.queue ?? []),
+            members,
           );
           return (
             <li key={mutationId}>
               <Stack gap={2}>
-                <strong>{words.title}</strong>
+                <strong className="wrap-anywhere">{words.title}</strong>
                 {words.lines.map((line, index) => (
-                  <p key={index} className="whitespace-pre-wrap">
+                  <p key={index} className="whitespace-pre-wrap wrap-anywhere">
                     {line}
                   </p>
                 ))}
@@ -100,6 +104,20 @@ export function ParkedTaskChanges({
                   >
                     Apply again
                   </Button>
+                  {words.typed && (
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        act(async () => {
+                          if (!(await copyText(words.typed)))
+                            throw new Error('The browser did not copy.');
+                          return 'The text is copied.';
+                        }, 'Copy text')
+                      }
+                    >
+                      Copy text
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     onClick={() =>

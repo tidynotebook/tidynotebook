@@ -54,6 +54,8 @@ await test('the account contract names every browser session operation', () => {
     'getHostedPlan',
     'openAccountPortal',
     'openSyncNotices',
+    'returnTasks',
+    'checkVersions',
     'revokeOtherSessions',
     'listConnectedAppChanges',
     'listNotificationChannels',

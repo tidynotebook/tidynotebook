@@ -20,18 +20,18 @@ import type { ReactNode } from 'react';
 
 export type { FolderTreePickerProps } from './folder-tree-view.tsx';
 import type { FolderTreePickerProps } from './folder-tree-view.tsx';
+import { folderTree } from './folder-tree-code.ts';
 
 const FolderPicker = lazy(() => import('./folder-field-popover.ts'));
 
-const FolderTreeView = lazy(() => import('./folder-tree-view.tsx'));
-
 /** The folder tree with its filter field and New folder here. */
 export function FolderTreePicker(props: FolderTreePickerProps): ReactNode {
+  const [Tree] = useState(folderTree);
   return (
     <Suspense
       fallback={<LoadingState shape="list" rows={3} label="Loading folders" />}
     >
-      <FolderTreeView {...props} />
+      <Tree {...props} />
     </Suspense>
   );
 }

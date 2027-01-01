@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { acceptDocumentWork } from './documents.ts';
-import { ok, type RevisionInput } from './model.ts';
-import type { DocumentService, StoredDocument } from './ports.ts';
+import { fail, ok, type RevisionInput } from './model.ts';
+import { type DocumentService, type StoredDocument } from './ports.ts';
+import { maxRequestWork } from './request-work.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 const fileId = 'f0000000-0000-4000-8000-000000000001';
@@ -24,16 +25,10 @@ let asked: (readonly TextSlot[])[] = [];
  */
 const service: DocumentService = {
   start: (text) => bytesOf(text),
-  apply: (_document, update) =>
-    ok({ bytes: update, text: textOf(update), state: update }),
-  editRanges: () => {
-    throw new Error('Range edits are not used here.');
-  },
-  replaceText: (_document, text) =>
-    ok({ bytes: bytesOf(text), text, state: bytesOf(text) }),
-  keepWrittenCharacter: (_before, after, slots) => {
-    asked.push(slots);
-    let text = textOf(after);
+  apply: (_document, update, _tally, slotsOf) => {
+    let text = textOf(update);
+    const slots = slotsOf?.(text) ?? [];
+    if (slots.length > 0) asked.push(slots);
     for (const slot of [...slots].reverse())
       text =
         text.slice(0, slot.from) +
@@ -41,10 +36,15 @@ const service: DocumentService = {
         text.slice(slot.to);
     return ok({ bytes: bytesOf(text), text, state: bytesOf(text) });
   },
+  editRanges: () => {
+    throw new Error('Range edits are not used here.');
+  },
+  replaceText: (_document, text) =>
+    ok({ bytes: bytesOf(text), text, state: bytesOf(text) }),
   observe: (document) => document,
   stateVector: (document) => document,
   delta: (document) => document,
-  readText: (document) => textOf(document),
+  readText: (document) => ok(textOf(document)),
   covers: (observed, document) => ok(textOf(observed) === textOf(document)),
 };
 
@@ -135,4 +135,67 @@ await test('a merging save with no doubled box asks for nothing', async () => {
   );
   assert.equal(text, '- [x] task\nmore\n');
   assert.deepEqual(asked, []);
+});
+
+await test('a changeset takes no further text work after its limit', async () => {
+  const costly: DocumentService = {
+    ...service,
+    apply: (document, update, tally) => {
+      if (tally !== undefined) tally.spent += maxRequestWork;
+      return service.apply(document, update);
+    },
+  };
+  const stored = new Map<string, StoredDocument>([
+    [fileId, { bytes: bytesOf('one'), epoch: 1 }],
+  ]);
+  const accept = (...saves: RevisionInput[]) =>
+    acceptDocumentWork(costly, stored, new Map(), saves);
+  const first = save('one two', 'one');
+  assert.ok((await accept(first)).ok);
+  assert.deepEqual(
+    await accept(first, save('one two three', 'one two')),
+    fail('document_too_complex', [fileId]),
+  );
+});
+
+await test('a move of a note that needs too much work is refused', async () => {
+  const refusing: DocumentService = {
+    ...service,
+    readText: () => fail('document_too_complex'),
+  };
+  const stored = new Map<string, StoredDocument>([
+    [fileId, { bytes: bytesOf('one'), epoch: 1 }],
+  ]);
+  const work = { kind: 'none' } as const;
+  const move: RevisionInput = {
+    ...save('one', 'one'),
+    content: {
+      kind: 'markdown',
+      document: { work, epoch: 1, observed: bytesOf('one') },
+    },
+  };
+  const accept = (revision: RevisionInput) =>
+    acceptDocumentWork(refusing, stored, new Map(), [revision]);
+  assert.deepEqual(await accept(move), fail('document_too_complex'));
+  assert.ok((await accept({ ...move, deleted: true })).ok);
+});
+
+await test('a changeset lets other requests run after much work', async () => {
+  let turns = 0;
+  const busy: DocumentService = {
+    ...service,
+    apply: (document, update, tally) => {
+      if (tally !== undefined) tally.spent += maxRequestWork / 4;
+      return service.apply(document, update);
+    },
+    nextTurn: async () => {
+      turns += 1;
+    },
+  };
+  const stored = new Map<string, StoredDocument>([
+    [fileId, { bytes: bytesOf('one'), epoch: 1 }],
+  ]);
+  const saves = [save('two', 'one'), save('three', 'two')];
+  assert.ok((await acceptDocumentWork(busy, stored, new Map(), saves)).ok);
+  assert.equal(turns, 1);
 });

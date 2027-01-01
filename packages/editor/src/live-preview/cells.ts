@@ -1,4 +1,4 @@
-import { Decoration } from '@codemirror/view';
+import { Decoration, type Direction } from '@codemirror/view';
 
 /**
  * The classes of the marks that lay a line out in cells.
@@ -44,6 +44,7 @@ export const layoutClasses: ReadonlySet<string> = new Set([
 export function cellMark(
   classes: readonly string[],
   attributes?: Record<string, string>,
+  direction?: Direction,
 ): Decoration {
   const [cell] = classes;
   if (cell === undefined || !layoutClasses.has(cell))
@@ -51,6 +52,13 @@ export function cellMark(
   return Decoration.mark({
     class: classes.filter((part) => part !== '').join(' '),
     ...(attributes === undefined ? {} : { attributes }),
+    ...(direction === undefined ? {} : { bidiIsolate: direction }),
     inclusive: true,
   });
+}
+
+/** Whether a cell states the direction of its own text. */
+export function isDirected(cell: Decoration): boolean {
+  const direction: unknown = cell.spec.bidiIsolate;
+  return direction !== undefined;
 }

@@ -6,6 +6,7 @@ import type { Task } from '@tidynotebook/core';
 import { sourceAddress } from './source-link.ts';
 
 export type SourceNote = {
+  readonly workspaceId: string;
   readonly fileId: string;
   /** The path of the note in the app, with the heading of the line. */
   readonly path: string;
@@ -25,6 +26,7 @@ export function sourceNote(
     (address && notePath.exec(address.pathname)) ?? [];
   if (!address || !fileId || workspaceId !== task.workspaceId) return null;
   return {
+    workspaceId,
     fileId,
     path: `/w/${workspaceId}/notes/${fileId}${address.hash}`,
   };

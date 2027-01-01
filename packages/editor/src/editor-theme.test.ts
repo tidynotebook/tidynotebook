@@ -9,12 +9,21 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { menuSurfaceStyle } from '@tidynotebook/ui';
+import {
+  contrastRatio,
+  derivedValue,
+  menuSurfaceStyle,
+  mixHexColors,
+  themes,
+} from '@tidynotebook/ui';
 import {
   editorTheme,
   gripPointerQuery,
   noteSurfaceStyle,
 } from './editor-theme.ts';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { gutterClassName } from './hanging-source-theme.ts';
 import { layoutClasses } from './live-preview/cells.ts';
 
 /** One rule of the surface style, as CodeMirror declares it. */
@@ -46,6 +55,55 @@ await test('the block padding of the surface sits on the editable element', () =
   assert.equal(rule('.cm-scroller').paddingBlock, undefined);
   assert.equal(rule('.cm-scroller').padding, undefined);
   assert.equal(rule('.cm-content').paddingBlockEnd, 'calc(var(--spacing) * 6)');
+});
+
+await test('the scroller scrolls the note at each width and holds the gutter', () => {
+  // The defect this covers: a visible overflow on a phone let the scroller grow
+  // to the height of the note, so the end of a long note could not be reached.
+  assert.equal(rule('.cm-scroller').overflow, 'auto');
+  for (const [name, declarations] of Object.entries(noteSurfaceStyle())) {
+    if (name.includes('.cm-scroller') && name !== '.cm-scroller')
+      assert.equal(declarations['overflow'], undefined, name);
+    if (!name.startsWith('@media')) continue;
+    for (const [inner, scroller] of Object.entries(declarations))
+      if (
+        inner.includes('.cm-scroller') &&
+        scroller !== null &&
+        typeof scroller === 'object'
+      )
+        assert.equal(scroller['overflow'], undefined, name);
+  }
+  const { marginInline, paddingInline } = rule(
+    `&.${gutterClassName} .cm-scroller`,
+  );
+  // A preview in a box has no gutter to hold.
+  assert.equal(rule('.cm-scroller').marginInline, undefined);
+  assert.equal(
+    rule(`&:not(.${gutterClassName}) .cm-np-heading-mark .cm-np-hang-source`)[
+      'visibility'
+    ],
+    'hidden',
+  );
+  const gutter = 'var(--cm-np-gutter, calc(var(--spacing) * 6))';
+  assert.equal(marginInline, `calc(${gutter} * -1)`);
+  assert.equal(paddingInline, gutter);
+});
+
+await test('the browser gets each rule of the theme with a valid selector', () => {
+  // The defect this covers: `&` inside a media query became the line of the
+  // query, so the browser dropped the smaller gutter of a phone.
+  const rules = EditorState.create({ extensions: editorTheme('light') })
+    .facet(EditorView.styleModule)
+    .flatMap((module) => module.getRules().split('\n'));
+  for (const text of rules)
+    assert.ok(text.lastIndexOf('@') <= 0, `an at-rule in a selector: ${text}`);
+  const phone = rules.find((text) =>
+    text.startsWith('@media (pointer: coarse) and (width < 48rem)'),
+  );
+  assert.match(
+    phone ?? '',
+    /\{\.\S+ \.cm-scroller \{--cm-np-gutter: calc\(var\(--spacing\) \* 4\);\}\}$/,
+  );
 });
 
 await test('the space above the first line scrolls with the text', () => {
@@ -210,6 +268,42 @@ await test('an HTML tag reads as a quiet mark and never in the code colours', ()
   assert.equal(rule('.cm-np-marker').color, tag.color);
 });
 
+await test('a mark reads at 4.5 to 1 on the page, a highlight and a selection', () => {
+  const inkOf = (selector: string) =>
+    Object.entries(noteSurfaceStyle()).find(([name]) =>
+      name.split(', ').includes(selector),
+    )?.[1];
+  const muted = { color: 'var(--notes-text-muted)' };
+  const strong = { color: 'var(--notes-text-strong)' };
+  for (const mark of ['.cm-np-marker', '.cm-np-html']) {
+    assert.deepEqual(inkOf(mark), muted);
+    for (const filled of [
+      `.cm-np-html-mark ${mark}`,
+      `.cm-searchMatch ${mark}`,
+      `${mark} .cm-searchMatch`,
+      `${mark}::selection`,
+    ])
+      assert.deepEqual(inkOf(filled), strong, filled);
+  }
+  for (const { id, tokens } of themes) {
+    for (const fill of [tokens.background, tokens.surface, tokens.surfaceHover])
+      assert.ok(contrastRatio(tokens.textMuted, fill) >= 4.5, id);
+    const highlight = derivedValue(tokens, 'markSurface');
+    for (const [share, page] of [
+      [0, highlight],
+      [0.22, tokens.background],
+      [0.22, tokens.surfaceHover],
+      [0.4, tokens.background],
+    ] as const) {
+      const fill = mixHexColors(tokens.focus, page, share) ?? page;
+      // The text of this palette itself has less contrast on a strong match.
+      const least =
+        id === 'solarized-dark' || id === 'tokyo-night-day' ? 4 : 4.5;
+      assert.ok(contrastRatio(tokens.textStrong, fill) >= least, id);
+    }
+  }
+});
+
 await test('the task box normally uses the note theme', () => {
   // The native box paints the accent of the operating system, which no palette
   // reaches, so the appearance is removed and the box, its fill and its mark
@@ -230,9 +324,21 @@ await test('the task box normally uses the note theme', () => {
 
 await test('forced colors use the native task checkbox and its check mark', () => {
   const forced = rule('@media (forced-colors: active)');
-  assert.deepEqual(forced['.cm-np-task'], { appearance: 'auto' });
-  assert.deepEqual(forced['.cm-np-task:checked + .cm-np-task-mark'], {
-    display: 'none',
+  assert.deepEqual(forced['.cm-content .cm-np-task'], { appearance: 'auto' });
+  assert.deepEqual(
+    forced['.cm-content .cm-np-task:checked + .cm-np-task-mark'],
+    {
+      display: 'none',
+    },
+  );
+});
+
+await test('forced colors show marked words in the colours of the system', () => {
+  const forced = rule('@media (forced-colors: active)');
+  assert.deepEqual(forced['.cm-content .cm-np-html-mark'], {
+    forcedColorAdjust: 'none',
+    backgroundColor: 'Mark',
+    color: 'MarkText',
   });
 });
 
@@ -467,6 +573,10 @@ await test('the focus ring goes round the whole code card and never one line', (
   }
 });
 
+await test('the hidden marks of a heading do not make its line taller', () => {
+  assert.equal(rule('.cm-np-heading .cm-widgetBuffer').verticalAlign, 'top');
+});
+
 await test('front matter uses the metadata style from the theme', () => {
   const frontMatter = rule('.cm-np-front-matter');
   assert.equal(frontMatter.fontFamily, 'var(--font-mono)');
@@ -507,7 +617,9 @@ await test('a block quote draws a left bar and never a box', () => {
 
 await test('a quote keeps a bar when forced colors remove its background', () => {
   const forced = rule('@media (forced-colors: active)');
-  assert.deepEqual(forced['.cm-np-quote'], { borderInlineStart: '2px solid' });
+  assert.deepEqual(forced['.cm-content .cm-np-quote'], {
+    borderInlineStart: '2px solid',
+  });
 });
 
 await test('each quote level adds one bar from the theme palette', () => {
@@ -643,7 +755,10 @@ await test('a code card keeps even room and no empty band', () => {
 await test('a fence line is quiet and its language is a small label', () => {
   const fence = rule('.cm-np-code-fence');
   assert.equal(fence.fontSize, 'var(--text-note-reference)');
-  assert.equal(fence.color, 'var(--notes-text-muted)');
+  assert.equal(fence.color, undefined);
+  assert.deepEqual(rule('.cm-np-code-fence-quiet'), {
+    color: 'var(--notes-text-muted)',
+  });
   const info = rule('.cm-np-code-info');
   assert.equal(info.backgroundColor, 'var(--notes-surface-hover)');
   assert.equal(info.borderRadius, 'var(--radius-sm)');

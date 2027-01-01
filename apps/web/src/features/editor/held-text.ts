@@ -7,7 +7,7 @@
  * a picture or a link shows it and not its source.
  */
 import { useEffect, type RefObject } from 'react';
-import { insertText, type EditorView } from '@tidynotebook/editor';
+import { appendText, type EditorView } from '@tidynotebook/editor';
 import { hasUnwrittenWords, saveOpenNotes } from '../../lib/save-open-notes.ts';
 
 /** How long text waits for its note to open. */
@@ -51,12 +51,6 @@ async function storedNow(): Promise<boolean> {
   return !hasUnwrittenWords();
 }
 
-/** What goes between the end of a note and a new block. */
-export function blockBreakAfter(text: string): string {
-  if (text.trim() === '') return '';
-  return text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
-}
-
 /** Adds the held text of the note when its editor takes input. */
 export function useHeldText(
   viewRef: RefObject<EditorView | null>,
@@ -68,10 +62,9 @@ export function useHeldText(
     if (view === null || inputBlocked || held?.fileId !== fileId) return;
     const { text, ended } = held;
     held = null;
-    const { doc } = view.state;
-    view.dispatch({ selection: { anchor: doc.length } });
-    if (text !== '')
-      insertText(view, `${blockBreakAfter(doc.toString())}${text}\n`);
+    if (text === '')
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+    else appendText(view, `${text}\n`);
     void storedNow().then(ended, () => ended(false));
   }, [viewRef, fileId, inputBlocked]);
 }

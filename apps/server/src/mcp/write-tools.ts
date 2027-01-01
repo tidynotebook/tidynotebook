@@ -14,6 +14,7 @@ import {
   isTemplatePath,
   newNoteTemplateText,
   requestDigest,
+  type DomainErrorCode,
 } from '@tidynotebook/core';
 import {
   mapRelativeReferences,
@@ -23,7 +24,10 @@ import {
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
+import { noteTitles } from '../plugins/note-problems.ts';
 import { closestLines, hintList, linesWith } from './note-hints.ts';
+import { notePath } from './note-path.ts';
+import { NoteStateFailure } from './note-sections.ts';
 import type { ContractCall, ContractInput, McpTool } from './registry.ts';
 import {
   fits,
@@ -63,6 +67,26 @@ const writeOutput = objectSchema(
 const readAgain =
   'The note changed. Read the note again and try the change again.';
 
+const conflicts = new Map<unknown, string>([
+  [
+    'path_conflict',
+    'A note already uses this path. Choose another path, or read that note and edit it.',
+  ],
+  [
+    'in_trash',
+    'This note is in Trash, so nothing was changed. If the person wants it back, restore it with delete_note and action restore before you write to it.',
+  ],
+]);
+
+/** The cause of a refused text, in the words that the web shows for it. */
+function refusedText(body: unknown): string {
+  const refusal = record(body).noteRefusal;
+  const cause = Object.entries(noteTitles).find(([code]) => code === refusal);
+  return cause === undefined
+    ? 'The change is not valid. Check the input and try again.'
+    : `${cause[1]} Nothing was changed.`;
+}
+
 /** Map only safe status words. Never pass a contract or engine error to a client. */
 export async function writeContract(
   call: ContractCall,
@@ -81,19 +105,17 @@ export async function writeContract(
             : answer.status === 401 || answer.status === 403
               ? 'This account cannot change these notes. Check access in the application.'
               : answer.status === 404 || answer.status === 410
-                ? 'The note or workspace is not available. Read the list and try again.'
-                : answer.status === 409 &&
-                    record(answer.body).code === 'path_conflict'
-                  ? 'A note already uses this path. Choose another path, or read that note and edit it.'
-                  : answer.status === 409
-                    ? 'The change conflicts with a note. Read the note list and choose another path or read the note again.'
-                    : answer.status === 413
-                      ? 'The text is too large. Use less text and try again.'
-                      : answer.status === 400 ||
-                          answer.status === 422 ||
-                          answer.status === 428
-                        ? 'The change is not valid. Check the input and try again.'
-                        : 'The server cannot change the note. Try again later.',
+                ? 'The note or workspace is not available. Read the list and try again. If the note is in Trash, list_notes with trash set to true shows it.'
+                : answer.status === 409
+                  ? (conflicts.get(record(answer.body).code) ??
+                    'The change conflicts with a note. Read the note list and choose another path or read the note again.')
+                  : answer.status === 413
+                    ? 'The text is too large. Use less text and try again.'
+                    : answer.status === 400 ||
+                        answer.status === 422 ||
+                        answer.status === 428
+                      ? refusedText(answer.body)
+                      : 'The server cannot change the note. Try again later.',
     );
   }
   return record(answer.body);
@@ -137,7 +159,7 @@ export async function currentNote(
   if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
     throw new Error('The document generation is missing.');
   const bytes = Buffer.from(text(head, 'document'), 'base64');
-  const source = documents.readText(bytes);
+  const source = documentText(bytes);
   if (source !== text(head, 'text'))
     throw new Error('The document and text do not match.');
   return { params, file, head, epoch, bytes, source };
@@ -219,13 +241,24 @@ export function writeTool(
   };
 }
 
+/** The text of a stored document, or the refusal of one that needs too much. */
+export function documentText(bytes: Uint8Array): string {
+  const read = documents.readText(bytes);
+  if (read.ok) return read.value;
+  throw new NoteStateFailure(unsavedText(read.error.code));
+}
+
+/** What a tool says when the text of a note cannot be saved. */
+export function unsavedText(code: DomainErrorCode): string {
+  return code === 'document_too_complex'
+    ? 'The note has too many changes to join in one save. Keep the text as a new note.'
+    : 'The text cannot be saved. Use less text or check its characters and try again.';
+}
+
 export function newNoteDocument(sourceText: string) {
   const source = documents.start('');
   const written = documents.replaceText(source, sourceText);
-  if (!written.ok)
-    throw new ToolFailure(
-      'The text cannot be saved. Use less text or check its characters and try again.',
-    );
+  if (!written.ok) throw new ToolFailure(unsavedText(written.error.code));
   return {
     update: base64(
       documents.delta(written.value.bytes, documents.stateVector(source)),
@@ -337,7 +370,7 @@ const createNote = writeTool(
     const workspaceId = text(input, 'workspaceId');
     if (input.daily !== undefined)
       return openDailyNote(call, workspaceId, input.daily);
-    const path = text(input, 'path').normalize('NFC');
+    const path = notePath(text(input, 'path'));
     if (typeof input.text === 'string')
       return createNoteAt(call, workspaceId, path, input.text);
     const template = typeof input.templateFileId === 'string';
@@ -511,10 +544,7 @@ const editNote = writeTool(
     if (next === head.source)
       return unchanged(head.params.workspaceId, head.file, head.head);
     const written = documents.replaceText(head.bytes, next);
-    if (!written.ok)
-      throw new ToolFailure(
-        'The text cannot be saved. Use less text or check its characters and try again.',
-      );
+    if (!written.ok) throw new ToolFailure(unsavedText(written.error.code));
     return accepted(
       head.params.workspaceId,
       await writeContract(call, 'updateFile', {
@@ -541,7 +571,7 @@ const moveNote = writeTool(
   {
     name: 'move_note',
     description:
-      'Move or rename a note by workspaceId, fileId and current version. Give the destination path. This can add the note to or remove it from a published folder link. Reports an occupied path without overwriting a note.',
+      'Move or rename a note by workspaceId, fileId and current version. Give the destination path. This can add the note to or remove it from a published folder link. When the last notes leave a published folder, its link can go with them to the new folder. Reports an occupied path without overwriting a note.',
     inputSchema: objectSchema({ ...noteInput, path: pathSchema }, [
       ...noteKeys,
       'path',
@@ -551,7 +581,7 @@ const moveNote = writeTool(
   ['getFile', 'updateFile'],
   async (input, call) => {
     const head = await currentNote(input, call);
-    const path = text(input, 'path').normalize('NFC');
+    const path = notePath(text(input, 'path'));
     if (path === text(head.file, 'path'))
       return unchanged(head.params.workspaceId, head.file, head.head);
     return accepted(
